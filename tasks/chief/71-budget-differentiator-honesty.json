@@ -35,8 +35,8 @@
         "No test, constant, or behaviour changes: the ceiling still refuses before the rung is dialed, and `tests/test_budget.py::TestTheCeilingStillRefuses` and its Erlang counterpart stay green \u2014 what changed is the marketing, not the mechanism.",
         "Nothing anywhere in docs/ still implies agora is alone in enforcing budgets."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "N4 re-dated in place (SUPERSEDED 2026-08-11) across spike-litellm-leaf.md, prior-art.md, router-hand-built-behaviours.md and litellm-dispatch-adapter.md. No test/constant/behaviour change; make check-provider-router green (349 passed, 5 skipped)."
     },
     {
       "id": "US-2",
@@ -48,8 +48,8 @@
         "It states the always-completes terminal rung as the strongest surviving claim \u2014 no surveyed gateway has one \u2014 and articulates the distinction: a fallback chain that terminates because its last entry CANNOT fail is a different guarantee from a chain that merely has a last entry.",
         "Each of the four claims names the assertion that holds it (tests/test_cost.py, tests/test_budget.py, tests/test_zero_spend.py and their Erlang counterparts), so every claim in the docs is checkable from the docs."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Four claims enumerated in docs/prior-art.md, each naming its assertion; every cited test verified to exist at the path given (17 Python, 11 Erlang). Docs only; make check-provider-router green (349 passed, 5 skipped)."
     },
     {
       "id": "US-3",
