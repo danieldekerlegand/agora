@@ -26,11 +26,28 @@ from the capability-bus registry (which routes *between* participants and never 
 already run an OpenAI-compatible gateway, you can expose it as a KCB capability the same way — the
 router is a reference implementation, not a mandate.
 
-**Measured against LiteLLM:** [`spike-litellm-leaf.md`](spike-litellm-leaf.md) takes that
-comparison apart feature by feature, with runnable evidence. Short version: LiteLLM covers the
-mlx-serve and local tiers, but has no always-completes terminal rung, no caller-supplied
-per-request ceiling that skips a tier without dialing it, and no KCB manifest — those three are
-agora's, and the spike shows why.
+**Measured against LiteLLM (spike run 2026-08-02, comparison re-checked 2026-08-11):**
+[`spike-litellm-leaf.md`](spike-litellm-leaf.md) takes that comparison apart feature by feature,
+with runnable evidence. Short version: LiteLLM covers the mlx-serve and local tiers, and has no
+always-completes terminal rung and no KCB manifest — those two are agora's, and the spike shows
+why.
+
+**A hard budget ceiling is *not* on that list, and this document used to say it was.** The spike's
+N4 finding — that no caller-supplied ceiling could refuse a rung *before* dialing it, because
+LiteLLM's budget primitives were cumulative and merely aborted — was true of `litellm==1.95.0` on
+2026-08-02 and is **superseded as of 2026-08-11**: LiteLLM now ships **dollar-denominated pre-call
+budgets with `fail_closed_budget_enforcement`**. Enforcing a budget before spending is therefore a
+commodity, agora is not alone in doing it, and nothing here should imply otherwise. N4 is re-dated
+in place rather than deleted, so the record shows a claim that was tested and later overtaken.
+
+What survives is narrower and still true, and it is about the *rules the ceiling is enforced
+under* rather than the ceiling: an **`unpriced` rung never passes one** (where `cost_per_token`
+answers `(0, 0)` for an unmapped model — *free* where it means *unknown*, i.e. fail-**open** on
+exactly the case a ceiling exists to catch), the denomination is the caller's own **`budget_units`**
+rather than an assumed currency, **`measure()`** sizes non-text modalities, and the ladder a
+refusal falls through **terminates in a rung that cannot fail**. Each is asserted:
+`provider-router/tests/test_cost.py`, `tests/test_budget.py`, `tests/test_zero_spend.py` and their
+Erlang counterparts `apr_cost_tests`, `apr_budget_SUITE`, `apr_zero_spend_SUITE`.
 
 **Vendor dispatch is agora's own, and LiteLLM is not on the canonical path.** The canonical
 router is Erlang (ADR-0004) and contains no LiteLLM: it reaches all seven vendors whose wire
@@ -78,7 +95,10 @@ evaluation rather than a default. What that evaluation has to answer, before any
    learns a provider's name — that is what makes the transport a one-module swap
    (`apr_router.erl`'s `transport` option). If adopting `req_llm` means the dial decision moves
    down into it, **pre-dial refusal** — a ceiling that skips a tier *without* dialing it — is what
-   gets spent to buy the breadth, and that is one of the two differentiators the router exists for.
+   gets spent to buy the breadth. That is no longer a claim about being alone in having a ceiling
+   (see above): it is that a refusal taken *below* the transport boundary cannot enforce the three
+   rules in criterion 3 and the summary table, because at that depth the caller's `budget_units`
+   and an unpriced rung are no longer visible to it.
 2. **Does the always-completes ladder stay structural?** In-BEAM means a fault is the node's fault,
    which is precisely the property `apr_translate.erl` buys by paying for a port. The terminal
    zero-spend rung must remain one that cannot fail.
@@ -147,7 +167,7 @@ Reports are content-addressed and archivable.
 
 | Component | Reuses | agora's addition |
 |---|---|---|
-| provider-router | OpenAI API; general LLM-gateway pattern | always-completes zero-spend tier; pre-dial ceiling refusal; KCB exposure; its **own** native-vendor wire codec (Rust, 7 vendors — not LiteLLM's) |
+| provider-router | OpenAI API; general LLM-gateway pattern; **budget enforcement before the call** (no longer agora's own — LiteLLM ships dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`, 2026-08-11) | always-completes zero-spend terminal rung; `unpriced` never passes a ceiling; `budget_units` denomination; non-text `measure()`; KCB exposure; its **own** native-vendor wire codec (Rust, 7 vendors — not LiteLLM's) |
 | discovery registry | A2A Agent Card discovery | cross-plane path-finding; cost-ranked routing; addresses-not-proxies |
 | resolver | W3C Entity Reconciliation API | identity-firewall-aware merge; review policy |
 | translation engine | koine serialization projections | one core, multiple front-ends |
