@@ -30,7 +30,7 @@ router is a reference implementation, not a mandate.
 [`spike-litellm-leaf.md`](spike-litellm-leaf.md) takes that comparison apart feature by feature,
 with runnable evidence. Short version: LiteLLM covers the mlx-serve and local tiers, and has no
 always-completes terminal rung and no KCB manifest — those two are agora's, and the spike shows
-why.
+why. The four claims that survive that comparison are enumerated below, each with its assertion.
 
 **A hard budget ceiling is *not* on that list, and this document used to say it was.** The spike's
 N4 finding — that no caller-supplied ceiling could refuse a rung *before* dialing it, because
@@ -40,14 +40,72 @@ budgets with `fail_closed_budget_enforcement`**. Enforcing a budget before spend
 commodity, agora is not alone in doing it, and nothing here should imply otherwise. N4 is re-dated
 in place rather than deleted, so the record shows a claim that was tested and later overtaken.
 
-What survives is narrower and still true, and it is about the *rules the ceiling is enforced
-under* rather than the ceiling: an **`unpriced` rung never passes one** (where `cost_per_token`
-answers `(0, 0)` for an unmapped model — *free* where it means *unknown*, i.e. fail-**open** on
-exactly the case a ceiling exists to catch), the denomination is the caller's own **`budget_units`**
-rather than an assumed currency, **`measure()`** sizes non-text modalities, and the ladder a
-refusal falls through **terminates in a rung that cannot fail**. Each is asserted:
-`provider-router/tests/test_cost.py`, `tests/test_budget.py`, `tests/test_zero_spend.py` and their
-Erlang counterparts `apr_cost_tests`, `apr_budget_SUITE`, `apr_zero_spend_SUITE`.
+**What survives is narrower, and every piece of it is checkable from here.** Three of the four
+are properties of the *rules a ceiling is enforced under* rather than of the ceiling itself; the
+fourth is a property of the ladder a refusal falls through. Each names the assertion that holds
+it, so the next survey can re-check a claim the same way this one was — Python paths are under
+`provider-router/tests/`, Erlang ones under `provider-router-erl/test/`.
+
+1. **An `unpriced` rung never passes a ceiling** (contrast verified 2026-08-11). LiteLLM's
+   `cost_per_token` answers `(0, 0)` for an unmapped model — *free* where it means *unknown*,
+   i.e. fail-**open** on exactly the case a ceiling exists to catch, which would make an unknown
+   vendor the cheapest route in the ladder. agora treats unpriced as **un-ceilable**: `rate_for`
+   returns `(0.0, unpriced=True)` and `within` refuses that rung under *any* ceiling, however
+   generous.
+   *Asserted:* `test_cost.py::TestRates::test_unknown_provider_is_flagged_unpriced_not_free`,
+   `test_cost.py::TestCeiling::test_an_unpriced_rung_never_satisfies_a_ceiling`,
+   `test_budget.py::TestZeroCeilingNeverSpends::test_an_unpriced_paid_vendor_is_refused_under_any_ceiling`,
+   and — with LiteLLM's own price map layered underneath as a rate source —
+   `test_cost.py::TestTheKeptRulesUnderARateSource::test_a_model_no_layer_prices_stays_unpriced_never_zero`.
+   Erlang: `apr_cost_tests:an_unknown_provider_is_unpriced_not_free_test/0` and
+   `apr_cost_tests:an_unpriced_rung_is_refused_under_any_ceiling_test/0`.
+
+2. **The ceiling is denominated in the caller's own `budget_units`**, not in an assumed currency.
+   KCB ceilings travel between projects with no shared billing account, so a ceiling that
+   presumes USD can only ever bound money — denominating it in the caller's unit is what makes a
+   non-currency allocation (a quota, a credit, a research allocation) enforceable at all. The
+   shipped sheet is *anchored* at 1 unit = US$0.00001 rather than *expressed* in dollars, and a
+   currency-denominated rate source is converted on the way in; a silent conversion would be a
+   mispriced ceiling.
+   *Asserted:* `test_cost.py::TestTheKeptRulesUnderARateSource::test_a_sourced_rate_arrives_denominated_in_budget_units`,
+   `::test_a_ceiling_is_compared_in_budget_units_not_dollars` (a request US$0.10 would have
+   bought must not pass a ceiling of `0.10` *units*), and
+   `::test_the_canonical_router_anchors_a_budget_unit_identically` — the lockstep half, so a
+   ceiling stays a comparable scalar across both routers. Erlang:
+   `apr_cost_tests:unit_of_names_what_a_rate_is_charged_against_test/0`,
+   `apr_cost_tests:a_dollar_rate_becomes_budget_units_here_test/0`, and
+   `apr_cost_tests:the_dollar_anchor_is_stated_both_ways_round_test/0`.
+
+3. **`measure()` sizes non-text modalities**, so the ceiling means something for image, speech,
+   music and video rather than only for tokens: seconds of video (× `n`), characters of speech,
+   generations for image and music — each erring high on purpose when the request states no
+   size. A token-counting projection has no answer for any of them, and a rate source may move
+   the rate but never the quantity.
+   *Asserted:* `test_cost.py::TestMeasure::test_speech_measures_the_input_text`,
+   `::test_video_multiplies_seconds_by_count`, `::test_image_and_music_count_generations`, and
+   `test_cost.py::TestTheKeptRulesUnderARateSource::test_the_non_text_measure_is_untouched_by_the_source`.
+   Erlang: `apr_cost_tests:speech_measures_characters_test/0`,
+   `apr_cost_tests:video_measures_seconds_times_count_test/0`, and
+   `apr_cost_tests:image_and_music_measure_the_count_test/0`.
+
+4. **The ladder terminates in a rung that cannot fail** — the strongest of the four, and the one
+   no gateway surveyed here ships. The distinction is the whole claim: *having* a last entry and
+   *terminating because the last entry cannot fail* are different guarantees. The first says what
+   gets tried last; the second says the request is answered — deterministically, at zero spend,
+   with the artifact declaring itself a stand-in. LiteLLM's `Router` does reach agora's
+   placeholder when the rung above errors (spike exp 3, 2026-08-02), but it has no *terminal-rung*
+   concept: the chain terminates only because the entry agora put at the bottom cannot fail, so
+   the guarantee is agora's whichever library carries the ladder. This is also why criterion 2
+   below holds the requirement open against `req_llm` — breadth bought by making the last rung
+   merely *last* has spent it. A refusal, whoever else can also make one, is only useful if
+   something still answers.
+   *Asserted:* `test_zero_spend.py::test_a_bare_environment_resolves_every_modality_to_the_placeholder`,
+   `::test_the_placeholder_stays_terminal_even_when_configured_away` (an operator narrows the
+   ladder to nothing; the router still answers), and
+   `::test_a_broken_ladder_variable_still_completes`. Erlang:
+   `apr_zero_spend_SUITE:a_crashing_rung_falls_through_to_placeholder/1`,
+   `apr_zero_spend_SUITE:a_timing_out_rung_falls_through_to_placeholder/1`, and
+   `apr_zero_spend_SUITE:broken_ladder_variable_still_completes/1`.
 
 **Vendor dispatch is agora's own, and LiteLLM is not on the canonical path.** The canonical
 router is Erlang (ADR-0004) and contains no LiteLLM: it reaches all seven vendors whose wire
