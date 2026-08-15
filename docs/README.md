@@ -2,6 +2,8 @@
 
 > **Status:** Current · **Updated:** 2026-08-14 · **Owner:** agora
 
+**agora** is the runtime commons implementing koine's contracts — the provider-router (LLM gateway, now fronting LiteLLM), the KCB discovery registry, the KINP resolver, the conformance console, and a Rust data-translation engine. The Erlang router is canonical; the Python one remains as its executable spec.
+
 The map. Structured per the ecosystem
 [documentation standard](../../rosetta/docs/reference/documentation-standard.md) —
 **a document not linked here does not exist**.
