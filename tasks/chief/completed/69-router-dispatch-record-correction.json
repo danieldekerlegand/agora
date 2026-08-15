@@ -7,9 +7,9 @@
   "parked": false,
   "dependsOn": [],
   "touches": [
-    "docs/litellm-dispatch-adapter.md",
-    "docs/prior-art.md",
-    "docs/router-hand-built-behaviours.md",
+    "docs/archive/litellm-dispatch-adapter.md",
+    "docs/explanation/prior-art.md",
+    "docs/archive/router-hand-built-behaviours.md",
     "ROADMAP.md"
   ],
   "iters": 6,
@@ -17,12 +17,12 @@
     "grep -ril litellm provider-router-erl/ || echo 'ZERO LiteLLM in the canonical router — defect confirmed'",
     "sed -n '1,30p' provider-router-erl/src/apr_translate.erl",
     "grep -n 'anthropic\\|gemini\\|replicate\\|elevenlabs\\|runway\\|luma\\|minimax' translation/crates/wire/src/lib.rs | head -20",
-    "sed -n '1,40p' docs/litellm-dispatch-adapter.md"
+    "sed -n '1,40p' docs/archive/litellm-dispatch-adapter.md"
   ],
   "verify": [
     "make check-router-erl",
-    "grep -qi 'translation/crates/wire' docs/litellm-dispatch-adapter.md",
-    "grep -qi 'req_llm' docs/prior-art.md",
+    "grep -qi 'translation/crates/wire' docs/archive/litellm-dispatch-adapter.md",
+    "grep -qi 'req_llm' docs/explanation/prior-art.md",
     "! grep -ril litellm provider-router-erl/"
   ],
   "userStories": [
@@ -31,10 +31,10 @@
       "title": "State the dispatch record correctly: the canonical router has zero LiteLLM",
       "description": "Every in-repo document that could leave a reader believing the canonical router dispatches through LiteLLM must say what the code actually does. This is a correction of the record, not a change of design.",
       "acceptanceCriteria": [
-        "docs/litellm-dispatch-adapter.md opens with an explicit scope correction: the adapter is scoped to the SUPERSEDED Python router only; the canonical Erlang router (ADR-0004) contains zero LiteLLM and dials all seven native-wire vendors through the Rust port program `translation/crates/wire` (built by `build-translator.sh`, driven by `apr_translate.erl`).",
+        "docs/archive/litellm-dispatch-adapter.md opens with an explicit scope correction: the adapter is scoped to the SUPERSEDED Python router only; the canonical Erlang router (ADR-0004) contains zero LiteLLM and dials all seven native-wire vendors through the Rust port program `translation/crates/wire` (built by `build-translator.sh`, driven by `apr_translate.erl`).",
         "The coverage asymmetry is stated with its numbers: the Rust codec covers 8 (vendor,modality) pairs across all seven native-wire vendors, where the LiteLLM adapter makes 2 of 7 dialable (anthropic/gemini text) — so the canonical path is ahead of the borrowed one, not behind it.",
         "The port-not-NIF rationale is preserved and cited rather than restated from scratch: an OS process cannot take down the node, so the always-completes ladder stays a structural property; `apr_translate.erl`'s own module doc is the source.",
-        "docs/prior-art.md's provider-router section is corrected to match — its 'measured against LiteLLM' paragraph must not leave the impression that the borrowed adapters are the router's dispatch path of record."
+        "docs/explanation/prior-art.md's provider-router section is corrected to match — its 'measured against LiteLLM' paragraph must not leave the impression that the borrowed adapters are the router's dispatch path of record."
       ],
       "passes": true,
       "notes": ""
@@ -57,7 +57,7 @@
       "title": "Record req_llm as the untried option, and re-order Phase B around the real canonical path",
       "description": "Vendor breadth is a live roadmap phase built on the wrong assumption about which path is canonical. Fix the ordering and name the adopt candidate nobody has evaluated.",
       "acceptanceCriteria": [
-        "docs/prior-art.md records `agentjido/req_llm` as the untried option for canonical-side vendor breadth, with its facts and their observation date: 554 stars, Apache-2.0, v1.0.0, 21 providers / 1,205 models, native BEAM (no port, no Python sidecar), normalized token accounting and USD cost.",
+        "docs/explanation/prior-art.md records `agentjido/req_llm` as the untried option for canonical-side vendor breadth, with its facts and their observation date: 554 stars, Apache-2.0, v1.0.0, 21 providers / 1,205 models, native BEAM (no port, no Python sidecar), normalized token accounting and USD cost.",
         "It is recorded as a CANDIDATE, not an adoption: the note states what would have to be evaluated before adopting (whether it can sit below the injected transport boundary without touching the always-completes ladder, pre-dial refusal, the `unpriced` rule, or the KCB manifest) and that 21 maintained providers against 7 hand-written codecs is the asymmetry that would decide it.",
         "ROADMAP.md's Phase B is re-ordered and re-scoped so the canonical Rust `wire` codec (`chief/52`) is the vendor-breadth path of record and the LiteLLM adapter row (`chief/51`) is explicitly scoped to the superseded Python router — with a stated note that `51` is chasing parity the canonical path already has, so it exists only to keep the byte-for-byte corpus meaningful, if at all.",
         "Phase B's prose no longer describes widening 'the one thing the router punts on' as a LiteLLM story, and a `chief/70`-style row for evaluating req_llm is added to Phase B or the Ongoing block."

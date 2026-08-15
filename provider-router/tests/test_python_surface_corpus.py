@@ -10,7 +10,7 @@ router to a surface no code produces any more.
 
 This is the same shape of pin as ``test_conformance_fixture.py`` (which pins the console's
 captured session), one consumer over, and it is what lets US-3 (agora:10) say the corpus is
-**live** rather than frozen — see ``docs/router-hand-built-behaviours.md``.
+**live** rather than frozen — see ``docs/archive/router-hand-built-behaviours.md``.
 
 The capture runs in a subprocess because ``capture_python_surface.py`` clears ``os.environ``
 wholesale — that is deliberate there (the record must be a function of the file, not of the

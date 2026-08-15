@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Run the LiteLLM leaf-gateway spike (docs/spike-litellm-leaf.md).
+# Run the LiteLLM leaf-gateway spike (docs/explanation/spike-litellm-leaf.md).
 #
 # Throwaway by construction: LiteLLM is installed into a scratch venv under $TMPDIR and is
 # NOT a dependency of provider-router/ — the spike's whole question is whether it should
 # become one. Nothing here runs under `make check`.
 #
-#   ./docs/spikes/litellm-leaf/run.sh            # transcript to stdout
+#   ./docs/reference/spikes/litellm-leaf/run.sh            # transcript to stdout
 #   LITELLM_VERSION=1.95.0 ./run.sh              # pin the version under test
 set -euo pipefail
 

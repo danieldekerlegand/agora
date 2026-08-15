@@ -1,4 +1,4 @@
-"""Runnable evidence for the LiteLLM leaf-gateway spike (docs/spike-litellm-leaf.md).
+"""Runnable evidence for the LiteLLM leaf-gateway spike (docs/explanation/spike-litellm-leaf.md).
 
 THROWAWAY. This is not agora code: it imports nothing from `agora_provider_router`, ships
 outside every area gate, and exists only so the spike report's verdicts cite behaviour that

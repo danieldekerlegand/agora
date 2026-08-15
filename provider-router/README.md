@@ -138,7 +138,7 @@ Anthropic and Gemini then resolve to real text rungs (default models `claude-son
 `gemini-2.5-flash`, overridable with `AGORA_PROVIDER_<NAME>_MODEL`). The other five stay
 `pending-adapter`: LiteLLM does not cover them *in the modality this router routes them for*, and
 an honest refusal beats a translation nobody verified — the gaps are listed in
-[`docs/litellm-dispatch-adapter.md`](../docs/litellm-dispatch-adapter.md).
+[`docs/archive/litellm-dispatch-adapter.md`](../docs/archive/litellm-dispatch-adapter.md).
 
 It is **off by default and optional** for two reasons: 86 dependencies and ~166 MB is a
 deployment's call to make, and the canonical router is Erlang (ADR-0004), whose conformance suite
@@ -150,7 +150,7 @@ cannot reorder the ladder, relax a ceiling, or displace the placeholder, because
 budget is refused *before* the transport is reached. Everything in "Budget ceilings" above holds
 identically with it on, and `tests/test_litellm_dispatch.py` asserts that by counting the calls
 the vendor adapter received — zero, for a zero-ceiling request. The spike behind the decision is
-[`docs/spike-litellm-leaf.md`](../docs/spike-litellm-leaf.md).
+[`docs/explanation/spike-litellm-leaf.md`](../docs/explanation/spike-litellm-leaf.md).
 
 ### Borrowed rates (also optional)
 

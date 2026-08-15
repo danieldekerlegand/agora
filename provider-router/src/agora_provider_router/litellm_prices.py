@@ -32,7 +32,7 @@ The ``(0, 0)`` trap
 -------------------
 ``litellm.cost_per_token`` returns ``(0, 0)`` for a model it does not price — *free* where it
 means *unknown*, which is exactly the inversion ``cost.py``'s ``unpriced`` flag exists to
-prevent (``docs/router-hand-built-behaviours.md`` §2.2). So this module never calls it. It
+prevent (``docs/archive/router-hand-built-behaviours.md`` §2.2). So this module never calls it. It
 reads the map itself, where a model it does not price is a **missing key**: :func:`usd_rate_for`
 answers ``None``, the cost model falls through to the shipped sheet and, failing that, flags
 the rung ``unpriced``. A missing rate can only ever make a rung *more* refusable here.

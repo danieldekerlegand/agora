@@ -3,8 +3,8 @@
 > **Status:** Current · **Updated:** 2026-08-14 · **Owner:** agora
 
 **Status:** complete. **Subject:** `litellm==1.95.0` (MIT), evaluated 2026-08-02.
-**Evidence:** `docs/spikes/litellm-leaf/spike_litellm.py`, run with
-`./docs/spikes/litellm-leaf/run.sh`. Full transcript in the appendix; every verdict below
+**Evidence:** `docs/reference/spikes/litellm-leaf/spike_litellm.py`, run with
+`./docs/reference/spikes/litellm-leaf/run.sh`. Full transcript in the appendix; every verdict below
 cites an experiment number from it. Nothing here was migrated — no production code changed
 and `make check-provider-router` / `make check-router-erl` stay green.
 
@@ -248,7 +248,7 @@ worth doing *only* for the adapters.
 
 ## Appendix — transcript
 
-Reproduce with `./docs/spikes/litellm-leaf/run.sh` (builds a scratch venv under `$TMPDIR`;
+Reproduce with `./docs/reference/spikes/litellm-leaf/run.sh` (builds a scratch venv under `$TMPDIR`;
 LiteLLM is deliberately **not** a `provider-router/` dependency — that is what US-2 decides).
 Every request below is offline: the "paid" rungs are either LiteLLM's `mock_response` or a
 base URL on `127.0.0.1:1`, where nothing listens, so a connection error proves which address

@@ -69,7 +69,7 @@ local_provider() -> <<"ollama">>.
 %% on the box rather than about the configuration. The rule is held twice —
 %% {@link resolve_tier/3} never yields such a rung, and {@link dispatch_url/1} refuses to name
 %% an address for one that somehow reached a transport anyway. See
-%% `docs/local-backend-posture.md', which states the whole posture (bind, auth, why the
+%% `docs/reference/local-backend-posture.md', which states the whole posture (bind, auth, why the
 %% default is never inherited).
 -spec local_providers() -> [binary()].
 local_providers() -> [mlx_provider(), local_provider()].
@@ -224,7 +224,7 @@ resolve_keyless(Tier, Provider, Models, Modality, Config) ->
 %% A `reason' on a *ready* rung is the one thing `/doctor' says about a rung it is otherwise
 %% happy with — which is the weight a remote-local address deserves: allowed, because
 %% configured; never silent, because unauthenticated local backends were designed for a
-%% loopback interface (`docs/local-backend-posture.md').
+%% loopback interface (`docs/reference/local-backend-posture.md').
 bind_reason(Provider, BaseUrl) ->
     case local_bind(BaseUrl) of
         loopback -> undefined;
@@ -317,7 +317,7 @@ has_base_url(_BaseUrl) -> true.
 %% carried here the same way a paid vendor's is. What this never does is invent one: with
 %% nothing configured there is no `authorization' header at all, rather than an empty bearer
 %% that a permissive backend would accept and a strict one would reject for the wrong reason.
-%% See `docs/local-backend-posture.md'.
+%% See `docs/reference/local-backend-posture.md'.
 -spec dispatch_headers(backend()) -> [{binary(), binary()}].
 dispatch_headers(#{api_key := Key}) when is_binary(Key), byte_size(Key) > 0 ->
     [{<<"content-type">>, <<"application/json">>},

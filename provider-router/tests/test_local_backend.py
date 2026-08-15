@@ -15,7 +15,7 @@ all — is in ``test_litellm_dispatch.py``, where the stand-in library lives.
 The other two thirds of the posture are here too, because they are the same subject: where
 an unauthenticated local server is expected to be bound (and what the router says when it is
 not), and the credential it carries for one that is authenticated. All three are
-``docs/local-backend-posture.md``.
+``docs/reference/local-backend-posture.md``.
 """
 
 from __future__ import annotations

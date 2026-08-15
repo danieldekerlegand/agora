@@ -1,5 +1,5 @@
 /**
- * `docs/quickstart.md` is a promise that every command in it is real. This test is what keeps
+ * `docs/tutorials/quickstart.md` is a promise that every command in it is real. This test is what keeps
  * that promise true after the code moves.
  *
  * It holds the doc against the shipped things it claims: the SDK's actual exports, the starter's
@@ -9,7 +9,7 @@
  * a version bump or a moved file turns this red instead of leaving a newcomer stranded at step 1.
  *
  * It is a doc test, so it reads by path (repo root, three levels up from here) the way the
- * cross-language pins do. Moving `docs/quickstart.md` means moving it here too — that is the
+ * cross-language pins do. Moving `docs/tutorials/quickstart.md` means moving it here too — that is the
  * point.
  */
 import { readFileSync } from 'node:fs';
@@ -45,13 +45,13 @@ function readFromRoot(relativePath: string): string {
   return readFileSync(new URL(relativePath, ROOT), 'utf8');
 }
 
-const QUICKSTART_PATH = 'docs/quickstart.md';
+const QUICKSTART_PATH = 'docs/tutorials/quickstart.md';
 const quickstart = readFromRoot(QUICKSTART_PATH);
 
 /** The base URL the doc walks a newcomer through, built from the starter's own default port. */
 const DOC_BASE = `http://localhost:${DEFAULT_PORT}`;
 
-describe('docs/quickstart.md', () => {
+describe('docs/tutorials/quickstart.md', () => {
   it('imports only names the SDK actually exports', () => {
     const imports = [...quickstart.matchAll(/import \{([^}]+)\} from '@agora\/sdk'/g)].flatMap(
       ([, names]) => (names ?? '').split(',').map((name) => name.trim()).filter(Boolean),

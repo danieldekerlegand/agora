@@ -25,7 +25,7 @@ Both halves of the equality are checked. ``apr_conformance_SUITE`` replays the c
 against the Erlang router — but only where rebar3 is installed, since ``make
 check-router-erl`` skips otherwise. ``provider-router/tests/test_python_surface_corpus.py``
 re-runs this script and diffs the bytes, so a Python change cannot silently leave the corpus
-describing a surface no code produces (see ``docs/router-hand-built-behaviours.md``).
+describing a surface no code produces (see ``docs/archive/router-hand-built-behaviours.md``).
 """
 
 from __future__ import annotations

@@ -130,14 +130,14 @@ LOCAL_PROVIDER = "ollama"
 #: a statement about whatever happens to be listening on the box rather than about the
 #: configuration. Every agora dispatch path overrides that default by refusing to dial
 #: without an explicit one — see :func:`dispatch_url`, and
-#: ``docs/local-backend-posture.md``, which states the whole posture (bind, auth, why the
+#: ``docs/reference/local-backend-posture.md``, which states the whole posture (bind, auth, why the
 #: default is never inherited).
 LOCAL_PROVIDERS: frozenset[str] = frozenset({MLX_PROVIDER, LOCAL_PROVIDER})
 
 #: Where a local backend's configured address puts it: on this machine's loopback
 #: interface, or somewhere a packet has to leave the box to reach. Ollama and mlx-serve
 #: ship unauthenticated and bound for local use, so the two are not the same deployment
-#: and are not reported as the same thing (``docs/local-backend-posture.md``).
+#: and are not reported as the same thing (``docs/reference/local-backend-posture.md``).
 LocalBind = Literal["loopback", "remote"]
 
 
@@ -267,7 +267,7 @@ def dispatch_headers(backend: Backend) -> dict[str, str]:
     is carried here the same way a paid vendor's is. What this never does is invent one:
     with nothing configured there is no ``authorization`` header at all, rather than an
     empty bearer that a permissive backend would accept and a strict one would reject for
-    the wrong reason. See ``docs/local-backend-posture.md``.
+    the wrong reason. See ``docs/reference/local-backend-posture.md``.
     """
     headers = {"content-type": "application/json"}
     if backend.api_key is not None and backend.api_key.get_secret_value():
@@ -367,7 +367,7 @@ def _resolve_keyless(
 
     A credential is optional and, when set, carried (:func:`dispatch_headers`); an address
     that is not loopback still resolves, and is marked as the operator choice it is rather
-    than passing for one. Both are ``docs/local-backend-posture.md``.
+    than passing for one. Both are ``docs/reference/local-backend-posture.md``.
     """
     settings = config.provider(provider)
     model = settings.model or models.get(modality)

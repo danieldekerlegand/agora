@@ -36,7 +36,7 @@
 %%% per-model price map in under its deployer-set layers (an optional module of its own, off
 %%% unless its opt-in env var is set; this router borrows nothing to dispatch or to price, and
 %%% carries no line of that library anywhere in this tree —
-%%% `docs/router-hand-built-behaviours.md' §2.2 names the library, the module and the flag, and
+%%% `docs/archive/router-hand-built-behaviours.md' §2.2 names the library, the module and the flag, and
 %%% points at the dispatch-adapter note that scopes the whole borrowed surface to the
 %%% superseded Python router). What a source may never supply is the three things above it:
 %%% the `unpriced' rule (a model a source does not price is a *missing rate*, which falls

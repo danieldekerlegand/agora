@@ -61,7 +61,7 @@ look if you want to understand the contracts in the abstract or implement one yo
 
 ## Getting started
 
-In a hurry? **[The quickstart](docs/quickstart.md)** goes from installing the client SDK to
+In a hurry? **[The quickstart](docs/tutorials/quickstart.md)** goes from installing the client SDK to
 running a discoverable peer and making your first call against it, in about five minutes.
 
 Otherwise, clone the repo and install every area's dependencies:
@@ -104,13 +104,13 @@ OLLAMA_BASE_URL=http://localhost:11434  agora-provider-router    # enable a loca
 
 Start here — install the SDK, run a participant, make your first call, every command real:
 
-- **[Quickstart: install to first call](docs/quickstart.md)**
+- **[Quickstart: install to first call](docs/tutorials/quickstart.md)**
 
 The three-step walkthrough takes a project from nothing to fully connected — **run** the gateway,
 **discover** a capability through the registry, and **prove** the round-trip with a conformance
 scenario — with every command explained:
 
-- **[Wiring a project into agora](docs/walkthrough-wiring-a-project.md)**
+- **[Wiring a project into agora](docs/guides/walkthrough-wiring-a-project.md)**
 
 To go the other way — become a peer others can find — copy the ~20-line starter, which serves an
 AgentCard carrying its KCB manifest and answers on the wire:
@@ -189,7 +189,7 @@ the registry and resolver surfaces.
   tree, why the stack is polyglot, and the design of the registry, resolver, and translation
   surfaces.
 
-- **[`docs/prior-art.md`](docs/prior-art.md)** — how each component relates to existing tools
+- **[`docs/explanation/prior-art.md`](docs/explanation/prior-art.md)** — how each component relates to existing tools
   (LLM gateways like LiteLLM, agent registries, the reconciliation API): what agora deliberately
   reuses versus what it adds.
 

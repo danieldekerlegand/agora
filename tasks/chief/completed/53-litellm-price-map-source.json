@@ -3,7 +3,7 @@
   "project": "agora",
   "category": "replace",
   "branchName": "chief/53-litellm-price-map-source",
-  "description": "Phase B (provider-router adapter breadth). Adopt LiteLLM's maintained model price map as a SOURCE of rates underneath `AGORA_PRICE_TABLE` — layered UNDER the hand-built cost rules, never replacing them. The router's `cost.py` keeps its three safety rules intact (docs/router-hand-built-behaviours.md §2.2, docs/litellm-dispatch-adapter.md keep-list): `unpriced`!=free (an unmapped model is refusable, not priced at zero), the `budget_units` denomination, and the non-text `measure()` path. LiteLLM only fills in rates for models it prices; anything it does not price stays `unpriced`. The change lands in lockstep across both routers (Python `cost.py` + the Erlang cost model) since a change to the router's external contract lands in both or neither. agora gates on `make check`; the routers gate on `make check-provider-router` + `make check-router-erl` (the Erlang gate clean-skips where rebar3 is absent).",
+  "description": "Phase B (provider-router adapter breadth). Adopt LiteLLM's maintained model price map as a SOURCE of rates underneath `AGORA_PRICE_TABLE` — layered UNDER the hand-built cost rules, never replacing them. The router's `cost.py` keeps its three safety rules intact (docs/archive/router-hand-built-behaviours.md §2.2, docs/archive/litellm-dispatch-adapter.md keep-list): `unpriced`!=free (an unmapped model is refusable, not priced at zero), the `budget_units` denomination, and the non-text `measure()` path. LiteLLM only fills in rates for models it prices; anything it does not price stays `unpriced`. The change lands in lockstep across both routers (Python `cost.py` + the Erlang cost model) since a change to the router's external contract lands in both or neither. agora gates on `make check`; the routers gate on `make check-provider-router` + `make check-router-erl` (the Erlang gate clean-skips where rebar3 is absent).",
   "parked": false,
   "dependsOn": [],
   "touches": [
@@ -13,8 +13,8 @@
   "iters": 6,
   "warmup": [
     "grep -nE 'AGORA_PRICE_TABLE|unpriced|budget_units|measure' provider-router/src/agora_provider_router/cost.py | head -30",
-    "sed -n '68,105p' docs/router-hand-built-behaviours.md",
-    "sed -n '29,42p' docs/litellm-dispatch-adapter.md",
+    "sed -n '68,105p' docs/archive/router-hand-built-behaviours.md",
+    "sed -n '29,42p' docs/archive/litellm-dispatch-adapter.md",
     "sed -n '1,40p' provider-router/tests/test_cost.py"
   ],
   "verify": [

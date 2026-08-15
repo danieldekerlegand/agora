@@ -3,7 +3,7 @@
   "project": "agora",
   "category": "fix",
   "branchName": "chief/68-local-backend-hardening",
-  "description": "Harden the local-backend (Ollama / mlx-serve) default posture — the ROADMAP wishlist item 'Harden the Ollama localhost default' promoted to a tasklist (docs/spike-litellm-leaf.md N2/N3). The router's local tier deliberately refuses to assume a localhost port: LiteLLM defaults `ollama` to `http://localhost:11434`, which would make 'no local server configured' depend on whatever happens to be listening on the box — the default must be OVERRIDDEN, not inherited, on every dispatch path including the `AGORA_LITELLM=1` adapter. This spike-then-harden pass covers three faces of the local tier: (1) no inherited base-URL default anywhere, (2) an explicit auth/bind posture for local backends (a local rung exists only by explicit configuration and its bind/auth expectations are documented and asserted), (3) failure modes inside the always-completes ladder — a dead/absent/misbehaving local backend falls through to the deterministic terminal tier, never raises, and never lets `unpriced` pass a ceiling (docs/router-hand-built-behaviours.md §2.3: re-prove the guards on any touched dispatch path). The router's external contract is dual-implemented: any behavior change lands in BOTH `provider-router/` (Python, spec of record) and `provider-router-erl/` (Erlang, canonical) or in neither, with the conformance corpus regenerated (`capture_python_surface.py`) if the surface moves. Gates: `make check-provider-router`, `make check-router-erl`, `make check`.",
+  "description": "Harden the local-backend (Ollama / mlx-serve) default posture — the ROADMAP wishlist item 'Harden the Ollama localhost default' promoted to a tasklist (docs/explanation/spike-litellm-leaf.md N2/N3). The router's local tier deliberately refuses to assume a localhost port: LiteLLM defaults `ollama` to `http://localhost:11434`, which would make 'no local server configured' depend on whatever happens to be listening on the box — the default must be OVERRIDDEN, not inherited, on every dispatch path including the `AGORA_LITELLM=1` adapter. This spike-then-harden pass covers three faces of the local tier: (1) no inherited base-URL default anywhere, (2) an explicit auth/bind posture for local backends (a local rung exists only by explicit configuration and its bind/auth expectations are documented and asserted), (3) failure modes inside the always-completes ladder — a dead/absent/misbehaving local backend falls through to the deterministic terminal tier, never raises, and never lets `unpriced` pass a ceiling (docs/archive/router-hand-built-behaviours.md §2.3: re-prove the guards on any touched dispatch path). The router's external contract is dual-implemented: any behavior change lands in BOTH `provider-router/` (Python, spec of record) and `provider-router-erl/` (Erlang, canonical) or in neither, with the conformance corpus regenerated (`capture_python_surface.py`) if the surface moves. Gates: `make check-provider-router`, `make check-router-erl`, `make check`.",
   "parked": false,
   "dependsOn": [],
   "touches": [
@@ -13,10 +13,10 @@
   ],
   "iters": 7,
   "warmup": [
-    "sed -n '85,100p' docs/spike-litellm-leaf.md",
+    "sed -n '85,100p' docs/explanation/spike-litellm-leaf.md",
     "grep -rn '11434\\|localhost' provider-router/src provider-router-erl/src | head -20",
     "grep -rn 'resolve_tier\\|api_base' provider-router/src/agora_provider_router/*.py | head -20",
-    "sed -n '1,40p' docs/router-hand-built-behaviours.md"
+    "sed -n '1,40p' docs/archive/router-hand-built-behaviours.md"
   ],
   "verify": [
     "make check"

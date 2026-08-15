@@ -381,7 +381,7 @@ class TestAgainstTheRealLibrary:
 
 #: The two LiteLLM releases backdoored on PyPI in March 2026. An optional dependency that sits
 #: on a request hot path may not be installable at a version with a known implant, so the extra's
-#: floor is what makes them unresolvable — see `docs/litellm-dispatch-adapter.md` §"Why this stays
+#: floor is what makes them unresolvable — see `docs/archive/litellm-dispatch-adapter.md` §"Why this stays
 #: a Python-side borrow".
 BACKDOORED: tuple[tuple[int, ...], ...] = ((1, 82, 7), (1, 82, 8))
 

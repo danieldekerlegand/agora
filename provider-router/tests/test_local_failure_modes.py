@@ -12,7 +12,7 @@ raised by ``httpx`` several layers under this router, and a test that fakes them
 ``except`` clause rather than the path to it. No server is reached — the ports are a closed
 one and one that accepts and says nothing.
 
-``docs/router-hand-built-behaviours.md`` §2.3 asks any change to a dispatch path to re-prove
+``docs/archive/router-hand-built-behaviours.md`` §2.3 asks any change to a dispatch path to re-prove
 the ladder's guards on it. This tasklist touched ``dispatch_url``, ``dispatch_headers`` and
 ``http_transport``, so the last class here re-asserts the two that matter most — an
 ``unpriced`` rung never passes a ceiling, and ``resolve_all`` never raises — with a local

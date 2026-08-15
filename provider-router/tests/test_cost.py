@@ -216,7 +216,7 @@ class TestCeiling:
 class TestTheKeptRulesUnderARateSource:
     """The three rules that stay hand-built, re-asserted with a rate source underneath them.
 
-    ``docs/router-hand-built-behaviours.md`` §2.2 keeps three things out of any borrowed
+    ``docs/archive/router-hand-built-behaviours.md`` §2.2 keeps three things out of any borrowed
     pricing library: ``unpriced`` is not free, the denomination is KCB ``budget_units``, and
     the non-text ``measure()`` sizes seconds, characters and generations. The LiteLLM price
     map (:mod:`agora_provider_router.litellm_prices`) now feeds rates *underneath* them, so

@@ -341,7 +341,7 @@
   in `npm run lint/typecheck/test --workspaces`, so `make check` covers it without a new CI step.
 ---
 ## US-3 — Quickstart doc: install to first successful call
-- `docs/quickstart.md`: three steps — install `@agora/sdk`, run the participant starter, make the
+- `docs/tutorials/quickstart.md`: three steps — install `@agora/sdk`, run the participant starter, make the
   first call — plus "Make it yours" (change `IDENTITY`/`CAPABILITY`/`summarize`, and the registry
   crawl that makes you findable) and a "Going deeper" fan-out to the walkthrough, the starter
   README, the SDK reference, prior-art and koine/KCB. It opens with **Addresses, not a relay**
@@ -358,7 +358,7 @@
 - `README.md` links it twice: at the top of "Getting started" and as the first entry under
   "Learn by example".
 - `examples/participant-starter/src/quickstart.test.ts` (9 tests, runs under `make check-examples`)
-  is the doc's gate: it reads `docs/quickstart.md` and re-derives the happy path from the code —
+  is the doc's gate: it reads `docs/tutorials/quickstart.md` and re-derives the happy path from the code —
   the names it imports exist on `@agora/sdk`, the identity/capability/paths/spec version match the
   starter's constants, the printed answer equals `summarize(<the prompt the doc actually sends>)`,
   step 3's logged line equals `isDialable`/`transportOf`/`endpointFor` of the real manifest, the
@@ -564,7 +564,7 @@ Confirmed first: nothing in G2/G4 needed rebuilding. The registry serves `/regis
 `/crawl`, `/find`, `/address`, `/remove`, `/finetune/select`, `/path`; the router publishes
 `endpoints.openai` + an `auth.budget_units` block; the resolver has its own HTTP surface from
 US-3. What did NOT work was reaching any of it from outside the workspace: both onboarding docs
-(`docs/quickstart.md`, `examples/participant-starter/README.md`) told an installed consumer to
+(`docs/tutorials/quickstart.md`, `examples/participant-starter/README.md`) told an installed consumer to
 `import { createRegistry } from '@agora/registry'` — a **private** workspace package no
 `npm install` can resolve. So the push-registration path and the gateway base-url path existed
 in-tree only. Two thin client modules on the published SDK close exactly that, and no runtime
@@ -654,8 +654,8 @@ Files: `provider-router/src/agora_provider_router/litellm_prices.py` (new),
 `cost.py`, `router.py`, `manifest.py`, `tests/test_litellm_prices.py` (new, 30 tests),
 `provider-router/README.md`.
 
-**Left for US-2:** `docs/router-hand-built-behaviours.md` §2.2's last row and
-`docs/litellm-dispatch-adapter.md`'s keep-list still call the map "a candidate *source* of
+**Left for US-2:** `docs/archive/router-hand-built-behaviours.md` §2.2's last row and
+`docs/archive/litellm-dispatch-adapter.md`'s keep-list still call the map "a candidate *source* of
 rates to layer underneath" — true when written, now adopted. US-2 re-asserts that keep-list,
 so the row updates (and the Erlang lockstep) belong there.
 
@@ -755,7 +755,7 @@ Files changed: `apr_manifest.erl` (endpoints + card `url`/`preferredTransport`/
 `protocolVersion`), `apr_routes.erl` (both paths, kind `contract`), `apr_routes_tests.erl`
 (path set re-pinned to thirteen + an advertised-address-is-a-registered-path guard),
 `capture_python_surface.py` (+61 exchanges), `python-surface.json`, `provider-router-erl/README.md`,
-`docs/router-hand-built-behaviours.md`.
+`docs/archive/router-hand-built-behaviours.md`.
 
 Full Erlang gate green (compile + dialyzer + eunit 103 + ct 51/7 skipped); `make check` exit 0.
 

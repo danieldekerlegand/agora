@@ -25,7 +25,7 @@
       "id": "US-1",
       "title": "Spike: does LiteLLM cover the leaf gateway's needs?",
       "acceptanceCriteria": [
-        "A written spike report (committed under docs/, e.g. docs/spike-litellm-leaf.md) records, feature by feature, whether LiteLLM covers each agora leaf-gateway need: the always-completes deterministic-placeholder bottom rung (zero-spend default), the mlx-serve tier, the local/Ollama tier, per-request budget ceilings that skip an over-ceiling tier without dialing it, and cost estimation per tier/modality.",
+        "A written spike report (committed under docs/, e.g. docs/explanation/spike-litellm-leaf.md) records, feature by feature, whether LiteLLM covers each agora leaf-gateway need: the always-completes deterministic-placeholder bottom rung (zero-spend default), the mlx-serve tier, the local/Ollama tier, per-request budget ceilings that skip an over-ceiling tier without dialing it, and cost estimation per tier/modality.",
         "For each need the report gives a verdict of COVERED (with the LiteLLM mechanism that provides it), COVERED-WITH-A-THIN-SHIM (naming the shim), or NOT COVERED (describing the gap and what agora must keep hand-built).",
         "The report states an explicit go/no-go per downstream story (US-2, US-3): a migration story proceeds only if its prerequisites are COVERED or shimmable; otherwise that story is redefined to DOCUMENT the gap instead of forcing the swap.",
         "The spike is grounded in runnable evidence, not claims: at minimum a throwaway script demonstrating LiteLLM answering an OpenAI-compatible request and demonstrating a budget ceiling being enforced (or the report records that it could not be demonstrated and why).",

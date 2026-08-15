@@ -16,7 +16,7 @@
     "make install-ts",
     "sed -n '1,60p' clients/kcb-client/src/index.ts",
     "cat clients/kcb-client/package.json clients/relation-registry-client/package.json",
-    "sed -n '1,90p' docs/walkthrough-wiring-a-project.md",
+    "sed -n '1,90p' docs/guides/walkthrough-wiring-a-project.md",
     "sed -n '1,70p' /Users/dldekerlegand/Development/koine/specs/capability-bus.md"
   ],
   "userStories": [
@@ -47,7 +47,7 @@
       "id": "US-3",
       "title": "Quickstart doc: install to first successful call",
       "acceptanceCriteria": [
-        "A quickstart doc (e.g. docs/quickstart.md, linked from README) walks a newcomer from a one-line SDK install through running the participant starter to their first successful call, with every command real and copy-pasteable.",
+        "A quickstart doc (e.g. docs/tutorials/quickstart.md, linked from README) walks a newcomer from a one-line SDK install through running the participant starter to their first successful call, with every command real and copy-pasteable.",
         "The doc's happy path matches the shipped SDK API and starter exactly (no placeholder or aspirational commands): following it verbatim produces a served AgentCard and a successful response.",
         "The doc states the addresses-not-proxies model plainly (the SDK returns an address you dial directly) so a reader does not expect a relay, and points to the existing walkthrough/prior-art for going deeper.",
         "Docs and any example code they reference pass make check (link/format gates included where they apply)."

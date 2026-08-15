@@ -13,7 +13,7 @@
 %%% a transport returns or raises here. The failure the ladder sees — and the attempt it
 %%% records — is the same either way, which is the point.
 %%%
-%%% `docs/router-hand-built-behaviours.md' §2.3 asks any change to a dispatch path to re-prove
+%%% `docs/archive/router-hand-built-behaviours.md' §2.3 asks any change to a dispatch path to re-prove
 %%% the ladder's guards on it. This tasklist touched {@link apr_backends:dispatch_url/1},
 %%% {@link apr_backends:dispatch_headers/1} and {@link apr_rung_worker} `dial/6', so the last
 %%% cases re-assert the two that matter most: an `unpriced' rung never passes a ceiling, and

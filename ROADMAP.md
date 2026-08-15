@@ -145,7 +145,7 @@ transport boundary; every differentiator stays hand-built.
 > `rebar.config`, no import, no dispatch. (`grep -ril litellm provider-router-erl/` does *not*
 > return nothing, as this note previously claimed — it returns four files, six lines, every one a
 > prose comment attributing something to the Python side or pointing at
-> `docs/litellm-dispatch-adapter.md`.) It covers **all seven** native-wire vendors — anthropic,
+> `docs/archive/litellm-dispatch-adapter.md`.) It covers **all seven** native-wire vendors — anthropic,
 > gemini, replicate, elevenlabs, runway, luma, minimax — through the **Rust port program**
 > `translation/crates/wire` (built by `build-translator.sh`, driven by `apr_translate.erl` as a
 > supervised OS process: a *port, not a NIF*, so no third-party wire code can take down the node).
@@ -167,11 +167,11 @@ transport boundary; every differentiator stays hand-built.
 |---|---|---|
 | ⬜ | **Correct the dispatch record** — the docs still read as if LiteLLM were the router's dispatch path; state that the canonical router has zero LiteLLM and renders via the Rust port program, record why the code is right (BEAM-embedding cost + the March 2026 PyPI backdoor), and record **`agentjido/req_llm`** as the untried option for canonical-side breadth · S | `chief/69-router-dispatch-record-correction` *(proposed)* |
 | ⬜ | Erlang/Rust `wire` codec widens past its 8 `(vendor,modality)` pairs (`translation/crates/wire/src/lib.rs`) — **the vendor-breadth path of record**, on top of a transport `chief/73` must land first · M | `chief/52-wire-codec-vendor-breadth` *(proposed)* |
-| ⬜ | **Evaluate `agentjido/req_llm` as the adopt half of the build-vs-adopt call** — 558★, Apache-2.0, **v1.20.0** (2026-08-10), **1,205 models / 21 provider integrations**, native BEAM, normalized tokens + USD cost (facts re-verified 2026-08-13). Judge it on the six criteria in [`docs/prior-art.md`](docs/prior-art.md#provider-router--an-openai-compatible-model-gateway): below the transport boundary, always-completes intact, `unpriced` never passes a ceiling, Elixir-in-a-rebar3-build, KCB manifest unchanged, maintainer pool. 21 maintained integrations against 7 hand-written codecs is the asymmetry that decides it · S | `chief/75-req-llm-breadth-evaluation` *(proposed, one call with `chief/73`)* |
+| ⬜ | **Evaluate `agentjido/req_llm` as the adopt half of the build-vs-adopt call** — 558★, Apache-2.0, **v1.20.0** (2026-08-10), **1,205 models / 21 provider integrations**, native BEAM, normalized tokens + USD cost (facts re-verified 2026-08-13). Judge it on the six criteria in [`docs/explanation/prior-art.md`](docs/explanation/prior-art.md#provider-router--an-openai-compatible-model-gateway): below the transport boundary, always-completes intact, `unpriced` never passes a ceiling, Elixir-in-a-rebar3-build, KCB manifest unchanged, maintainer pool. 21 maintained integrations against 7 hand-written codecs is the asymmetry that decides it · S | `chief/75-req-llm-breadth-evaluation` *(proposed, one call with `chief/73`)* |
 | ⬜ | Python/LiteLLM adapter widens past the 2-of-7 native-wire vendors it dials today (anthropic/gemini text) — **superseded-router scope only**, and it is chasing parity the canonical path already has; do it only to keep the byte-for-byte corpus meaningful, or not at all · M | `chief/51-litellm-adapter-vendor-breadth` *(proposed, re-scoped)* |
 | ⬜ | Adopt LiteLLM's maintained price map as an `AGORA_PRICE_TABLE` source, layered *under* the `unpriced`/`budget_units`/non-text `measure()` rules, never replacing them · S | `chief/53-litellm-price-map-source` *(proposed)* |
 
-*Depends on:* `69` should land before `51`/`52`/`75` so breadth work is scoped against the corrected record, and `73` (a live transport) before `52` — rendering more vendors changes nothing observable until something dials. `75` and `73`/US-1 are **one decision, not two**: `req_llm` would be both the sender and the breadth, so whichever runs first records the call for both. Sources: `provider-router-erl/src/apr_translate.erl`, `provider-router-erl/src/apr_router.erl`, `translation/crates/wire/src/lib.rs`, `docs/litellm-dispatch-adapter.md`, `docs/prior-art.md`, `docs/spike-litellm-leaf.md` §5.
+*Depends on:* `69` should land before `51`/`52`/`75` so breadth work is scoped against the corrected record, and `73` (a live transport) before `52` — rendering more vendors changes nothing observable until something dials. `75` and `73`/US-1 are **one decision, not two**: `req_llm` would be both the sender and the breadth, so whichever runs first records the call for both. Sources: `provider-router-erl/src/apr_translate.erl`, `provider-router-erl/src/apr_router.erl`, `translation/crates/wire/src/lib.rs`, `docs/archive/litellm-dispatch-adapter.md`, `docs/explanation/prior-art.md`, `docs/explanation/spike-litellm-leaf.md` §5.
 
 ### Phase B2 — Verified-defect closure (prior-art sweep, 2026-08) — ⬜ planned (scale: S–M)
 
@@ -233,7 +233,7 @@ and both routers stay green.
 |---|---|---|
 | ⬜ | Retire the Python router once all four hold: (1) an upstream *terminal*-rung mechanism that cannot fail, not a chain that ends in one; (2) a per-request, caller-supplied pre-dial ceiling that falls through rather than aborts; (3) unknown ≠ free (an unmapped model is refusable, not priced at zero); (4) an Erlang-reachable dispatch (a wire sidecar) **or** an ADR-0004 reversal · L | `chief/57-python-router-retirement` *(proposed)* |
 
-*Depends on:* four external preconditions (none in agora's gift). Source: `docs/router-hand-built-behaviours.md` §5.
+*Depends on:* four external preconditions (none in agora's gift). Source: `docs/archive/router-hand-built-behaviours.md` §5.
 
 ### Phase F — Contract-version pin advances — ⬜ **folded into Phase B2** (scale: S)
 
@@ -309,7 +309,7 @@ the always-completes ladder's correctness, so it re-proves the §2.3 guards on e
 | ⬜ | **KCB grant issuer** — issuance / rotation / ceiling-policy service per KCB §5, minting the exact `<verb>:<scope>` + `budget_units` shape the relying parties already parse; key rotation with overlap, expiry, published verification material, attenuation that only narrows; consumed cross-repo by `pinakes:111` · M | `chief/67-kcb-grant-issuer` *(proposed)* |
 | ⬜ | **Local-backend (Ollama/mlx-serve) hardening** — no dispatch path inherits LiteLLM's `http://localhost:11434` default (a local rung exists only by explicit config), explicit auth/bind posture, and failure modes proven inside the always-completes ladder, in both routers in lockstep · M | `chief/68-local-backend-hardening` *(proposed)* |
 
-*Depends on:* none in-repo (`67` is consumed by, not dependent on, pinakes; `68` re-proves existing guards). Sources: `koine/specs/capability-bus.md` §5, `docs/spike-litellm-leaf.md` N2/N3, `docs/router-hand-built-behaviours.md` §2.3.
+*Depends on:* none in-repo (`67` is consumed by, not dependent on, pinakes; `68` re-proves existing guards). Sources: `koine/specs/capability-bus.md` §5, `docs/explanation/spike-litellm-leaf.md` N2/N3, `docs/archive/router-hand-built-behaviours.md` §2.3.
 
 ### Ongoing — steady-state, not a phase — 🚧 continuous
 
@@ -317,7 +317,7 @@ the always-completes ladder's correctness, so it re-proves the §2.3 guards on e
 |---|---|---|
 | 🚧 | **Cutover readiness watch** — both routers stay byte-identical green (a change to the router's external contract lands in both or neither) and the conformance corpus stays *live*, until Phase E's four preconditions trigger | — |
 | 🚧 | **Vendor/adapter breadth** — keep widening the canonical Rust `wire` codec, or adopt `req_llm` instead if the Phase B evaluation (`chief/75`) says the maintained 21-provider tree beats hand-writing the eighth codec; either way the differentiators stay hand-built (feeds Phase B) | — |
-| 🚧 | **Re-verify the competitive claims** — every dated comparison in `docs/prior-art.md`, `docs/spike-litellm-leaf.md`, and `docs/router-hand-built-behaviours.md` is re-checked on a cadence and re-dated or retired; the LiteLLM budget claim already went stale once (Phase B2 `chief/71`) | — |
+| 🚧 | **Re-verify the competitive claims** — every dated comparison in `docs/explanation/prior-art.md`, `docs/explanation/spike-litellm-leaf.md`, and `docs/archive/router-hand-built-behaviours.md` is re-checked on a cadence and re-dated or retired; the LiteLLM budget claim already went stale once (Phase B2 `chief/71`) | — |
 | 🚧 | **Contract-version tracking** — as koine specs revise, bump `schemas/src/versions.ts` and keep every language gate asserting against it in lockstep (feeds Phase F) | — |
 
 ### Loose wishlist — ⬜ not yet phased
@@ -325,8 +325,8 @@ the always-completes ladder's correctness, so it re-proves the §2.3 guards on e
 Smaller open threads noted across the docs, each with a known site, none big enough to anchor a phase:
 
 - **Ids in the §7.2 egress report** — `inspectPackEgress` reports a violating entity record *without* an id, because `EgressBearing` reads `record.id` while a KGP §2 entity record is keyed by `csid`; section + index still locate it, so it was left alone in `schemas/` (`progress.txt` US-1).
-- ✅ **Harden the Ollama localhost default** — *promoted to a tasklist*: now Phase H's `chief/68-local-backend-hardening` (the default must be overridden, not inherited, plus auth/bind posture and ladder failure modes; `docs/spike-litellm-leaf.md` N2/N3).
-- **Re-prove the guards on any new dispatch path** — `resolve_all` never raising and `unpriced` never passing a ceiling must be re-asserted whenever a Phase-B adapter adds a rung (`docs/router-hand-built-behaviours.md` §2.3).
+- ✅ **Harden the Ollama localhost default** — *promoted to a tasklist*: now Phase H's `chief/68-local-backend-hardening` (the default must be overridden, not inherited, plus auth/bind posture and ladder failure modes; `docs/explanation/spike-litellm-leaf.md` N2/N3).
+- **Re-prove the guards on any new dispatch path** — `resolve_all` never raising and `unpriced` never passing a ceiling must be re-asserted whenever a Phase-B adapter adds a rung (`docs/archive/router-hand-built-behaviours.md` §2.3).
 
 ---
 
@@ -367,16 +367,16 @@ in well-integrated docs kept in place:
 **Architecture & decision records** (living reference):
 - [`DESIGN.md`](DESIGN.md) — the architecture and the *why*: the always-completes supervision tree,
   the polyglot stack, and the registry/resolver/translation/console surfaces.
-- [`docs/prior-art.md`](docs/prior-art.md) — how each component relates to existing tools (LiteLLM,
+- [`docs/explanation/prior-art.md`](docs/explanation/prior-art.md) — how each component relates to existing tools (LiteLLM,
   agent registries, the W3C Reconciliation API): what agora reuses versus adds.
-- [`docs/spike-litellm-leaf.md`](docs/spike-litellm-leaf.md) — the LiteLLM leaf-gateway spike
-  (US-1 evidence) · [`docs/litellm-dispatch-adapter.md`](docs/litellm-dispatch-adapter.md) — what
-  US-2 borrowed · [`docs/router-hand-built-behaviours.md`](docs/router-hand-built-behaviours.md) —
+- [`docs/explanation/spike-litellm-leaf.md`](docs/explanation/spike-litellm-leaf.md) — the LiteLLM leaf-gateway spike
+  (US-1 evidence) · [`docs/archive/litellm-dispatch-adapter.md`](docs/archive/litellm-dispatch-adapter.md) — what
+  US-2 borrowed · [`docs/archive/router-hand-built-behaviours.md`](docs/archive/router-hand-built-behaviours.md) —
   the US-3 record of what stays hand-built (why the router is not retired).
 
 **Guides:**
-- [`docs/quickstart.md`](docs/quickstart.md) — install the SDK to first call, ~5 minutes.
-- [`docs/walkthrough-wiring-a-project.md`](docs/walkthrough-wiring-a-project.md) — run → discover →
+- [`docs/tutorials/quickstart.md`](docs/tutorials/quickstart.md) — install the SDK to first call, ~5 minutes.
+- [`docs/guides/walkthrough-wiring-a-project.md`](docs/guides/walkthrough-wiring-a-project.md) — run → discover →
   prove, end to end.
 
 **Contracts (in koine, the source of truth):**
