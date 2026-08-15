@@ -2,7 +2,7 @@
 
 > **Status:** Archived · **Updated:** 2026-08-14 · **Owner:** agora
 
-**Status:** landed (US-2). **Follows:** [the US-1 spike](spike-litellm-leaf.md), whose verdict
+**Status:** landed (US-2). **Follows:** [the US-1 spike](../explanation/spike-litellm-leaf.md), whose verdict
 for this story was *GO, NARROWED*. **Code:**
 `provider-router/src/agora_provider_router/litellm_dispatch.py`.
 **Tests:** `provider-router/tests/test_litellm_dispatch.py`.
@@ -18,9 +18,9 @@ for this story was *GO, NARROWED*. **Code:**
 >
 > The canonical Erlang router (ADR-0004) dials **all seven** native-wire vendors — anthropic,
 > gemini, replicate, elevenlabs, runway, luma, minimax — through the **Rust port program**
-> [`translation/crates/wire`](../translation/crates/wire), built by
-> [`provider-router-erl/build-translator.sh`](../provider-router-erl/build-translator.sh) and
-> driven by [`apr_translate.erl`](../provider-router-erl/src/apr_translate.erl) as a supervised
+> [`translation/crates/wire`](../../translation/crates/wire), built by
+> [`provider-router-erl/build-translator.sh`](../../provider-router-erl/build-translator.sh) and
+> driven by [`apr_translate.erl`](../../provider-router-erl/src/apr_translate.erl) as a supervised
 > external OS process.
 >
 > **A port, not a NIF, and that is the point.** That rationale is not re-argued here; it is
@@ -155,7 +155,7 @@ uses — but the cost moves rather than disappearing, and where it lands depends
 LiteLLM you actually use:
 
 * Used as a **pure wire-format translator**, it is safe and redundant. That is precisely what
-  [`translation/crates/wire`](../translation/crates/wire) already does, for eight
+  [`translation/crates/wire`](../../translation/crates/wire) already does, for eight
   `(vendor,modality)` pairs against LiteLLM's two — and it would be doing the smaller job with a
   Python interpreter, 86 declared dependencies and ~166 MB on the request hot path, plus the
   supply-chain surface reason 2 is about.
@@ -192,7 +192,7 @@ The consequence, made concrete rather than left as a moral — checked 2026-08-1
 
 | | |
 |---|---|
-| The constraint | `litellm = ["litellm>=1.95"]`, in [`provider-router/pyproject.toml`](../provider-router/pyproject.toml) |
+| The constraint | `litellm = ["litellm>=1.95"]`, in [`provider-router/pyproject.toml`](../../provider-router/pyproject.toml) |
 | Does it exclude the backdoored releases? | **Yes** — `1.95 > 1.82.8`, so neither is resolvable, and neither ever was. |
 | Enforced, or incidental? | Enforced. `TestTheFlooredExtraExcludesTheBackdooredReleases` in `provider-router/tests/test_litellm_dispatch.py` reads the extra out of `pyproject.toml` and fails if the floor is ever dropped past 1.82.7/1.82.8. |
 | Why no explicit `!=1.82.7,!=1.82.8`? | It would restate in metadata what the test already refuses to let drift, and it would churn the lockfile for a constraint that changes no resolution (verified: editing the specifier rewrites `uv.lock`'s `requires-dist` line). The floor is the pin; the test is what keeps it one. |
@@ -201,7 +201,7 @@ The consequence, made concrete rather than left as a moral — checked 2026-08-1
 Neither reason is an argument against *breadth*. The untried candidate for canonical-side vendor
 breadth is `agentjido/req_llm`, which is native BEAM and so pays neither of these costs; `chief/69`
 US-3 records it, with its facts and what adopting it would have to be judged on, in
-[`prior-art.md`](prior-art.md).
+[`prior-art.md`](../explanation/prior-art.md).
 
 ## Using it
 

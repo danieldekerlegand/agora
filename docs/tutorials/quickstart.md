@@ -169,7 +169,7 @@ name and then got out of the way. `transportOf` names a protocol; it never opens
 
 ## Make it yours
 
-Copy [`examples/participant-starter/src/participant.ts`](../examples/participant-starter/src/participant.ts)
+Copy [`examples/participant-starter/src/participant.ts`](../../examples/participant-starter/src/participant.ts)
 into your own project and change three things above its `copy from here` divider:
 
 - `IDENTITY` — your [KINP](https://github.com/danieldekerlegand/koine/blob/main/specs/identity.md)
@@ -222,18 +222,18 @@ const openai = new OpenAI({ baseURL: config.baseUrl, apiKey: 'unused', defaultHe
 `openAiConfigFor` returns `undefined` rather than a guess when that provider is not an
 OpenAI-compatible gateway for what you asked, and it never invents a ceiling header a provider
 did not declare — `honorsBudgetUnits` tells you before you spend. Starting the gateway itself is
-[step 1 of the walkthrough](walkthrough-wiring-a-project.md).
+[step 1 of the walkthrough](../guides/walkthrough-wiring-a-project.md).
 
 ## Going deeper
 
-- [**Wiring a project into agora**](walkthrough-wiring-a-project.md) — the same fabric from the
+- [**Wiring a project into agora**](../guides/walkthrough-wiring-a-project.md) — the same fabric from the
   other direction: run the zero-spend model gateway, discover a capability through the registry,
   and prove the round-trip with a conformance scenario.
-- [**The participant starter**](../examples/participant-starter/README.md) — the starter's routes,
+- [**The participant starter**](../../examples/participant-starter/README.md) — the starter's routes,
   line by line.
-- [**`@agora/sdk` reference**](../clients/sdk/README.md) — the full public API: `SDK_API.discover`,
+- [**`@agora/sdk` reference**](../../clients/sdk/README.md) — the full public API: `SDK_API.discover`,
   `SDK_API.gateway`, `SDK_API.participate`, `SDK_API.knowledge`.
-- [**How agora relates to existing tools**](prior-art.md) — what is deliberately reused (A2A agent
+- [**How agora relates to existing tools**](../explanation/prior-art.md) — what is deliberately reused (A2A agent
   cards, MCP, the OpenAI API) and what agora adds.
 - [**koine**](https://github.com/danieldekerlegand/koine) — the specifications this implements.
   [Capability-Bus](https://github.com/danieldekerlegand/koine/blob/main/specs/capability-bus.md)

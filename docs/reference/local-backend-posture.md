@@ -7,8 +7,8 @@
 `provider-router-erl/src/apr_backends.erl` — the two must state it identically, per
 ADR-0004.
 
-**Reads with:** [the LiteLLM spike](spike-litellm-leaf.md) §N2/N3, where the inherited
-default was caught, and [the hand-built inventory](router-hand-built-behaviours.md) §2.3,
+**Reads with:** [the LiteLLM spike](../explanation/spike-litellm-leaf.md) §N2/N3, where the inherited
+default was caught, and [the hand-built inventory](../archive/router-hand-built-behaviours.md) §2.3,
 whose guards any change to a dispatch path has to re-prove.
 
 The local rungs are the two the router dials without a key: `mlx-serve` and `ollama`. They

@@ -35,7 +35,7 @@ agora's, and the spike shows why.
 **Vendor dispatch is agora's own, and LiteLLM is not on the canonical path.** The canonical
 router is Erlang (ADR-0004) and contains no LiteLLM: it reaches all seven vendors whose wire
 format is not OpenAI-shaped — anthropic, gemini, replicate, elevenlabs, runway, luma, minimax —
-through the Rust codec in [`translation/crates/wire`](../translation/crates/wire), driven by
+through the Rust codec in [`translation/crates/wire`](../../translation/crates/wire), driven by
 `provider-router-erl/src/apr_translate.erl` as a **supervised external OS process (a port, not a
 NIF)** so that a fault in wire-format code costs one pipe rather than the node. That codec
 covers **8 `(vendor,modality)` pairs across all seven vendors**.
@@ -53,7 +53,7 @@ cost accounting that reads an unpriced model as *free*). And LiteLLM **1.82.7 an
 backdoored on PyPI in March 2026** — which is why the optional Python-side extra is floored at
 `>=1.95`, off unless `AGORA_LITELLM=1`, and why the floor is asserted by a test rather than left
 to a comment. Both arguments, and the pin, are in
-[`litellm-dispatch-adapter.md`](litellm-dispatch-adapter.md).
+[`litellm-dispatch-adapter.md`](../archive/litellm-dispatch-adapter.md).
 
 **The untried option for canonical-side breadth: `agentjido/req_llm`.** Neither reason above is an
 argument against *breadth*, and the hand-written Rust codec is not the only way to get it. The

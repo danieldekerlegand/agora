@@ -7,7 +7,7 @@ retiring or repointing the dual Erlang/Python router.** Nothing was retired, not
 repointed, and the conformance corpus stays **live** — it keeps asserting code paths that
 still run, and this story added the guard that keeps that true.
 
-**Reads with:** [the US-1 spike](spike-litellm-leaf.md) (the evidence), [the LiteLLM dispatch
+**Reads with:** [the US-1 spike](../explanation/spike-litellm-leaf.md) (the evidence), [the LiteLLM dispatch
 adapter](litellm-dispatch-adapter.md) (what US-2 actually borrowed), and
 `../koine/decisions/ADR-0004` (why the Erlang router is canonical).
 

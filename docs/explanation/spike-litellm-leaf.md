@@ -100,7 +100,7 @@ whatever happens to be listening on the box. That default must be overridden, no
 
 > **Since hardened.** That override, the bind expectations of an unauthenticated local
 > server, and the optional credential the router carries for an authenticated one are now
-> one standing rule: [`local-backend-posture.md`](local-backend-posture.md).
+> one standing rule: [`local-backend-posture.md`](../reference/local-backend-posture.md).
 
 ### N4 — the per-request ceiling (exp 7, exp 8)
 
@@ -165,7 +165,7 @@ generation surface. Whatever LiteLLM fronts, `/v1/audio/music-generations` keeps
 
 ### US-2 — front LiteLLM behind agora's OpenAI surface → **GO, NARROWED**
 
-> **Landed.** See [`litellm-dispatch-adapter.md`](litellm-dispatch-adapter.md) for what was
+> **Landed.** See [`litellm-dispatch-adapter.md`](../archive/litellm-dispatch-adapter.md) for what was
 > delegated, what was kept hand-built, and the one correction this section needs: LiteLLM
 > covers five of the seven native-wire vendors, but only **two** of those (Anthropic, Gemini)
 > line up with the modality agora actually routes the vendor for, so only two became dialable.
@@ -193,7 +193,7 @@ work either way:
 
 > **Landed as documentation.** The full keep-list — behaviour by behaviour, with its site and
 > its assertions in both routers — is
-> [`router-hand-built-behaviours.md`](router-hand-built-behaviours.md), which also records why
+> [`router-hand-built-behaviours.md`](../archive/router-hand-built-behaviours.md), which also records why
 > the corpus is *live* rather than frozen and adds the Python-side check that keeps it so.
 
 Its gate reads: *proceed only if the spike confirmed LiteLLM covers the behaviours the

@@ -12,7 +12,7 @@ integration does.
 Every command, port, and variable below is real; nothing here is a placeholder. The examples use
 the Python provider-router because it is the easiest to install with one `pip` command. The
 canonical Erlang router answers the byte-identical contract on the same wire, so anything you
-learn here transfers unchanged — see [`../DESIGN.md`](../DESIGN.md) for why there are two.
+learn here transfers unchanged — see [`../DESIGN.md`](../../DESIGN.md) for why there are two.
 
 > **Before you start**, it helps to know two terms this walkthrough leans on. A **capability** is
 > something a service can do, described by what it consumes and produces (for example,
@@ -68,8 +68,8 @@ The chain order is a *preference*; the per-request budget ceiling is a *constrai
 `X-Agora-Budget-Units` (or a `budget_units` field in the request body) and any rung whose
 projected cost exceeds it is **refused without being contacted**, falling through to a cheaper —
 ultimately zero-cost — rung. That is how a caller caps spend before a single vendor call is made.
-Details in [`../provider-router/README.md`](../provider-router/README.md) and
-[`../provider-router-erl/README.md`](../provider-router-erl/README.md).
+Details in [`../provider-router/README.md`](../../provider-router/README.md) and
+[`../provider-router-erl/README.md`](../../provider-router-erl/README.md).
 
 ## Step 2 — Discover the capability through the registry
 
@@ -103,7 +103,7 @@ console.log(plan?.steps.map((s) => s.capability), plan?.projectedUnits);
 
 Your *own* project joins the same way. Serve a KCB manifest describing what it offers, then index
 it with `registerFromWellKnown(registry, 'https://your-peer.example')`. Discovery returns its
-address; callers dial it directly. Details in [`../registry/README.md`](../registry/README.md).
+address; callers dial it directly. Details in [`../registry/README.md`](../../registry/README.md).
 
 ### From outside this repo
 
@@ -157,7 +157,7 @@ console.log(run.report.address, run.report.verdict);   // a citable sha256-… r
 The two scenarios that ship (`kcs:provider-router-roundtrip` and `kcs:sample-pipeline`) are
 **illustrative, not normative** — they demonstrate the machinery. You write your own scenarios
 against your own services, naming each participant by its identity. Details in
-[`../console/README.md`](../console/README.md).
+[`../console/README.md`](../../console/README.md).
 
 ## That's the whole loop
 
@@ -167,4 +167,4 @@ real connection. Everything else agora offers — the identity resolver, the tra
 fine-tuning provider — plugs into the same three moves.
 
 To understand *why* it is built this way — the always-completes supervision tree, the polyglot
-stack, the registry and resolver design — read [`../DESIGN.md`](../DESIGN.md).
+stack, the registry and resolver design — read [`../DESIGN.md`](../../DESIGN.md).
