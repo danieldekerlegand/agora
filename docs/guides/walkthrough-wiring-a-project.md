@@ -1,5 +1,7 @@
 # Walkthrough: wiring a project into agora
 
+> **Status:** Current · **Updated:** 2026-08-14 · **Owner:** agora
+
 This is a worked example of using agora end to end. It takes a project that has never touched
 the commons and connects it in three moves: **run** the model gateway and call it, **discover** a
 capability through the registry, and **prove** the whole thing works with a conformance scenario.

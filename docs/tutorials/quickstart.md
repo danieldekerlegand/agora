@@ -1,5 +1,7 @@
 # Quickstart: install to first call
 
+> **Status:** Current · **Updated:** 2026-08-14 · **Owner:** agora
+
 From nothing to a peer that other systems can find and dial — in three steps and about five
 minutes. You will install the client SDK, run the ~20-line participant starter so it serves an
 **AgentCard** carrying a **KCB capability manifest**, and then make the first call against it from

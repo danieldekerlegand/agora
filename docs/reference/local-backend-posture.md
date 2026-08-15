@@ -1,5 +1,7 @@
 # The local backend posture — bind, auth, and the default that is never inherited
 
+> **Status:** Current · **Updated:** 2026-08-14 · **Owner:** agora
+
 **Status:** the standing rule for the router's keyless local tiers (`mlx`, `local`).
 **Applies to:** `provider-router/src/agora_provider_router/backends.py` and its Erlang mirror
 `provider-router-erl/src/apr_backends.erl` — the two must state it identically, per

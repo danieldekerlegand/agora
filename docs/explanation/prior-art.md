@@ -1,5 +1,7 @@
 # How agora relates to existing tools
 
+> **Status:** Current · **Updated:** 2026-08-14 · **Owner:** agora
+
 agora is the **runtime** that implements the [koine](https://github.com/danieldekerlegand/koine)
 specifications — *koine specifies, agora implements*. This document places each of agora's
 components against the established tools and standards it reuses, so you can see exactly where

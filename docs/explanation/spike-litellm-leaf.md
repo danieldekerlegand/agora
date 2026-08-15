@@ -1,5 +1,7 @@
 # Spike — does LiteLLM cover the leaf gateway's needs?
 
+> **Status:** Current · **Updated:** 2026-08-14 · **Owner:** agora
+
 **Status:** complete. **Subject:** `litellm==1.95.0` (MIT), evaluated 2026-08-02.
 **Evidence:** `docs/spikes/litellm-leaf/spike_litellm.py`, run with
 `./docs/spikes/litellm-leaf/run.sh`. Full transcript in the appendix; every verdict below

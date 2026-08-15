@@ -1,5 +1,7 @@
 # The LiteLLM dispatch adapter — what agora delegated, and what it kept
 
+> **Status:** Archived · **Updated:** 2026-08-14 · **Owner:** agora
+
 **Status:** landed (US-2). **Follows:** [the US-1 spike](spike-litellm-leaf.md), whose verdict
 for this story was *GO, NARROWED*. **Code:**
 `provider-router/src/agora_provider_router/litellm_dispatch.py`.

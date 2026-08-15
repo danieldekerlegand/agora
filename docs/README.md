@@ -1,0 +1,39 @@
+# agora documentation
+
+> **Status:** Current · **Updated:** 2026-08-14 · **Owner:** agora
+
+The map. Structured per the ecosystem
+[documentation standard](../../rosetta/docs/reference/documentation-standard.md) —
+**a document not linked here does not exist**.
+
+## Tutorials
+
+*learning-oriented — a first success, start to finish*
+
+- [Quickstart: install to first call](tutorials/quickstart.md)
+
+## Guides
+
+*task-oriented — how to do one thing*
+
+- [Walkthrough: wiring a project into agora](guides/walkthrough-wiring-a-project.md)
+
+## Reference
+
+*information-oriented — what it is*
+
+- [The local backend posture — bind, auth, and the default that is never inherited](reference/local-backend-posture.md)
+
+## Explanation
+
+*understanding-oriented — why it is this way*
+
+- [How agora relates to existing tools](explanation/prior-art.md)
+- [Spike — does LiteLLM cover the leaf gateway's needs?](explanation/spike-litellm-leaf.md)
+
+## Archive
+
+***not current** — kept for the reasoning*
+
+- [The LiteLLM dispatch adapter — what agora delegated, and what it kept](archive/litellm-dispatch-adapter.md)
+- [Which provider-router behaviours must remain hand-built](archive/router-hand-built-behaviours.md)

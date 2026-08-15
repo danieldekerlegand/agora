@@ -1,5 +1,7 @@
 # Which provider-router behaviours must remain hand-built
 
+> **Status:** Archived · **Updated:** 2026-08-14 · **Owner:** agora
+
 **Status:** the US-3 record for the LiteLLM leaf-gateway tasklist. **Decision: NO-GO on
 retiring or repointing the dual Erlang/Python router.** Nothing was retired, nothing was
 repointed, and the conformance corpus stays **live** — it keeps asserting code paths that
