@@ -54,5 +54,8 @@
       "passes": false,
       "notes": "This is the assertion that would have caught the defect: nobody ever followed a refusal across the boundary."
     }
+  ],
+  "crossRepo": [
+    "rosetta"
   ]
 }
