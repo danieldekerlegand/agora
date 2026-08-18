@@ -186,10 +186,13 @@ evaluation rather than a default. What that evaluation has to answer, before any
    vendoring discipline rather than at a veto.
 
 One clarification that keeps this comparison honest: the Rust codec provides **wire coverage** — it
-renders each vendor's native request. The **sender** is a separate concern, and the shipped default
-is still inert (`apr_router.erl:216` returns `no live transport configured`; there is no HTTP client
-in `provider-router-erl/src/`). `req_llm` is a candidate for *both* halves at once, which is why the
-call belongs with `chief/73-canonical-router-live-transport` rather than being taken twice.
+renders each vendor's native request — and the **sender** is a separate concern. It now exists:
+`chief/73` US-1 built `apr_transport.erl` over OTP's own `httpc`, and it is what
+`apr_router:default_transport/0` returns, so a rendered request is actually sent. `req_llm` was a
+candidate for *both* halves at once, which is why the call belonged with
+`chief/73-canonical-router-live-transport`; it was declined as the **sender** there (the reasoning
+is in [`canonical-router-transport-decision.md`](canonical-router-transport-decision.md) §5) and
+remains open as a candidate for **breadth**, which is `chief/75`'s and `chief/52`'s question.
 
 **The prior question — should agora dial at all, or front a self-hosted LiteLLM? — is closed:** it
 dials for itself, and a gateway is adoptable as a *backend* rather than as the dispatch path. The

@@ -171,10 +171,13 @@ transport boundary; every differentiator stays hand-built.
 > this correction across the docs.
 >
 > **Coverage is not dispatch.** The codec *renders* each vendor's native request; the *sender* is
-> a separate concern and the shipped default is still inert (`apr_router.erl:216` →
-> `no live transport configured`, and there is no HTTP client in `provider-router-erl/src/`).
-> `chief/73` is that story, and widening what the router can render while nothing sends it is work
-> with no observable effect — so `73` sequences ahead of `52`.
+> a separate concern, and it was missing — the shipped default returned `no live transport
+> configured` and there was no HTTP client in `provider-router-erl/src/` at all. `chief/73` US-1 is
+> that story and it has landed: `apr_transport.erl`, one TLS-verified POST over OTP's own `httpc`,
+> returned by `apr_router:default_transport/0` and proven end to end by `apr_transport_SUITE`
+> (`docs/explanation/canonical-router-transport-decision.md` §5 records why `httpc` over `req_llm`
+> and `gun`). Widening what the router renders was work with no observable effect until then, which
+> is why `73` sequenced ahead of `52`.
 
 | Status | Milestone | Tasklist |
 |---|---|---|

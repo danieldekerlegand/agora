@@ -4,7 +4,9 @@
 
 **Decision:** the canonical Erlang router **dials for itself**. LiteLLM is **declined as the
 router's dispatch path** and **adopted as an optional backend** a deployment may point a rung at.
-The transport work stands (`chief/73` US-1).
+The transport work stands, and as of `chief/73` US-1 it is **built**: `apr_transport.erl` is the
+shipped default, over OTP's own `httpc` — §5 records that client choice, which was the second half
+of the same question.
 
 This document exists so the 53K-star question is asked once. It records *why the router is
 Erlang* (recovered from the sources, since ADR-0004 itself is private), what a fronted LiteLLM
@@ -20,16 +22,18 @@ virtual keys, budgets, rate limits, fallback and logging already built — and k
 above it. The principle behind the proposal is sound and is not in dispute here: *a competitor at
 your layer is a threat; a competitor at an adjacent layer is a socket.* Transport is adjacent.
 
-The blocking defect it responds to is real. `provider-router-erl/src/apr_router.erl:216` ships
+The blocking defect it responded to was real. `provider-router-erl/src/apr_router.erl` shipped
 
 ```erlang
 default_transport() ->
     fun(_Backend, _Payload) -> {error, <<"no live transport configured">>} end.
 ```
 
-there is no HTTP client anywhere in `provider-router-erl/src/`, and nothing injects a live
-transport. The router **renders** a vendor's native request (the Rust codec in
-`translation/crates/wire`, driven by `apr_translate.erl`) and then sends nothing.
+there was no HTTP client anywhere in `provider-router-erl/src/`, and nothing injected a live
+transport. The router **rendered** a vendor's native request (the Rust codec in
+`translation/crates/wire`, driven by `apr_translate.erl`) and then sent nothing. `chief/73` US-1
+closed it — `apr_transport.erl`, §5 — which is what makes the paragraphs below a decision rather
+than a plan.
 
 ## 1. Why the canonical router is Erlang — recovered
 
@@ -173,10 +177,83 @@ absorbed any of them would be absorbing the reason this router exists.
 - **UNCHANGED** — the superseded Python router's optional extra stays exactly as it is: floored at
   `>=1.95`, off unless `AGORA_LITELLM=1`, floor asserted by a test
   ([`litellm-dispatch-adapter.md`](../archive/litellm-dispatch-adapter.md)).
-- **STANDS** — `chief/73` US-1: a live transport native to the BEAM. The choice between
-  `agentjido/req_llm` and a bare HTTP client (`gun`, same maintainer and ISC license as the
-  already-used cowboy) is recorded there, against the six questions
-  [`prior-art.md`](prior-art.md) sets for it.
+- **BUILT** — `chief/73` US-1: a live transport native to the BEAM, `apr_transport.erl`, over
+  OTP's own `httpc`. `apr_router:default_transport/0` returns it; the inert `no live transport
+  configured` default is gone. The choice against `agentjido/req_llm` and `gun` is §5 below.
+
+## 5. The client: OTP's own `httpc` — not `req_llm`, not `gun`
+
+§4 settled *who dials*. This settles *with what*, against the six questions
+[`prior-art.md`](prior-art.md) sets for a transport dependency. Observed **2026-08-18**.
+
+| | `req_llm` | `gun` | `httpc` (OTP) |
+|---|---|---|---|
+| What it is | Elixir multi-provider LLM client over `Req`/`Finch` | HTTP/1.1+HTTP/2 client, connection-oriented | OTP's own HTTP/1.1 client, in `inets` |
+| Stars / license | 558 · Apache-2.0 | 947 · **ISC** (cowboy's maintainer and license) | — · **ships with the runtime** |
+| New dependencies | Elixir + `Req` + `Finch` + `Mint` into a `rebar3` build | one, from a maintainer already in the tree | **none** |
+| Gives us | 21 provider integrations, 1,205 models, token/USD accounting | connection reuse, HTTP/2 multiplexing, streaming | one POST |
+
+**What is actually needed is one POST.** Everything a multi-provider client would bring already
+exists above this line and is agora's: the ladder picks the rung, `apr_backends` resolves the
+vendor and the address, the Rust codec renders the native wire, `apr_cost` prices it, and the
+ceiling refuses it before anything is dialed. The transport's whole job is *did the dial succeed,
+and what came back* (§3). Buying a layer-zero dependency to do that is paying for the 90% that is
+already built in order to get the 10% that is not.
+
+**`req_llm`, question by question.** The answers are not close, and none of them are about
+quality — it is a good library aimed at a different layer.
+
+1. **Below the transport boundary?** *No.* Used as intended it owns provider selection, the model
+   catalog and the cost accounting — the decisions that must stay above the boundary or the
+   per-request ceiling can no longer refuse a rung *without dialing it*. Used merely as a POST
+   sender, its 21 integrations are inert and it is a very large way to buy `httpc`.
+2. **Always-completes structural?** Weakened. It runs in the BEAM, so a fault in third-party
+   wire-format handling is the node's — the exact exposure `apr_translate` pays a port program to
+   avoid. Supervision mitigates it; it does not make it structural.
+3. **`unpriced` never passes a ceiling?** Its own README calls its pricing "an observability and
+   estimation feature, not an invoice guarantee". That is usable as a *rate source* under
+   `AGORA_PRICE_TABLE` and may never be the ceiling check.
+4. **Elixir in a `rebar3` gate?** It pulls a second language toolchain plus `Req`/`Finch`/`Mint`
+   into `make check-router-erl`, for a router whose current dependency list is `cowboy`.
+5. **The manifest?** 21 providers reachable is not 21 capabilities agora answers for.
+6. **Maintainer pool?** 558★ single-org, on a request hot path, is the standard that disqualified
+   an unpinned LiteLLM.
+
+**`gun` over `httpc` was the closer call, and it turns on what a rung actually does.** `gun` is
+the cheapest new dependency available — ISC, same maintainer as the cowboy already in the tree —
+and it is the better client for connection reuse, HTTP/2 and streaming. None of those are on this
+path today: `apr_rung_worker` dials inside `handle_call/3`, so a rung is already one dial at a
+time, and every modality's route is a single request/response JSON POST. What `gun` costs in
+exchange is a connection lifecycle to own — a process per connection, `gun_up`/`gun_down` to
+handle, a pool to supervise — which is code in the one module whose value is being small enough to
+swap. `httpc` is in the runtime: no new dependency, no supply-chain surface, already in the
+dialyzer PLT, and the whole transport is ~130 lines.
+
+What that gives up, named so it is not rediscovered as a surprise: no HTTP/2 multiplexing, no
+streaming responses, and connection reuse that is `httpc`'s to tune rather than ours. The dial is
+TLS-verified (`httpc:ssl_verify_host_options/1`) rather than trusting whoever answers, because the
+alternative is handing an API key to an unverified peer.
+
+**Re-opening conditions for §5 specifically:** streaming (SSE) responses becoming part of the
+contract, per-rung concurrency that makes connection setup a measured cost rather than a supposed
+one, or `chief/52`/`chief/75` deciding the *breadth* question in `req_llm`'s favour — that is a
+separate call about codecs versus integrations, and nothing here prejudges it.
+
+### What it was verified against
+
+`apr_transport_SUITE` dials an OpenAI-wire server on loopback (`apr_vendor`) with nothing
+injected: the paid rung completes end to end, the attempt is recorded `dialed => true`, the
+vendor's `usage` settles the actual cost, and the same happens over the router's own HTTP surface
+through the shipped `default_transport/0`. A native-wire rung is dialed the same way *through the
+translator* — Anthropic's shape to Anthropic's path, back as the OpenAI envelope. The failure
+modes each fall through to the free placeholder: refused connection, hostile URL, deadline
+exceeded, `401`, non-JSON body, JSON that is not an object.
+
+Loopback is deliberate — a gate may not bill anybody's account or depend on anybody's uptime — so
+the honest scope of that is *the wire, not the vendor's uptime*.
+`a_real_vendor_answers_when_one_is_configured` is the other half: with `AGORA_LIVE_VENDOR_TEST=1`
+and a real key it dials the actual vendor, and skips loudly otherwise, so the claim is executable
+rather than merely asserted.
 
 ### What would re-open this
 

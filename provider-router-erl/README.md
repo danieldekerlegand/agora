@@ -41,6 +41,7 @@ src/
   apr_events.erl                what a completed generation announces on the bus
   apr_assets.erl                the content-addressed store behind the fetch verb
   apr_translate.erl             the supervised port program over the Rust translator (agora:60)
+  apr_transport.erl             the live dial — one TLS-verified POST, and nothing else
   apr_health.erl                the byte-identical /health body
   apr_*_handler.erl             cowboy handlers: health, doctor, models, providers, manifest,
                                 redirect, generate, jsonrpc (MCP + A2A), subscribe (SSE), fetch
@@ -141,6 +142,36 @@ Everything about the binding is optional, and absent is a supported deployment:
 The translator owns the vendor's **path** as well as its body — where a request goes is as much
 a part of a wire format as what it looks like — so a converted request carries that path back on
 the backend it is dispatched with (`apr_backends:backend_url/1`).
+
+## The transport — how a rung is actually dialed
+
+`apr_transport.erl` is the shipped `apr_router:default_transport/0`: one POST to the address
+`apr_backends:dispatch_url/1` names, with the headers `apr_backends:dispatch_headers/1` builds,
+over OTP's own `httpc`. It was inert until agora:73 US-1 — the router rendered requests and sent
+none, which is why "reaches seven vendors" was true of **wire coverage** and false of **dispatch**.
+
+The transport answers exactly one question — *did the dial succeed, and what came back* — and
+that is what keeps it a one-module swap. It reads no ladder, prices nothing, and knows no
+ceiling; every decision about **whether** to dial stays above it, which is why a rung over budget
+is still refused `dialed: false` with the vendor's socket untouched. `httpc` rather than `gun` or
+`agentjido/req_llm`, for reasons recorded in
+[`docs/explanation/canonical-router-transport-decision.md`](../docs/explanation/canonical-router-transport-decision.md) §5.
+
+- Failure is never the request's problem: no address, a refused connection, a TLS rejection, a
+  non-2xx answer, a body that is not JSON — each comes back `{error, _}`, which to the rung worker
+  is one more rung that did not answer. Always-completes is exactly as true with a live transport
+  as it was with the refusal (`apr_transport_SUITE`).
+- The certificate is verified, hostname included. A node with no usable trust store fails its
+  paid rungs rather than dialing them unverified — and still completes, at the free rung.
+- `AGORA_HTTP_TIMEOUT_MS` (default 25000) and `AGORA_HTTP_CONNECT_TIMEOUT_MS` (default 5000) are
+  the deadlines. The request deadline sits inside `apr_router`'s 30s per-rung one on purpose, so
+  the worker names the failure — provider and projected cost — instead of the router recording an
+  anonymous timeout.
+- Reasons name the status and the address, never the vendor's response body: an attempt's
+  `reason` is relayed to the caller, and the rung's own key is redacted out of it.
+
+A gateway a deployment already runs (LiteLLM, or any other OpenAI-format proxy) is reached as an
+ordinary backend through this same path — `AGORA_PROVIDER_<NAME>_BASE_URL`, no agora code.
 
 ## The manifest paths
 

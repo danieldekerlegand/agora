@@ -209,9 +209,14 @@ attempt_describe(Attempt) ->
 nn(undefined) -> null;
 nn(Value) -> Value.
 
-%% The default transport is intentionally inert: the OpenAI-wire HTTP dial (and the
-%% native-wire translator path, agora:80 US-5) is wired in a later story. Until then a
-%% configured-but-undialable rung falls through exactly as an unreachable one would, so
-%% always-completes holds. Tests inject their own transport.
-default_transport() ->
-    fun(_Backend, _Payload) -> {error, <<"no live transport configured">>} end.
+%% The shipped default is the live dial ({@link apr_transport}) — one POST at the address
+%% {@link apr_backends:dispatch_url/1} names, and nothing else. It was inert until agora:73
+%% US-1, which is what made a configured rung fall through exactly as an unreachable one did.
+%%
+%% Nothing above this line changed when it went live, and that is the design rather than a
+%% coincidence: the transport answers only *did the dial succeed*, so the ladder order, the
+%% pre-dial ceiling and the terminal placeholder are as true of a real vendor as they were of
+%% the refusal. A transport that cannot reach anybody returns `{error, _}' rather than
+%% raising, so the walk records the attempt and moves on. Tests inject their own to stand in
+%% for a vendor.
+default_transport() -> apr_transport:live().

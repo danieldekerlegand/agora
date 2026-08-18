@@ -23,6 +23,7 @@
          the_legacy_manifest_path_redirects_to_the_card/1]).
 
 -define(KEY_VAR, "AGORA_PROVIDER_OPENAI_API_KEY").
+-define(URL_VAR, "AGORA_PROVIDER_OPENAI_BASE_URL").
 -define(KEY, "sk-secret-should-not-leak").
 
 all() ->
@@ -38,12 +39,13 @@ all() ->
 
 init_per_suite(Config) ->
     lists:foreach(fun os:unsetenv/1,
-                  ["OPENAI_API_KEY", "AGORA_TEXT_LADDER", "AGORA_PREFER_LOCAL",
-                   "AGORA_PUBLIC_BASE_URL"]),
+                  ["OPENAI_API_KEY", "OPENAI_BASE_URL", "AGORA_TEXT_LADDER",
+                   "AGORA_PREFER_LOCAL", "AGORA_PUBLIC_BASE_URL"]),
     ok = application:set_env(agora_provider_router, port, 0),
     {ok, _Started} = application:ensure_all_started(agora_provider_router),
     {ok, _Inets} = application:ensure_all_started(inets),
-    [{port, ranch:get_port(agora_provider_router_listener)} | Config].
+    [{port, ranch:get_port(agora_provider_router_listener)},
+     {vendor_url, unreachable_vendor()} | Config].
 
 end_per_suite(_Config) ->
     ok = application:stop(agora_provider_router),
@@ -51,13 +53,28 @@ end_per_suite(_Config) ->
 
 %% Every case runs against a router with a live OpenAI key: a ceiling that changes nothing
 %% would prove nothing on a keyless node, where the ladder is already at the placeholder.
+%%
+%% The key is paired with an address on loopback that nothing is listening at. The cases that
+%% go over HTTP inject no transport, and since agora:73 US-1 the shipped default is a real
+%% dial — so without this the suite would POST a fake key at the actual vendor. What it asserts
+%% is unchanged: the paid rung is keyed, contacted, and does not answer.
 init_per_testcase(_Case, Config) ->
     true = os:putenv(?KEY_VAR, ?KEY),
+    true = os:putenv(?URL_VAR, ?config(vendor_url, Config)),
     Config.
 
 end_per_testcase(_Case, _Config) ->
     os:unsetenv(?KEY_VAR),
+    os:unsetenv(?URL_VAR),
     ok.
+
+%% A loopback port that was bound and released: a refused connection, immediately, with no
+%% DNS lookup and no packet leaving the box.
+unreachable_vendor() ->
+    {ok, Socket} = gen_tcp:listen(0, [{ip, {127, 0, 0, 1}}]),
+    {ok, Port} = inet:port(Socket),
+    ok = gen_tcp:close(Socket),
+    "http://127.0.0.1:" ++ integer_to_list(Port) ++ "/v1".
 
 %% --- the ceiling on the ladder ----------------------------------------------
 
@@ -121,9 +138,8 @@ an_unreadable_ceiling_is_refused_rather_than_ignored(Config) ->
     ok.
 
 every_response_carries_the_routing_report(Config) ->
-    %% Every modality, on the one path a bare node always has: the paid rung is keyed but
-    %% undialable (no live transport), so the walk falls through to the placeholder and the
-    %% report explains exactly that.
+    %% Every modality: the paid rung is keyed but its address refuses the connection, so the
+    %% walk falls through to the placeholder and the report explains exactly that.
     lists:foreach(
       fun({Path, Modality}) ->
               {200, Headers, Body} = post_full(Config, Path, <<"{\"prompt\":\"hi\"}">>, []),
@@ -157,7 +173,8 @@ every_response_carries_the_routing_report(Config) ->
 a_refused_rung_is_reported_as_not_dialed(Config) ->
     %% The same fact as `a_budget_ceiling_in_the_body_downshifts_the_ladder', read off the
     %% wire: with a ceiling of 0 the keyed paid rung is refused undialed; without one it is
-    %% contacted (and fails, there being no live transport) — `dialed' tells them apart.
+    %% contacted (and fails, nothing being listening at its address) — `dialed' tells them
+    %% apart.
     {200, _, Refused} = post_full(Config, "/v1/chat/completions",
                                   <<"{\"messages\":[],\"budget_units\":0}">>, []),
     false = attempt_dialed(<<"paid">>, Refused),
