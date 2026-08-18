@@ -84,3 +84,11 @@ strict = true
 [[tool.mypy.overrides]]
 module = "jsonschema.*"
 ignore_missing_imports = true
+
+# lugh is a SIBLING CHECKOUT, never a dependency: agora imports nothing from it and its Python is
+# not installed here (ADR-0001 — everything crosses the wire, nothing crosses as source). Only
+# tests/capture_lugh_refusals.py touches it, at a sys.path it sets itself, to record the refusals
+# lugh routes to this provider (KFT §9, D9). Unresolvable to mypy by construction.
+[[tool.mypy.overrides]]
+module = "lugh.*"
+ignore_missing_imports = true

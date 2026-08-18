@@ -32,6 +32,7 @@ The map. Structured per the ecosystem
 
 - [How agora relates to existing tools](explanation/prior-art.md)
 - [Spike — does LiteLLM cover the leaf gateway's needs?](explanation/spike-litellm-leaf.md)
+- [Following a refused fine-tuning job across the boundary](explanation/refusal-handoff-lugh-to-agora.md)
 
 ## Decisions
 

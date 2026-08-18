@@ -22,6 +22,12 @@ a new model entity (KINP) plus weight assets (KMI), advertised as the `finetune`
 > like a completed training run, so a caller could not tell it from success — the worst available
 > failure shape, and the one this provider previously had. The recordings survive as test data a
 > test or an offline demo *explicitly injects*.
+>
+> That refusal is the far end of a real routing contract, and it has been walked end to end: the
+> three codes a specialized provider uses to route a job here are captured in
+> `tests/data/lugh-refusal-handoff.json` and replayed into this app by `tests/test_refusal_handoff.py`
+> — see [following a refused fine-tuning job across the
+> boundary](../docs/explanation/refusal-handoff-lugh-to-agora.md).
 
 **Distinct from the provider-router, never merged** (ADR-0001 decision 1). The provider-router
 routes *inference* to model backends; the trainer runs long-lived, stateful, GPU *fine-tuning*

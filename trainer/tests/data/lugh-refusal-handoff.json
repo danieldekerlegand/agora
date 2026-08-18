@@ -1,0 +1,227 @@
+{
+  "captured_from": {
+    "provider": "lugh:agent:finetune",
+    "kft_version": "0.4.0",
+    "general_trainer": "agora (the general `finetune` trainer, KFT §9)",
+    "general_trainer_identity": "agora:agent:trainer"
+  },
+  "handoffs": [
+    {
+      "case": "unsupported-modality",
+      "why": "the media plane — lugh trains text-generation only (KFT §3.1)",
+      "job": {
+        "kft_version": "0.3.0",
+        "job": "orchestrator:activity:ft-run/handoff-modality",
+        "base_model": "pinakes:model:qwen2.5-3b-instruct",
+        "modality": "text-to-image",
+        "method": "lora",
+        "dataset": {
+          "media": [
+            "pinakes:asset:blake3-aa"
+          ]
+        },
+        "hyperparams": {
+          "epochs": 4,
+          "lr": 0.0002,
+          "max_seq_len": 1024,
+          "load_in_4bit": false,
+          "lora": {
+            "r": 16,
+            "alpha": 32,
+            "dropout": 0.05,
+            "target_modules": [
+              "q_proj",
+              "k_proj",
+              "v_proj",
+              "o_proj"
+            ]
+          }
+        },
+        "export": [
+          "safetensors-adapter"
+        ],
+        "compute": {
+          "class": "local-mps",
+          "egress": "derived"
+        },
+        "eval": [
+          "kcs:scenario:vespace-rule-gen"
+        ],
+        "seed": 20260722,
+        "config_hash": "sha256-3f7a9c1e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a4c6e8b0d2f4a6c8e0b2d4f6a",
+        "signing": {
+          "key_id": "pinakes:key:ed25519-01",
+          "alg": "ed25519"
+        }
+      },
+      "refusal": {
+        "rejected": true,
+        "code": "unsupported-modality",
+        "message": "lugh is a specialized text-generation provider and does not run 'text-to-image' jobs; route this to agora (the general `finetune` trainer, KFT §9)",
+        "provider": "lugh:agent:finetune",
+        "kftVersion": "0.4.0",
+        "detail": {
+          "modality": "text-to-image",
+          "supportedModality": "text-generation"
+        }
+      }
+    },
+    {
+      "case": "unsupported-method",
+      "why": "`dpo` is a KFT §3.1 method lugh's SLM pipeline does not implement",
+      "job": {
+        "kft_version": "0.3.0",
+        "job": "orchestrator:activity:ft-run/handoff-method",
+        "base_model": "pinakes:model:qwen2.5-3b-instruct",
+        "modality": "text-generation",
+        "method": "dpo",
+        "dataset": {
+          "knowledge": [
+            "kgp:pack:sha256-7b1e0f3c9a2d4e6f8a0c2e4b6d8f0a2c"
+          ],
+          "header": {
+            "record": "header",
+            "contractVersion": "0.4.0",
+            "datasetKind": "rule-sft",
+            "source": "pinakes",
+            "tier": "synthetic",
+            "license": "LicenseRef-Insimul-Proprietary",
+            "generatedAt": "2026-07-23T00:00:00Z",
+            "provenance": {
+              "manifest": "ml/manifests/insimul-datasets-manifest.json",
+              "protocol": "ml/manifests/slm-pilot-eval-manifest.json"
+            }
+          }
+        },
+        "hyperparams": {
+          "epochs": 4,
+          "lr": 0.0002,
+          "max_seq_len": 1024,
+          "load_in_4bit": false,
+          "lora": {
+            "r": 16,
+            "alpha": 32,
+            "dropout": 0.05,
+            "target_modules": [
+              "q_proj",
+              "k_proj",
+              "v_proj",
+              "o_proj"
+            ]
+          }
+        },
+        "export": [
+          "gguf:Q4_K_M",
+          "safetensors-adapter"
+        ],
+        "compute": {
+          "class": "local-mps",
+          "egress": "derived"
+        },
+        "eval": [
+          "kcs:scenario:vespace-rule-gen"
+        ],
+        "seed": 20260722,
+        "config_hash": "sha256-3f7a9c1e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a4c6e8b0d2f4a6c8e0b2d4f6a",
+        "signing": {
+          "key_id": "pinakes:key:ed25519-01",
+          "alg": "ed25519"
+        }
+      },
+      "refusal": {
+        "rejected": true,
+        "code": "unsupported-method",
+        "message": "lugh implements ['sft', 'lora', 'qlora', 'full'] only (the SLM training pipeline); 'dpo' is a valid KFT method — route it to agora (the general `finetune` trainer, KFT §9)",
+        "provider": "lugh:agent:finetune",
+        "kftVersion": "0.4.0",
+        "detail": {
+          "method": "dpo",
+          "supportedMethods": [
+            "sft",
+            "lora",
+            "qlora",
+            "full"
+          ]
+        }
+      }
+    },
+    {
+      "case": "unsupported-compute-class",
+      "why": "a cloud placement — lugh places only on the machine holding the data",
+      "job": {
+        "kft_version": "0.3.0",
+        "job": "orchestrator:activity:ft-run/handoff-compute",
+        "base_model": "pinakes:model:qwen2.5-1.5b-instruct",
+        "modality": "text-generation",
+        "method": "qlora",
+        "dataset": {
+          "knowledge": [
+            "kgp:pack:sha256-7b1e0f3c9a2d4e6f8a0c2e4b6d8f0a2c"
+          ],
+          "header": {
+            "record": "header",
+            "contractVersion": "0.4.0",
+            "datasetKind": "rule-sft",
+            "source": "pinakes",
+            "tier": "curated",
+            "license": "CC-BY-4.0",
+            "generatedAt": "2026-07-23T00:00:00Z",
+            "provenance": {
+              "manifest": "ml/manifests/insimul-datasets-manifest.json",
+              "protocol": "ml/manifests/slm-pilot-eval-manifest.json"
+            }
+          }
+        },
+        "hyperparams": {
+          "epochs": 4,
+          "lr": 0.0002,
+          "max_seq_len": 1024,
+          "load_in_4bit": false,
+          "lora": {
+            "r": 16,
+            "alpha": 32,
+            "dropout": 0.05,
+            "target_modules": [
+              "q_proj",
+              "k_proj",
+              "v_proj",
+              "o_proj"
+            ]
+          }
+        },
+        "export": [
+          "gguf:Q4_K_M",
+          "safetensors-adapter"
+        ],
+        "compute": {
+          "class": "single-gpu-a100-80gb",
+          "egress": "exportable"
+        },
+        "eval": [
+          "kcs:scenario:vespace-rule-gen"
+        ],
+        "seed": 20260722,
+        "config_hash": "sha256-3f7a9c1e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a4c6e8b0d2f4a6c8e0b2d4f6a",
+        "signing": {
+          "key_id": "pinakes:key:ed25519-01",
+          "alg": "ed25519"
+        }
+      },
+      "refusal": {
+        "rejected": true,
+        "code": "unsupported-compute-class",
+        "message": "lugh is the LOCAL-ONLY executor of the multi-provider program (KFT §9) and places only on ['local-cpu', 'local-mps', 'local-cuda']; 'single-gpu-a100-80gb' is a valid class for an all-exportable corpus — route this job to agora (the general `finetune` trainer, KFT §9)",
+        "provider": "lugh:agent:finetune",
+        "kftVersion": "0.4.0",
+        "detail": {
+          "computeClass": "single-gpu-a100-80gb",
+          "localComputeClasses": [
+            "local-cpu",
+            "local-mps",
+            "local-cuda"
+          ]
+        }
+      }
+    }
+  ]
+}
