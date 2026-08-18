@@ -132,24 +132,34 @@ them a wire format they do not speak. Some of those adapters can be **borrowed**
 pip install 'agora-provider-router[litellm]'
 export AGORA_LITELLM=1
 export ANTHROPIC_API_KEY=sk-ant-...        # or GEMINI_API_KEY / GOOGLE_API_KEY
+export RUNWAY_API_KEY=key-...              # video, through LiteLLM's `runwayml` provider
 ```
 
-Anthropic and Gemini then resolve to real text rungs (default models `claude-sonnet-4-5` and
-`gemini-2.5-flash`, overridable with `AGORA_PROVIDER_<NAME>_MODEL`). The other five stay
-`pending-adapter`: LiteLLM does not cover them *in the modality this router routes them for*, and
-an honest refusal beats a translation nobody verified — the gaps are listed in
+Anthropic and Gemini then resolve to real text rungs and Runway to a real video one (default
+models `claude-sonnet-4-5`, `gemini-2.5-flash` and `gen4_turbo`, overridable with
+`AGORA_PROVIDER_<NAME>_MODEL`). The other four stay `pending-adapter`: LiteLLM does not cover them
+*in the modality this router routes them for*, and an honest refusal beats a translation nobody
+verified — the gaps are listed in
 [`docs/archive/litellm-dispatch-adapter.md`](../docs/archive/litellm-dispatch-adapter.md).
 
 It is **off by default and optional** for two reasons: 86 dependencies and ~166 MB is a
 deployment's call to make, and the canonical router is Erlang (ADR-0004), whose conformance suite
 asserts the two surfaces answer with identical bytes — so the Python router's default surface has
-to stay exactly what it was.
+to stay exactly what it was. Both are checked rather than promised: unswitched, every rung stays
+`pending-adapter` and is absent from `/v1/models`; installing the extra without setting the
+variable changes the surface by zero bytes and does not even *import* the library; and the
+byte-for-byte corpus is re-captured — including under an ambient `AGORA_LITELLM=1` — and diffed
+by `tests/test_python_surface_corpus.py`. Set the variable without installing the extra and the
+rung fails with the install line and the walk continues: an uninstalled optional dependency
+degrades the ladder, it never denies service.
 
 The adapter is a `Transport`, nothing more. It can add rungs the router could not dial before; it
 cannot reorder the ladder, relax a ceiling, or displace the placeholder, because a rung over
 budget is refused *before* the transport is reached. Everything in "Budget ceilings" above holds
 identically with it on, and `tests/test_litellm_dispatch.py` asserts that by counting the calls
-the vendor adapter received — zero, for a zero-ceiling request. The spike behind the decision is
+the vendor adapter received — zero, for a zero-ceiling request — **once per rung**, over a table
+derived from the adapter's own, so a vendor added later is held to the same guards without anyone
+remembering to widen a list. The spike behind the decision is
 [`docs/explanation/spike-litellm-leaf.md`](../docs/explanation/spike-litellm-leaf.md).
 
 ### Borrowed rates (also optional)

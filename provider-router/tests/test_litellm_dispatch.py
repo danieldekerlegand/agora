@@ -13,6 +13,15 @@ importantly, **how many times it hands anything over at all**. ``TestTheCeilingS
 counts the calls, exactly as the spike's experiment 8 did. The real library is exercised
 separately by :class:`TestAgainstTheRealLibrary`, which skips when the extra is absent — the
 same rule the conformance suites give an absent sibling area.
+
+The invariant half is asserted **per rung**, over :data:`RUNGS` — derived from
+:data:`NATIVE_ADAPTERS` rather than written down — because a new ``(vendor, modality)`` pair is
+exactly the event that could quietly cost one of the hand-built guarantees
+(``docs/archive/router-hand-built-behaviours.md`` §2.3). Every rung the adapter adds is
+separately shown to be refused before the transport under a zero ceiling, in-process and over
+its own HTTP route; to fall through to a cheaper rung undialed; to stay ``unpriced`` and
+refusable where no layer prices it; and to leave the terminal placeholder and the never-raising
+``resolve_all`` exactly where they were.
 """
 
 from __future__ import annotations
@@ -20,6 +29,7 @@ from __future__ import annotations
 import importlib
 import sys
 import tomllib
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -37,11 +47,12 @@ from agora_provider_router.backends import (
     TierResolution,
     resolve_tier,
 )
-from agora_provider_router.cost import BUDGET_HEADER, BUDGET_KEY, project
-from agora_provider_router.ladder import MODALITIES, PLACEHOLDER
+from agora_provider_router.cost import BUDGET_HEADER, BUDGET_KEY, RATES, project, within
+from agora_provider_router.ladder import MODALITIES, PLACEHOLDER, resolve_all
 from agora_provider_router.litellm_dispatch import (
     CALLS,
     ENABLE_ENV,
+    MISSING_MESSAGE,
     NATIVE_ADAPTERS,
     Adapter,
 )
@@ -50,6 +61,10 @@ from conftest import config_for, recording_transport, run
 
 #: An Anthropic key plus the adapter switched on: the whole configuration a deployer needs.
 BORROWED: dict[str, str] = {"ANTHROPIC_API_KEY": "sk-ant-test", ENABLE_ENV: "1"}
+
+#: The same, for the video rung: a Runway key and the switch. agora spells the vendor
+#: ``runway``, LiteLLM spells its provider ``runwayml`` — the pair is the point.
+BORROWED_VIDEO: dict[str, str] = {"RUNWAY_API_KEY": "rw-test", ENABLE_ENV: "1"}
 
 #: An address for the local rung. Not loopback-looking on purpose: a test that passed
 #: because something was listening on the box would be exactly the bug under test.
@@ -60,6 +75,125 @@ PROMPT: dict[str, Any] = {"messages": [{"role": "user", "content": "hi"}], "max_
 
 #: What that costs on Anthropic, stated relatively so a corrected rate does not break a test.
 ANTHROPIC_UNITS = project("text", "anthropic", PROMPT).units
+
+#: A video request, in the shape ``/v1/video/generations`` relays and ``avideo_generation``
+#: reads: a ``prompt`` and a clip length the cost model meters in seconds.
+VIDEO_PROMPT: dict[str, Any] = {"prompt": "a cat, filmed on 16mm", "seconds": "4"}
+
+#: What that costs on Runway, stated the same relative way.
+RUNWAY_UNITS = project("video", "runway", VIDEO_PROMPT).units
+
+#: modality → a request body in the shape that modality's route relays. One per modality, so
+#: the guards below can be asserted over *every* rung the adapter adds rather than over the
+#: text one and a hope — and over every modality for the always-completes invariant, which is
+#: a claim about the ladder as a whole and not only about the rungs LiteLLM covers.
+REQUESTS: dict[str, dict[str, Any]] = {
+    "text": PROMPT,
+    "image": {"prompt": "a cat, in oils", "n": 1},
+    "speech": {"input": "a cat, read aloud"},
+    "music": {"prompt": "a cat, in D minor"},
+    "video": VIDEO_PROMPT,
+}
+
+#: modality → the OpenAI-surface route that relays it, so the ceiling can be proved end to
+#: end — through the header a stock SDK can set — for each rung and not only in-process.
+ROUTES: dict[str, str] = {
+    "text": "/v1/chat/completions",
+    "image": "/v1/images/generations",
+    "speech": "/v1/audio/speech",
+    "music": "/v1/audio/music-generations",
+    "video": "/v1/video/generations",
+}
+
+#: The read-only surface a client discovers this router through, in the order the byte-for-byte
+#: corpus captures it (``capture_python_surface.py``'s ``READS``, minus ``/mcp``'s no-stream
+#: answer, which is a transport fact rather than a ladder one). Together with :data:`ROUTES`
+#: this is "the surface" the adapter must leave exactly where it found it while switched off.
+SURFACE_READS: tuple[str, ...] = (
+    "/health",
+    "/doctor",
+    "/v1/models",
+    "/v1/providers",
+    "/.well-known/agent-card.json",
+    "/.well-known/kcb-manifest.json",
+)
+
+#: Every rung this adapter adds, as ``(vendor, modality)`` — derived from
+#: :data:`NATIVE_ADAPTERS` rather than listed, so a rung added by a later story is held to
+#: the guards below without anyone remembering to widen a list. That is the whole point of
+#: re-proving them per rung: the hand-built behaviours are a property of the ladder, and a
+#: new rung is exactly the event that could quietly cost one.
+RUNGS: tuple[tuple[str, str], ...] = tuple(
+    (vendor, modality)
+    for vendor, adapter in sorted(NATIVE_ADAPTERS.items())
+    for modality in adapter.modalities
+)
+
+
+def rung_id(rung: tuple[str, str]) -> str:
+    """``("runway", "video")`` → ``runway-video``, so a parametrized failure names the rung."""
+    return "-".join(rung)
+
+
+def borrowed(vendor: str, **env: str) -> dict[str, str]:
+    """A key for one vendor plus the switch, in the spelling *every* vendor accepts.
+
+    The namespaced ``AGORA_PROVIDER_<NAME>_API_KEY`` form rather than a per-vendor standard
+    one (``ANTHROPIC_API_KEY``, ``RUNWAY_API_KEY``): a table-driven test cannot know the
+    non-namespaced spelling a vendor added tomorrow will take, and the namespaced form is
+    the one :mod:`agora_provider_router.config` documents as package-neutral.
+    """
+    return {
+        f"AGORA_PROVIDER_{vendor.upper()}_API_KEY": f"{vendor}-test-key",
+        ENABLE_ENV: "1",
+        **env,
+    }
+
+
+def every_native_keyed(**env: str) -> dict[str, str]:
+    """A key for every native-wire vendor agora routes, plus the switch.
+
+    The worst case for the always-completes invariant: every rung the adapter could possibly
+    turn on is turned on, so the covered ones dial and the uncovered ones refuse, in one
+    configuration.
+    """
+    keys: dict[str, str] = {ENABLE_ENV: "1"}
+    for name, vendor in PAID_VENDORS.items():
+        if vendor.wire == "native":
+            keys.update(borrowed(name))
+    return {**keys, **env}
+
+
+def unswitched(env: Mapping[str, str]) -> dict[str, str]:
+    """The same configuration with :data:`ENABLE_ENV` removed — i.e. the default surface.
+
+    Written as a subtraction rather than as a second literal so the "with" and "without"
+    halves of a reachability proof cannot drift apart: whatever else a configuration carries,
+    the *only* difference between the two is the one variable under test.
+    """
+    return {name: value for name, value in env.items() if name != ENABLE_ENV}
+
+
+def surface_bytes(env: Mapping[str, str]) -> list[tuple[str, int, str]]:
+    """Every discovery read and every generation route, as ``(path, status, exact body)``.
+
+    The bytes, not parsed JSON — that is the standard the conformance corpus holds this
+    router to (``apr_conformance_SUITE`` compares text), so it is the standard "the surface
+    is unchanged" has to be asserted at here too.
+    """
+    app.dependency_overrides[get_router] = lambda: Router(config_for(**env))
+    try:
+        client = TestClient(app)
+        captured: list[tuple[str, int, str]] = []
+        for path in SURFACE_READS:
+            read = client.get(path)
+            captured.append((path, read.status_code, read.text))
+        for modality in sorted(ROUTES):
+            generated = client.post(ROUTES[modality], json=dict(REQUESTS[modality]))
+            captured.append((ROUTES[modality], generated.status_code, generated.text))
+        return captured
+    finally:
+        app.dependency_overrides.clear()
 
 
 class Dumpable:
@@ -73,14 +207,36 @@ class Dumpable:
 
 
 class FakeLiteLLM:
-    """A ``litellm`` module that records every call instead of making one."""
+    """A ``litellm`` module that records every call instead of making one.
+
+    One recorder for every surface in :data:`CALLS`, because ``calls`` has to answer "was
+    anything handed over at all" across modalities — a per-surface counter would let a rung
+    that dialed the wrong coroutine pass a test that only watched one of them.
+    """
 
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
+        self.surfaces: list[str] = []
         self.response: Any = Dumpable({"id": "borrowed"})
+        #: Raised instead of answering — a vendor that took the call and failed it. The call
+        #: is recorded first, because "dialed and failed" is the state a budget audit has to
+        #: be able to tell apart from "never contacted".
+        self.error: Exception | None = None
 
     async def acompletion(self, **kwargs: Any) -> Any:
+        return self._record("acompletion", kwargs)
+
+    async def aimage_generation(self, **kwargs: Any) -> Any:
+        return self._record("aimage_generation", kwargs)
+
+    async def avideo_generation(self, **kwargs: Any) -> Any:
+        return self._record("avideo_generation", kwargs)
+
+    def _record(self, surface: str, kwargs: dict[str, Any]) -> Any:
         self.calls.append(kwargs)
+        self.surfaces.append(surface)
+        if self.error is not None:
+            raise self.error
         return self.response
 
 
@@ -98,7 +254,24 @@ def paid(modality: str, **env: str) -> TierResolution:
 
 
 class TestOffByDefault:
-    """The default surface must be exactly what it was — the Erlang router has no LiteLLM."""
+    """The default surface must be exactly what it was — the Erlang router has no LiteLLM.
+
+    Two claims live here, and they are not the same one.
+
+    *Reachable only with the variable set* is asserted **per rung**, over :data:`RUNGS`: a
+    vendor keyed but unswitched stays ``pending-adapter`` and is absent from ``/v1/models``,
+    and the very same configuration plus ``AGORA_LITELLM=1`` resolves it. Written as a
+    subtraction (:func:`unswitched`) so the two halves differ in exactly one variable, and
+    derived from :data:`NATIVE_ADAPTERS` so a rung added later is held to it unasked.
+
+    *Unchanged* is about bytes: :func:`surface_bytes` answers identically whether or not a
+    ``litellm`` module is importable, and with the variable unset the library is never
+    imported at all. That is what keeps
+    ``provider-router-erl/test/apr_conformance_SUITE_data/python-surface.json`` a capture of
+    a router the canonical Erlang one can be held to — the other half of that equality, that
+    re-running the capture still reproduces the corpus byte for byte, is
+    ``tests/test_python_surface_corpus.py``.
+    """
 
     def test_a_native_vendor_stays_pending_without_the_variable(self) -> None:
         resolution = paid("text", ANTHROPIC_API_KEY="sk-ant-test")
@@ -107,13 +280,94 @@ class TestOffByDefault:
         assert resolution.reason is not None and "anthropic" in resolution.reason
 
     def test_the_default_transport_is_a_plain_post(self) -> None:
+        """The switch decides this, and a pile of vendor keys does not."""
         assert default_transport(config_for(ANTHROPIC_API_KEY="sk-ant-test")) is http_transport
+        assert default_transport(config_for(**unswitched(every_native_keyed()))) is http_transport
 
     def test_an_unset_or_false_variable_is_off(self) -> None:
         for off in ("", "0", "no", "off", "maybe"):
             assert not litellm_dispatch.enabled({ENABLE_ENV: off})
         for on in ("1", "true", "YES", "on"):
             assert litellm_dispatch.enabled({ENABLE_ENV: on})
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_each_rung_is_reachable_only_with_the_variable_set(self, rung: tuple[str, str]) -> None:
+        """One variable is the whole difference between an honest refusal and a live rung."""
+        vendor, modality = rung
+        keyed = borrowed(vendor)
+
+        refused = paid(modality, **unswitched(keyed))
+        assert refused.status == "pending-adapter"
+        assert refused.backend is None
+        assert refused.reason is not None and vendor in refused.reason
+
+        reached = paid(modality, **keyed)
+        assert reached.status == "ready", "the refusal above is the switch's doing, not a gap"
+        assert reached.backend is not None and reached.backend.provider == vendor
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_no_rung_is_advertised_to_a_client_without_it(self, rung: tuple[str, str]) -> None:
+        """``/v1/models`` is what a client picks from, so a rung it cannot reach must be absent."""
+        vendor, modality = rung
+        keyed = borrowed(vendor)
+
+        def owners(env: Mapping[str, str]) -> set[str]:
+            app.dependency_overrides[get_router] = lambda: Router(config_for(**env))
+            try:
+                listed = TestClient(app).get("/v1/models").json()["data"]
+            finally:
+                app.dependency_overrides.clear()
+            return {m["owned_by"] for m in listed if m["agora"]["modality"] == modality}
+
+        assert vendor not in owners(unswitched(keyed))
+        assert vendor in owners(keyed), "unadvertised by the switch, not by the model list"
+
+    def test_the_library_is_never_imported_with_the_variable_unset(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Not merely unused — unimported, across the whole surface with every vendor keyed.
+
+        The lazy import carries two promises at once: a deployment that never switches the
+        adapter on pays none of LiteLLM's ~166 MB, and the default surface cannot be moved by
+        an import side effect in a library the corpus knows nothing about.
+
+        An OpenAI-wire vendor is keyed alongside the native ones, under a zero ceiling: that
+        is what makes the drive reach the *pricing* layer (a paid rung has to be costed to be
+        refused, and ``litellm_prices`` is the other lazy importer in the package) while still
+        dialing nothing at all.
+        """
+        monkeypatch.delitem(sys.modules, "litellm", raising=False)
+        env = unswitched(every_native_keyed(OPENAI_API_KEY="sk-not-a-real-key"))
+        app.dependency_overrides[get_router] = lambda: Router(config_for(**env))
+        try:
+            client = TestClient(app)
+            for path in SURFACE_READS:
+                assert client.get(path).status_code == 200, f"{path} did not answer"
+            for modality in sorted(ROUTES):
+                answered = client.post(ROUTES[modality], json={**REQUESTS[modality], BUDGET_KEY: 0})
+                assert answered.status_code == 200, f"{ROUTES[modality]} did not answer"
+                assert answered.headers["X-Agora-Cost-Units"] == "0", "something was dialed"
+        finally:
+            app.dependency_overrides.clear()
+        assert "litellm" not in sys.modules
+
+    def test_the_surface_does_not_move_when_the_extra_is_merely_installed(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Byte for byte, with and without an importable ``litellm``, the switch left unset.
+
+        Installing an optional extra is a deployment's decision about weight; it is not a
+        contract change, and the conformance corpus — captured on hosts that may or may not
+        have it — would be a lottery if it were.
+        """
+        env = unswitched(every_native_keyed())
+        monkeypatch.delitem(sys.modules, "litellm", raising=False)
+        without = surface_bytes(env)
+
+        fake = FakeLiteLLM()
+        monkeypatch.setitem(sys.modules, "litellm", fake)
+        assert surface_bytes(env) == without
+        assert fake.calls == [], "an unswitched adapter handed something over"
 
 
 class TestBorrowedAdapters:
@@ -129,6 +383,14 @@ class TestBorrowedAdapters:
         assert resolution.backend is not None
         assert resolution.backend.provider == "openai", "a borrowed adapter does not reorder"
 
+    def test_the_runway_video_rung_becomes_dialable_too(self) -> None:
+        """The breadth this adapter gained: a native-wire *video* house, not only chat."""
+        resolution = paid("video", **BORROWED_VIDEO)
+        assert resolution.status == "ready"
+        assert resolution.backend is not None
+        assert resolution.backend.provider == "runway"
+        assert resolution.backend.model == "gen4_turbo"
+
     def test_a_configured_model_overrides_the_default(self) -> None:
         resolution = paid("text", AGORA_PROVIDER_ANTHROPIC_MODEL="claude-haiku-4-5", **BORROWED)
         assert resolution.backend is not None
@@ -137,9 +399,13 @@ class TestBorrowedAdapters:
     @pytest.mark.parametrize(
         ("modality", "key_var"),
         [
-            ("speech", "ELEVENLABS_API_KEY"),  # litellm's aspeech answers with a binary stream
-            ("image", "REPLICATE_API_TOKEN"),  # litellm prices replicate for chat, not image
-            ("video", "RUNWAY_API_KEY"),  # no litellm adapter at all
+            # litellm carries an ElevenLabs TTS adapter, but `aspeech` answers with a binary
+            # stream where `/v1/audio/speech` relays a JSON body — a response-shape gap.
+            ("speech", "ELEVENLABS_API_KEY"),
+            ("image", "REPLICATE_API_TOKEN"),  # litellm files replicate under chat only
+            ("music", "REPLICATE_API_TOKEN"),  # litellm has no music surface at all
+            ("video", "MINIMAX_API_KEY"),  # litellm covers minimax chat and speech, not video
+            ("video", "LUMA_API_KEY"),  # luma is not a litellm provider at all
         ],
     )
     def test_an_uncovered_vendor_is_still_an_honest_refusal(
@@ -149,6 +415,13 @@ class TestBorrowedAdapters:
         resolution = paid(modality, **{key_var: "k", ENABLE_ENV: "1"})
         assert resolution.status == "pending-adapter"
         assert resolution.backend is None
+
+    def test_a_covered_vendor_does_not_cover_the_modalities_beside_it(self) -> None:
+        """Runway is dialable for video only — the claim is per pair, never per vendor."""
+        assert litellm_dispatch.dialable("runway", "video")
+        for modality in MODALITIES:
+            if modality != "video":
+                assert not litellm_dispatch.dialable("runway", modality)
 
     def test_every_declared_adapter_is_one_agora_actually_routes(self) -> None:
         """The table cannot claim a vendor/modality pair the rest of the router disagrees on."""
@@ -176,6 +449,23 @@ class TestTranslation:
         assert call["messages"] == PROMPT["messages"]
         assert call["drop_params"] is True
         assert "api_base" not in call, "litellm owns the vendor's own address"
+
+    def test_the_video_rung_round_trips_through_the_video_surface(
+        self, fake_litellm: FakeLiteLLM
+    ) -> None:
+        """A second modality, so ``CALLS`` is exercised as a table rather than a constant."""
+        fake_litellm.response = Dumpable({"id": "vid_1", "status": "queued"})
+        completion = run(Router(config_for(**BORROWED_VIDEO)).complete("video", dict(VIDEO_PROMPT)))
+
+        assert completion.tier == "paid"
+        assert completion.backend.provider == "runway"
+        assert completion.response == {"id": "vid_1", "status": "queued"}
+        assert fake_litellm.surfaces == ["avideo_generation"], "not the chat surface"
+        (call,) = fake_litellm.calls
+        assert call["model"] == "runwayml/gen4_turbo", "the library's prefix, not agora's name"
+        assert call["api_key"] == "rw-test"
+        assert call["prompt"] == VIDEO_PROMPT["prompt"]
+        assert call["seconds"] == VIDEO_PROMPT["seconds"]
 
     def test_the_backend_model_wins_over_the_body(self, fake_litellm: FakeLiteLLM) -> None:
         """LiteLLM routes on a provider-qualified id a caller's ``model`` cannot spell."""
@@ -334,8 +624,250 @@ class TestTheCeilingStillRefuses:
         assert completion.tier == "paid"
         assert len(fake_litellm.calls) == 1
 
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_every_rung_the_adapter_adds_is_refused_before_the_transport(
+        self, fake_litellm: FakeLiteLLM, rung: tuple[str, str]
+    ) -> None:
+        """The same proof, per rung, from :data:`NATIVE_ADAPTERS` rather than by hand.
+
+        A rung this adapter *adds* is precisely a vendor the router could not dial before, so
+        "over the ceiling means never contacted" has to be re-established for each one — the
+        refusal lives above the transport boundary, and a new rung is a new thing below it.
+        """
+        vendor, modality = rung
+        router = Router(config_for(**borrowed(vendor)))
+        completion = run(router.complete(modality, {**REQUESTS[modality], BUDGET_KEY: 0}))
+
+        assert completion.tier == PLACEHOLDER
+        assert completion.actual.units == 0.0
+        assert fake_litellm.calls == [], f"{vendor} was contacted for {modality}"
+        refused = next(a for a in completion.attempts if a.tier == "paid")
+        assert (refused.provider, refused.dialed) == (vendor, False)
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_and_a_generous_ceiling_reaches_each_of_them(
+        self, fake_litellm: FakeLiteLLM, rung: tuple[str, str]
+    ) -> None:
+        """Non-vacuity, per rung: the refusal above is the ceiling's doing, not an absence."""
+        vendor, modality = rung
+        units = project(modality, vendor, REQUESTS[modality]).units
+        assert units > 0, f"{vendor}/{modality} costs nothing — the proof above proves nothing"
+        router = Router(config_for(**borrowed(vendor)))
+        completion = run(router.complete(modality, {**REQUESTS[modality], BUDGET_KEY: units * 2}))
+
+        assert completion.tier == "paid"
+        assert completion.backend.provider == vendor
+        assert fake_litellm.surfaces == [CALLS[modality]]
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_each_falls_through_to_a_cheaper_tier_without_being_dialed(
+        self, fake_litellm: FakeLiteLLM, rung: tuple[str, str]
+    ) -> None:
+        """Refused, not aborted: the walk reaches the free rung under it, unborrowed.
+
+        mlx-serve serves every modality, so the same configuration stands up a cheaper rung
+        for each pair — and the adapter is the real one with only the direct POST beneath it
+        stood in for, so the walk still decides between a LiteLLM rung and an httpx one.
+        """
+        vendor, modality = rung
+        units = project(modality, vendor, REQUESTS[modality]).units
+        dialed: list[Backend] = []
+        transport = litellm_dispatch.transport(recording_transport(dialed), timeout=1.0)
+        config = config_for(MLX_SERVE_BASE_URL="http://mlx.test:9000/v1", **borrowed(vendor))
+        completion = run(
+            Router(config, transport).complete(
+                modality, {**REQUESTS[modality], BUDGET_KEY: units / 2}
+            )
+        )
+
+        assert completion.tier == "mlx", "the only affordable rung served it"
+        assert [b.provider for b in dialed] == ["mlx-serve"]
+        assert fake_litellm.calls == [], f"{vendor} was skipped, not raced"
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_the_zero_ceiling_header_refuses_each_rung_over_http(
+        self, fake_litellm: FakeLiteLLM, rung: tuple[str, str]
+    ) -> None:
+        """End to end for every rung, on its own route, with the header a stock SDK can set."""
+        vendor, modality = rung
+        app.dependency_overrides[get_router] = lambda: Router(config_for(**borrowed(vendor)))
+        try:
+            response = TestClient(app).post(
+                ROUTES[modality], json=dict(REQUESTS[modality]), headers={BUDGET_HEADER: "0"}
+            )
+        finally:
+            app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        assert response.headers["X-Agora-Tier"] == PLACEHOLDER
+        assert response.headers["X-Agora-Cost-Units"] == "0"
+        assert fake_litellm.calls == []
+
+
+class TestAnUnpricedRungIsRefusableNotFree:
+    """``unpriced`` is not free — §2.2's first row, re-asserted over every rung added here.
+
+    The concrete risk a Phase-B adapter carries: a ``(vendor, modality)`` pair becomes
+    dialable in :data:`NATIVE_ADAPTERS` and nobody adds a rate for it. LiteLLM's own
+    ``cost_per_token`` would call that state ``(0, 0)`` — *free* where it means *unknown* —
+    and an unknown vendor priced at zero is the cheapest route in the ladder. The shipped
+    rate is deleted here to stand that state up for each new rung rather than describe it.
+    """
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_a_rung_no_layer_prices_is_refused_and_never_dialed(
+        self, fake_litellm: FakeLiteLLM, monkeypatch: pytest.MonkeyPatch, rung: tuple[str, str]
+    ) -> None:
+        vendor, modality = rung
+        monkeypatch.delitem(RATES[modality], vendor)
+
+        cost = project(modality, vendor, REQUESTS[modality])
+        assert (cost.unpriced, cost.units) == (True, 0.0), "priced zero, not flagged unknown"
+        assert within(cost, 1_000_000.0) is False, "an unpriced rung must stay refusable"
+
+        completion = run(
+            Router(config_for(**borrowed(vendor))).complete(
+                modality, {**REQUESTS[modality], BUDGET_KEY: 1_000_000.0}
+            )
+        )
+        assert completion.tier == PLACEHOLDER
+        assert fake_litellm.calls == [], "an unpriceable rung is refused before the transport"
+        refused = next(a for a in completion.attempts if a.tier == "paid")
+        assert refused.dialed is False
+        assert refused.projected is not None and refused.projected.unpriced
+        assert refused.reason is not None and f"no published {modality} rate" in refused.reason
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_but_only_a_ceiling_refuses_it(
+        self, fake_litellm: FakeLiteLLM, monkeypatch: pytest.MonkeyPatch, rung: tuple[str, str]
+    ) -> None:
+        """Unknown is refusable, not banned: a caller who states no ceiling still gets the rung.
+
+        The distinction is the whole content of the flag. Refusing an unpriced rung outright
+        would make a missing rate an outage; pricing it zero would make it the cheapest route.
+        """
+        vendor, modality = rung
+        monkeypatch.delitem(RATES[modality], vendor)
+        completion = run(
+            Router(config_for(**borrowed(vendor))).complete(modality, dict(REQUESTS[modality]))
+        )
+        assert completion.tier == "paid"
+        assert completion.actual.unpriced is True
+        assert len(fake_litellm.calls) == 1
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_the_optional_rate_source_cannot_price_a_new_rung_at_zero(
+        self, fake_litellm: FakeLiteLLM, monkeypatch: pytest.MonkeyPatch, rung: tuple[str, str]
+    ) -> None:
+        """Both borrowings on at once: a model the map misses is a miss, never a zero.
+
+        :class:`FakeLiteLLM` carries no ``model_cost`` at all, which is the strongest form of
+        "the source has nothing to say" — and the cost model must then fall through to the
+        shipped sheet, and past it to ``unpriced``, in exactly that order.
+        """
+        vendor, modality = rung
+        sourced = borrowed(
+            vendor,
+            AGORA_PRICE_LITELLM="1",
+            **{f"AGORA_PROVIDER_{vendor.upper()}_MODEL": "no-such-model"},
+        )
+        shipped = project(modality, vendor, REQUESTS[modality], sourced, model="no-such-model")
+        assert (shipped.unpriced, shipped.rate) == (False, RATES[modality][vendor])
+
+        monkeypatch.delitem(RATES[modality], vendor)
+        unknown = project(modality, vendor, REQUESTS[modality], sourced, model="no-such-model")
+        assert (unknown.unpriced, unknown.units) == (True, 0.0)
+        assert within(unknown, 1_000_000.0) is False
+
+
+class TestTheLadderStillAlwaysCompletes:
+    """N1, the row no borrowed adapter may touch: the terminal rung, and never raising.
+
+    Asserted with *every* native-wire vendor keyed and the adapter on — the configuration in
+    which the most rungs are live at once — because the invariant is a property of the whole
+    ladder rather than of the rungs LiteLLM happens to cover.
+    """
+
+    @pytest.mark.parametrize("modality", MODALITIES)
+    def test_every_modality_answers_with_every_native_vendor_keyed(
+        self, fake_litellm: FakeLiteLLM, modality: str
+    ) -> None:
+        completion = run(
+            Router(config_for(**every_native_keyed())).complete(modality, dict(REQUESTS[modality]))
+        )
+        assert isinstance(completion.response, dict) and completion.response
+        assert completion.backend.modality == modality
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_a_borrowed_rung_that_fails_still_lands_on_the_placeholder(
+        self, fake_litellm: FakeLiteLLM, rung: tuple[str, str]
+    ) -> None:
+        """A vendor that takes the call and errors costs the rung, never the request."""
+        vendor, modality = rung
+        fake_litellm.error = RuntimeError("the vendor is having a day")
+        completion = run(
+            Router(config_for(**borrowed(vendor))).complete(modality, dict(REQUESTS[modality]))
+        )
+        assert completion.tier == PLACEHOLDER
+        assert completion.actual.units == 0.0
+        failed = next(a for a in completion.attempts if a.tier == "paid")
+        assert failed.dialed is True, "it was contacted — that is a different fact from refused"
+        assert failed.reason is not None and "having a day" in failed.reason
+        assert len(fake_litellm.calls) == 1
+
+    @pytest.mark.parametrize("modality", MODALITIES)
+    def test_a_zero_ceiling_spends_nothing_in_any_modality(
+        self, fake_litellm: FakeLiteLLM, modality: str
+    ) -> None:
+        """Every rung the adapter could turn on, turned on, against a ceiling of zero."""
+        completion = run(
+            Router(config_for(**every_native_keyed())).complete(
+                modality, {**REQUESTS[modality], BUDGET_KEY: 0}
+            )
+        )
+        assert completion.tier == PLACEHOLDER
+        assert completion.actual.units == 0.0
+        assert fake_litellm.calls == []
+        assert all(not a.dialed for a in completion.attempts if a.tier == "paid")
+
+    def test_resolve_all_never_raises_with_the_adapter_on(self, fake_litellm: FakeLiteLLM) -> None:
+        """``/doctor`` always answers — including on a ladder configuration that is nonsense."""
+        hostile = every_native_keyed(
+            AGORA_TEXT_LADDER="paid,not-a-tier", AGORA_VIDEO_LADDER=",,,", AGORA_PREFER_LOCAL="1"
+        )
+        report = resolve_all(config_for(**hostile).env)
+        assert set(report) == set(MODALITIES)
+        assert report["text"]["ladder"][-1] == PLACEHOLDER
+        assert "error" in report["text"], "the rejected token is reported, not swallowed"
+        assert fake_litellm.calls == [], "resolution never dials anything"
+
+    def test_the_doctor_report_ends_every_modality_on_the_placeholder(
+        self, fake_litellm: FakeLiteLLM
+    ) -> None:
+        report = Router(config_for(**every_native_keyed())).doctor()
+        assert set(report) == set(MODALITIES)
+        for modality, entry in report.items():
+            assert entry["ladder"][-1] == PLACEHOLDER, f"{modality} lost its terminal rung"
+            assert entry["tiers"][-1]["status"] == "ready"
+        assert fake_litellm.calls == []
+
+    def test_the_request_shapes_these_guards_use_cover_the_whole_ladder(self) -> None:
+        """A new modality or surface has to bring its body and route, or these guards go blind."""
+        assert set(REQUESTS) == set(MODALITIES)
+        assert set(ROUTES) == set(MODALITIES)
+        assert set(CALLS) <= set(REQUESTS)
+        assert RUNGS, "no rungs to guard — NATIVE_ADAPTERS is empty"
+
 
 class TestTheExtraIsOptional:
+    """``AGORA_LITELLM=1`` on a host without the extra degrades the ladder; it never denies.
+
+    Asserted per rung, because "the request still completes" is a claim about every rung the
+    adapter adds and not only about the one somebody wrote a test for — and the message has
+    to stay *actionable*, which is checkable: it names the variable that asked for the rung
+    and an install line the packaging metadata agrees exists.
+    """
+
     def test_the_variable_without_the_package_degrades_it_never_denies(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -345,6 +877,97 @@ class TestTheExtraIsOptional:
         assert completion.tier == PLACEHOLDER
         refused = next(a for a in completion.attempts if a.tier == "paid")
         assert refused.reason is not None and "pip install" in refused.reason
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_every_rung_degrades_to_the_placeholder_rather_than_failing(
+        self, monkeypatch: pytest.MonkeyPatch, rung: tuple[str, str]
+    ) -> None:
+        """The rung is lost and the walk continues, on the message that says how to get it."""
+        vendor, modality = rung
+        monkeypatch.setitem(sys.modules, "litellm", None)
+        completion = run(
+            Router(config_for(**borrowed(vendor))).complete(modality, dict(REQUESTS[modality]))
+        )
+
+        assert completion.tier == PLACEHOLDER
+        assert completion.actual.units == 0.0
+        lost = next(a for a in completion.attempts if a.tier == "paid")
+        assert lost.provider == vendor
+        assert lost.reason is not None and MISSING_MESSAGE in lost.reason
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_and_still_answers_a_client_on_its_own_route(
+        self, monkeypatch: pytest.MonkeyPatch, rung: tuple[str, str]
+    ) -> None:
+        """End to end: a missing optional dependency is never a 5xx."""
+        vendor, modality = rung
+        monkeypatch.setitem(sys.modules, "litellm", None)
+        app.dependency_overrides[get_router] = lambda: Router(config_for(**borrowed(vendor)))
+        try:
+            response = TestClient(app).post(ROUTES[modality], json=dict(REQUESTS[modality]))
+        finally:
+            app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        assert response.headers["X-Agora-Tier"] == PLACEHOLDER
+        assert response.headers["X-Agora-Cost-Units"] == "0"
+
+    def test_the_message_names_the_variable_and_an_install_that_exists(self) -> None:
+        """Actionable, checked against the packaging metadata rather than against itself."""
+        project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
+        installs = [
+            f"pip install '{project['name']}[{extra}]'"
+            for extra in project["optional-dependencies"]
+        ]
+        assert ENABLE_ENV in MISSING_MESSAGE
+        assert any(install in MISSING_MESSAGE for install in installs), (
+            f"{MISSING_MESSAGE!r} names no extra this package declares: {installs}"
+        )
+
+
+#: agora modality → the ``mode`` LiteLLM's own price map files that modality under. ``music``
+#: is absent because LiteLLM has no music surface to file anything under (spike exp 9); the
+#: keys are exactly :data:`CALLS`'s, since a surface and a mode are the same claim.
+LITELLM_MODES: dict[str, str] = {
+    "text": "chat",
+    "image": "image_generation",
+    "video": "video_generation",
+    "speech": "audio_speech",
+}
+
+#: agora vendor name → LiteLLM's provider prefix, where the two vocabularies differ. Only the
+#: gap table needs this; a covered vendor carries its prefix in its :class:`Adapter`.
+LITELLM_PREFIX: dict[str, str] = {"runway": "runwayml"}
+
+#: The ``(vendor, modality)`` pairs the module docstring records as gaps — every native-wire
+#: vendor agora routes, minus what :data:`NATIVE_ADAPTERS` covers.
+UNCOVERED: frozenset[tuple[str, str]] = frozenset(
+    (vendor, modality)
+    for modality, vendors in PAID_PROVIDERS.items()
+    for vendor in vendors
+    if PAID_VENDORS[vendor].wire == "native" and not litellm_dispatch.dialable(vendor, modality)
+)
+
+#: The gaps that are NOT "LiteLLM has no adapter" — it has one, and what does not fit is the
+#: shape of the answer. ElevenLabs is the only one: ``litellm.aspeech`` hands back a binary
+#: stream where ``/v1/audio/speech`` relays a JSON body, so a rung would have to invent an
+#: encoding nobody specified. Kept apart from :data:`UNCOVERED` because the two are owed
+#: different work — this one needs a decision about the route, not an upstream adapter.
+RESPONSE_SHAPE_GAPS: frozenset[tuple[str, str]] = frozenset({("elevenlabs", "speech")})
+
+
+def _price_entry(litellm: Any, provider: str, model: str) -> dict[str, Any] | None:
+    """LiteLLM's price-map record for a model, under either name it may be filed by.
+
+    The map is inconsistent about qualification — ``gemini/gemini-2.5-flash`` is listed
+    qualified and ``claude-sonnet-4-5`` bare — so both are tried, qualified first, exactly
+    as :mod:`agora_provider_router.litellm_prices` does for the same reason.
+    """
+    for key in (f"{provider}/{model}", model):
+        entry = litellm.model_cost.get(key)
+        if isinstance(entry, dict):
+            return entry
+    return None
 
 
 class TestAgainstTheRealLibrary:
@@ -356,13 +979,61 @@ class TestAgainstTheRealLibrary:
 
     @pytest.mark.parametrize("name", sorted(NATIVE_ADAPTERS))
     def test_every_declared_adapter_resolves_in_litellm(self, name: str) -> None:
-        """The prefix and default model this router ships actually route inside LiteLLM."""
+        """The prefix and default model this router ships actually route inside LiteLLM.
+
+        The ``mode`` assertion is the anti-fabrication rule made mechanical: a vendor LiteLLM
+        knows is not the claim — the claim is that it knows it *for the modality agora routes
+        it for*. Replicate would pass a vendor-level check and fail this one, which is why
+        replicate is not in the table.
+        """
         litellm = importlib.import_module("litellm")
         adapter = NATIVE_ADAPTERS[name]
         for modality in adapter.modalities:
             model = (PAID_VENDORS[name].models or {})[modality]
             assert litellm.get_llm_provider(f"{adapter.provider}/{model}")[1] == adapter.provider
             assert hasattr(litellm, CALLS[modality])
+            entry = _price_entry(litellm, adapter.provider, model)
+            assert entry is not None, f"litellm does not list {adapter.provider}/{model}"
+            assert entry.get("mode") == LITELLM_MODES[modality], (
+                f"litellm files {adapter.provider}/{model} as {entry.get('mode')!r}, "
+                f"not as agora's {modality}"
+            )
+
+    @pytest.mark.parametrize(("vendor", "modality"), sorted(UNCOVERED - RESPONSE_SHAPE_GAPS))
+    def test_every_recorded_gap_is_still_a_gap(self, vendor: str, modality: str) -> None:
+        """The other half of the same rule: the table's omissions are checked, not assumed.
+
+        If LiteLLM grows one of these, this fails and the rung is owed — an honest refusal
+        that has quietly become a *stale* refusal is the failure mode the gap table has.
+        ElevenLabs speech is exempt: LiteLLM does dial it, and the gap is the binary-stream
+        response shape ``/v1/audio/speech`` cannot relay.
+        """
+        litellm = importlib.import_module("litellm")
+        mode = LITELLM_MODES.get(modality)
+        if mode is None:  # music: LiteLLM has no such surface to grow one under
+            assert modality not in CALLS
+            return
+        prefix = LITELLM_PREFIX.get(vendor, vendor)
+        listed = [
+            key
+            for key, entry in litellm.model_cost.items()
+            if isinstance(entry, dict)
+            and entry.get("litellm_provider") == prefix
+            and entry.get("mode") == mode
+        ]
+        assert not listed, f"litellm now lists {prefix} for {modality}: {listed[:3]} — add the rung"
+
+    def test_the_elevenlabs_gap_is_the_response_shape_and_not_the_vendor(self) -> None:
+        """Named separately because the reason is agora's route, not LiteLLM's coverage."""
+        litellm = importlib.import_module("litellm")
+        assert any(
+            isinstance(entry, dict)
+            and entry.get("litellm_provider") == "elevenlabs"
+            and entry.get("mode") == LITELLM_MODES["speech"]
+            for entry in litellm.model_cost.values()
+        ), "litellm dropped its elevenlabs speech adapter — re-read the gap table"
+        assert "speech" not in CALLS, "no speech surface here until the route can relay bytes"
+        assert not litellm_dispatch.dialable("elevenlabs", "speech")
 
     def test_a_real_borrowed_completion_comes_back_openai_shaped(self) -> None:
         """Offline: LiteLLM's own ``mock_response`` answers without a key, a socket or a cent.
@@ -377,6 +1048,28 @@ class TestAgainstTheRealLibrary:
         assert completion.response["object"] == "chat.completion"
         assert completion.response["choices"][0]["message"]["content"] == "borrowed"
         assert completion.actual.estimate is False, "usage came back off the real response"
+
+    def test_a_real_borrowed_video_generation_comes_back_decoded(self) -> None:
+        """The same offline proof for the video surface — a ``VideoObject``, not a dict.
+
+        ``avideo_generation`` honours ``mock_response`` the way ``acompletion`` does, so the
+        model id agora builds, the key it attaches and the pydantic response it dumps are all
+        the shipped adapter's, without a socket or a cent.
+        """
+        mock = {
+            "id": "video_borrowed",
+            "object": "video",
+            "status": "queued",
+            "created_at": 1,
+            "model": "gen4_turbo",
+            "seconds": "4",
+        }
+        router = Router(config_for(**BORROWED_VIDEO))
+        completion = run(router.complete("video", {**VIDEO_PROMPT, "mock_response": mock}))
+        assert completion.tier == "paid"
+        assert completion.backend.provider == "runway"
+        assert completion.response["id"] == "video_borrowed"
+        assert completion.response["object"] == "video"
 
 
 #: The two LiteLLM releases backdoored on PyPI in March 2026. An optional dependency that sits

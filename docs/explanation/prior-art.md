@@ -135,9 +135,10 @@ the two questions are kept apart deliberately: see
 and `apr_router:dispatch_state/0` for the router's own answer.
 
 LiteLLM's own adapters *are* borrowed rather than reimplemented — but only in the **superseded
-Python router**, off by default behind `AGORA_LITELLM=1`, where they make **2 of 7** vendors
-dialable (anthropic and gemini, text). So the borrowed adapters are not this router's dispatch
-path of record; the hand-written Rust codec is, and it is ahead of them 16 pairs to 2.
+Python router**, off by default behind `AGORA_LITELLM=1`, where they make **3 of 7** vendors
+dialable (anthropic and gemini text, runway video — `chief/51` US-1 added the third). So the
+borrowed adapters are not this router's dispatch path of record; the hand-written Rust codec is,
+and it is ahead of them 16 pairs to 3.
 
 That ordering is deliberate, for two reasons that are independent of each other. LiteLLM cannot
 reach the canonical path without a NIF (an embedded interpreter in the BEAM's address space, where

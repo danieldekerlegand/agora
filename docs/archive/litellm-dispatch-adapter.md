@@ -49,8 +49,9 @@ for this story was *GO, NARROWED*. **Code:**
 >
 > That makes the coverage picture the **opposite** of what the rest of this document implies:
 > the Rust codec covers **8 `(vendor,modality)` pairs across all seven native-wire vendors**,
-> where this adapter makes **2 of 7 vendors** dialable (anthropic and gemini, text only). The
-> canonical path is **ahead** of the borrowed one — 8 pairs to 2 — not behind it, and the
+> where this adapter makes **3 of 7 vendors** dialable (anthropic and gemini text, runway
+> video — the third landed in `chief/51` US-1; it was 2 of 7 when this note was written). The
+> canonical path is **ahead** of the borrowed one — 8 pairs to 3 — not behind it, and the
 > vendor-breadth path of record is `chief/52-wire-codec-vendor-breadth`.
 >
 > **The code is right; the record was wrong.** Two independent reasons to keep it that way —
@@ -104,21 +105,31 @@ transport is reached, so turning the adapter on cannot make a zero-budget reques
 anything — which is a test (`TestTheCeilingStillRefuses`), not a claim: it counts the calls
 the stand-in LiteLLM received, the same shape of proof as the spike's experiment 8.
 
-## Which vendors actually became dialable — two, not five
+## Which vendors actually became dialable — three, not five
 
 The spike reported LiteLLM adapters for five of the seven native-wire vendors. That count is
 right about LiteLLM and wrong about agora: coverage has to line up with the **modality this
-router routes each vendor for** (`PAID_PROVIDERS`), and on that test only two survive.
+router routes each vendor for** (`PAID_PROVIDERS`), and on that test three survive.
+
+> **Updated 2026-08-18 (`chief/51` US-1).** The table below was re-checked pair by pair
+> against the pinned `litellm==1.95.0` rather than against the spike's notes, and one row
+> moved: **runway video is dialable** and is now a rung. Nothing else moved — replicate,
+> minimax and luma are still gaps for the reasons given, and elevenlabs turned out to be a
+> gap for a *different* reason than recorded (LiteLLM does carry an ElevenLabs TTS adapter;
+> what does not fit is the response shape). Both halves are now asserted rather than
+> asserted-about: `TestAgainstTheRealLibrary` checks each covered pair against LiteLLM's own
+> `mode` for it, **and** checks each recorded gap is still a gap — so a refusal that has
+> quietly gone stale fails the suite instead of ageing in this table.
 
 | vendor | agora routes it for | outcome |
 |---|---|---|
 | **anthropic** | text | **dialable** — `anthropic/` chat |
 | **gemini** | text | **dialable** — `gemini/` chat |
-| replicate | image, music | gap — LiteLLM prices replicate for *chat* only |
+| **runway** | video | **dialable** — `runwayml/` video generation (`avideo_generation`); LiteLLM's provider prefix is `runwayml`, agora's vendor name is `runway` |
+| replicate | image, music | gap — LiteLLM files replicate under *chat* only, and has no music surface at all |
 | minimax | video | gap — LiteLLM covers its chat and speech, not video |
-| elevenlabs | speech | gap — `litellm.aspeech` answers with a binary stream, and `/v1/audio/speech` relays a JSON body |
-| runway | video | gap — no LiteLLM adapter |
-| luma | video | gap — no LiteLLM adapter |
+| elevenlabs | speech | gap, but **not for want of an adapter** — LiteLLM dials ElevenLabs TTS; `litellm.aspeech` answers with a binary stream where `/v1/audio/speech` relays a JSON body, so the rung is owed a decision about the *route*, not an upstream adapter |
+| luma | video | gap — not a LiteLLM provider at all |
 
 Recording that correction is the point of the anti-fabrication rule this tasklist carries: an
 uncovered vendor keeps resolving to `pending-adapter`, which is an honest refusal, rather than
@@ -130,7 +141,7 @@ plus the test that proves the pair round-trips.
 `AGORA_LITELLM=1` switches it on and LiteLLM is an optional extra
 (`pip install 'agora-provider-router[litellm]'`).
 
-1. **Weight.** 86 declared dependencies and ~166 MB, for two new dialable vendors. That is a
+1. **Weight.** 86 declared dependencies and ~166 MB, for three new dialable vendors. That is a
    deployment's call, not the package's. Nothing imports LiteLLM unless the variable is set;
    the import is lazy, and if the extra is missing the rung fails with an actionable message
    and the walk continues — an uninstalled optional dependency degrades the ladder, it never
@@ -143,6 +154,21 @@ plus the test that proves the pair round-trips.
    fixture rather than of the capturing host. Verified: re-running
    `capture_python_surface.py` after this change reproduces `python-surface.json` byte for
    byte.
+
+### What holds the two of them (`chief/51` US-3, 2026-08-18)
+
+Both reasons above are claims a later rung could quietly cost, so both are checks rather than
+prose. Every one is derived from `NATIVE_ADAPTERS`, so a rung a later story adds is held to
+them without anyone remembering to widen a list.
+
+| The claim | What holds it |
+|---|---|
+| Each `(vendor, modality)` rung is reachable **only** with `AGORA_LITELLM=1` — unswitched it stays `pending-adapter` and is absent from `/v1/models` | `TestOffByDefault`, per rung, the two halves written as a subtraction so they differ in exactly that one variable |
+| Merely *installing* the extra moves nothing: the whole discovery-and-generation surface answers identical bytes with and without an importable `litellm` | `TestOffByDefault::test_the_surface_does_not_move_when_the_extra_is_merely_installed` |
+| With the variable unset the library is never **imported** — the weight promise, and the reason no import side effect can reach the corpus | `TestOffByDefault::test_the_library_is_never_imported_with_the_variable_unset`, driving the surface with an OpenAI-wire vendor keyed under a zero ceiling so the *pricing* layer (the package's other lazy importer) is exercised too |
+| A missing extra degrades the ladder on an actionable message and never denies service, for every rung, in-process and over its own route | `TestTheExtraIsOptional`, per rung; the message is checked against `pyproject.toml`'s own distribution and extra names rather than against itself |
+| Re-running `capture_python_surface.py` reproduces `python-surface.json` byte for byte, **even with the switch set in the ambient environment** | `test_python_surface_corpus.py` — one run inheriting the host's environment, one run under `AGORA_LITELLM=1` plus a covered vendor's key, both diffed against the corpus bytes |
+| No captured environment switches the adapter on, and every variable the corpus sets — plus `AGORA_LITELLM` itself — falls under a prefix `apr_conformance_SUITE` scrubs | `TestTheCorpusPinsTheDefaultSurface`, reading `SCRUBBED_PREFIXES` out of the Erlang suite rather than restating it |
 
 ## Why this stays a Python-side borrow — the two reasons the code is right
 
@@ -170,7 +196,7 @@ LiteLLM you actually use:
 
 * Used as a **pure wire-format translator**, it is safe and redundant. That is precisely what
   [`translation/crates/wire`](../../translation/crates/wire) already does, for eight
-  `(vendor,modality)` pairs against LiteLLM's two — and it would be doing the smaller job with a
+  `(vendor,modality)` pairs against LiteLLM's three — and it would be doing the smaller job with a
   Python interpreter, 86 declared dependencies and ~166 MB on the request hot path, plus the
   supply-chain surface reason 2 is about.
 * Used as **itself** — its router, its fallback chain, its cost accounting, the parts that make

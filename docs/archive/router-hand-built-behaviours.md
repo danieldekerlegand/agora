@@ -148,17 +148,35 @@ definition — it implements `capability-bus.md` §4–§5, not a completion API
 
 One thing, below the transport boundary, and **in the Python router only**: dispatch for the
 `wire="native"` paid vendors LiteLLM covers *in the modality agora routes them for* — Anthropic
-and Gemini, off by default behind `AGORA_LITELLM=1`. See
-[the adapter record](litellm-dispatch-adapter.md). Every row above sits above that boundary,
-which is why turning the adapter on cannot reach any of them.
+and Gemini for text, and Runway for video (`chief/51` US-1, 2026-08-18) — off by default behind
+`AGORA_LITELLM=1`. See [the adapter record](litellm-dispatch-adapter.md). Every row above sits
+above that boundary, which is why turning the adapter on cannot reach any of them.
+
+**And every rung added down there re-proves the rows up here** (`chief/51` US-2, 2026-08-18).
+`tests/test_litellm_dispatch.py` derives its guards from `NATIVE_ADAPTERS` rather than listing
+them, so each `(vendor, modality)` pair the adapter covers is separately asserted to be refused
+*before* the transport under a zero ceiling — in-process and over its own HTTP route — to fall
+through to a cheaper rung undialed, to stay `unpriced` and refusable where no layer prices it,
+and to leave the terminal placeholder and the never-raising `resolve_all` where they were. A
+borrowed adapter is only a transport while somebody keeps checking that the guarantees above it
+still bite on the newest thing below it.
+
+**And none of it is on unless somebody asks** (`chief/51` US-3, 2026-08-18). The same derived
+table holds the other half: per rung, unswitched, the vendor stays `pending-adapter` and is
+absent from `/v1/models`; installing the optional extra without setting the variable moves the
+surface by zero bytes; and with the variable unset the library is never *imported* at all — so
+the corpus below cannot be reached by an import side effect either. `capture_python_surface.py`
+is re-run twice by `tests/test_python_surface_corpus.py`, once under an ambient `AGORA_LITELLM=1`
+and a covered vendor's key, and both runs are diffed against `python-surface.json` byte for byte.
+The default surface is the contract; the adapter is an operator's opt-in on top of it.
 
 The canonical Erlang router delegates nothing here: it **renders** for all seven native-wire
 vendors — 8 `(vendor,modality)` pairs — through agora's **own** Rust codec
 `translation/crates/wire`, run as a supervised OS port by `apr_translate` (a port, not a NIF, so
 a fault in wire-format code cannot take the node down; that module's own doc is the record), and
 it **sends** them over its own `apr_transport` (`chief/73` US-1, 2026-08-18). Delegation is
-therefore the *superseded* side's story, and the canonical side is ahead of it 8 pairs to 2
-(counted 2026-08-11, restated 2026-08-13).
+therefore the *superseded* side's story, and the canonical side is ahead of it 8 pairs to 3
+(counted 2026-08-11, restated 2026-08-18 when the Runway rung landed).
 
 Those are two claims, not one. Wire coverage was 8 for two tasklists while dispatch was zero —
 the router rendered every pair and sent nothing, degrading honestly through `pending-adapter` and
@@ -214,7 +232,7 @@ part of it:
 | The ceiling in both spellings, and the refusal of an unreadable or negative one | the corpus' `CEILINGS` (four exchanges) |
 | The reported routing headers `x-agora-tier`, `x-agora-provider`, `x-agora-model`, `x-agora-cost-units`, `location` | captured with every exchange in the corpus |
 | `AGORA_*` configuration — `AGORA_ENV_FILE`, `AGORA_HOST`/`AGORA_PORT`, `AGORA_PUBLIC_BASE_URL`, `AGORA_ROUTER_IDENTITY`, `AGORA_PREFER_LOCAL`, `AGORA_<MODALITY>_LADDER`, `AGORA_PROVIDER_<NAME>_<FIELD>`, `AGORA_PRICE_TABLE`, `AGORA_PRICE_<MODALITY>_<PROVIDER>` | `tests/test_config.py`, `apr_config_tests`; the corpus fixes two of them per environment |
-| `AGORA_LITELLM` — the one variable this tasklist added, **unset by default**, which is what keeps the corpus reproducible | `tests/test_litellm_dispatch.py`; `apr_conformance_SUITE` scrubs the `AGORA_*` prefix before every case |
+| `AGORA_LITELLM` — the one variable this tasklist added, **unset by default**, which is what keeps the corpus reproducible | `tests/test_litellm_dispatch.py` (`TestOffByDefault`, per rung: unswitched it is `pending-adapter`, absent from `/v1/models`, and the library is never imported); `tests/test_python_surface_corpus.py` re-runs the capture under an ambient `AGORA_LITELLM=1` and still demands the corpus bytes, and reads `SCRUBBED_PREFIXES` out of `apr_conformance_SUITE` to check the suite really does clear it |
 
 The `kcs:provider-router-roundtrip` scenario — discover through the registry, dial the
 returned address, ask with a ceiling of zero, assert the placeholder served it for nothing —
