@@ -170,8 +170,9 @@ something sends it* — `52` is breadth **on top of** a transport, never instead
 > `translation/crates/wire` (built by `build-translator.sh`, driven by `apr_translate.erl` as a
 > supervised OS process: a *port, not a NIF*, so no third-party wire code can take down the node).
 > LiteLLM lives only in the **superseded Python router**, behind `AGORA_LITELLM=1`, where it makes
-> **2 of 7** vendors dialable. So the canonical path is **ahead** of the borrowed one — 8
-> `(vendor,modality)` pairs to 2 — and `chief/52`, not `chief/51`, is the vendor-breadth path of
+> **3 of 7** vendors dialable (2 when this note was written; `chief/51` US-1 added runway video).
+> So the canonical path is **ahead** of the borrowed one — 8
+> `(vendor,modality)` pairs to 3 — and `chief/52`, not `chief/51`, is the vendor-breadth path of
 > record. **The code is right**: LiteLLM cannot embed in the BEAM without a Python sidecar or a
 > NIF, and either costs a differentiator — and **LiteLLM 1.82.7/1.82.8 were backdoored on PyPI in
 > March 2026**, which is why the optional extra stays optional, pinned, and off. `chief/69` lands

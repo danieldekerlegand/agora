@@ -51,6 +51,10 @@ from conftest import config_for, recording_transport, run
 #: An Anthropic key plus the adapter switched on: the whole configuration a deployer needs.
 BORROWED: dict[str, str] = {"ANTHROPIC_API_KEY": "sk-ant-test", ENABLE_ENV: "1"}
 
+#: The same, for the video rung: a Runway key and the switch. agora spells the vendor
+#: ``runway``, LiteLLM spells its provider ``runwayml`` — the pair is the point.
+BORROWED_VIDEO: dict[str, str] = {"RUNWAY_API_KEY": "rw-test", ENABLE_ENV: "1"}
+
 #: An address for the local rung. Not loopback-looking on purpose: a test that passed
 #: because something was listening on the box would be exactly the bug under test.
 OLLAMA = "http://ollama.test:11434/v1"
@@ -60,6 +64,13 @@ PROMPT: dict[str, Any] = {"messages": [{"role": "user", "content": "hi"}], "max_
 
 #: What that costs on Anthropic, stated relatively so a corrected rate does not break a test.
 ANTHROPIC_UNITS = project("text", "anthropic", PROMPT).units
+
+#: A video request, in the shape ``/v1/video/generations`` relays and ``avideo_generation``
+#: reads: a ``prompt`` and a clip length the cost model meters in seconds.
+VIDEO_PROMPT: dict[str, Any] = {"prompt": "a cat, filmed on 16mm", "seconds": "4"}
+
+#: What that costs on Runway, stated the same relative way.
+RUNWAY_UNITS = project("video", "runway", VIDEO_PROMPT).units
 
 
 class Dumpable:
@@ -73,14 +84,30 @@ class Dumpable:
 
 
 class FakeLiteLLM:
-    """A ``litellm`` module that records every call instead of making one."""
+    """A ``litellm`` module that records every call instead of making one.
+
+    One recorder for every surface in :data:`CALLS`, because ``calls`` has to answer "was
+    anything handed over at all" across modalities — a per-surface counter would let a rung
+    that dialed the wrong coroutine pass a test that only watched one of them.
+    """
 
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
+        self.surfaces: list[str] = []
         self.response: Any = Dumpable({"id": "borrowed"})
 
     async def acompletion(self, **kwargs: Any) -> Any:
+        return self._record("acompletion", kwargs)
+
+    async def aimage_generation(self, **kwargs: Any) -> Any:
+        return self._record("aimage_generation", kwargs)
+
+    async def avideo_generation(self, **kwargs: Any) -> Any:
+        return self._record("avideo_generation", kwargs)
+
+    def _record(self, surface: str, kwargs: dict[str, Any]) -> Any:
         self.calls.append(kwargs)
+        self.surfaces.append(surface)
         return self.response
 
 
@@ -129,6 +156,14 @@ class TestBorrowedAdapters:
         assert resolution.backend is not None
         assert resolution.backend.provider == "openai", "a borrowed adapter does not reorder"
 
+    def test_the_runway_video_rung_becomes_dialable_too(self) -> None:
+        """The breadth this adapter gained: a native-wire *video* house, not only chat."""
+        resolution = paid("video", **BORROWED_VIDEO)
+        assert resolution.status == "ready"
+        assert resolution.backend is not None
+        assert resolution.backend.provider == "runway"
+        assert resolution.backend.model == "gen4_turbo"
+
     def test_a_configured_model_overrides_the_default(self) -> None:
         resolution = paid("text", AGORA_PROVIDER_ANTHROPIC_MODEL="claude-haiku-4-5", **BORROWED)
         assert resolution.backend is not None
@@ -137,9 +172,13 @@ class TestBorrowedAdapters:
     @pytest.mark.parametrize(
         ("modality", "key_var"),
         [
-            ("speech", "ELEVENLABS_API_KEY"),  # litellm's aspeech answers with a binary stream
-            ("image", "REPLICATE_API_TOKEN"),  # litellm prices replicate for chat, not image
-            ("video", "RUNWAY_API_KEY"),  # no litellm adapter at all
+            # litellm carries an ElevenLabs TTS adapter, but `aspeech` answers with a binary
+            # stream where `/v1/audio/speech` relays a JSON body — a response-shape gap.
+            ("speech", "ELEVENLABS_API_KEY"),
+            ("image", "REPLICATE_API_TOKEN"),  # litellm files replicate under chat only
+            ("music", "REPLICATE_API_TOKEN"),  # litellm has no music surface at all
+            ("video", "MINIMAX_API_KEY"),  # litellm covers minimax chat and speech, not video
+            ("video", "LUMA_API_KEY"),  # luma is not a litellm provider at all
         ],
     )
     def test_an_uncovered_vendor_is_still_an_honest_refusal(
@@ -149,6 +188,13 @@ class TestBorrowedAdapters:
         resolution = paid(modality, **{key_var: "k", ENABLE_ENV: "1"})
         assert resolution.status == "pending-adapter"
         assert resolution.backend is None
+
+    def test_a_covered_vendor_does_not_cover_the_modalities_beside_it(self) -> None:
+        """Runway is dialable for video only — the claim is per pair, never per vendor."""
+        assert litellm_dispatch.dialable("runway", "video")
+        for modality in MODALITIES:
+            if modality != "video":
+                assert not litellm_dispatch.dialable("runway", modality)
 
     def test_every_declared_adapter_is_one_agora_actually_routes(self) -> None:
         """The table cannot claim a vendor/modality pair the rest of the router disagrees on."""
@@ -176,6 +222,23 @@ class TestTranslation:
         assert call["messages"] == PROMPT["messages"]
         assert call["drop_params"] is True
         assert "api_base" not in call, "litellm owns the vendor's own address"
+
+    def test_the_video_rung_round_trips_through_the_video_surface(
+        self, fake_litellm: FakeLiteLLM
+    ) -> None:
+        """A second modality, so ``CALLS`` is exercised as a table rather than a constant."""
+        fake_litellm.response = Dumpable({"id": "vid_1", "status": "queued"})
+        completion = run(Router(config_for(**BORROWED_VIDEO)).complete("video", dict(VIDEO_PROMPT)))
+
+        assert completion.tier == "paid"
+        assert completion.backend.provider == "runway"
+        assert completion.response == {"id": "vid_1", "status": "queued"}
+        assert fake_litellm.surfaces == ["avideo_generation"], "not the chat surface"
+        (call,) = fake_litellm.calls
+        assert call["model"] == "runwayml/gen4_turbo", "the library's prefix, not agora's name"
+        assert call["api_key"] == "rw-test"
+        assert call["prompt"] == VIDEO_PROMPT["prompt"]
+        assert call["seconds"] == VIDEO_PROMPT["seconds"]
 
     def test_the_backend_model_wins_over_the_body(self, fake_litellm: FakeLiteLLM) -> None:
         """LiteLLM routes on a provider-qualified id a caller's ``model`` cannot spell."""
@@ -347,6 +410,51 @@ class TestTheExtraIsOptional:
         assert refused.reason is not None and "pip install" in refused.reason
 
 
+#: agora modality → the ``mode`` LiteLLM's own price map files that modality under. ``music``
+#: is absent because LiteLLM has no music surface to file anything under (spike exp 9); the
+#: keys are exactly :data:`CALLS`'s, since a surface and a mode are the same claim.
+LITELLM_MODES: dict[str, str] = {
+    "text": "chat",
+    "image": "image_generation",
+    "video": "video_generation",
+    "speech": "audio_speech",
+}
+
+#: agora vendor name → LiteLLM's provider prefix, where the two vocabularies differ. Only the
+#: gap table needs this; a covered vendor carries its prefix in its :class:`Adapter`.
+LITELLM_PREFIX: dict[str, str] = {"runway": "runwayml"}
+
+#: The ``(vendor, modality)`` pairs the module docstring records as gaps — every native-wire
+#: vendor agora routes, minus what :data:`NATIVE_ADAPTERS` covers.
+UNCOVERED: frozenset[tuple[str, str]] = frozenset(
+    (vendor, modality)
+    for modality, vendors in PAID_PROVIDERS.items()
+    for vendor in vendors
+    if PAID_VENDORS[vendor].wire == "native" and not litellm_dispatch.dialable(vendor, modality)
+)
+
+#: The gaps that are NOT "LiteLLM has no adapter" — it has one, and what does not fit is the
+#: shape of the answer. ElevenLabs is the only one: ``litellm.aspeech`` hands back a binary
+#: stream where ``/v1/audio/speech`` relays a JSON body, so a rung would have to invent an
+#: encoding nobody specified. Kept apart from :data:`UNCOVERED` because the two are owed
+#: different work — this one needs a decision about the route, not an upstream adapter.
+RESPONSE_SHAPE_GAPS: frozenset[tuple[str, str]] = frozenset({("elevenlabs", "speech")})
+
+
+def _price_entry(litellm: Any, provider: str, model: str) -> dict[str, Any] | None:
+    """LiteLLM's price-map record for a model, under either name it may be filed by.
+
+    The map is inconsistent about qualification — ``gemini/gemini-2.5-flash`` is listed
+    qualified and ``claude-sonnet-4-5`` bare — so both are tried, qualified first, exactly
+    as :mod:`agora_provider_router.litellm_prices` does for the same reason.
+    """
+    for key in (f"{provider}/{model}", model):
+        entry = litellm.model_cost.get(key)
+        if isinstance(entry, dict):
+            return entry
+    return None
+
+
 class TestAgainstTheRealLibrary:
     """Skipped when the extra is not installed — the same rule an absent sibling area gets."""
 
@@ -356,13 +464,61 @@ class TestAgainstTheRealLibrary:
 
     @pytest.mark.parametrize("name", sorted(NATIVE_ADAPTERS))
     def test_every_declared_adapter_resolves_in_litellm(self, name: str) -> None:
-        """The prefix and default model this router ships actually route inside LiteLLM."""
+        """The prefix and default model this router ships actually route inside LiteLLM.
+
+        The ``mode`` assertion is the anti-fabrication rule made mechanical: a vendor LiteLLM
+        knows is not the claim — the claim is that it knows it *for the modality agora routes
+        it for*. Replicate would pass a vendor-level check and fail this one, which is why
+        replicate is not in the table.
+        """
         litellm = importlib.import_module("litellm")
         adapter = NATIVE_ADAPTERS[name]
         for modality in adapter.modalities:
             model = (PAID_VENDORS[name].models or {})[modality]
             assert litellm.get_llm_provider(f"{adapter.provider}/{model}")[1] == adapter.provider
             assert hasattr(litellm, CALLS[modality])
+            entry = _price_entry(litellm, adapter.provider, model)
+            assert entry is not None, f"litellm does not list {adapter.provider}/{model}"
+            assert entry.get("mode") == LITELLM_MODES[modality], (
+                f"litellm files {adapter.provider}/{model} as {entry.get('mode')!r}, "
+                f"not as agora's {modality}"
+            )
+
+    @pytest.mark.parametrize(("vendor", "modality"), sorted(UNCOVERED - RESPONSE_SHAPE_GAPS))
+    def test_every_recorded_gap_is_still_a_gap(self, vendor: str, modality: str) -> None:
+        """The other half of the same rule: the table's omissions are checked, not assumed.
+
+        If LiteLLM grows one of these, this fails and the rung is owed — an honest refusal
+        that has quietly become a *stale* refusal is the failure mode the gap table has.
+        ElevenLabs speech is exempt: LiteLLM does dial it, and the gap is the binary-stream
+        response shape ``/v1/audio/speech`` cannot relay.
+        """
+        litellm = importlib.import_module("litellm")
+        mode = LITELLM_MODES.get(modality)
+        if mode is None:  # music: LiteLLM has no such surface to grow one under
+            assert modality not in CALLS
+            return
+        prefix = LITELLM_PREFIX.get(vendor, vendor)
+        listed = [
+            key
+            for key, entry in litellm.model_cost.items()
+            if isinstance(entry, dict)
+            and entry.get("litellm_provider") == prefix
+            and entry.get("mode") == mode
+        ]
+        assert not listed, f"litellm now lists {prefix} for {modality}: {listed[:3]} — add the rung"
+
+    def test_the_elevenlabs_gap_is_the_response_shape_and_not_the_vendor(self) -> None:
+        """Named separately because the reason is agora's route, not LiteLLM's coverage."""
+        litellm = importlib.import_module("litellm")
+        assert any(
+            isinstance(entry, dict)
+            and entry.get("litellm_provider") == "elevenlabs"
+            and entry.get("mode") == LITELLM_MODES["speech"]
+            for entry in litellm.model_cost.values()
+        ), "litellm dropped its elevenlabs speech adapter — re-read the gap table"
+        assert "speech" not in CALLS, "no speech surface here until the route can relay bytes"
+        assert not litellm_dispatch.dialable("elevenlabs", "speech")
 
     def test_a_real_borrowed_completion_comes_back_openai_shaped(self) -> None:
         """Offline: LiteLLM's own ``mock_response`` answers without a key, a socket or a cent.
@@ -377,6 +533,28 @@ class TestAgainstTheRealLibrary:
         assert completion.response["object"] == "chat.completion"
         assert completion.response["choices"][0]["message"]["content"] == "borrowed"
         assert completion.actual.estimate is False, "usage came back off the real response"
+
+    def test_a_real_borrowed_video_generation_comes_back_decoded(self) -> None:
+        """The same offline proof for the video surface — a ``VideoObject``, not a dict.
+
+        ``avideo_generation`` honours ``mock_response`` the way ``acompletion`` does, so the
+        model id agora builds, the key it attaches and the pydantic response it dumps are all
+        the shipped adapter's, without a socket or a cent.
+        """
+        mock = {
+            "id": "video_borrowed",
+            "object": "video",
+            "status": "queued",
+            "created_at": 1,
+            "model": "gen4_turbo",
+            "seconds": "4",
+        }
+        router = Router(config_for(**BORROWED_VIDEO))
+        completion = run(router.complete("video", {**VIDEO_PROMPT, "mock_response": mock}))
+        assert completion.tier == "paid"
+        assert completion.backend.provider == "runway"
+        assert completion.response["id"] == "video_borrowed"
+        assert completion.response["object"] == "video"
 
 
 #: The two LiteLLM releases backdoored on PyPI in March 2026. An optional dependency that sits

@@ -49,8 +49,9 @@ for this story was *GO, NARROWED*. **Code:**
 >
 > That makes the coverage picture the **opposite** of what the rest of this document implies:
 > the Rust codec covers **8 `(vendor,modality)` pairs across all seven native-wire vendors**,
-> where this adapter makes **2 of 7 vendors** dialable (anthropic and gemini, text only). The
-> canonical path is **ahead** of the borrowed one — 8 pairs to 2 — not behind it, and the
+> where this adapter makes **3 of 7 vendors** dialable (anthropic and gemini text, runway
+> video — the third landed in `chief/51` US-1; it was 2 of 7 when this note was written). The
+> canonical path is **ahead** of the borrowed one — 8 pairs to 3 — not behind it, and the
 > vendor-breadth path of record is `chief/52-wire-codec-vendor-breadth`.
 >
 > **The code is right; the record was wrong.** Two independent reasons to keep it that way —
@@ -104,21 +105,31 @@ transport is reached, so turning the adapter on cannot make a zero-budget reques
 anything — which is a test (`TestTheCeilingStillRefuses`), not a claim: it counts the calls
 the stand-in LiteLLM received, the same shape of proof as the spike's experiment 8.
 
-## Which vendors actually became dialable — two, not five
+## Which vendors actually became dialable — three, not five
 
 The spike reported LiteLLM adapters for five of the seven native-wire vendors. That count is
 right about LiteLLM and wrong about agora: coverage has to line up with the **modality this
-router routes each vendor for** (`PAID_PROVIDERS`), and on that test only two survive.
+router routes each vendor for** (`PAID_PROVIDERS`), and on that test three survive.
+
+> **Updated 2026-08-18 (`chief/51` US-1).** The table below was re-checked pair by pair
+> against the pinned `litellm==1.95.0` rather than against the spike's notes, and one row
+> moved: **runway video is dialable** and is now a rung. Nothing else moved — replicate,
+> minimax and luma are still gaps for the reasons given, and elevenlabs turned out to be a
+> gap for a *different* reason than recorded (LiteLLM does carry an ElevenLabs TTS adapter;
+> what does not fit is the response shape). Both halves are now asserted rather than
+> asserted-about: `TestAgainstTheRealLibrary` checks each covered pair against LiteLLM's own
+> `mode` for it, **and** checks each recorded gap is still a gap — so a refusal that has
+> quietly gone stale fails the suite instead of ageing in this table.
 
 | vendor | agora routes it for | outcome |
 |---|---|---|
 | **anthropic** | text | **dialable** — `anthropic/` chat |
 | **gemini** | text | **dialable** — `gemini/` chat |
-| replicate | image, music | gap — LiteLLM prices replicate for *chat* only |
+| **runway** | video | **dialable** — `runwayml/` video generation (`avideo_generation`); LiteLLM's provider prefix is `runwayml`, agora's vendor name is `runway` |
+| replicate | image, music | gap — LiteLLM files replicate under *chat* only, and has no music surface at all |
 | minimax | video | gap — LiteLLM covers its chat and speech, not video |
-| elevenlabs | speech | gap — `litellm.aspeech` answers with a binary stream, and `/v1/audio/speech` relays a JSON body |
-| runway | video | gap — no LiteLLM adapter |
-| luma | video | gap — no LiteLLM adapter |
+| elevenlabs | speech | gap, but **not for want of an adapter** — LiteLLM dials ElevenLabs TTS; `litellm.aspeech` answers with a binary stream where `/v1/audio/speech` relays a JSON body, so the rung is owed a decision about the *route*, not an upstream adapter |
+| luma | video | gap — not a LiteLLM provider at all |
 
 Recording that correction is the point of the anti-fabrication rule this tasklist carries: an
 uncovered vendor keeps resolving to `pending-adapter`, which is an honest refusal, rather than
@@ -130,7 +141,7 @@ plus the test that proves the pair round-trips.
 `AGORA_LITELLM=1` switches it on and LiteLLM is an optional extra
 (`pip install 'agora-provider-router[litellm]'`).
 
-1. **Weight.** 86 declared dependencies and ~166 MB, for two new dialable vendors. That is a
+1. **Weight.** 86 declared dependencies and ~166 MB, for three new dialable vendors. That is a
    deployment's call, not the package's. Nothing imports LiteLLM unless the variable is set;
    the import is lazy, and if the extra is missing the rung fails with an actionable message
    and the walk continues — an uninstalled optional dependency degrades the ladder, it never
@@ -170,7 +181,7 @@ LiteLLM you actually use:
 
 * Used as a **pure wire-format translator**, it is safe and redundant. That is precisely what
   [`translation/crates/wire`](../../translation/crates/wire) already does, for eight
-  `(vendor,modality)` pairs against LiteLLM's two — and it would be doing the smaller job with a
+  `(vendor,modality)` pairs against LiteLLM's three — and it would be doing the smaller job with a
   Python interpreter, 86 declared dependencies and ~166 MB on the request hot path, plus the
   supply-chain surface reason 2 is about.
 * Used as **itself** — its router, its fallback chain, its cost accounting, the parts that make

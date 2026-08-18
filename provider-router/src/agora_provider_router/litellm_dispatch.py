@@ -30,20 +30,27 @@ Which vendors are actually covered
 ----------------------------------
 The spike found LiteLLM adapters for five of the seven native-wire vendors, but coverage has
 to line up with the *modality agora routes each vendor for* (:data:`PAID_PROVIDERS`), and on
-that test only two survive:
+that test three of the seven survive — re-checked against ``litellm==1.95.0``, the version
+the extra floors at:
 
 ===========  ==============================  ====================================================
 vendor       agora routes it for             status
 ===========  ==============================  ====================================================
 anthropic    text                            **covered** — ``anthropic/`` chat
 gemini       text                            **covered** — ``gemini/`` chat
-replicate    image, music                    gap: LiteLLM prices replicate for *chat* only
-minimax      video                           gap: LiteLLM covers its chat/speech, not video
-elevenlabs   speech                          gap: ``aspeech`` returns a binary stream, and this
+runway       video                           **covered** — ``runwayml/`` video generation
+replicate    image, music                    gap: LiteLLM files replicate under *chat* only
+minimax      video                           gap: LiteLLM covers its chat and speech, not video
+elevenlabs   speech                          gap: LiteLLM does dial ElevenLabs TTS, but
+                                             ``aspeech`` answers with a binary stream where this
                                              router's ``/v1/audio/speech`` relays a JSON body
-runway       video                           gap: no LiteLLM adapter at all
-luma         video                           gap: no LiteLLM adapter at all
+luma         video                           gap: not a LiteLLM provider at all
 ===========  ==============================  ====================================================
+
+Note the two names in the runway row: agora's vendor is ``runway`` and LiteLLM's provider
+prefix is ``runwayml``, which is exactly what :attr:`Adapter.provider` is for — the vendor
+vocabulary ``/v1/providers`` publishes is shared with the Erlang router and does not move
+because a borrowed library spells one of them differently.
 
 Those gaps are recorded rather than forced: a vendor absent from :data:`NATIVE_ADAPTERS` keeps
 resolving to ``pending-adapter``, which is an honest refusal, where guessing at a translation
@@ -54,8 +61,8 @@ Off by default
 The adapter is opt-in via :data:`ENABLE_ENV` (``AGORA_LITELLM=1``) and LiteLLM is an optional
 extra (``pip install 'agora-provider-router[litellm]'``), for two reasons:
 
-* **Weight.** 86 declared dependencies, ~166 MB installed, for two new dialable vendors. That
-  is a deployment's call to make, not this package's.
+* **Weight.** 86 declared dependencies, ~166 MB installed, for three new dialable vendors.
+  That is a deployment's call to make, not this package's.
 * **The byte-for-byte corpus.** The canonical router is Erlang (ADR-0004) and
   ``apr_conformance_SUITE`` asserts the two surfaces answer with identical *bytes*. LiteLLM is
   a Python library with no Erlang half, so the Python router's **default** surface has to stay
@@ -101,12 +108,17 @@ class Adapter:
 NATIVE_ADAPTERS: dict[str, Adapter] = {
     "anthropic": Adapter("anthropic", ("text",)),
     "gemini": Adapter("gemini", ("text",)),
+    # LiteLLM spells this vendor ``runwayml``; agora spells it ``runway``. The prefix is the
+    # library's business and the vendor name is the router's, so they meet only here.
+    "runway": Adapter("runwayml", ("video",)),
 }
 
 #: agora modality → the LiteLLM coroutine that serves it. ``speech`` is absent because
 #: ``litellm.aspeech`` answers with a binary stream rather than the JSON body this router
-#: relays, and ``music`` because LiteLLM has no music-generation surface at all (spike exp 9)
-#: — ``/v1/audio/music-generations`` is agora's own route over its own vendors.
+#: relays — LiteLLM *does* carry an ElevenLabs text-to-speech adapter, so that gap is a
+#: response-shape one and not a missing-vendor one — and ``music`` because LiteLLM has no
+#: music-generation surface at all (spike exp 9): ``/v1/audio/music-generations`` is agora's
+#: own route over its own vendors.
 CALLS: dict[str, str] = {
     "text": "acompletion",
     "image": "aimage_generation",
