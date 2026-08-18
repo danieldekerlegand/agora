@@ -33,6 +33,30 @@
 //! An unsupported pair, a malformed request or an unreadable vendor response is an `Err`,
 //! never a panic and never a partial document. The router treats one exactly as it treats an
 //! unreachable rung: it records the attempt and walks on.
+//!
+//! # What is covered, and what is deliberately not
+//!
+//! [`COVERAGE`] is the whole answer, and it is a set of *pairs* rather than of vendors: a
+//! vendor is not a unit of coverage, which is how "8 pairs" once got read as "all seven
+//! vendors, dialed". A pair is listed only where the vendor answers one synchronous JSON
+//! request with a JSON body this can convert — the shape the router's transport dials and
+//! relays. The gaps are recorded rather than forced, because a rendered request nobody
+//! verified is a fake rung that fails on every real call:
+//!
+//! * **anthropic** is text and nothing else — it publishes no generation API for the other
+//!   four modalities.
+//! * **gemini video** (Veo) is `:predictLongRunning`: the first answer carries an operation
+//!   name and never an artifact, and this router does not poll. Every dial would convert to
+//!   "no artifact", so the pair stays unlisted rather than shipping as coverage.
+//! * **elevenlabs music** answers `/music` with a raw audio stream (and `/music/detailed`
+//!   with multipart), not with the JSON body the router relays — the same reason the
+//!   superseded Python side could not borrow `aspeech`.
+//! * **runway / luma / minimax text**, and the several other cells of a 7×5 grid, are
+//!   modalities those vendors simply do not serve.
+//!
+//! What a covered pair still does not carry is **headers**: [`NativeRequest`] is a path and a
+//! body, and a vendor wanting a differently-named credential header cannot be asked for one
+//! through this seam (`docs/reference/live-modalities.md` §3 records which ones do).
 
 #![deny(clippy::all)]
 
@@ -51,9 +75,37 @@ pub const NATIVE_PROVIDERS: [&str; 7] = [
     "minimax",
 ];
 
+/// Every `(provider, modality)` pair this codec renders, in vendor order. Public because it
+/// is the number the router reports (`apr_router:dispatch_state/0`'s `renders`) and the
+/// number a consumer repo checks before deleting its own adapter — see the module docs for
+/// the pairs that are deliberately absent.
+pub const COVERAGE: [(&str, &str); 16] = [
+    ("anthropic", "text"),
+    ("gemini", "text"),
+    ("gemini", "image"),
+    ("replicate", "text"),
+    ("replicate", "image"),
+    ("replicate", "speech"),
+    ("replicate", "music"),
+    ("replicate", "video"),
+    ("elevenlabs", "speech"),
+    ("runway", "image"),
+    ("runway", "video"),
+    ("luma", "image"),
+    ("luma", "video"),
+    ("minimax", "speech"),
+    ("minimax", "music"),
+    ("minimax", "video"),
+];
+
 /// The ElevenLabs voice a speech request is addressed to when it names none. ElevenLabs
 /// routes by voice in the *path*, so there is no such thing as an unaddressed request.
 const DEFAULT_ELEVENLABS_VOICE: &str = "21m00Tcm4TlvDq8ikWAM";
+
+/// The MiniMax system voice a speech request is spoken in when it names none. MiniMax
+/// carries the voice in `voice_setting` and rejects a request that omits it, so — as with
+/// ElevenLabs — there is no such thing as an unaddressed one.
+const DEFAULT_MINIMAX_VOICE: &str = "male-qn-qingse";
 
 /// What Anthropic requires and OpenAI leaves optional: a completion budget.
 const DEFAULT_MAX_TOKENS: u64 = 1024;
@@ -102,28 +154,25 @@ pub type Result<T> = std::result::Result<T, WireError>;
 /// Whether `(provider, modality)` has an adapter. The router asks before it resolves a rung:
 /// a native vendor with no adapter for the modality stays `pending-adapter`.
 pub fn supports(provider: &str, modality: &str) -> bool {
-    matches!(
-        (provider, modality),
-        ("anthropic", "text")
-            | ("gemini", "text")
-            | ("replicate", "image")
-            | ("replicate", "music")
-            | ("elevenlabs", "speech")
-            | ("runway", "video")
-            | ("luma", "video")
-            | ("minimax", "video")
-    )
+    COVERAGE
+        .iter()
+        .any(|(covered, for_modality)| *covered == provider && *for_modality == modality)
 }
 
 /// Translate an OpenAI-shaped request out to `provider`'s native wire.
 pub fn to_native(provider: &str, modality: &str, model: &str, body: &Value) -> Result<NativeRequest> {
     match (provider, modality) {
         ("anthropic", "text") => anthropic_request(model, body),
-        ("gemini", "text") => gemini_request(model, body),
-        ("replicate", "image") | ("replicate", "music") => replicate_request(model, body),
+        ("gemini", "text") | ("gemini", "image") => gemini_request(modality, model, body),
+        // One prediction API serves every model Replicate hosts, whatever it generates.
+        ("replicate", "text" | "image" | "speech" | "music" | "video") => {
+            replicate_request(model, body)
+        }
         ("elevenlabs", "speech") => elevenlabs_request(model, body),
-        ("runway", "video") => runway_request(model, body),
-        ("luma", "video") => luma_request(model, body),
+        ("runway", "image" | "video") => runway_request(modality, model, body),
+        ("luma", "image" | "video") => luma_request(modality, model, body),
+        ("minimax", "speech") => minimax_speech_request(model, body),
+        ("minimax", "music") => minimax_music_request(model, body),
         ("minimax", "video") => minimax_request(model, body),
         _ => Err(unsupported(provider, modality)),
     }
@@ -143,12 +192,15 @@ pub fn from_native(
     match (provider, modality) {
         ("anthropic", "text") => anthropic_response(model, created, body),
         ("gemini", "text") => gemini_response(model, created, body),
-        ("replicate", "image") | ("replicate", "music") => {
+        ("gemini", "image") => gemini_media_response(modality, model, created, body),
+        ("replicate", "text") => replicate_text_response(model, created, body),
+        ("replicate", "image" | "speech" | "music" | "video") => {
             replicate_response(modality, model, created, body)
         }
         ("elevenlabs", "speech") => elevenlabs_response(model, created, body),
-        ("runway", "video") => runway_response(model, created, body),
-        ("luma", "video") => luma_response(model, created, body),
+        ("runway", "image" | "video") => runway_response(modality, model, created, body),
+        ("luma", "image" | "video") => luma_response(modality, model, created, body),
+        ("minimax", "speech" | "music") => minimax_media_response(modality, model, created, body),
         ("minimax", "video") => minimax_response(model, created, body),
         _ => Err(unsupported(provider, modality)),
     }
@@ -275,6 +327,14 @@ fn url_item(modality: &str, url: String) -> MediaItem {
     }
 }
 
+fn b64_item(modality: &str, encoded: String) -> MediaItem {
+    MediaItem {
+        url: None,
+        b64_json: Some(encoded),
+        media_type: media_type(modality),
+    }
+}
+
 // --- anthropic (text) --------------------------------------------------------
 
 #[derive(Serialize)]
@@ -376,9 +436,16 @@ struct GeminiConfig {
     max_output_tokens: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     temperature: Option<f64>,
+    /// Last, and absent for text: a text request must render exactly the bytes it always has.
+    #[serde(rename = "responseModalities", skip_serializing_if = "Option::is_none")]
+    response_modalities: Option<[&'static str; 1]>,
 }
 
-fn gemini_request(model: &str, body: &Value) -> Result<NativeRequest> {
+/// Gemini generates an image through the *same* `:generateContent` call as text, asking for
+/// it with `responseModalities` and answering with an inline base64 part. That is why this
+/// builder takes the modality rather than being two functions: one path, one body shape, one
+/// difference.
+fn gemini_request(modality: &str, model: &str, body: &Value) -> Result<NativeRequest> {
     let chat = read_chat(body)?;
     let contents = chat
         .turns
@@ -402,17 +469,25 @@ fn gemini_request(model: &str, body: &Value) -> Result<NativeRequest> {
             generation_config: GeminiConfig {
                 max_output_tokens: chat.max_tokens,
                 temperature: chat.temperature,
+                response_modalities: if modality == "text" {
+                    None
+                } else {
+                    Some(["IMAGE"])
+                },
             },
         })?,
     })
 }
 
-fn gemini_response(model: &str, created: i64, body: &Value) -> Result<String> {
-    let candidate = body
-        .get("candidates")
+fn gemini_candidate(body: &Value) -> Result<&Value> {
+    body.get("candidates")
         .and_then(|c| c.as_array())
         .and_then(|c| c.first())
-        .ok_or_else(|| vendor_error(body, "gemini returned no candidate"))?;
+        .ok_or_else(|| vendor_error(body, "gemini returned no candidate"))
+}
+
+fn gemini_response(model: &str, created: i64, body: &Value) -> Result<String> {
+    let candidate = gemini_candidate(body)?;
     let content = candidate
         .get("content")
         .and_then(|c| text_parts(c.get("parts"), "text", ""))
@@ -434,7 +509,39 @@ fn gemini_response(model: &str, created: i64, body: &Value) -> Result<String> {
     )
 }
 
-// --- replicate (image, music) ------------------------------------------------
+/// An image Gemini generated rides in the same `parts` array a text answer does — as an
+/// `inlineData` blob rather than a `text` field — so it comes back base64 in the media
+/// envelope, exactly as ElevenLabs' audio does.
+fn gemini_media_response(modality: &str, model: &str, created: i64, body: &Value) -> Result<String> {
+    reject_vendor_error(body)?;
+    let candidate = gemini_candidate(body)?;
+    let parts = candidate
+        .get("content")
+        .and_then(|content| content.get("parts"))
+        .and_then(|parts| parts.as_array())
+        .ok_or_else(|| vendor_error(body, "gemini's candidate carried no part"))?;
+    let items = parts
+        .iter()
+        // Both spellings: the REST surface answers `inlineData`, the SDKs' own JSON
+        // `inline_data`, and a response is read order-insensitively anyway.
+        .filter_map(|part| part.get("inlineData").or_else(|| part.get("inline_data")))
+        .filter_map(|blob| str_at(blob, "data"))
+        .map(|data| b64_item(modality, data.to_string()))
+        .collect();
+    media_response(
+        modality,
+        str_at(body, "responseId").unwrap_or("gen-gemini").to_string(),
+        model,
+        created,
+        items,
+    )
+}
+
+// --- replicate (text, image, speech, music, video) ---------------------------
+//
+// One prediction API, whatever the model generates: the request is the same `input` object
+// at the same path, and only the reading of `output` differs — text is the string the model
+// wrote, everything else is the address it wrote the artifact to.
 
 #[derive(Serialize)]
 struct ReplicateRequest {
@@ -475,6 +582,32 @@ fn replicate_response(modality: &str, model: &str, created: i64, body: &Value) -
         model,
         created,
         items,
+    )
+}
+
+/// A language model on Replicate streams its answer as a list of string chunks and reports
+/// its token counts under `metrics`; joined, that is a `chat.completion` like any other.
+fn replicate_text_response(model: &str, created: i64, body: &Value) -> Result<String> {
+    reject_vendor_error(body)?;
+    let content = joined_text(body.get("output"))
+        .filter(|text| !text.is_empty())
+        .ok_or_else(|| vendor_error(body, "replicate's prediction carried no text output"))?;
+    let metrics = body.get("metrics");
+    let prompt = u64_at(metrics, "input_token_count").unwrap_or(0);
+    let completion = u64_at(metrics, "output_token_count").unwrap_or(0);
+    chat_completion(
+        str_at(body, "id").unwrap_or("chatcmpl-replicate").to_string(),
+        model,
+        created,
+        content,
+        // Replicate reports `status`, not a reason a generation stopped: one that arrived
+        // finished, and `finish_reason` says so rather than inventing a cause.
+        finish_reason(None),
+        Usage {
+            prompt_tokens: prompt,
+            completion_tokens: completion,
+            total_tokens: prompt + completion,
+        },
     )
 }
 
@@ -522,7 +655,10 @@ fn elevenlabs_response(model: &str, created: i64, body: &Value) -> Result<String
     )
 }
 
-// --- the video vendors -------------------------------------------------------
+// --- the video vendors, and the stills they also generate --------------------
+//
+// Each of the three names its own route per modality — the request body barely changes, but
+// where it goes does, and a path is as much a part of a wire format as a field name.
 
 #[derive(Serialize)]
 struct RunwayRequest<'a> {
@@ -533,25 +669,36 @@ struct RunwayRequest<'a> {
     duration: Option<u64>,
 }
 
-fn runway_request(model: &str, body: &Value) -> Result<NativeRequest> {
+fn runway_request(modality: &str, model: &str, body: &Value) -> Result<NativeRequest> {
     Ok(NativeRequest {
-        path: "/text_to_video".to_string(),
+        path: runway_path(modality).to_string(),
         body: render(&RunwayRequest {
             model,
             prompt_text: read_prompt(body)?,
-            duration: u64_at(Some(body), "duration_seconds"),
+            // A still has no length to ask for, so the field is never rendered for one.
+            duration: match modality {
+                "video" => u64_at(Some(body), "duration_seconds"),
+                _ => None,
+            },
         })?,
     })
 }
 
-fn runway_response(model: &str, created: i64, body: &Value) -> Result<String> {
+fn runway_path(modality: &str) -> &'static str {
+    match modality {
+        "image" => "/text_to_image",
+        _ => "/text_to_video",
+    }
+}
+
+fn runway_response(modality: &str, model: &str, created: i64, body: &Value) -> Result<String> {
     reject_vendor_error(body)?;
     let items = urls(body.get("output"))
         .into_iter()
-        .map(|url| url_item("video", url))
+        .map(|url| url_item(modality, url))
         .collect();
     media_response(
-        "video",
+        modality,
         str_at(body, "id").unwrap_or("gen-runway").to_string(),
         model,
         created,
@@ -565,9 +712,12 @@ struct LumaRequest<'a> {
     prompt: String,
 }
 
-fn luma_request(model: &str, body: &Value) -> Result<NativeRequest> {
+fn luma_request(modality: &str, model: &str, body: &Value) -> Result<NativeRequest> {
     Ok(NativeRequest {
-        path: "/generations".to_string(),
+        path: match modality {
+            "image" => "/generations/image".to_string(),
+            _ => "/generations".to_string(),
+        },
         body: render(&LumaRequest {
             model,
             prompt: read_prompt(body)?,
@@ -575,15 +725,20 @@ fn luma_request(model: &str, body: &Value) -> Result<NativeRequest> {
     })
 }
 
-fn luma_response(model: &str, created: i64, body: &Value) -> Result<String> {
+fn luma_response(modality: &str, model: &str, created: i64, body: &Value) -> Result<String> {
     reject_vendor_error(body)?;
+    // Luma files its artifact under the modality's own key in `assets`.
+    let asset = match modality {
+        "image" => "image",
+        _ => "video",
+    };
     let items = body
         .get("assets")
-        .and_then(|assets| str_at(assets, "video"))
-        .map(|url| vec![url_item("video", url.to_string())])
+        .and_then(|assets| str_at(assets, asset))
+        .map(|url| vec![url_item(modality, url.to_string())])
         .unwrap_or_default();
     media_response(
-        "video",
+        modality,
         str_at(body, "id").unwrap_or("gen-luma").to_string(),
         model,
         created,
@@ -607,8 +762,90 @@ fn minimax_request(model: &str, body: &Value) -> Result<NativeRequest> {
     })
 }
 
-fn minimax_response(model: &str, created: i64, body: &Value) -> Result<String> {
-    // MiniMax reports its status in a nested envelope rather than a top-level `error`.
+/// MiniMax's text-to-audio surface, which serves both the speech and the music route: the
+/// voice rides in `voice_setting`, and `output_format` decides whether the answer carries the
+/// audio inline or the address of it.
+#[derive(Serialize)]
+struct MinimaxSpeechRequest<'a> {
+    model: &'a str,
+    text: String,
+    output_format: &'static str,
+    voice_setting: MinimaxVoice<'a>,
+}
+
+#[derive(Serialize)]
+struct MinimaxVoice<'a> {
+    voice_id: &'a str,
+}
+
+#[derive(Serialize)]
+struct MinimaxMusicRequest<'a> {
+    model: &'a str,
+    prompt: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lyrics: Option<&'a str>,
+    output_format: &'static str,
+}
+
+/// Asked of every MiniMax audio request: the router relays a JSON body, so audio has to
+/// arrive as an address rather than as hex bytes inside one — the same reason the superseded
+/// Python side could not borrow a binary-streaming speech call.
+const MINIMAX_AUDIO_FORMAT: &str = "url";
+
+fn minimax_speech_request(model: &str, body: &Value) -> Result<NativeRequest> {
+    Ok(NativeRequest {
+        path: "/t2a_v2".to_string(),
+        body: render(&MinimaxSpeechRequest {
+            model,
+            text: read_prompt(body)?,
+            output_format: MINIMAX_AUDIO_FORMAT,
+            voice_setting: MinimaxVoice {
+                voice_id: str_at(body, "voice").unwrap_or(DEFAULT_MINIMAX_VOICE),
+            },
+        })?,
+    })
+}
+
+fn minimax_music_request(model: &str, body: &Value) -> Result<NativeRequest> {
+    Ok(NativeRequest {
+        path: "/music_generation".to_string(),
+        body: render(&MinimaxMusicRequest {
+            model,
+            prompt: read_prompt(body)?,
+            // Only when the caller wrote words to sing: MiniMax generates an instrumental
+            // from the prompt alone, and an empty `lyrics` is not the same request.
+            lyrics: str_at(body, "lyrics"),
+            output_format: MINIMAX_AUDIO_FORMAT,
+        })?,
+    })
+}
+
+/// MiniMax's audio routes answer with `data.audio` — the address, since that is what
+/// [`MINIMAX_AUDIO_FORMAT`] asked for — under the same `base_resp` status envelope.
+fn minimax_media_response(
+    modality: &str,
+    model: &str,
+    created: i64,
+    body: &Value,
+) -> Result<String> {
+    minimax_status(body)?;
+    let items = body
+        .get("data")
+        .and_then(|data| str_at(data, "audio"))
+        .filter(|audio| !audio.is_empty())
+        .map(|url| vec![url_item(modality, url.to_string())])
+        .unwrap_or_default();
+    media_response(
+        modality,
+        str_at(body, "trace_id").unwrap_or("gen-minimax").to_string(),
+        model,
+        created,
+        items,
+    )
+}
+
+/// MiniMax reports its status in a nested envelope rather than a top-level `error`.
+fn minimax_status(body: &Value) -> Result<()> {
     if let Some(status) = body.get("base_resp") {
         let code = u64_at(Some(status), "status_code").unwrap_or(0);
         if code != 0 {
@@ -616,6 +853,11 @@ fn minimax_response(model: &str, created: i64, body: &Value) -> Result<String> {
             return Err(WireError::new(format!("minimax: {message} ({code})")));
         }
     }
+    Ok(())
+}
+
+fn minimax_response(model: &str, created: i64, body: &Value) -> Result<String> {
+    minimax_status(body)?;
     let items = str_at(body, "video_url")
         .or_else(|| str_at(body, "download_url"))
         .map(|url| vec![url_item("video", url.to_string())])
@@ -759,6 +1001,21 @@ fn urls(value: Option<&Value>) -> Vec<String> {
             .filter_map(|item| item.as_str().map(|url| url.to_string()))
             .collect(),
         _ => Vec::new(),
+    }
+}
+
+/// A vendor's text output is one string, or the list of chunks it streamed. `None` when the
+/// value is neither — an object or a null is not an answer with the whitespace lost.
+fn joined_text(value: Option<&Value>) -> Option<String> {
+    match value {
+        Some(Value::String(text)) => Some(text.clone()),
+        Some(Value::Array(chunks)) => Some(
+            chunks
+                .iter()
+                .filter_map(|chunk| chunk.as_str())
+                .collect::<String>(),
+        ),
+        _ => None,
     }
 }
 
@@ -1074,6 +1331,386 @@ mod tests {
         let err = to_native("anthropic", "text", "m", &json!({"messages": []})).unwrap_err();
         assert!(err.message().contains("no message"));
         assert!(to_native("luma", "video", "m", &json!({})).is_err());
+    }
+
+    // --- the coverage claim, pair by pair ------------------------------------
+
+    /// One fixture per covered pair: what a caller sends, where it has to go, and what the
+    /// vendor answers with. This table **is** the coverage claim — a pair added to
+    /// [`COVERAGE`] without one fails `every_covered_pair_round_trips` rather than shipping
+    /// as a number nobody exercised.
+    fn round_trip_fixtures() -> Vec<(&'static str, &'static str, Value, &'static str, Value)> {
+        let prompt = json!({"prompt": "a wave at dusk"});
+        let prediction = |url: &str| json!({"id": "pred_1", "output": [url]});
+        let minimax_audio = json!({
+            "trace_id": "tr_1",
+            "data": {"audio": "https://m/a.mp3"},
+            "base_resp": {"status_code": 0, "status_msg": "success"}
+        });
+        vec![
+            (
+                "anthropic",
+                "text",
+                json!({"messages": [{"role": "user", "content": "hi"}]}),
+                "/messages",
+                json!({"id": "msg_1", "content": [{"type": "text", "text": "hello"}],
+                       "stop_reason": "end_turn"}),
+            ),
+            (
+                "gemini",
+                "text",
+                json!({"messages": [{"role": "user", "content": "hi"}]}),
+                "/models/m:generateContent",
+                json!({"candidates": [{"content": {"parts": [{"text": "hello"}]},
+                                       "finishReason": "STOP"}]}),
+            ),
+            (
+                "gemini",
+                "image",
+                prompt.clone(),
+                "/models/m:generateContent",
+                json!({"candidates": [{"content": {"parts": [
+                    {"inlineData": {"mimeType": "image/png", "data": "QUJD"}}]}}]}),
+            ),
+            (
+                "replicate",
+                "text",
+                prompt.clone(),
+                "/models/m/predictions",
+                json!({"id": "pred_1", "output": ["he", "llo"],
+                       "metrics": {"input_token_count": 3, "output_token_count": 2}}),
+            ),
+            (
+                "replicate",
+                "image",
+                prompt.clone(),
+                "/models/m/predictions",
+                prediction("https://cdn/a.png"),
+            ),
+            (
+                "replicate",
+                "speech",
+                prompt.clone(),
+                "/models/m/predictions",
+                prediction("https://cdn/a.mp3"),
+            ),
+            (
+                "replicate",
+                "music",
+                prompt.clone(),
+                "/models/m/predictions",
+                prediction("https://cdn/a.wav"),
+            ),
+            (
+                "replicate",
+                "video",
+                prompt.clone(),
+                "/models/m/predictions",
+                prediction("https://cdn/a.mp4"),
+            ),
+            (
+                "elevenlabs",
+                "speech",
+                prompt.clone(),
+                "/text-to-speech/21m00Tcm4TlvDq8ikWAM/with-timestamps",
+                json!({"request_id": "req_1", "audio_base64": "QUJD"}),
+            ),
+            (
+                "runway",
+                "image",
+                prompt.clone(),
+                "/text_to_image",
+                json!({"id": "t_1", "output": ["https://r/a.png"]}),
+            ),
+            (
+                "runway",
+                "video",
+                prompt.clone(),
+                "/text_to_video",
+                json!({"id": "t_1", "output": ["https://r/v.mp4"]}),
+            ),
+            (
+                "luma",
+                "image",
+                prompt.clone(),
+                "/generations/image",
+                json!({"id": "g_1", "assets": {"image": "https://l/a.png"}}),
+            ),
+            (
+                "luma",
+                "video",
+                prompt.clone(),
+                "/generations",
+                json!({"id": "g_1", "assets": {"video": "https://l/v.mp4"}}),
+            ),
+            (
+                "minimax",
+                "speech",
+                prompt.clone(),
+                "/t2a_v2",
+                minimax_audio.clone(),
+            ),
+            (
+                "minimax",
+                "music",
+                prompt.clone(),
+                "/music_generation",
+                minimax_audio,
+            ),
+            (
+                "minimax",
+                "video",
+                prompt,
+                "/video_generation",
+                json!({"task_id": "t_1", "video_url": "https://m/v.mp4",
+                       "base_resp": {"status_code": 0, "status_msg": "success"}}),
+            ),
+        ]
+    }
+
+    #[test]
+    fn the_codec_renders_sixteen_pairs_across_the_seven_native_vendors() {
+        // Pairs, not vendors: a vendor is not a unit of coverage, which is how "8 pairs" was
+        // once read as "all seven vendors, dialed" (agora:73's defect).
+        assert_eq!(COVERAGE.len(), 16);
+        let mut unique = COVERAGE.to_vec();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), COVERAGE.len(), "a pair is listed twice");
+        for (provider, modality) in COVERAGE {
+            assert!(NATIVE_PROVIDERS.contains(&provider), "{provider} is not native-wire");
+            assert!(supports(provider, modality));
+        }
+        for provider in NATIVE_PROVIDERS {
+            assert!(
+                COVERAGE.iter().any(|(covered, _)| *covered == provider),
+                "{provider} has no adapter at all"
+            );
+        }
+    }
+
+    #[test]
+    fn every_covered_pair_round_trips() {
+        let fixtures = round_trip_fixtures();
+        assert_eq!(
+            fixtures.iter().map(|(p, m, ..)| (*p, *m)).collect::<Vec<_>>(),
+            COVERAGE.to_vec(),
+            "every covered pair needs a round-trip fixture, in COVERAGE's order"
+        );
+        for (provider, modality, request, path, answer) in fixtures {
+            let native = to_native(provider, modality, "m", &request)
+                .unwrap_or_else(|err| panic!("{provider}/{modality} out: {err}"));
+            assert_eq!(native.path, path, "{provider}/{modality} went to the wrong route");
+            assert!(parsed(&native.body).is_object(), "{provider}/{modality}");
+
+            let rendered = from_native(provider, modality, "m", 1700, &answer)
+                .unwrap_or_else(|err| panic!("{provider}/{modality} back: {err}"));
+            let envelope = parsed(&rendered);
+            if modality == "text" {
+                assert_eq!(envelope["object"], json!("chat.completion"));
+                assert_eq!(envelope["choices"][0]["message"]["content"], json!("hello"));
+            } else {
+                assert_eq!(envelope["object"], json!(format!("{modality}.generation")));
+                let item = &envelope["data"][0];
+                assert!(item["url"].is_string() || item["b64_json"].is_string());
+                assert_eq!(item["media_type"], json!(media_type(modality)));
+            }
+            // Declaration order, not alphabetical: the envelope is relayed verbatim, so an
+            // OpenAI client sees the keys in the order OpenAI itself emits them.
+            let head = format!(
+                r#"{{"id":{},"object":{},"created":1700,"model":"m""#,
+                serde_json::to_string(&envelope["id"]).unwrap(),
+                serde_json::to_string(&envelope["object"]).unwrap()
+            );
+            assert!(rendered.starts_with(&head), "{provider}/{modality}: {rendered}");
+        }
+    }
+
+    #[test]
+    fn the_pairs_a_vendor_does_not_serve_are_errors_both_ways() {
+        // The recorded gaps: anthropic generates nothing but text, Gemini's Veo answers with
+        // an operation this router will not poll, ElevenLabs' music route is a binary stream,
+        // and the video vendors have no text surface at all.
+        for (provider, modality) in [
+            ("anthropic", "image"),
+            ("anthropic", "video"),
+            ("gemini", "video"),
+            ("gemini", "music"),
+            ("elevenlabs", "music"),
+            ("elevenlabs", "video"),
+            ("runway", "text"),
+            ("luma", "music"),
+            ("minimax", "text"),
+        ] {
+            assert!(!supports(provider, modality), "{provider}/{modality}");
+            let out = to_native(provider, modality, "m", &json!({"prompt": "hi"})).unwrap_err();
+            assert!(out.message().contains(provider), "{provider}/{modality}");
+            assert!(from_native(provider, modality, "m", 0, &json!({})).is_err());
+        }
+    }
+
+    // --- the newly covered pairs, in their own detail ------------------------
+
+    #[test]
+    fn gemini_asks_for_an_image_on_the_same_route_it_asks_for_text() {
+        let image = to_native("gemini", "image", "gemini-2.5-flash-image", &json!({"prompt": "a cat"}))
+            .unwrap();
+        assert_eq!(image.path, "/models/gemini-2.5-flash-image:generateContent");
+        let body = parsed(&image.body);
+        assert_eq!(body["generationConfig"]["responseModalities"], json!(["IMAGE"]));
+        assert_eq!(body["contents"][0]["parts"][0]["text"], json!("a cat"));
+
+        // ...and a text request renders exactly the bytes it always has: the field is last
+        // and skipped, so the pair that was already dialed is byte-for-byte unmoved.
+        let text = to_native("gemini", "text", "gemini-2.5-flash", &json!({"prompt": "a cat"}))
+            .unwrap();
+        assert!(!text.body.contains("responseModalities"));
+    }
+
+    #[test]
+    fn a_gemini_image_comes_back_base64_in_the_media_envelope() {
+        let body = parsed(
+            &from_native(
+                "gemini",
+                "image",
+                "gemini-2.5-flash-image",
+                4,
+                &json!({"responseId": "resp_1", "candidates": [{"content": {"parts": [
+                    {"text": "here you go"},
+                    {"inline_data": {"mimeType": "image/png", "data": "QUJD"}}
+                ]}}]}),
+            )
+            .unwrap(),
+        );
+        assert_eq!(body["id"], json!("resp_1"));
+        assert_eq!(body["data"][0]["b64_json"], json!("QUJD"));
+        assert_eq!(body["data"][0].get("url"), None);
+
+        // A candidate that carried only prose is no image, and says so rather than emitting
+        // an envelope with nothing in it.
+        let err = from_native(
+            "gemini",
+            "image",
+            "m",
+            0,
+            &json!({"candidates": [{"content": {"parts": [{"text": "I can't"}]}}]}),
+        )
+        .unwrap_err();
+        assert!(err.message().contains("no artifact"));
+    }
+
+    #[test]
+    fn replicates_one_prediction_api_serves_every_modality_it_hosts() {
+        // Same route, same body, whatever the model generates — only `output` reads
+        // differently, and for text that is the string the model wrote.
+        for modality in ["text", "image", "speech", "music", "video"] {
+            let request = to_native("replicate", modality, "meta/musicgen", &json!({"prompt": "hi"}))
+                .unwrap();
+            assert_eq!(request.path, "/models/meta/musicgen/predictions");
+            assert_eq!(parsed(&request.body)["input"]["prompt"], json!("hi"));
+        }
+
+        let text = parsed(
+            &from_native(
+                "replicate",
+                "text",
+                "meta/llama-3-70b-instruct",
+                5,
+                &json!({"id": "pred_1", "output": ["hel", "lo"],
+                        "metrics": {"input_token_count": 9, "output_token_count": 2}}),
+            )
+            .unwrap(),
+        );
+        assert_eq!(text["object"], json!("chat.completion"));
+        assert_eq!(text["choices"][0]["message"]["content"], json!("hello"));
+        assert_eq!(text["choices"][0]["finish_reason"], json!("stop"));
+        assert_eq!(text["usage"]["total_tokens"], json!(11));
+
+        // A prediction still running carries a null `output`: a dialed attempt with nothing
+        // in it, not a completion of the empty string.
+        let pending = from_native(
+            "replicate",
+            "text",
+            "m",
+            0,
+            &json!({"id": "pred_2", "status": "processing", "output": null}),
+        )
+        .unwrap_err();
+        assert!(pending.message().contains("no text output"));
+    }
+
+    #[test]
+    fn the_video_vendors_route_their_stills_somewhere_else() {
+        let prompt = json!({"prompt": "a wave", "duration_seconds": 5});
+        let runway_image = to_native("runway", "image", "gen4_image", &prompt).unwrap();
+        assert_eq!(runway_image.path, "/text_to_image");
+        // A still has no length to ask for.
+        assert_eq!(parsed(&runway_image.body).get("duration"), None);
+        assert_eq!(
+            parsed(&to_native("runway", "video", "gen3a_turbo", &prompt).unwrap().body)["duration"],
+            json!(5)
+        );
+        assert_eq!(
+            to_native("luma", "image", "photon-1", &prompt).unwrap().path,
+            "/generations/image"
+        );
+
+        // ...and each reads its artifact from the modality's own field.
+        let luma = parsed(
+            &from_native("luma", "image", "photon-1", 0,
+                         &json!({"id": "g_1", "assets": {"image": "https://l/a.png"}}))
+                .unwrap(),
+        );
+        assert_eq!(luma["data"][0]["url"], json!("https://l/a.png"));
+        assert_eq!(luma["data"][0]["media_type"], json!("image/png"));
+        // A video asset is not an image, so the image pair does not quietly relay one.
+        assert!(from_native("luma", "image", "m", 0,
+                            &json!({"assets": {"video": "https://l/v.mp4"}}))
+            .is_err());
+    }
+
+    #[test]
+    fn minimax_audio_is_asked_for_as_an_address_rather_than_inline_bytes() {
+        let speech = to_native("minimax", "speech", "speech-02-hd",
+                               &json!({"input": "hello", "voice": "female-shaonv"}))
+            .unwrap();
+        assert_eq!(speech.path, "/t2a_v2");
+        let body = parsed(&speech.body);
+        assert_eq!(body["text"], json!("hello"));
+        assert_eq!(body["output_format"], json!("url"));
+        assert_eq!(body["voice_setting"]["voice_id"], json!("female-shaonv"));
+        // MiniMax rejects a request that names no voice, so an unaddressed one is defaulted
+        // rather than sent.
+        let defaulted = to_native("minimax", "speech", "m", &json!({"input": "hi"})).unwrap();
+        assert_eq!(
+            parsed(&defaulted.body)["voice_setting"]["voice_id"],
+            json!(DEFAULT_MINIMAX_VOICE)
+        );
+
+        let music = to_native("minimax", "music", "music-1.5",
+                              &json!({"prompt": "a lullaby", "lyrics": "hush now"}))
+            .unwrap();
+        assert_eq!(music.path, "/music_generation");
+        assert_eq!(parsed(&music.body)["lyrics"], json!("hush now"));
+        // An instrumental is a different request, not an empty lyric.
+        let instrumental = to_native("minimax", "music", "m", &json!({"prompt": "a lullaby"}))
+            .unwrap();
+        assert_eq!(parsed(&instrumental.body).get("lyrics"), None);
+
+        let rendered = parsed(
+            &from_native("minimax", "music", "music-1.5", 8,
+                         &json!({"trace_id": "tr_1", "data": {"audio": "https://m/a.mp3"},
+                                 "base_resp": {"status_code": 0, "status_msg": "success"}}))
+                .unwrap(),
+        );
+        assert_eq!(rendered["object"], json!("music.generation"));
+        assert_eq!(rendered["data"][0]["url"], json!("https://m/a.mp3"));
+
+        // The nested status envelope refuses the audio routes exactly as it refuses video.
+        let refused = from_native("minimax", "speech", "m", 0,
+                                  &json!({"base_resp": {"status_code": 2013, "status_msg": "invalid params"}}))
+            .unwrap_err();
+        assert!(refused.message().contains("invalid params"));
     }
 
     #[test]

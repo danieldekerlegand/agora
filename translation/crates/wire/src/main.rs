@@ -144,6 +144,26 @@ mod tests {
     }
 
     #[test]
+    fn a_newly_covered_pair_converts_through_the_port_too() {
+        // The codec's breadth is only reachable through this frame, so a pair the router asks
+        // for has to answer `ok` here and not merely in the library's own tests.
+        let out = parsed(&answer(
+            br#"{"op":"to_native","provider":"minimax","modality":"speech","model":"speech-02-hd",
+                 "body":{"input":"hello"}}"#,
+        ));
+        assert_eq!(out["ok"], serde_json::json!(true));
+        assert_eq!(out["path"], serde_json::json!("/t2a_v2"));
+
+        let back = parsed(&answer(
+            br#"{"op":"from_native","provider":"luma","modality":"image","model":"photon-1",
+                 "created":11,"body":{"id":"g_1","assets":{"image":"https://l/a.png"}}}"#,
+        ));
+        assert_eq!(back["ok"], serde_json::json!(true));
+        assert_eq!(back["body"]["object"], serde_json::json!("image.generation"));
+        assert_eq!(back["body"]["data"][0]["url"], serde_json::json!("https://l/a.png"));
+    }
+
+    #[test]
     fn every_refusal_is_a_reply_rather_than_a_dead_pipe() {
         for frame in [
             &br#"not json at all"#[..],
