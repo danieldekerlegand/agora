@@ -105,7 +105,9 @@ with_a_translator_a_native_vendor_becomes_ready_test() ->
              end).
 
 %% A translator makes a vendor dialable for the modalities it actually serves, and for no
-%% others: replicate covers image and music, and a key for it buys nothing on a text ladder.
+%% others. Replicate is the widest of them — one prediction API for everything it hosts, so
+%% agora:52 routes it for all five — while ElevenLabs is speech and nothing else, and a key
+%% for it buys nothing on a video ladder.
 a_translator_widens_a_vendor_only_where_it_serves_test() ->
     with_env([{"AGORA_TRANSLATOR", "on"}, {"AGORA_TRANSLATOR_BIN", stand_in_binary()},
               {"AGORA_PROVIDER_REPLICATE_API_KEY", "r8-test"}],
@@ -117,12 +119,80 @@ a_translator_widens_a_vendor_only_where_it_serves_test() ->
                                ?assertEqual(ready, maps:get(status, Resolved)),
                                ?assertEqual(<<"replicate">>,
                                             maps:get(provider, maps:get(backend, Resolved)))
-                       end, [image, music]),
-                     %% Not a text vendor at all — no rung to widen.
-                     ?assertEqual(unconfigured,
-                                  maps:get(status, apr_backends:resolve_tier(
-                                                     paid, text, Config)))
+                       end, apr_ladder:modalities())
+             end),
+    with_env([{"AGORA_TRANSLATOR", "on"}, {"AGORA_TRANSLATOR_BIN", stand_in_binary()},
+              {"AGORA_PROVIDER_ELEVENLABS_API_KEY", "xi-test"}],
+             fun() ->
+                     Config = apr_config:from_env(),
+                     ?assertEqual(ready, maps:get(status, apr_backends:resolve_tier(
+                                                            paid, speech, Config))),
+                     lists:foreach(
+                       fun(Modality) ->
+                               %% Not a vendor for it at all — no rung to widen.
+                               ?assertEqual(unconfigured,
+                                            maps:get(status, apr_backends:resolve_tier(
+                                                               paid, Modality, Config)))
+                       end, [text, image, music, video])
              end).
+
+%% --- coverage is dispatch, which is the whole of agora:52 -------------------
+
+%% The pair the codec renders has to be a pair the LADDER routes, or widening the codec moves
+%% nothing: `native_wire_coverage/0' would still be a rendering claim about requests no rung
+%% ever asks for. So take each pair the router claims, key exactly that vendor, and demand a
+%% real rung at it — `pending-adapter' is what a pair OUTSIDE the set gets, not one inside it.
+every_pair_the_router_claims_resolves_into_a_rung_at_that_vendor_test() ->
+    lists:foreach(
+      fun({Vendor, Modality}) ->
+              KeyVar = "AGORA_PROVIDER_" ++ upper(Vendor) ++ "_API_KEY",
+              with_env([{"AGORA_TRANSLATOR", "on"}, {"AGORA_TRANSLATOR_BIN", stand_in_binary()},
+                        {KeyVar, "k"}],
+                       fun() ->
+                               Resolved = apr_backends:resolve_tier(
+                                            paid, Modality, apr_config:from_env()),
+                               ?assertEqual(ready, maps:get(status, Resolved)),
+                               Backend = maps:get(backend, Resolved),
+                               ?assertEqual(Vendor, maps:get(provider, Backend)),
+                               ?assertEqual(native, maps:get(wire, Backend)),
+                               ?assert(is_binary(maps:get(model, Backend)))
+                       end)
+      end, apr_backends:native_wire_coverage()).
+
+%% ...and the claim itself is checked against the codec rather than trusted. The two tables
+%% are written in different languages in different trees, so a pair added to one and not the
+%% other is a rung that dials and then cannot convert. Absent is a SKIP, never a silent pass:
+%% `provider-router-erl/' must stay extractable on its own ({@link apr_testpaths}).
+the_claimed_pairs_are_exactly_the_ones_the_rust_codec_renders_test() ->
+    case apr_testpaths:repo_file("translation/crates/wire/src/lib.rs") of
+        not_found ->
+            ?debugMsg("SKIPPED: translation/crates/wire is not in this checkout");
+        {ok, Path} ->
+            {ok, Source} = file:read_file(Path),
+            ?assertEqual(apr_backends:native_wire_coverage(), codec_coverage(Source))
+    end.
+
+%% The codec's `pub const COVERAGE: [(&str, &str); N] = [ ("vendor", "modality"), ... ];'
+%% block, read as data. Scoped to that block, so the `(vendor, modality)' tuples the crate's
+%% own tests spell — including the list of pairs it deliberately does NOT cover — cannot be
+%% mistaken for a coverage claim.
+codec_coverage(Source) ->
+    Lines = binary:split(Source, <<"\n">>, [global]),
+    Tail = lists:dropwhile(
+             fun(Line) -> nomatch =:= binary:match(Line, <<"pub const COVERAGE">>) end, Lines),
+    Block = case Tail of
+                [_Declaration | Rest] -> lists:takewhile(fun(L) -> L =/= <<"];">> end, Rest);
+                [] -> []
+            end,
+    lists:sort([{Vendor, binary_to_atom(Modality, utf8)}
+                || Line <- Block,
+                   {match, [Vendor, Modality]} <-
+                       [re:run(Line, "^\\s*\\(\"([a-z]+)\", \"([a-z]+)\"\\),$",
+                               [{capture, all_but_first, binary}])]]).
+
+%% The `AGORA_PROVIDER_<NAME>_API_KEY' spelling, built here rather than borrowed so the test
+%% needs nothing from `apr_config' it is not already asserting. Vendor names are ASCII.
+upper(Name) -> [if C >= $a, C =< $z -> C - 32; true -> C end || <<C>> <= Name].
 
 %% --- the URL a converted request goes to ------------------------------------
 

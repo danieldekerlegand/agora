@@ -40,12 +40,27 @@
 -export_type([backend/0, resolution/0, local_bind/0]).
 
 %% @doc modality -> paid vendors in preference order (`backends.py::PAID_PROVIDERS').
+%%
+%% A vendor is listed for a modality when it serves that modality AND this router can put a
+%% request into its wire format — for a native-wire vendor, that means the Rust codec covers
+%% the pair (the `COVERAGE' table in `translation/crates/wire'). Listing one it cannot render
+%% would be a rung that dials and then fails to convert, which is worse than the
+%% `pending-adapter' it would otherwise have been.
+%%
+%% New vendors are APPENDED: the order is the order a request tries them in, so putting one
+%% ahead of an incumbent would silently re-point traffic that a widening was not asked to
+%% move.
 -spec paid_providers(modality()) -> [binary()].
-paid_providers(text) -> [<<"openai">>, <<"anthropic">>, <<"groq">>, <<"gemini">>];
-paid_providers(image) -> [<<"openai">>, <<"replicate">>];
-paid_providers(speech) -> [<<"elevenlabs">>, <<"openai">>];
-paid_providers(music) -> [<<"replicate">>];
-paid_providers(video) -> [<<"runway">>, <<"luma">>, <<"minimax">>].
+paid_providers(text) ->
+    [<<"openai">>, <<"anthropic">>, <<"groq">>, <<"gemini">>, <<"replicate">>];
+paid_providers(image) ->
+    [<<"openai">>, <<"replicate">>, <<"gemini">>, <<"runway">>, <<"luma">>];
+paid_providers(speech) ->
+    [<<"elevenlabs">>, <<"openai">>, <<"replicate">>, <<"minimax">>];
+paid_providers(music) ->
+    [<<"replicate">>, <<"minimax">>];
+paid_providers(video) ->
+    [<<"runway">>, <<"luma">>, <<"minimax">>, <<"replicate">>].
 
 %% @doc modality -> the OpenAI-shaped route a tier POSTs, relative to a base URL.
 -spec endpoints(modality()) -> binary().
@@ -75,6 +90,12 @@ local_provider() -> <<"ollama">>.
 local_providers() -> [mlx_provider(), local_provider()].
 
 %% @doc The paid vendors, keyed by name (`backends.py::PAID_VENDORS').
+%%
+%% A native vendor's `models' map carries one entry per pair {@link paid_providers/1} routes
+%% it for, because a modality with no model resolves `pending-adapter' no matter what the
+%% translator can do — a listed pair with no default model would be a rung that can never be
+%% reached without a per-deployment `AGORA_PROVIDER_<NAME>_MODEL'. The ids are defaults and a
+%% configured one always wins; a model id ages faster than a vendor does.
 -spec paid_vendors() -> #{binary() => map()}.
 paid_vendors() ->
     #{<<"openai">> => #{wire => openai, base_url => <<"https://api.openai.com/v1">>,
@@ -85,18 +106,26 @@ paid_vendors() ->
       <<"anthropic">> => native_vendor(<<"https://api.anthropic.com/v1">>,
                                        #{text => <<"claude-haiku-4-5-20251001">>}),
       <<"gemini">> => native_vendor(<<"https://generativelanguage.googleapis.com/v1beta">>,
-                                    #{text => <<"gemini-2.5-flash">>}),
+                                    #{text => <<"gemini-2.5-flash">>,
+                                      image => <<"gemini-2.5-flash-image">>}),
       <<"replicate">> => native_vendor(<<"https://api.replicate.com/v1">>,
-                                       #{image => <<"black-forest-labs/flux-schnell">>,
-                                         music => <<"meta/musicgen">>}),
+                                       #{text => <<"meta/meta-llama-3-70b-instruct">>,
+                                         image => <<"black-forest-labs/flux-schnell">>,
+                                         speech => <<"jaaari/kokoro-82m">>,
+                                         music => <<"meta/musicgen">>,
+                                         video => <<"minimax/video-01">>}),
       <<"elevenlabs">> => native_vendor(<<"https://api.elevenlabs.io/v1">>,
                                         #{speech => <<"eleven_multilingual_v2">>}),
       <<"runway">> => native_vendor(<<"https://api.dev.runwayml.com/v1">>,
-                                    #{video => <<"gen3a_turbo">>}),
+                                    #{image => <<"gen4_image">>,
+                                      video => <<"gen3a_turbo">>}),
       <<"luma">> => native_vendor(<<"https://api.lumalabs.ai/dream-machine/v1">>,
-                                  #{video => <<"ray-2">>}),
+                                  #{image => <<"photon-1">>,
+                                    video => <<"ray-2">>}),
       <<"minimax">> => native_vendor(<<"https://api.minimax.chat/v1">>,
-                                     #{video => <<"video-01">>})}.
+                                     #{speech => <<"speech-02-turbo">>,
+                                       music => <<"music-1.5">>,
+                                       video => <<"video-01">>})}.
 
 native_vendor(BaseUrl, Models) -> #{wire => native, base_url => BaseUrl, models => Models}.
 

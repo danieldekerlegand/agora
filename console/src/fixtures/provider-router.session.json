@@ -257,7 +257,7 @@
             "provider": "-",
             "ok": false,
             "dialed": false,
-            "reason": "no API key for any text vendor (openai, anthropic, groq, gemini)"
+            "reason": "no API key for any text vendor (openai, anthropic, groq, gemini, replicate)"
           },
           {
             "tier": "mlx",

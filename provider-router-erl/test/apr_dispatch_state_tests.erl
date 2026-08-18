@@ -43,21 +43,31 @@ an_inline_stub_reports_inert_test() ->
 
 %% --- coverage: what can be rendered? -----------------------------------------
 
-wire_coverage_is_eight_pairs_across_the_seven_native_vendors_test() ->
-    %% The number the record quotes. Eight pairs, seven vendors — `replicate' twice, because a
-    %% vendor is not a unit of coverage and counting vendors is how "8 pairs" became "all seven
-    %% vendors, dialed".
+wire_coverage_is_sixteen_pairs_across_the_seven_native_vendors_test() ->
+    %% Still seven vendors, and that is still not the number that matters — `replicate' is
+    %% five of these rows on its own, because a vendor is not a unit of coverage and counting
+    %% vendors is how "8 pairs" became "all seven vendors, dialed". agora:52 widened the codec
+    %% from 8 pairs to 16 and this ladder with it, so every pair the codec renders is one a
+    %% request can actually be routed to.
     Coverage = apr_backends:native_wire_coverage(),
     ?assertEqual([{<<"anthropic">>, text},
                   {<<"elevenlabs">>, speech},
+                  {<<"gemini">>, image},
                   {<<"gemini">>, text},
+                  {<<"luma">>, image},
                   {<<"luma">>, video},
+                  {<<"minimax">>, music},
+                  {<<"minimax">>, speech},
                   {<<"minimax">>, video},
                   {<<"replicate">>, image},
                   {<<"replicate">>, music},
+                  {<<"replicate">>, speech},
+                  {<<"replicate">>, text},
+                  {<<"replicate">>, video},
+                  {<<"runway">>, image},
                   {<<"runway">>, video}],
                  Coverage),
-    ?assertEqual(8, length(Coverage)),
+    ?assertEqual(16, length(Coverage)),
     ?assertEqual(apr_backends:native_providers(),
                  lists:usort([Vendor || {Vendor, _Modality} <- Coverage])).
 
@@ -74,11 +84,11 @@ coverage_is_derived_from_the_ladder_not_restated_test() ->
 
 coverage_does_not_move_when_dispatch_does_test() ->
     %% The point of reporting them separately: the inert transport and the live one render
-    %% exactly the same eight pairs. Coverage is a property of the codec; dispatch is not.
+    %% exactly the same sixteen pairs. Coverage is a property of the codec; dispatch is not.
     Live = apr_router:dispatch_state(apr_transport:live()),
     Inert = apr_router:dispatch_state(inert_transport()),
     ?assertEqual(maps:get(renders, Live), maps:get(renders, Inert)),
-    ?assertEqual(8, length(maps:get(renders, Live))),
+    ?assertEqual(16, length(maps:get(renders, Live))),
     ?assertNotEqual(maps:get(can_dial, Live), maps:get(can_dial, Inert)).
 
 a_translator_absent_node_still_reports_its_coverage_test() ->
@@ -91,7 +101,7 @@ a_translator_absent_node_still_reports_its_coverage_test() ->
         true = os:putenv("AGORA_TRANSLATOR", "off"),
         Off = apr_router:dispatch_state(),
         ?assertEqual(absent, maps:get(translator, Off)),
-        ?assertEqual(8, length(maps:get(renders, Off))),
+        ?assertEqual(16, length(maps:get(renders, Off))),
         ?assert(maps:get(can_dial, Off))
     after
         case Saved of

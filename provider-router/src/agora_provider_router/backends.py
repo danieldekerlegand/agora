@@ -89,13 +89,25 @@ PAID_VENDORS: dict[str, PaidVendor] = {
     "minimax": PaidVendor("minimax", "native", "https://api.minimax.chat/v1"),
 }
 
-#: modality → paid vendors in preference order. Analyzer's per-skill orders, consolidated.
+#: modality → paid vendors in preference order. Analyzer's per-skill orders, consolidated,
+#: then widened (agora:52) to every pair the commons can put into a vendor's own wire format
+#: — the Rust codec's ``COVERAGE`` (``translation/crates/wire``).
+#:
+#: This table is **vocabulary**, and vocabulary is the shared external contract: ``/v1/providers``
+#: and ``/doctor`` publish it, and ``apr_conformance_SUITE`` holds the canonical Erlang router
+#: (``apr_backends:paid_providers/1``) to the same bytes. It moves in both routers or in neither.
+#: What a router can *dial* is a separate question each answers for itself — the Erlang one
+#: through the codec, this one through LiteLLM's much narrower :data:`NATIVE_ADAPTERS`, and a
+#: vendor listed here that neither covers is ``pending-adapter``, which is an honest refusal.
+#:
+#: New vendors are APPENDED: the order is the order a request tries them in, so putting one
+#: ahead of an incumbent would silently re-point traffic a widening was not asked to move.
 PAID_PROVIDERS: dict[str, tuple[str, ...]] = {
-    "text": ("openai", "anthropic", "groq", "gemini"),
-    "image": ("openai", "replicate"),
-    "speech": ("elevenlabs", "openai"),
-    "music": ("replicate",),
-    "video": ("runway", "luma", "minimax"),
+    "text": ("openai", "anthropic", "groq", "gemini", "replicate"),
+    "image": ("openai", "replicate", "gemini", "runway", "luma"),
+    "speech": ("elevenlabs", "openai", "replicate", "minimax"),
+    "music": ("replicate", "minimax"),
+    "video": ("runway", "luma", "minimax", "replicate"),
 }
 
 #: modality → OpenAI-shaped route the tier POSTs, relative to a backend's base URL.
