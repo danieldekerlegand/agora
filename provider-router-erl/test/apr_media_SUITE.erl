@@ -95,7 +95,7 @@ clear() -> lists:foreach(fun os:unsetenv/1, ?VARS).
 %% --- image ------------------------------------------------------------------
 
 an_image_rung_is_dialed_end_to_end(_Config) ->
-    %% `paid_providers(image)' is `[openai, replicate]', so a keyed OpenAI is the first rung.
+    %% `paid_providers(image)' leads with `openai', so a keyed OpenAI is the first rung.
     keyed(?OPENAI_KEY, ?OPENAI_URL),
     apr_vendor:answers(fun(_Request) -> images(1) end),
     Completion = apr_router:complete(image, {obj, [{<<"prompt">>, <<"a heron">>}]}),
@@ -174,8 +174,8 @@ a_native_image_vendor_is_dialed_through_the_translator(_Config) ->
 %% --- speech -----------------------------------------------------------------
 
 a_speech_rung_is_dialed_end_to_end(_Config) ->
-    %% `paid_providers(speech)' is `[elevenlabs, openai]' and ElevenLabs is native, so with
-    %% only OpenAI keyed the ladder walks past an unconfigured first rung to a dialable one.
+    %% `paid_providers(speech)' leads with `elevenlabs', which is native, so with only OpenAI
+    %% keyed the ladder walks past an unconfigured first rung to a dialable one.
     keyed(?OPENAI_KEY, ?OPENAI_URL),
     apr_vendor:answers(fun(_Request) -> speech() end),
     Completion = apr_router:complete(speech, {obj, [{<<"input">>, <<"say something">>}]}),

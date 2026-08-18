@@ -123,7 +123,8 @@ format is not OpenAI-shaped — anthropic, gemini, replicate, elevenlabs, runway
 through the Rust codec in [`translation/crates/wire`](../../translation/crates/wire), driven by
 `provider-router-erl/src/apr_translate.erl` as a **supervised external OS process (a port, not a
 NIF)** so that a fault in wire-format code costs one pipe rather than the node. That codec
-covers **8 `(vendor,modality)` pairs across all seven vendors**.
+covers **16 `(vendor,modality)` pairs across all seven vendors** (8 until `chief/52` widened
+it — `replicate` alone is five of them, one prediction API for everything it hosts).
 
 That number is **wire coverage**, and it is not the same claim as **dispatch**. Until `chief/73`
 US-1 the router rendered all eight pairs and *sent none of them* — the shipped
@@ -136,7 +137,7 @@ and `apr_router:dispatch_state/0` for the router's own answer.
 LiteLLM's own adapters *are* borrowed rather than reimplemented — but only in the **superseded
 Python router**, off by default behind `AGORA_LITELLM=1`, where they make **2 of 7** vendors
 dialable (anthropic and gemini, text). So the borrowed adapters are not this router's dispatch
-path of record; the hand-written Rust codec is, and it is ahead of them 8 pairs to 2.
+path of record; the hand-written Rust codec is, and it is ahead of them 16 pairs to 2.
 
 That ordering is deliberate, for two reasons that are independent of each other. LiteLLM cannot
 reach the canonical path without a NIF (an embedded interpreter in the BEAM's address space, where

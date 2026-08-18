@@ -284,13 +284,15 @@ means:
 |---|---|---|
 | The question | *Can a request be put into this vendor's own wire format?* | *Does anything send it?* |
 | Owned by | the Rust codec [`translation/crates/wire`](../../translation/crates/wire), driven by `apr_translate.erl` | the transport `apr_router:complete/3` is handed |
-| Measured in | **8 `(vendor,modality)` pairs** across 7 native-wire vendors | **one** answer: yes, or no |
+| Measured in | **`(vendor,modality)` pairs** across 7 native-wire vendors | **one** answer: yes, or no |
 | agora:60 → agora:73 | 8 | **none** — `default_transport()` answered `no live transport configured` |
-| Today | 8 (widening it is `chief/52`) | `apr_transport:dial/2` — one TLS-verified POST |
+| Today | **16** — `chief/52` widened the codec, and the ladder with it | `apr_transport:dial/2` — one TLS-verified POST |
 | Reported by | `apr_backends:native_wire_coverage/0` | `apr_router:dispatch_state/0`'s `sender` |
 
-A *vendor* is not a unit of coverage — `replicate` is two pairs, image and music — which is part of
-how "8 pairs" and "all seven vendors" came to be quoted interchangeably.
+A *vendor* is not a unit of coverage — `replicate` alone is five pairs, one per modality, since a
+single prediction API serves everything it hosts — which is part of how "8 pairs" and "all seven
+vendors" came to be quoted interchangeably. Coverage moving from 8 to 16 did not move the
+dispatch column at all, which is the table's whole point.
 
 ### The `pending-adapter` degrade is honest reporting, not evidence
 

@@ -134,7 +134,7 @@ Everything about the binding is optional, and absent is a supported deployment:
 - With no binary, `apr_translate:enabled()` is `false`, every native vendor stays
   `pending-adapter`, and the router behaves exactly as the Python one it mirrors. Note what that
   does and does not cost: the *coverage* count is unchanged (`apr_router:dispatch_state/0` still
-  reports 8 pairs) and the OpenAI-wire vendors are dialed as usual — only the native pairs go
+  reports 16 pairs) and the OpenAI-wire vendors are dialed as usual — only the native pairs go
   unreachable.
 - `AGORA_TRANSLATOR=off` says the same thing deliberately; `AGORA_TRANSLATOR_BIN` names a
   specific build.
@@ -154,8 +154,10 @@ over OTP's own `httpc`. It was inert until agora:73 US-1 — the router rendered
 none, which is why "reaches seven vendors" was true of **wire coverage** and false of **dispatch**.
 
 **Coverage and dispatch are separate questions, and `apr_router:dispatch_state/0` reports both.**
-`renders` is the 8 `(vendor,modality)` pairs the codec can put into a vendor's own wire format
-(`apr_backends:native_wire_coverage/0`); `sender` is the shipped transport's `{Module, Function,
+`renders` is the 16 `(vendor,modality)` pairs the codec can put into a vendor's own wire format
+(`apr_backends:native_wire_coverage/0` — derived from the ladder, and asserted against the Rust
+codec's own `COVERAGE` table by `apr_translate_tests`, so the two trees cannot drift apart);
+`sender` is the shipped transport's `{Module, Function,
 Arity}`, or `inert` for an anonymous one — the shape the pre-agora:73 default had. A
 `pending-adapter` rung and an attempt with `dialed: false` are this router **reporting honestly
 that it did not dial**, never evidence that it could: a test asserting only that a response came

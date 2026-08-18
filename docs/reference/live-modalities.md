@@ -36,12 +36,34 @@ is the order a request tries them in.
 | | `anthropic` | native | `…/messages` | **yes** | `apr_transport_SUITE` |
 | | `groq` | openai | `…/chat/completions` | no | — (same path as `openai`) |
 | | `gemini` | native | `…/models/…:generateContent` | **yes** | — (codec: `apr_translate_SUITE`) |
+| | `replicate` | native | `…/models/{model}/predictions` | **yes** | — (codec only) |
 | **image** | `openai` | openai | `…/images/generations` | no | `apr_media_SUITE` |
 | | `replicate` | native | `…/models/{model}/predictions` | **yes** | `apr_media_SUITE` |
+| | `gemini` | native | `…/models/…:generateContent` | **yes** | — (codec only) |
+| | `runway` | native | `…/text_to_image` | **yes** | — (codec only) |
+| | `luma` | native | `…/generations/image` | **yes** | — (codec only) |
 | **speech** | `elevenlabs` | native | `…/text-to-speech/{voice}/with-timestamps` | **yes** | `apr_media_SUITE` |
 | | `openai` | openai | `…/audio/speech` | no | `apr_media_SUITE` |
+| | `replicate` | native | `…/models/{model}/predictions` | **yes** | — (codec only) |
+| | `minimax` | native | `…/t2a_v2` | **yes** | — (codec only) |
 | **music** | `replicate` | native | `…/models/{model}/predictions` | **yes** | — (codec only) |
-| **video** | `runway` / `luma` / `minimax` | native | vendor-specific | **yes** | — (codec only) |
+| | `minimax` | native | `…/music_generation` | **yes** | — (codec only) |
+| **video** | `runway` | native | `…/text_to_video` | **yes** | — (codec only) |
+| | `luma` | native | `…/generations` | **yes** | — (codec only) |
+| | `minimax` | native | `…/video_generation` | **yes** | — (codec only) |
+| | `replicate` | native | `…/models/{model}/predictions` | **yes** | — (codec only) |
+
+Sixteen of those rows are native (agora:52 widened the codec from eight pairs and this ladder
+with it), and the set is checked rather than claimed: `apr_translate_tests` reads the codec's own
+`COVERAGE` table out of `translation/crates/wire/src/lib.rs` and asserts it is exactly
+`apr_backends:native_wire_coverage/0`, so a pair added to one tree and not the other fails the
+gate instead of becoming a rung that dials and then cannot convert.
+
+**What is deliberately NOT here**, because the codec cannot render it as one synchronous JSON
+request/response and a rendered request nobody verified is a fake rung: `anthropic` beyond text
+(no such API), `gemini` video (Veo is `:predictLongRunning` — the first answer is an operation
+name, never an artifact, and this router does not poll), and `elevenlabs` music (`/music`
+answers a raw audio stream, not the JSON body the router relays).
 
 Every modality also has the two keyless local rungs (`mlx-serve`, `ollama`) and the terminal
 placeholder. The local rungs are dialed by the same transport at the address an operator
@@ -70,9 +92,8 @@ modality the two properties that make dialing safe:
   still lands on the free placeholder with `image.generation` in the envelope).
 
 A dash means nothing has been dialed at that pair yet. For `groq` that is a formality — it is
-the same OpenAI-wire path as `openai`, differing only in the base URL. For the video vendors
-and `replicate`'s music pair it is real: the codec renders them (`apr_translate_SUITE`) and
-nothing has yet sent one.
+the same OpenAI-wire path as `openai`, differing only in the base URL. For every other dashed
+row it is real: the codec renders them (`apr_translate_SUITE`) and nothing has yet sent one.
 
 The router also reports this itself, so it can be read off a running node rather than off this
 page:
@@ -80,7 +101,7 @@ page:
 | Question | Where to read it |
 |---|---|
 | Can this node dial at all? | `apr_router:dispatch_state/0` → `sender`, `can_dial` |
-| Which pairs can be rendered? | `apr_router:dispatch_state/0` → `renders` (8 pairs) |
+| Which pairs can be rendered? | `apr_router:dispatch_state/0` → `renders` (16 pairs) |
 | Which rung would serve modality M *here*? | `GET /doctor` → `modalities.M.tiers[].status` |
 
 ## 3. Honest limits — what a real vendor additionally needs
@@ -104,7 +125,8 @@ Two consequences, both worth knowing before a consumer repo deletes its own adap
   `xi-api-key: …` is answered `401 invalid_api_key`. The two header forms are **not equivalent
   at the vendor** — the first is rejected on its *form*, the second on its *value*. Whether a
   valid key over `Bearer` is accepted was not tested (that needs a real key and a real charge).
-- **`replicate` (image, music)** — creating a prediction is asynchronous: the answer carries
+- **`replicate` (all five modalities — one prediction API serves everything it hosts)** —
+  creating a prediction is asynchronous: the answer carries
   `status` and a null `output` until the model finishes, and the router neither asks it to wait
   nor polls. The codec reads `output`, so a not-yet-finished prediction converts as *"the
   vendor's image response carried no artifact"* — a recorded, dialed attempt, and the ladder
@@ -115,6 +137,16 @@ Both are wire-format breadth, which is [`chief/52`](../../ROADMAP.md)'s column, 
 transport's: `NativeRequest` gaining headers is a change to the codec contract in Rust and
 Erlang together. They are recorded here rather than there because the party who needs to know
 is the consumer choosing a vendor, not the party widening the codec.
+
+**A third: the eight pairs `chief/52` added are `unpriced`.** `apr_cost:rates/1` (and
+`cost.py`'s `RATES`) carry a rate for the eight pairs that predate it and for nothing else, and a
+vendor absent from the table prices as `unpriced` — which `apr_cost:within/2` refuses **whenever a
+ceiling is set** ("we do not know what this costs" is not "it is free"). So a request that states
+`budget_units` will walk past a new pair rather than dial it. That is the rule working, not a bug:
+a rate nobody sourced would be an invented number the ladder then spends against. Price one for a
+deployment with `AGORA_PRICE_<MODALITY>_<VENDOR>` — the refusal names the variable — or state no
+ceiling. Sourcing the eight rates into both routers' tables is its own change, because a rate is
+part of the cost contract the conformance corpus compares byte for byte.
 
 ## 4. For a consumer repo
 
