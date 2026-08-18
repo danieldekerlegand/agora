@@ -43,8 +43,8 @@
         "The Erlang provider-router dispatches each newly covered `(vendor,modality)` pair through the widened codec rather than falling through to `pending-adapter`, keeping canonical-router coverage aligned with the Python side.",
         "`make check-router-erl` runs the full gate (compile + dialyzer + eunit + ct) where rebar3 is present and clean-skips otherwise (its host-guarded target); `make check` green."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "make check: exit 0 — provider-router (ruff + ruff format + mypy: Success, 38 source files; pytest 349 passed / 5 skipped), all 10 TS workspaces green (19/5/13/8/5/10/18/13/3/3 test files passed), translation green (25 lib + 6 port tests, wasm 22 checks, PyO3 20 passed). make check-router-erl CLEAN-SKIPPED: no rebar3/erl on this host, so the Erlang edits are reviewed but not compiled — structure verified by a paren/string-aware balance check and the new tables re-derived in Python (ladder 16 pairs == codec COVERAGE 16 pairs, exactly). paid_providers/1 8 -> 16 native pairs (replicate text/speech/video, gemini image, runway image, luma image, minimax speech/music), each with a default model; PAID_PROVIDERS moved identically in the Python router and both byte-for-byte captures regenerated (python-surface.json + console session: only the two `unconfigured` reason strings moved). New eunit cases: every pair native_wire_coverage/0 claims resolves `ready` at that vendor, and the claim is asserted against the Rust COVERAGE table read off disk. KNOWN AND RECORDED: the 8 new pairs are `unpriced`, so a ceilinged request walks past them — docs/reference/live-modalities.md §3."
     }
   ]
 }
