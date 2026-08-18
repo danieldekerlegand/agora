@@ -188,6 +188,15 @@ is still refused `dialed: false` with the vendor's socket untouched. `httpc` rat
 A gateway a deployment already runs (LiteLLM, or any other OpenAI-format proxy) is reached as an
 ordinary backend through this same path — `AGORA_PROVIDER_<NAME>_BASE_URL`, no agora code.
 
+**Which modalities that adds up to is written down, per (modality, vendor) pair**, in
+[`docs/reference/live-modalities.md`](../docs/reference/live-modalities.md) — what is dialed at
+which route, which pairs need the translator, which have been dialed over a real socket
+(`apr_transport_SUITE` for text, `apr_media_SUITE` for image and speech) and which so far only
+render. It also records the limits loopback cannot see: a translated request carries a path and a
+body and **no headers**, which is what a vendor wanting its credential under another header name,
+or a per-request control header, would need. A consumer repo replacing its own ladder with this
+router should check that page rather than assume the matrix is full.
+
 ## The manifest paths
 
 `app.py` serves the A2A AgentCard — the KCB manifest folded onto it as a named extension

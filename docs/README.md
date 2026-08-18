@@ -25,6 +25,7 @@ The map. Structured per the ecosystem
 *information-oriented — what it is*
 
 - [The local backend posture — bind, auth, and the default that is never inherited](reference/local-backend-posture.md)
+- [Which modalities dial, and where — the live matrix](reference/live-modalities.md)
 
 ## Explanation
 
