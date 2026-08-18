@@ -956,3 +956,55 @@ Full Erlang gate green (compile + dialyzer + eunit 103 + ct 51/7 skipped); `make
   `base_model_descriptor`/`dataset.descriptor` fields and bumping the pin in three languages.
   Everything this story touches is green: `make check-examples`, `make check-clients`,
   `make check-studio`, and every other package under `make check-ts`.
+
+---
+## agora:74 US-1 — Decide, and record, which agora is building
+- **The decision (agora ADR-0001, `docs/decisions/adr-0001-trainer-engine-out-of-process.md`):**
+  option **(a) adopt a real engine, OUT OF PROCESS**. LLaMA-Factory (text/VLM) + diffusers (media
+  plane) behind the ladder's existing `run_source` seam, launched on the compute `placement.py`
+  already selects; **no training framework is ever imported by `agora_trainer`** (the dep set stays
+  fastapi/uvicorn/pydantic/httpx/jsonschema/referencing); with no engine configured the provider
+  **refuses in the KFT vocabulary**; the recorded runs are demoted to test-injected fixtures, never
+  a served `launch()` fallback.
+- Rejected (b) "agora does not train": lugh routes to `GENERAL_TRAINER` on exactly two structural
+  refusals — `unsupported-modality`/`unsupported-method` (dpo, the media plane) and
+  `unsupported-compute-class` (lugh owns no cross-boundary placement, by design) — so under (b)
+  those codes name a destination that does not exist, and the fix would have to be authored in a
+  repo this tasklist does not own. Also: everything KFT asks of a provider *except* the compute is
+  already built and gated here.
+- Cost of (a) stated rather than dodged: torch's multi-GB accelerator matrix against a CPU-only
+  gate, and out-of-process **relocates** that cost (someone must build the training image + the
+  launcher) rather than deleting it. Completion/reversal conditions are written down.
+- Files: `docs/decisions/adr-0001-trainer-engine-out-of-process.md` (new), `docs/README.md`
+  (a `## Decisions` section — R1: a doc not linked in the index does not exist), `DESIGN.md`
+  (the two ADR numbering spaces, see below). **No code touched**, so the frozen conformance corpus
+  and the KFT wire are untouched by construction.
+- Gates: `node scripts/check-doc-links.mjs --ratchet --base main` → exit 0 (2 dead vs 2 on main,
+  both pre-existing, in files not touched); `make check-trainer` → ruff clean, 52 files already
+  formatted, mypy Success (52 source files), pytest **255 passed**.
+
+### Learnings for future iterations
+- **agora has TWO ADR numbering spaces, and they collide if you are careless.** `ADR-000N`
+  (capitalised) is koine's fabric-wide sequence — koine holds 0001 + 0005–0010, and 0002–0004 are
+  reserved for the private integration repo (see `koine/decisions/README.md`). A repo-local
+  implementation decision must NOT take a number from it. agora's own records live in
+  `docs/decisions/` as lowercase `adr-000N-slug.md`, numbered locally from 0001 and always cited in
+  prose as **"agora ADR-0001"** — the same convention lugh uses. DESIGN.md §"Decision records" now
+  states both spaces; read it before minting a number.
+- **The docs tree is the ecosystem's closed six** (`rosetta/docs/reference/documentation-standard.md`,
+  not vendored): tutorials/guides/reference/explanation/decisions/runbooks + archive. Three rules
+  bind — R1 the index links every doc (unlinked = does not exist), R2 every doc opens with a
+  `> **Status:** … · **Updated:** … · **Owner:** …` banner (Status is about the DOCUMENT, never the
+  work), R3 nothing is deleted, it is archived. ADRs are immutable: supersede, never edit.
+- **`.chief/verify.sh` runs the doc-link gate before `make check`** whenever the diff touches a
+  `.md` or `docs/`. It is a RATCHET against the base, so a docs change is safe as long as it adds
+  no new dead reference; check with `node scripts/check-doc-links.mjs --ratchet --base main`
+  (`--list` names the pre-existing ones so you can tell yours apart).
+- **Cross-repo citations are backticked prose, never relative links** — several siblings are
+  private, and the link gate only resolves paths inside this repo. Cite tasklists by full stem
+  (`agora:74-trainer-engine-or-honest-refusal`), never by bare number.
+- The trainer's engine seam is real and already the injection point: `LlamaFactoryAdapter(run_source=…)`
+  / `DiffusersAdapter(run_source=…)`, with `runner.LADDER` the §9 ladder and `placement.Placement`
+  the compute decision that nothing currently dispatches to. US-2 hangs the refusal off exactly
+  that gap (`config.py` is the place a `AGORA_TRAINER_*` engine knob goes — the trainer's config is
+  a thin, secret-free `TrainerConfig.from_env`).
