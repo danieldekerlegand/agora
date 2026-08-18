@@ -1260,3 +1260,64 @@ container run is the real observation). `node scripts/check-doc-links.mjs --ratc
   `mkdir -p provider-router-erl/priv && docker run --rm -v "$PWD":/w rust:1-slim sh -c 'cd /w/translation && cargo build --quiet -p translation-wire --bin agora-translation-port && cp target/debug/agora-translation-port /w/provider-router-erl/priv/agora-translation-port'`
   then the `erlang:26` run from the Codebase Patterns section. Both images are bookworm, so the
   binary the Rust one produces is the one the Erlang one can exec.
+
+---
+## 73/US-3 — Unblock the two downstream consumers explicitly
+- **Image and speech dial, at BOTH of each modality's vendors.** New
+  `provider-router-erl/test/apr_media_SUITE.erl` (10 ct cases, all green): image at `openai`
+  (`POST /v1/images/generations`, `gpt-image-1`) and at `replicate` through the translator
+  (`POST /v1/models/black-forest-labs/flux-schnell/predictions`, prompt nested under `input`,
+  converted back to the `image.generation` envelope); speech at `openai`
+  (`POST /v1/audio/speech`, `gpt-4o-mini-tts`) and at `elevenlabs` through the translator
+  (`POST /v1/text-to-speech/21m00Tcm4TlvDq8ikWAM/with-timestamps`, base64 audio converted back to
+  `speech.generation`). **Nothing is injected** — the rungs are configured at `apr_vendor` on
+  loopback and `apr_router:default_transport/0` finds it — and both modalities are also dialed
+  over the application's own listener and handler.
+- **The per-modality safety properties are re-proven, not inherited from text.** An image ceiling
+  refuses the rung with `[] = apr_vendor:taken()` (the vendor's socket untouched) while the
+  unbudgeted control dials; a 503/500 vendor is one recorded attempt and the request still lands
+  on the free placeholder with `image.generation`/`speech.generation` in the envelope at 0.0
+  units. Worth the duplication: image settles off `data` (asked 3, sent 2 → 2.0 images,
+  `estimate => false`) and speech off the measured request (13.0 characters, `estimate => true`),
+  so these are *different settling rules*, not the same assertion in another modality.
+- **New `docs/reference/live-modalities.md`** — the matrix a consumer repo checks instead of
+  assuming: every (modality, vendor) pair with its wire, its route, whether it needs the
+  translator, and whether it has been dialed over a real socket or so far only rendered; plus
+  where a running node reports it for itself (`apr_router:dispatch_state/0`, `GET /doctor`).
+  Linked from `docs/README.md` (Reference) and `provider-router-erl/README.md`.
+- **The honest limit found while doing this, recorded there:** a translated request is
+  `{path, body}` and carries **no headers**, and every backend is dialed with `content-type` +
+  `authorization: Bearer <key>` only (`apr_backends:dispatch_headers/1`, identical in both
+  routers). So a vendor wanting its credential under another header name, or a per-request
+  control header, cannot be asked for one through this seam. Measured against the live ElevenLabs
+  API with a deliberately invalid credential: `authorization: Bearer` → `401
+  invalid_authorization_header` (refused on its FORM), `xi-api-key` → `401 invalid_api_key`
+  (refused on its VALUE). And Replicate answers a create-prediction before the artifact exists,
+  which the codec converts as *"carried no artifact"* — a dialed attempt, and the ladder walks on.
+  Both are codec breadth (`chief/52`), not transport work; they are recorded in `docs/reference/`
+  rather than in the roadmap row because the party who needs to know is the consumer choosing a
+  vendor.
+- **Downstream, in both directions:** ROADMAP's `chief/73` row is ✅ and says so — formant's `61`
+  image-ladder consolidation and the D9 finetune routing claim are unblocked. The caveat that
+  matters to formant: image dials at `openai` unconditionally, at `replicate` subject to the async
+  answer above, so dial this router once per depended-on modality **before** deleting a working
+  registry. `live-modalities.md` §4 states that in capability terms (no caller names in the tree).
+
+### Learnings for future iterations
+- **A modality is not a modality is not a modality.** Proving `text` dials proves the *socket*, not
+  the *ladder for another modality*: image/speech differ in route, billable unit, settling source
+  (`data` vs `usage` vs the measured request), envelope and vendor mix. When a story says "confirm
+  X is dialable", dial X — the text case is a control, not a proof.
+- **`warnings_as_errors` rejects `0.0 = …` in a pattern** (OTP 27 `-0.0` change). Write
+  `true = Expr == 0.0`, the way `apr_zero_spend_SUITE` already does.
+- **A native-wire vendor's request is `{path, body}` — there is nowhere to put a header.** Before
+  claiming a native pair is dialable against the real vendor, check whether that vendor's auth or
+  control lives in a header. Loopback cannot see this: `apr_vendor` accepts whatever it is sent.
+- **A public vendor API will tell you which header form it accepts, for free.** A POST with a
+  deliberately invalid credential distinguishes *rejected on form* from *rejected on value*
+  (`invalid_authorization_header` vs `invalid_api_key`) — no key, no charge, and the claim in the
+  doc is measured rather than assumed.
+- **Two ct suites that both `apr_vendor:start()` are fine** (CT runs suites sequentially and each
+  stops it in `end_per_suite`), but both must clear their env vars in `init_per_testcase` **and**
+  `end_per_testcase` — a `*_API_KEY` left set with the live transport shipped is not a stray rung,
+  it is a rung that gets dialed.
