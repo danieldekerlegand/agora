@@ -31,8 +31,8 @@
         "Every rung added dials the modality agora routes the vendor for (per `PAID_PROVIDERS`) and round-trips through a stand-in LiteLLM in a test; a vendor/modality LiteLLM does not cover keeps resolving to `pending-adapter` (an honest refusal), matching the anti-fabrication rule in docs/archive/litellm-dispatch-adapter.md.",
         "The docs/archive/litellm-dispatch-adapter.md gap table is updated to reflect the new coverage vs the still-uncovered pairs; `make check-provider-router` green."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Re-checked all five pending native-wire vendors against the pinned litellm==1.95.0. One pair qualified: runway/video (LiteLLM provider `runwayml`, `avideo_generation`, RunwayMLVideoConfig, mode \"video_generation\" in its price map) -> added as a rung, round-tripping through both the stand-in FakeLiteLLM and the real library offline via `mock_response`. The other four stay `pending-adapter`: replicate (chat only, no music surface), minimax (chat+speech, no video), luma (not a LiteLLM provider), elevenlabs (LiteLLM DOES dial its TTS -- the gap is `aspeech`'s binary stream vs the JSON body `/v1/audio/speech` relays, a different reason than the docs recorded). Gap table in docs/archive/litellm-dispatch-adapter.md updated (2 of 7 -> 3 of 7, with the elevenlabs reason corrected); the same count fixed in ROADMAP.md and docs/explanation/prior-art.md. Gates observed GREEN: `make check-provider-router` = ruff clean, ruff format 38 files already formatted, mypy Success no issues in 38 source files, pytest 354 passed / 12 skipped. With the optional extra installed (`uv run --extra litellm pytest tests/test_litellm_dispatch.py`) 43 passed, 0 skipped -- so every real-library assertion, including the three covered pairs and the four gap re-checks, actually ran. Full `make check` exit 0."
     },
     {
       "id": "US-2",
