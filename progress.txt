@@ -43,6 +43,17 @@
   (leave `REBAR_BASE_DIR` alone, or `apr_testpaths` stops finding the sibling areas). Build the
   translator with `rust:1-slim` *inside the same OS* — a host-built binary in `priv/` makes
   `apr_translate:enabled()` true and every conversion die.
+- **Proving one modality dials proves the socket, not the ladder.** Route, billable unit,
+  settling source (`usage` vs `data` vs the measured request), envelope and vendor mix all differ
+  per modality — `apr_media_SUITE` dials image and speech because `apr_transport_SUITE` dialing
+  text does not cover them. `docs/reference/live-modalities.md` is the matrix of what has actually
+  been dialed vs merely rendered.
+- **A native-wire request is `{path, body}` — there is nowhere to put a header**, and every
+  backend is dialed with `content-type` + `authorization: Bearer` only. Loopback cannot catch a
+  vendor whose auth or control lives in another header; a POST to the real API with a deliberately
+  invalid credential can (form-rejected vs value-rejected), for free.
+- **`warnings_as_errors` rejects `0.0 = …` in an Erlang pattern** (the OTP 27 `-0.0` change) —
+  write `true = Expr == 0.0`.
 - **A degrade cannot prove a capability.** `pending-adapter`, an undialed attempt and a
   placeholder answer are the ladder REPORTING that it did not dial — they look identical whether a
   rung was unreachable or was never sent, so a test asserting only "a response came back" passes
