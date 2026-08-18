@@ -7,7 +7,7 @@
 > *koine specifies, agora implements* — a thin shared commons where peers discover by capability
 > and dial each other directly.
 
-**Status:** Core surfaces implemented & gated (Chief bands `10`–`40` merged, 4/4); Erlang-router cutover and telemetry follow-ups in progress, with a mined "second act" (Phases A–H below) proposed and a **verified-defect closure pass (Phase B2)** authored · **Last updated:** 2026-08-11
+**Status:** Core surfaces implemented & gated (Chief bands `10`–`40` merged, 4/4); Erlang-router cutover and telemetry follow-ups in progress, with a mined "second act" (Phases A–H below) proposed and a **verified-defect closure pass (Phase B2)** authored · **Last updated:** 2026-08-18
 
 This is the single canonical roadmap for agora. It is the first consolidated roadmap for the
 repo, synthesized from the README, `DESIGN.md`, `CLAUDE.md`, the `docs/` decision records, and the
@@ -231,7 +231,7 @@ and both routers stay green.
 
 | Status | Milestone | Tasklist |
 |---|---|---|
-| ⬜ | Retire the Python router once all four hold: (1) an upstream *terminal*-rung mechanism that cannot fail, not a chain that ends in one; (2) a per-request, caller-supplied pre-dial ceiling that falls through rather than aborts; (3) unknown ≠ free (an unmapped model is refusable, not priced at zero); (4) an Erlang-reachable dispatch (a wire sidecar) **or** an ADR-0004 reversal · L | `chief/57-python-router-retirement` *(proposed)* |
+| ⬜ | Retire the Python router once all four hold: (1) an upstream *terminal*-rung mechanism that cannot fail, not a chain that ends in one; (2) a per-request, caller-supplied pre-dial ceiling that falls through rather than aborts — **partly met as of 2026-08-11**, since LiteLLM's `fail_closed_budget_enforcement` is the pre-dial half; the unmet half is the semantics, the caller's `budget_units` rather than dollars and a fall-through rather than a refusal of the whole request; (3) unknown ≠ free (an unmapped model is refusable, not priced at zero); (4) an Erlang-reachable dispatch (a wire sidecar) **or** an ADR-0004 reversal · L | `chief/57-python-router-retirement` *(proposed)* |
 
 *Depends on:* four external preconditions (none in agora's gift). Source: `docs/archive/router-hand-built-behaviours.md` §5.
 
@@ -317,8 +317,8 @@ the always-completes ladder's correctness, so it re-proves the §2.3 guards on e
 |---|---|---|
 | 🚧 | **Cutover readiness watch** — both routers stay byte-identical green (a change to the router's external contract lands in both or neither) and the conformance corpus stays *live*, until Phase E's four preconditions trigger | — |
 | 🚧 | **Vendor/adapter breadth** — keep widening the canonical Rust `wire` codec, or adopt `req_llm` instead if the Phase B evaluation (`chief/75`) says the maintained 21-provider tree beats hand-writing the eighth codec; either way the differentiators stay hand-built (feeds Phase B) | — |
-| 🚧 | **Re-verify the competitive claims** — every dated comparison in `docs/explanation/prior-art.md`, `docs/explanation/spike-litellm-leaf.md`, and `docs/archive/router-hand-built-behaviours.md` is re-checked on a cadence and re-dated or retired; the LiteLLM budget claim already went stale once (Phase B2 `chief/71`) | — |
-| 🚧 | **Contract-version tracking** — as koine specs revise, bump `schemas/src/versions.ts` and keep every language gate asserting against it in lockstep (feeds Phase F) | — |
+| 🚧 | **Re-verify the competitive claims** — every dated comparison in `docs/explanation/prior-art.md`, `docs/explanation/spike-litellm-leaf.md` and `docs/archive/router-hand-built-behaviours.md` is re-checked **every 90 days, and before any tasklist that cites one** (last sweep 2026-08-11 → **next due 2026-11-11**), and each claim is then **re-dated or retired** — an undated comparison in those three docs is a defect. The LiteLLM budget claim already went stale once (Phase B2 `chief/71`). The outward-facing twin of *Contract-version tracking* below: that row tracks the contracts agora implements, this one tracks the field agora measures itself against, and both fail the same way — silently, by a fact moving while the prose sits still | — |
+| 🚧 | **Contract-version tracking** — as koine specs revise, bump `schemas/src/versions.ts` and keep every language gate asserting against it in lockstep (feeds Phase F). Paired with *Re-verify the competitive claims* above; the difference is that this one is **gated** (`make check-koine-pins` fails on a lagging row) where the comparisons are re-checked on a cadence, because no gate can read somebody else's release notes | — |
 
 ### Loose wishlist — ⬜ not yet phased
 

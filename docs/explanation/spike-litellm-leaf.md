@@ -1,6 +1,6 @@
 # Spike — does LiteLLM cover the leaf gateway's needs?
 
-> **Status:** Current · **Updated:** 2026-08-14 · **Owner:** agora
+> **Status:** Current · **Updated:** 2026-08-18 · **Owner:** agora
 
 **Status:** complete, with **one finding superseded** — see the N4 banner below.
 **Subject:** `litellm==1.95.0` (MIT), evaluated **2026-08-02**. Every verdict here is a reading
@@ -11,6 +11,9 @@ overtaken is evidence and an undated one is a liability.
 `./docs/reference/spikes/litellm-leaf/run.sh`. Full transcript in the appendix; every verdict below
 cites an experiment number from it. Nothing here was migrated — no production code changed
 and `make check-provider-router` / `make check-router-erl` stay green.
+**Re-checked on a cadence:** every verdict here is a competitive claim, and the *Ongoing* block of
+[ROADMAP.md](../../ROADMAP.md) re-checks them **every 90 days, and before any tasklist that cites
+one** — next due **2026-11-11** — re-dating or retiring each one.
 
 The question this spike answers is narrow and it is not "is LiteLLM good". It is: **which of
 the provider-router's behaviours are commodity** — already solved by an off-the-shelf
@@ -24,6 +27,9 @@ spike touches `registry/`.
 ---
 
 ## 1. The verdict table
+
+Every verdict below was measured against `litellm==1.95.0` on **2026-08-02** unless its cell
+carries a second date; N4 is the only one that does.
 
 | # | Need | Verdict | Mechanism / gap |
 |---|---|---|---|
@@ -57,7 +63,9 @@ map** — and that is precisely where the current router is weakest, not where i
 `backends.py` declares seven vendors with `wire="native"` (Anthropic, Gemini, Replicate,
 ElevenLabs, Runway, Luma, MiniMax). All seven resolve to `pending-adapter`: the router
 recognises them, reports them, and refuses to dial them rather than send a wire format they
-do not speak. LiteLLM covers five of the seven today, in the modality agora wants:
+do not speak. LiteLLM covers five of the seven **as read on 2026-08-02**, in the modality agora
+wants (the table is a snapshot of somebody else's provider list, so it is the row most likely to
+have moved since):
 
 | agora vendor | in LiteLLM | modes LiteLLM prices for it |
 |---|---|---|
@@ -73,8 +81,8 @@ So the honest upside is: **Anthropic, Gemini and ElevenLabs become dialable rung
 and speech**, and the maintained price map replaces hand-curated rates for the paid tier.
 That is real value, and it is the *only* part of the router LiteLLM is better at.
 
-The cost of that value: 86 declared dependencies (12 in the core, non-`proxy` install),
-~166 MB installed, and an `openai>=2.20` pin the router does not otherwise carry. The license
+The cost of that value, measured 2026-08-02: 86 declared dependencies (12 in the core,
+non-`proxy` install), ~166 MB installed, and an `openai>=2.20` pin the router does not otherwise carry. The license
 is MIT — compatible with agora's Apache-2.0 — with the enterprise pieces confined to the
 proxy tree agora would not use.
 

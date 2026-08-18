@@ -36,7 +36,7 @@ const base = args[args.indexOf('--base') + 1];
 const SKIP_DIR = ['/.git/', '/node_modules/', '/target/', '/.venv/', '/dist/', '/build/', '/.chief/state/'];
 const SKIP_EXT = ['.png', '.jpg', '.jpeg', '.gif', '.pdf', '.svg', '.ico', '.woff', '.woff2', '.gz', '.zip', '.lock'];
 const MD_LINK = /\[[^\]]*\]\(([^)\s]+)\)/g;
-const BARE_DOC = /(?<![\w/.\-`])(docs\/[A-Za-z0-9_.\/-]+\.md)/g;
+const BARE_DOC = /(?<![\w/.\-`])(docs\/[A-Za-z0-9_./-]+\.md)/g;
 const NUL = String.fromCharCode(0);
 
 // Paths listed in docs/.linkignore (prefix match, # comments) are not checked. The case that

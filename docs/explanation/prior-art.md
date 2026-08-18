@@ -1,6 +1,6 @@
 # How agora relates to existing tools
 
-> **Status:** Current · **Updated:** 2026-08-14 · **Owner:** agora
+> **Status:** Current · **Updated:** 2026-08-18 · **Owner:** agora
 
 agora is the **runtime** that implements the [koine](https://github.com/danieldekerlegand/koine)
 specifications — *koine specifies, agora implements*. This document places each of agora's
@@ -10,6 +10,13 @@ agora provides something new and where it is deliberately standing on existing w
 The guiding principle is the same as koine's: **reuse established interfaces; don't invent new
 ones.** Everything here is reached over the wire (MCP/A2A + OpenAI-compatible HTTP); the
 implementation language is an internal detail.
+
+> **Every comparison in this document carries the date it was verified**, because a competitive
+> claim is a reading of somebody else's software at a moment and decays into marketing the day it
+> stops being re-checked — which is exactly how the budget-ceiling claim below went stale. An
+> undated comparison here is a bug. Re-checking them is a standing item in
+> the *Ongoing* block of [ROADMAP.md](../../ROADMAP.md):
+> **every 90 days, and before any tasklist that cites one** — next due **2026-11-11**.
 
 ## provider-router — an OpenAI-compatible model gateway
 
@@ -89,7 +96,9 @@ it, so the next survey can re-check a claim the same way this one was — Python
    `apr_cost_tests:image_and_music_measure_the_count_test/0`.
 
 4. **The ladder terminates in a rung that cannot fail** — the strongest of the four, and the one
-   no gateway surveyed here ships. The distinction is the whole claim: *having* a last entry and
+   no gateway surveyed here ships (surveyed 2026-08-02, re-checked 2026-08-11; the survey is
+   LiteLLM, and `req_llm` is **unevaluated** — criterion 2 below is precisely this question).
+   The distinction is the whole claim: *having* a last entry and
    *terminating because the last entry cannot fail* are different guarantees. The first says what
    gets tried last; the second says the request is answered — deterministically, at zero spend,
    with the artifact declaring itself a stand-in. LiteLLM's `Router` does reach agora's
@@ -107,7 +116,8 @@ it, so the next survey can re-check a claim the same way this one was — Python
    `apr_zero_spend_SUITE:a_timing_out_rung_falls_through_to_placeholder/1`, and
    `apr_zero_spend_SUITE:broken_ladder_variable_still_completes/1`.
 
-**Vendor dispatch is agora's own, and LiteLLM is not on the canonical path.** The canonical
+**Vendor dispatch is agora's own, and LiteLLM is not on the canonical path** (verified
+2026-08-11, restated 2026-08-13). The canonical
 router is Erlang (ADR-0004) and contains no LiteLLM: it reaches all seven vendors whose wire
 format is not OpenAI-shaped — anthropic, gemini, replicate, elevenlabs, runway, luma, minimax —
 through the Rust codec in [`translation/crates/wire`](../../translation/crates/wire), driven by
@@ -125,7 +135,7 @@ reach the canonical path without a NIF (an embedded interpreter in the BEAM's ad
 a fault becomes the node's) or a Python sidecar (safe for the node, but it either duplicates the
 Rust codec at greater weight or moves the pre-dial refusal below the transport boundary, into
 cost accounting that reads an unpriced model as *free*). And LiteLLM **1.82.7 and 1.82.8 were
-backdoored on PyPI in March 2026** — which is why the optional Python-side extra is floored at
+backdoored on PyPI in March 2026** (recorded by the 2026-08-11 sweep) — which is why the optional Python-side extra is floored at
 `>=1.95`, off unless `AGORA_LITELLM=1`, and why the floor is asserted by a test rather than left
 to a comment. Both arguments, and the pin, are in
 [`litellm-dispatch-adapter.md`](../archive/litellm-dispatch-adapter.md).
@@ -223,9 +233,15 @@ Reports are content-addressed and archivable.
 
 ## Summary
 
+Every "agora's addition" below is a comparison, and a comparison is only as fresh as its date:
+the LiteLLM readings were measured **2026-08-02** and re-checked **2026-08-11**, the `req_llm`
+facts were taken **2026-08-13**, and the registry / resolver / translation / console rows compare
+against published standards (A2A Agent Cards, the W3C Reconciliation API, MCP) rather than a
+moving product, so they age with the specs and not with a release.
+
 | Component | Reuses | agora's addition |
 |---|---|---|
-| provider-router | OpenAI API; general LLM-gateway pattern; **budget enforcement before the call** (no longer agora's own — LiteLLM ships dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`, 2026-08-11) | always-completes zero-spend terminal rung; `unpriced` never passes a ceiling; `budget_units` denomination; non-text `measure()`; KCB exposure; its **own** native-vendor wire codec (Rust, 7 vendors — not LiteLLM's) |
+| provider-router | OpenAI API; general LLM-gateway pattern; **budget enforcement before the call** (no longer agora's own — LiteLLM ships dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`, 2026-08-11) | always-completes zero-spend terminal rung; `unpriced` never passes a ceiling; `budget_units` denomination; non-text `measure()`; KCB exposure; its **own** native-vendor wire codec (Rust, 7 vendors — not LiteLLM's, 2026-08-13) |
 | discovery registry | A2A Agent Card discovery | cross-plane path-finding; cost-ranked routing; addresses-not-proxies |
 | resolver | W3C Entity Reconciliation API | identity-firewall-aware merge; review policy |
 | translation engine | koine serialization projections | one core, multiple front-ends |

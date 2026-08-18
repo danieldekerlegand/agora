@@ -1,6 +1,6 @@
 # The LiteLLM dispatch adapter — what agora delegated, and what it kept
 
-> **Status:** Archived · **Updated:** 2026-08-14 · **Owner:** agora
+> **Status:** Archived · **Updated:** 2026-08-18 · **Owner:** agora
 
 **Status:** landed (US-2). **Follows:** [the US-1 spike](../explanation/spike-litellm-leaf.md), whose verdict
 for this story was *GO, NARROWED*. **Code:**

@@ -1,6 +1,6 @@
 # Which provider-router behaviours must remain hand-built
 
-> **Status:** Archived · **Updated:** 2026-08-14 · **Owner:** agora
+> **Status:** Archived · **Updated:** 2026-08-18 · **Owner:** agora
 
 **Status:** the US-3 record for the LiteLLM leaf-gateway tasklist. **Decision: NO-GO on
 retiring or repointing the dual Erlang/Python router.** Nothing was retired, nothing was
@@ -19,7 +19,10 @@ adapter](litellm-dispatch-adapter.md) (what US-2 actually borrowed), and
 > the keep-list.** Every row below is still hand-built, still asserted by the tests named in its
 > row, and the reasons in §1 (Erlang canonical, byte-identical corpus, more than a model gateway)
 > are untouched — what changed is a claim about the field, not a claim about this code. The
-> narrower claims that *do* survive are in [`prior-art.md`](prior-art.md).
+> narrower claims that *do* survive are in [`prior-art.md`](../explanation/prior-art.md). Re-checking
+> every dated comparison in here is a standing item in the *Ongoing* block of
+> [ROADMAP.md](../../ROADMAP.md) — **every 90 days, and before any tasklist that cites one**, next
+> due **2026-11-11** — which is the discipline this document went without for nine days.
 
 US-3's own gate is conditional:
 
@@ -88,6 +91,10 @@ supersession note in each; they remain must-survive **behaviours** of this route
 
 ### 2.2 The cost model
 
+Each "LiteLLM does X" in the right-hand column was read from `litellm==1.95.0` on **2026-08-02**
+and re-checked **2026-08-11**, when the budget finding above went stale; all three still held on
+that re-check.
+
 | Behaviour | Need | Why it cannot be delegated |
 |---|---|---|
 | **`unpriced` never passes a ceiling** | N5 **NOT COVERED** | `litellm.cost_per_token` returns `(0, 0)` for an unmapped model — *free* where it means *unknown*. Inheriting that makes an unknown vendor the cheapest route in the ladder. |
@@ -149,7 +156,8 @@ The canonical Erlang router delegates nothing here: it dials all seven native-wi
 8 `(vendor,modality)` pairs — through agora's **own** Rust codec `translation/crates/wire`,
 run as a supervised OS port by `apr_translate` (a port, not a NIF, so a fault in wire-format
 code cannot take the node down; that module's own doc is the record). Delegation is therefore
-the *superseded* side's story, and the canonical side is ahead of it 8 pairs to 2.
+the *superseded* side's story, and the canonical side is ahead of it 8 pairs to 2 (counted
+2026-08-11, restated 2026-08-13).
 
 ---
 
@@ -217,15 +225,19 @@ Not a plan, a set of preconditions — so that a future iteration can tell a rea
 facts from a change of mood:
 
 1. **The bottom rung.** An upstream mechanism for a *terminal* rung that cannot fail, not a
-   fallback chain that happens to end in one.
+   fallback chain that happens to end in one. *Unmet as of the 2026-08-11 re-check* — N1 stands
+   exactly as the spike found it.
 2. **The ceiling.** A per-request, caller-supplied ceiling that causes a fall-through to a
    cheaper rung rather than an abort, and that refuses a rung **before** contacting it. *Partly
    met as of 2026-08-11* — LiteLLM's pre-call budgets with `fail_closed_budget_enforcement` are
    the pre-dial half. The unmet half is the semantics: the caller's `budget_units` rather than
    dollars, and a **fall-through** rather than a refusal of the whole request.
-3. **Unknown ≠ free.** An unmapped model must be refusable rather than priced at zero.
+3. **Unknown ≠ free.** An unmapped model must be refusable rather than priced at zero. *Unmet as
+   of 2026-08-11* — `cost_per_token` still answers `(0, 0)` for a model absent from the map.
 4. **The canonical side.** Something reachable from Erlang — a sidecar over the wire, not a
-   library import — or a reversal of ADR-0004.
+   library import — or a reversal of ADR-0004. *Unmet as of 2026-08-13* — LiteLLM is still a
+   Python library, and the untried Elixir alternative (`req_llm`) is recorded in
+   [`prior-art.md`](../explanation/prior-art.md), unevaluated.
 
 Until all four hold, the equality `apr_conformance_SUITE` asserts is the cheaper guarantee,
 and the swap would trade a verified contract for a dependency.
