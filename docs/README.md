@@ -1,6 +1,6 @@
 # agora documentation
 
-> **Status:** Current · **Updated:** 2026-08-14 · **Owner:** agora
+> **Status:** Current · **Updated:** 2026-08-18 · **Owner:** agora
 
 **agora** is the runtime commons implementing koine's contracts — the provider-router (LLM gateway, now fronting LiteLLM), the KCB discovery registry, the KINP resolver, the conformance console, and a Rust data-translation engine. The Erlang router is canonical; the Python one remains as its executable spec.
 
@@ -32,6 +32,12 @@ The map. Structured per the ecosystem
 
 - [How agora relates to existing tools](explanation/prior-art.md)
 - [Spike — does LiteLLM cover the leaf gateway's needs?](explanation/spike-litellm-leaf.md)
+
+## Decisions
+
+*ADRs — numbered locally, immutable, superseded rather than edited*
+
+- [agora ADR-0001 — the trainer dispatches a real engine, out of process, and refuses until one is configured](decisions/adr-0001-trainer-engine-out-of-process.md)
 
 ## Archive
 

@@ -7,7 +7,13 @@ relation-registry surfaces — so the README can stay short.
 
 ## Decision records
 
-agora continues [`koine`](https://github.com/danieldekerlegand/koine)'s ADR numbering, but only one ADR lives in koine:
+Two numbering spaces, and they are not the same space. **`ADR-000N`** (capitalised) is
+[`koine`](https://github.com/danieldekerlegand/koine)'s fabric-wide sequence — contract shape, the
+decisions any implementer of the protocols inherits. **`agora ADR-000N`** is this repo's own
+sequence, held in [`docs/decisions/`](docs/decisions/) and numbered locally from 0001 — the
+implementation decisions only agora makes, which koine's agnostic bar deliberately excludes.
+
+Of koine's sequence, one record is load-bearing here:
 
 - **ADR-0001 — control-plane topology** — [`koine/decisions/ADR-0001-control-plane-topology.md`](https://github.com/danieldekerlegand/koine/blob/main/decisions/ADR-0001-control-plane-topology.md).
   The decision that created this repo: a thin shared commons, direct-dial peers, a registry that
@@ -15,7 +21,19 @@ agora continues [`koine`](https://github.com/danieldekerlegand/koine)'s ADR numb
 - **The deployment-history ADRs (ADR-0002 / 0003 / 0004)** — bridge reconciliation, contract-layer
   consolidation, and the **Erlang provider-router** — were moved to the **private integration
   repo**, which continues koine's numbering. They are deliberately *not* in koine, so there is no
-  public file to link. A citation of `ADR-000N` for N ≥ 2 refers to a document held there.
+  public file to link. A capitalised citation of `ADR-0002`/`0003`/`0004` refers to a document held
+  there; koine's own later records (`ADR-0005`+) are contract-shape decisions listed in
+  `koine/decisions/README.md`.
+
+agora's own records, in [`docs/decisions/`](docs/decisions/) and indexed by
+[`docs/README.md`](docs/README.md):
+
+- **agora ADR-0001 — the trainer dispatches a real engine, out of process** —
+  [`docs/decisions/adr-0001-trainer-engine-out-of-process.md`](docs/decisions/adr-0001-trainer-engine-out-of-process.md).
+  The KFT §9 engine is adopted behind the ladder's existing `run_source` seam and launched on the
+  compute placement already selects; no training framework is ever imported by `agora_trainer`, and
+  a provider with no engine configured **refuses in the KFT vocabulary** rather than replaying a
+  recorded run.
 
 ## The provider-router
 
