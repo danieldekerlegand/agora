@@ -132,7 +132,10 @@ Everything about the binding is optional, and absent is a supported deployment:
 - `build-translator.sh` builds the binary into `priv/` as a rebar3 compile hook, **best-effort**
   — no cargo, or no sibling `translation/`, and the gate is still green.
 - With no binary, `apr_translate:enabled()` is `false`, every native vendor stays
-  `pending-adapter`, and the router behaves exactly as the Python one it mirrors.
+  `pending-adapter`, and the router behaves exactly as the Python one it mirrors. Note what that
+  does and does not cost: the *coverage* count is unchanged (`apr_router:dispatch_state/0` still
+  reports 8 pairs) and the OpenAI-wire vendors are dialed as usual — only the native pairs go
+  unreachable.
 - `AGORA_TRANSLATOR=off` says the same thing deliberately; `AGORA_TRANSLATOR_BIN` names a
   specific build.
 - A refused conversion is an attempt with `dialed: false` (nothing was contacted, so nothing
@@ -149,6 +152,18 @@ the backend it is dispatched with (`apr_backends:backend_url/1`).
 `apr_backends:dispatch_url/1` names, with the headers `apr_backends:dispatch_headers/1` builds,
 over OTP's own `httpc`. It was inert until agora:73 US-1 — the router rendered requests and sent
 none, which is why "reaches seven vendors" was true of **wire coverage** and false of **dispatch**.
+
+**Coverage and dispatch are separate questions, and `apr_router:dispatch_state/0` reports both.**
+`renders` is the 8 `(vendor,modality)` pairs the codec can put into a vendor's own wire format
+(`apr_backends:native_wire_coverage/0`); `sender` is the shipped transport's `{Module, Function,
+Arity}`, or `inert` for an anonymous one — the shape the pre-agora:73 default had. A
+`pending-adapter` rung and an attempt with `dialed: false` are this router **reporting honestly
+that it did not dial**, never evidence that it could: a test asserting only that a response came
+back passes identically against a router with a live transport and a router with none, which is
+how the gap sat unnoticed for two tasklists. `apr_dispatch_state_tests.erl` asserts the state
+itself, so "can it dial" is answerable from the suite rather than by reading source
+([the decision record](../docs/explanation/canonical-router-transport-decision.md) §6 tabulates
+the two).
 
 The transport answers exactly one question — *did the dial succeed, and what came back* — and
 that is what keeps it a one-module swap. It reads no ladder, prices nothing, and knows no

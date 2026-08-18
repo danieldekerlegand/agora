@@ -152,12 +152,19 @@ and Gemini, off by default behind `AGORA_LITELLM=1`. See
 [the adapter record](litellm-dispatch-adapter.md). Every row above sits above that boundary,
 which is why turning the adapter on cannot reach any of them.
 
-The canonical Erlang router delegates nothing here: it dials all seven native-wire vendors —
-8 `(vendor,modality)` pairs — through agora's **own** Rust codec `translation/crates/wire`,
-run as a supervised OS port by `apr_translate` (a port, not a NIF, so a fault in wire-format
-code cannot take the node down; that module's own doc is the record). Delegation is therefore
-the *superseded* side's story, and the canonical side is ahead of it 8 pairs to 2 (counted
-2026-08-11, restated 2026-08-13).
+The canonical Erlang router delegates nothing here: it **renders** for all seven native-wire
+vendors — 8 `(vendor,modality)` pairs — through agora's **own** Rust codec
+`translation/crates/wire`, run as a supervised OS port by `apr_translate` (a port, not a NIF, so
+a fault in wire-format code cannot take the node down; that module's own doc is the record), and
+it **sends** them over its own `apr_transport` (`chief/73` US-1, 2026-08-18). Delegation is
+therefore the *superseded* side's story, and the canonical side is ahead of it 8 pairs to 2
+(counted 2026-08-11, restated 2026-08-13).
+
+Those are two claims, not one. Wire coverage was 8 for two tasklists while dispatch was zero —
+the router rendered every pair and sent nothing, degrading honestly through `pending-adapter` and
+an undialed attempt the whole time. Read the counts as coverage unless the sentence says
+*dispatch*; the two are tabulated in
+[the transport decision record §6](../explanation/canonical-router-transport-decision.md#6-coverage-is-not-dispatch--how-to-read-the-two-numbers).
 
 ---
 

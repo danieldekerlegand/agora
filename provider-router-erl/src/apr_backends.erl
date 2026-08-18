@@ -15,7 +15,7 @@
 -module(apr_backends).
 
 -export([paid_providers/1, endpoints/1, mlx_provider/0, local_provider/0,
-         local_providers/0, paid_vendors/0, native_providers/0,
+         local_providers/0, paid_vendors/0, native_providers/0, native_wire_coverage/0,
          placeholder_backend/1, resolve_tier/3, resolve_tier/4,
          backend_url/1, dispatch_url/1, dispatch_headers/1, local_bind/1,
          backend_describe/1, resolution_describe/1]).
@@ -106,6 +106,23 @@ native_vendor(BaseUrl, Models) -> #{wire => native, base_url => BaseUrl, models 
 native_providers() ->
     lists:sort([Name || {Name, Vendor} <- maps:to_list(paid_vendors()),
                         maps:get(wire, Vendor) =:= native]).
+
+%% @doc The `{Vendor, Modality}' pairs the router routes to a native-wire vendor — its **wire
+%% coverage**, the set the Rust codec must be able to render. Derived from the ladder's own
+%% vendor table rather than restated, so widening {@link paid_providers/1} moves this number
+%% and nothing has to remember to.
+%%
+%% This is a *rendering* count and says nothing about dispatch: a pair is listed here whether
+%% or not this node has a translator, and whether or not anything sends what the translator
+%% produced. {@link apr_router:dispatch_state/0} reports the two side by side for exactly that
+%% reason.
+-spec native_wire_coverage() -> [{binary(), modality()}].
+native_wire_coverage() ->
+    Vendors = paid_vendors(),
+    lists:sort([{Name, Modality}
+                || Modality <- [text, image, speech, music, video],
+                   Name <- paid_providers(Modality),
+                   maps:get(wire, maps:get(Name, Vendors)) =:= native]).
 
 mlx_models() ->
     #{text => <<"mlx-community/Qwen3-8B-4bit">>,

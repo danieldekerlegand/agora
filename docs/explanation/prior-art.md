@@ -118,12 +118,20 @@ it, so the next survey can re-check a claim the same way this one was — Python
 
 **Vendor dispatch is agora's own, and LiteLLM is not on the canonical path** (verified
 2026-08-11, restated 2026-08-13). The canonical
-router is Erlang (ADR-0004) and contains no LiteLLM: it reaches all seven vendors whose wire
+router is Erlang (ADR-0004) and contains no LiteLLM: it renders for all seven vendors whose wire
 format is not OpenAI-shaped — anthropic, gemini, replicate, elevenlabs, runway, luma, minimax —
 through the Rust codec in [`translation/crates/wire`](../../translation/crates/wire), driven by
 `provider-router-erl/src/apr_translate.erl` as a **supervised external OS process (a port, not a
 NIF)** so that a fault in wire-format code costs one pipe rather than the node. That codec
 covers **8 `(vendor,modality)` pairs across all seven vendors**.
+
+That number is **wire coverage**, and it is not the same claim as **dispatch**. Until `chief/73`
+US-1 the router rendered all eight pairs and *sent none of them* — the shipped
+`default_transport/0` answered `no live transport configured` — and every rung degraded honestly
+to the free placeholder while doing it. Both halves are dialable now (`apr_transport.erl`), and
+the two questions are kept apart deliberately: see
+[the transport decision record §6](canonical-router-transport-decision.md#6-coverage-is-not-dispatch--how-to-read-the-two-numbers),
+and `apr_router:dispatch_state/0` for the router's own answer.
 
 LiteLLM's own adapters *are* borrowed rather than reimplemented — but only in the **superseded
 Python router**, off by default behind `AGORA_LITELLM=1`, where they make **2 of 7** vendors

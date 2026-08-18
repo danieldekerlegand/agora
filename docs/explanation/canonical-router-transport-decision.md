@@ -268,3 +268,51 @@ Named so the question is closed rather than merely answered:
 3. agora's own transport proving unmaintainable in practice — vendor breadth outrunning the codec
    badly enough that the trade inverts. That is a measurement (pairs covered vs. pairs demanded),
    not an opinion, and `chief/52` is where it would show up.
+
+## 6. Coverage is not dispatch — how to read the two numbers
+
+The transport was missing for two tasklists, and no line of code hid it. **Two true sentences
+that describe different things did.** `chief/69` wrote that the canonical router *"reaches ALL
+SEVEN native-wire vendors — anthropic, gemini, replicate, elevenlabs, runway, luma, minimax —
+through a Rust port program"*, and that sentence is correct about **wire coverage** and silent
+about **dispatch**. Read as the second, it says the router dials seven vendors. It dialed none.
+
+The two questions are separate, and any document quoting one of these numbers should say which it
+means:
+
+| | **Wire coverage** | **Dispatch capability** |
+|---|---|---|
+| The question | *Can a request be put into this vendor's own wire format?* | *Does anything send it?* |
+| Owned by | the Rust codec [`translation/crates/wire`](../../translation/crates/wire), driven by `apr_translate.erl` | the transport `apr_router:complete/3` is handed |
+| Measured in | **8 `(vendor,modality)` pairs** across 7 native-wire vendors | **one** answer: yes, or no |
+| agora:60 → agora:73 | 8 | **none** — `default_transport()` answered `no live transport configured` |
+| Today | 8 (widening it is `chief/52`) | `apr_transport:dial/2` — one TLS-verified POST |
+| Reported by | `apr_backends:native_wire_coverage/0` | `apr_router:dispatch_state/0`'s `sender` |
+
+A *vendor* is not a unit of coverage — `replicate` is two pairs, image and music — which is part of
+how "8 pairs" and "all seven vendors" came to be quoted interchangeably.
+
+### The `pending-adapter` degrade is honest reporting, not evidence
+
+The gap survived review because everything around it behaved correctly. A native-wire rung on a
+node without a translator resolves to `pending-adapter` (`apr_backends.erl`); a rung the transport
+could not complete is recorded as an attempt with `dialed => false`; the walk carries on to the
+free, terminal placeholder. Nothing errored, every request was answered, and the suite was green.
+
+**That is the ladder working — and it is exactly what it looks like when nothing can dial at
+all.** An honest degrade reports a rung that did not answer. It does not distinguish *could not be
+reached* from *was never sent*, and it was never meant to: always-completes is a promise about the
+response, not a claim about the network. So `pending-adapter`, an undialed attempt and a
+placeholder answer are **reports, never evidence** — a test that asserts only "a response came
+back" passes identically against a router with a live transport and a router with none, which is
+what happened here.
+
+What closes that hole is asserting the *state* rather than the outcome.
+`provider-router-erl/test/apr_dispatch_state_tests.erl` pins both columns of the table above and
+pins that they move independently: the shipped sender is `{apr_transport, dial, 2}`, an inline
+anonymous default reports `inert`, coverage is 8 either way, and a translator-absent node still
+reports its 8 while dialing the OpenAI-wire vendors perfectly well. "Can it dial" is now a question
+the suite answers.
+
+The ordering consequence belongs to `chief/52`: **widening what a router renders has no observable
+effect until something sends it.** Breadth is work on top of a transport, not instead of one.
