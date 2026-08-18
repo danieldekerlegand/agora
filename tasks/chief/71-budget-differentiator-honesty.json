@@ -49,7 +49,7 @@
         "Each of the four claims names the assertion that holds it (tests/test_cost.py, tests/test_budget.py, tests/test_zero_spend.py and their Erlang counterparts), so every claim in the docs is checkable from the docs."
       ],
       "passes": true,
-      "notes": "Four claims enumerated in docs/prior-art.md, each naming its assertion; every cited test verified to exist at the path given (17 Python, 11 Erlang). Docs only; make check-provider-router green (349 passed, 5 skipped)."
+      "notes": "Four claims enumerated in docs/explanation/prior-art.md, each naming its assertion; every cited test verified to exist at the path given (17 Python, 11 Erlang). Docs only; make check-provider-router green (349 passed, 5 skipped)."
     },
     {
       "id": "US-3",

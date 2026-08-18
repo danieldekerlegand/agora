@@ -45,7 +45,7 @@ ceiling is a commodity — LiteLLM ships dollar-denominated pre-call budgets wit
 stand as found; what survives of N4/N5 is **not** "we have a ceiling" but the three rules the
 ceiling is enforced *under* — `unpriced` never passes one, the denomination is the caller's
 `budget_units` rather than an assumed currency, and `measure()` sizes non-text modalities.
-`docs/prior-art.md` carries the restatement and names the assertion behind each claim.
+`docs/explanation/prior-art.md` carries the restatement and names the assertion behind each claim.
 
 ---
 
