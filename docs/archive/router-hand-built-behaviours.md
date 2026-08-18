@@ -1,6 +1,6 @@
 # Which provider-router behaviours must remain hand-built
 
-> **Status:** Archived · **Updated:** 2026-08-14 · **Owner:** agora
+> **Status:** Archived · **Updated:** 2026-08-18 · **Owner:** agora
 
 **Status:** the US-3 record for the LiteLLM leaf-gateway tasklist. **Decision: NO-GO on
 retiring or repointing the dual Erlang/Python router.** Nothing was retired, nothing was
@@ -10,6 +10,19 @@ still run, and this story added the guard that keeps that true.
 **Reads with:** [the US-1 spike](../explanation/spike-litellm-leaf.md) (the evidence), [the LiteLLM dispatch
 adapter](litellm-dispatch-adapter.md) (what US-2 actually borrowed), and
 `../koine/decisions/ADR-0004` (why the Erlang router is canonical).
+
+> **One comparison in here has gone stale, and is marked where it appears (2026-08-11).** Every
+> "LiteLLM does not do X" below is a reading of `litellm==1.95.0` on **2026-08-02**. One of them
+> — that no caller-supplied ceiling refuses a rung before dialing it — no longer holds:
+> LiteLLM ships **dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`**, so
+> a hard budget ceiling is a commodity and not an agora differentiator. **This changes nothing on
+> the keep-list.** Every row below is still hand-built, still asserted by the tests named in its
+> row, and the reasons in §1 (Erlang canonical, byte-identical corpus, more than a model gateway)
+> are untouched — what changed is a claim about the field, not a claim about this code. The
+> narrower claims that *do* survive are in [`prior-art.md`](../explanation/prior-art.md). Re-checking
+> every dated comparison in here is a standing item in the *Ongoing* block of
+> [ROADMAP.md](../../ROADMAP.md) — **every 90 days, and before any tasklist that cites one**, next
+> due **2026-11-11** — which is the discipline this document went without for nine days.
 
 US-3's own gate is conditional:
 
@@ -36,12 +49,17 @@ adopted on the canonical side at all, and adopting it on the specification side 
 the equality the suite exists to assert. This is why US-2's adapter is off by default behind
 `AGORA_LITELLM=1`: the *default* Python surface has to remain byte-for-byte what it was.
 
-**The corpus pins exactly the two things LiteLLM does not do.** `python-surface.json` records
-two environments: **bare**, where every one of the five modalities falls to the placeholder,
-and **keyed**, where a ceiling of zero refuses the paid rung *without dialing it*. Those are
-needs N1 and N4 from the spike — both NOT COVERED. Any LiteLLM-backed path would have to
-reproduce them from agora code, so the corpus would be asserting agora's logic either way.
-Retiring the internals would not shrink the contract; it would only move it.
+**The corpus pins agora's own semantics, whether or not anyone else has something like
+them.** `python-surface.json` records two environments: **bare**, where every one of the five
+modalities falls to the placeholder, and **keyed**, where a ceiling of zero refuses the paid rung
+*without dialing it*. Those are needs N1 and N4 from the spike. N1 was NOT COVERED and still is.
+N4 was NOT COVERED on 2026-08-02 and is **superseded as of 2026-08-11** — LiteLLM's pre-call
+budgets with `fail_closed_budget_enforcement` mean a hard ceiling is no longer a gap in the
+field. The argument here is unaffected, because it was never "only we can do this": a
+LiteLLM-backed path would still have to reproduce *these exact* semantics — the caller's
+`budget_units`, the fall-through rather than the abort, `Attempt.dialed` — from agora code, so the
+corpus would be asserting agora's logic either way. Retiring the internals would not shrink the
+contract; it would only move it.
 
 **The Erlang router is more than a model gateway.** Beyond the shared OpenAI surface it
 carries the KCB bus half — `apr_bus` (subscribe/fan-out), `apr_events` (a published event per
@@ -57,18 +75,25 @@ Every row is a behaviour the swap would have had to preserve, the reason it cann
 delegated, and where it lives and is asserted on both sides. "Need" cites the spike's verdict
 table.
 
-### 2.1 The differentiators the tasklist named as must-survive
+### 2.1 The behaviours the tasklist named as must-survive
+
+*(The tasklist called these "differentiators". Two rows no longer earn that word — see the
+supersession note in each; they remain must-survive **behaviours** of this router either way.)*
 
 | Behaviour | Need | Python | Erlang | Asserted by |
 |---|---|---|---|---|
 | The **terminal placeholder rung** — deterministic, offline, free, appended to every modality and not a configurable ladder token | N1 **NOT COVERED** | `placeholder.py`, `ladder.py` (`PLACEHOLDER`) | `apr_placeholder`, `apr_placeholder_worker` | `tests/test_zero_spend.py`, `apr_zero_spend_SUITE`, the corpus' bare environment |
 | **`complete` never raises on runtime state** — a keyless install answers every request | N1 **NOT COVERED** (LiteLLM's chain terminates only because agora's last entry cannot fail) | `router.py` | `apr_router`, `apr_ladder_sup` | `tests/test_zero_spend.py`, `tests/test_fallthrough.py`, `apr_zero_spend_SUITE` |
-| The **per-request ceiling** (`budget_units` in the body, `X-Agora-Budget-Units` in a header) supplied by the caller, not the deployment | N4 **NOT COVERED** (LiteLLM's four budget primitives are cumulative and abort) | `cost.py`, `app.py` | `apr_cost`, `apr_generate_handler` | `tests/test_budget.py`, `apr_budget_SUITE`, the corpus' keyed + ceiling exchanges |
-| **Skip without dialing** — an over-ceiling rung is refused before it is contacted, and `Attempt.dialed` makes that auditable | N4 **NOT COVERED** (LiteLLM's cost strategy *ranks* deployments; it never refuses one) | `router.py`, `cost.py` | `apr_router`, `apr_rung_worker` | `tests/test_budget.py`, `apr_budget_SUITE`, `tests/test_conformance_fixture.py` |
+| The **per-request ceiling** (`budget_units` in the body, `X-Agora-Budget-Units` in a header) supplied by the caller, not the deployment | N4 **NOT COVERED (2026-08-02) — SUPERSEDED 2026-08-11**: LiteLLM's four budget primitives *were* cumulative and aborting; it now ships dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`. **Not a differentiator** — kept because it is this router's wire contract, in the caller's `budget_units`, not because nobody else has one | `cost.py`, `app.py` | `apr_cost`, `apr_generate_handler` | `tests/test_budget.py`, `apr_budget_SUITE`, the corpus' keyed + ceiling exchanges |
+| **Skip without dialing** — an over-ceiling rung is refused before it is contacted, and `Attempt.dialed` makes that auditable | N4 **NOT COVERED (2026-08-02) — SUPERSEDED 2026-08-11** alongside the row above. What is still load-bearing is *where* the refusal sits: above the injected transport boundary, so the caller's unit and an `unpriced` rung are both still visible to it, and the fall-through reaches a cheaper rung instead of aborting | `router.py`, `cost.py` | `apr_router`, `apr_rung_worker` | `tests/test_budget.py`, `apr_budget_SUITE`, `tests/test_conformance_fixture.py` |
 | **KCB exposure** — the AgentCard, the KCB manifest extension, the resolved-tier `cost` block the registry prefers zero-cost routes by | N6 **NOT COVERED** (LiteLLM's A2A support is a client; it publishes nothing about itself) | `manifest.py` | `apr_manifest`, `apr_manifest_handler`, `apr_redirect_handler` | `tests/test_manifest.py`, `schemas/`, the corpus' two well-known reads |
 | **The `invoke` verb on its own transports** — an MCP tool call and an A2A task at the addresses the manifest advertises, each landing on the same ladder as `/v1` | N6 **NOT COVERED** (a client resolves other agents' cards; it serves neither surface) | `invoke.py`, `mcp.py`, `a2a.py` | `apr_invoke`, `apr_mcp`, `apr_a2a`, `apr_jsonrpc_handler` | `tests/test_mcp.py`, `tests/test_a2a.py`, `apr_invoke_SUITE`, the corpus' invoke exchanges |
 
 ### 2.2 The cost model
+
+Each "LiteLLM does X" in the right-hand column was read from `litellm==1.95.0` on **2026-08-02**
+and re-checked **2026-08-11**, when the budget finding above went stale; all three still held on
+that re-check.
 
 | Behaviour | Need | Why it cannot be delegated |
 |---|---|---|
@@ -131,7 +156,8 @@ The canonical Erlang router delegates nothing here: it dials all seven native-wi
 8 `(vendor,modality)` pairs — through agora's **own** Rust codec `translation/crates/wire`,
 run as a supervised OS port by `apr_translate` (a port, not a NIF, so a fault in wire-format
 code cannot take the node down; that module's own doc is the record). Delegation is therefore
-the *superseded* side's story, and the canonical side is ahead of it 8 pairs to 2.
+the *superseded* side's story, and the canonical side is ahead of it 8 pairs to 2 (counted
+2026-08-11, restated 2026-08-13).
 
 ---
 
@@ -199,12 +225,19 @@ Not a plan, a set of preconditions — so that a future iteration can tell a rea
 facts from a change of mood:
 
 1. **The bottom rung.** An upstream mechanism for a *terminal* rung that cannot fail, not a
-   fallback chain that happens to end in one.
+   fallback chain that happens to end in one. *Unmet as of the 2026-08-11 re-check* — N1 stands
+   exactly as the spike found it.
 2. **The ceiling.** A per-request, caller-supplied ceiling that causes a fall-through to a
-   cheaper rung rather than an abort, and that refuses a rung **before** contacting it.
-3. **Unknown ≠ free.** An unmapped model must be refusable rather than priced at zero.
+   cheaper rung rather than an abort, and that refuses a rung **before** contacting it. *Partly
+   met as of 2026-08-11* — LiteLLM's pre-call budgets with `fail_closed_budget_enforcement` are
+   the pre-dial half. The unmet half is the semantics: the caller's `budget_units` rather than
+   dollars, and a **fall-through** rather than a refusal of the whole request.
+3. **Unknown ≠ free.** An unmapped model must be refusable rather than priced at zero. *Unmet as
+   of 2026-08-11* — `cost_per_token` still answers `(0, 0)` for a model absent from the map.
 4. **The canonical side.** Something reachable from Erlang — a sidecar over the wire, not a
-   library import — or a reversal of ADR-0004.
+   library import — or a reversal of ADR-0004. *Unmet as of 2026-08-13* — LiteLLM is still a
+   Python library, and the untried Elixir alternative (`req_llm`) is recorded in
+   [`prior-art.md`](../explanation/prior-art.md), unevaluated.
 
 Until all four hold, the equality `apr_conformance_SUITE` asserts is the cheaper guarantee,
 and the swap would trade a verified contract for a dependency.

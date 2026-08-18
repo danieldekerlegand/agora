@@ -1,6 +1,6 @@
 # The LiteLLM dispatch adapter — what agora delegated, and what it kept
 
-> **Status:** Archived · **Updated:** 2026-08-14 · **Owner:** agora
+> **Status:** Archived · **Updated:** 2026-08-18 · **Owner:** agora
 
 **Status:** landed (US-2). **Follows:** [the US-1 spike](../explanation/spike-litellm-leaf.md), whose verdict
 for this story was *GO, NARROWED*. **Code:**
@@ -58,8 +58,13 @@ The spike asked whether an off-the-shelf OpenAI-compatible gateway could replace
 provider-router. The answer was no, and the reason was specific: of the three differentiators
 the tasklist named as must-survive — the always-completes zero-spend placeholder rung,
 per-request budget ceilings that skip a tier *without dialing it*, and exposure as a KCB
-capability — LiteLLM has a mechanism for none. What it does own is **vendor wire adapters**,
-which is precisely the one thing this router punts on.
+capability — LiteLLM had a mechanism for none **as measured against `litellm==1.95.0` on
+2026-08-02**. (The middle one is **superseded as of 2026-08-11**: LiteLLM ships
+dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`, so a hard ceiling is
+not a differentiator. It is still hand-built here, and the borrow below is still the same borrow
+— see §"Which vendors actually became dialable" and
+[`prior-art.md`](prior-art.md) for the narrower claims that survive.) What LiteLLM does own is
+**vendor wire adapters**, which is precisely the one thing this router punts on.
 
 So US-2 is not a swap. It is a **borrow**, kept behind a boundary that already existed: the
 injected `Transport`.
@@ -80,7 +85,7 @@ can disagree with `ENDPOINTS`.
 | Kept | Because the spike found | Asserted by |
 |---|---|---|
 | The terminal placeholder rung and the always-completes invariant | **N1 NOT COVERED** — LiteLLM's fallback chain terminates only because agora's last entry cannot fail; it has no notion of a rung that must always answer | `tests/test_zero_spend.py`, `TestTheExtraIsOptional` |
-| The per-request ceiling, refused **before** the rung is dialed (`Attempt.dialed`) | **N4 NOT COVERED** — LiteLLM's four budget primitives are cumulative and *abort*; its cost strategy ranks but never refuses | `tests/test_budget.py`, `TestTheCeilingStillRefuses` |
+| The per-request ceiling, refused **before** the rung is dialed (`Attempt.dialed`) | **N4 NOT COVERED (2026-08-02) — SUPERSEDED 2026-08-11**: LiteLLM's four budget primitives *were* cumulative and aborting, and its cost strategy ranked but never refused; it now ships dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`. Kept as this router's own wire contract, not as a differentiator | `tests/test_litellm_dispatch.py`, `TestTheCeilingStillRefuses` |
 | `cost.py` — the `unpriced` rule, `budget_units` denomination, non-text `measure()` | **N5 NOT COVERED** for its two safety rules — `cost_per_token` returns `(0, 0)` for an unmapped model, i.e. *free* where it means *unknown* | `tests/test_cost.py` |
 | The AgentCard and its KCB manifest extension | **N6 NOT COVERED** — LiteLLM's A2A support is a *client*; it publishes nothing about itself | `tests/test_manifest.py`, `schemas/` |
 | `/v1/audio/music-generations` | **N7** — LiteLLM has no music surface at all | both routers' route tables |
@@ -169,9 +174,10 @@ LiteLLM you actually use:
 
 Be precise about which half of that is still load-bearing: a hard budget **ceiling** on its own is
 no longer a differentiator — LiteLLM ships dollar-denominated pre-call budgets with
-`fail_closed_budget_enforcement`, and `chief/71-budget-differentiator-honesty` re-dates the
-spike's N4 finding rather than deleting it. What survives is the `unpriced`-never-passes rule, the
-`budget_units` denomination, non-text `measure()`, and the always-completes terminal rung.
+`fail_closed_budget_enforcement` (2026-08-11), and `chief/71-budget-differentiator-honesty`
+re-dated the spike's N4 finding in place rather than deleting it. What survives is the
+`unpriced`-never-passes rule, the `budget_units` denomination, non-text `measure()`, and the
+always-completes terminal rung.
 
 There is also a directional cost that is not about mechanism at all: giving the canonical Erlang
 router a Python process on its request path reverses the ADR-0004 cutover it is in the middle of.

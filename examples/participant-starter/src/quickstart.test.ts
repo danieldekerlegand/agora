@@ -46,6 +46,8 @@ function readFromRoot(relativePath: string): string {
 }
 
 const QUICKSTART_PATH = 'docs/tutorials/quickstart.md';
+/** The directory its relative links resolve against — derived, so moving the doc moves this too. */
+const QUICKSTART_DIR = QUICKSTART_PATH.replace(/[^/]+$/, '');
 const quickstart = readFromRoot(QUICKSTART_PATH);
 
 /** The base URL the doc walks a newcomer through, built from the starter's own default port. */
@@ -142,7 +144,7 @@ describe('docs/tutorials/quickstart.md', () => {
       ...[...quickstart.matchAll(/\]\(([^)]+)\)/g)]
         .map(([, p]) => p ?? '')
         .filter((p) => !p.startsWith('http') && !p.startsWith('#'))
-        .map((p) => `docs/${p.split('#')[0] ?? ''}`),
+        .map((p) => `${QUICKSTART_DIR}${p.split('#')[0] ?? ''}`),
     ];
 
     expect(paths.length).toBeGreaterThan(0);

@@ -1,10 +1,10 @@
 """Optional dispatch through LiteLLM — its vendor adapters, and nothing else.
 
-US-1's spike (``docs/explanation/spike-litellm-leaf.md``) asked which of this router's behaviours are
-commodity. The answer was narrow. LiteLLM owns **vendor wire adapters plus a maintained
-price map**; agora owns the ladder, the per-request ceiling, the placeholder rung, the cost
-model and the KCB manifest — and the spike found no LiteLLM mechanism for any of those. This
-module is the one borrowed piece.
+US-1's spike (``docs/explanation/spike-litellm-leaf.md``) asked which of this router's
+behaviours are commodity. The answer was narrow. LiteLLM owns **vendor wire adapters plus a
+maintained price map**; agora owns the ladder, the per-request ceiling, the placeholder
+rung, the cost model and the KCB manifest — and the spike found no LiteLLM mechanism for
+any of those. This module is the one borrowed piece.
 
 **What it delegates.** Exactly the paid-tier vendors :mod:`agora_provider_router.backends`
 declares with ``wire="native"`` — vendors whose HTTP surface is not OpenAI-shaped, which the
