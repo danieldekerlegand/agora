@@ -10,7 +10,8 @@ engine-agnostic. It composes the pieces US-2 / US-3 build:
    *before* any engine is selected or any compute is committed (KFT §3/§4.2/§7).
 2. **Select** — :func:`~agora_trainer.engine.select_adapter` picks the engine from
    ``modality`` + ``method`` (§9); a compatible-but-unwired pair raises
-   :class:`~agora_trainer.engine.UnsupportedJob`.
+   :class:`~agora_trainer.engine.UnsupportedJob`, and a rung with no engine configured behind it
+   raises :class:`~agora_trainer.engine.EngineNotConfigured` — both KFT §8.1 graded refusals.
 3. **Stream** — the returned generator yields one §6 telemetry event per training step, in
    monotonic ``step`` order, then exactly one terminal event announcing the finetuned-model id
    (§5.1) and its weight/export asset ids (§5.3).
@@ -27,7 +28,7 @@ from typing import Any
 from . import KFT_VERSION, lineage
 from .admission import AdmissionPlan, admit
 from .diffusers import DiffusersAdapter
-from .engine import EngineAdapter, select_adapter
+from .engine import EngineAdapter, EngineNotConfigured, select_adapter
 from .grant import UNGATED, Grant
 from .llama_factory import LlamaFactoryAdapter
 from .resolve import Resolver, default_resolver
@@ -36,6 +37,12 @@ from .validate import Report
 
 #: The §9 engine ladder in preference order: the LLaMA-Factory rung (text-generation + VLM) and the
 #: diffusers rung (text-to-image / -video). Selection is by ``modality`` × ``method`` (KFT §9).
+#:
+#: Both rungs ship **unconfigured** — agora imports no training framework and runs the engine out
+#: of process behind each adapter's ``run_source`` (agora ADR-0001). So this default ladder serves
+#: every modality and runs none of them: a job that reaches it is refused with
+#: :class:`~agora_trainer.engine.EngineNotConfigured`. A deployment that has an engine builds its
+#: own ladder with the launcher wired in and passes it to :func:`run`.
 LADDER: tuple[EngineAdapter, ...] = (LlamaFactoryAdapter(), DiffusersAdapter())
 
 
@@ -96,14 +103,21 @@ def run(
 
     ``grant`` is the §7 spend ceiling and ``resolver`` the §4.2/§7 input-facts resolver (both
     default to the offline stand-ins). Raises :class:`RunRejected` (any admission failure —
-    shape, egress, placement, or budget) or :class:`~agora_trainer.engine.UnsupportedJob` (no
-    engine) eagerly; iterating the result only streams events.
+    shape, egress, placement, or budget), :class:`~agora_trainer.engine.UnsupportedJob` (no rung
+    serves the pair) or :class:`~agora_trainer.engine.EngineNotConfigured` (the rung exists but
+    has no engine wired — the default ``ladder``, agora ADR-0001) eagerly; iterating the result
+    only streams events.
     """
     admission = admit(job, grant=grant, resolver=resolver)
     if not admission.ok or admission.plan is None:
         raise RunRejected(admission.report)
     plan = admission.plan
-    adapter = select_adapter(str(job["modality"]), str(job["method"]), ladder)
+    modality, method = str(job["modality"]), str(job["method"])
+    adapter = select_adapter(modality, method, ladder)
+    if not adapter.configured:
+        # Eagerly, before any data is prepared: an admitted job with nothing to run it is a
+        # refusal the caller learns at call time, never part-way through a stream (ADR-0001).
+        raise EngineNotConfigured(adapter.name, modality, method)
     prepared = adapter.prepare_data(job)
 
     def _events() -> Iterator[TelemetryEvent]:

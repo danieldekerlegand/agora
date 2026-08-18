@@ -135,7 +135,7 @@ Each component is an independent service you can run on its own.
 | **grant issuer** | [`grants/`](grants/README.md) | The KCB §5 capability-grant issuer: mints, signs and publishes the verification material for the `<verb>:<scope>` grants (with their `budget_units` ceiling) that the router and the trainer already enforce. It issues credentials — it stands in nobody's path. |
 | **translation engine** | [`translation/`](translation/README.md) | Translates knowledge and media between a canonical graph shape and the formats on either side of a bridge. One core, several front-ends (WebAssembly, native Python binding, HTTP service). |
 | **conformance console** | [`console/`](console/README.md) | A scenario runner + UI that drives real connections between services and asserts the guarantees held. An observer, not a hub. |
-| **trainer** | [`trainer/`](trainer/README.md) | The general-purpose model fine-tuning capability (GPU fine-tuning jobs). Specialized, corpus-specific finetuners run as their own services. |
+| **trainer** | [`trainer/`](trainer/README.md) | The general-purpose model fine-tuning capability: KFT admission, the egress/license gates, placement, spend metering, telemetry, lineage and registration — **but no training engine**. agora imports no training framework and runs one out of process behind a configured launcher ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md)); with none configured it advertises every modality as `unavailable` and refuses jobs in the KFT §8.1 vocabulary rather than pretending to train. Specialized, corpus-specific finetuners run as their own services. |
 | **client SDK** | [`clients/sdk/`](clients/sdk/README.md) | `@agora/sdk` — one install for a participant: serve an AgentCard carrying a KCB manifest, find a peer, get an **address** you dial yourself. |
 | **schemas** | [`schemas/`](schemas/README.md) | `@agora/schemas` — the shared manifest schemas and protocol types every area (and the SDK) is built on. |
 
@@ -174,9 +174,11 @@ there is no public file to link). The engineering reasoning is in [`DESIGN.md`](
 Every component above is implemented and gated — `make check` runs each area's quality gate and is
 what CI runs — but a few edges are honestly still in progress: the conformance console's
 control-plane telemetry reader is provisional, so a conformance predicate that needs emitted
-telemetry currently reports `pending` rather than passing; the trainer's general provider is
-implemented and gated, but its live endpoints for training telemetry (KFT §6), model export
-(§5.3), and the model registry (§8) are not yet served; and the Erlang-router cutover keeps the
+telemetry currently reports `pending` rather than passing; the trainer implements everything KFT
+asks of a `finetune` provider **except the training itself** — it has no engine, so it refuses
+every job it is sent (honestly, with a graded, re-routable KFT §8.1 code) until a deployment wires
+a launcher behind the §9 engine seam, and its live endpoints for training telemetry (KFT §6),
+model export (§5.3) and the model registry (§8) are not yet served; and the Erlang-router cutover keeps the
 Python router in the tree as the executable specification until its preconditions land. The full
 picture — what is done, what is in flight, and the phased plan — is [`ROADMAP.md`](ROADMAP.md).
 Also on that roadmap (Phase G) is **Agora Studio**, the planned topology/observability UI: a live

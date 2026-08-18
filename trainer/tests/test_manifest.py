@@ -16,12 +16,15 @@ from agora_trainer.manifest import (
     CAPABILITY_NAME,
     INVOKE_PATH,
     MANIFEST_PATH,
+    NO_ENGINE_REASON,
+    STATE_AVAILABLE,
+    STATE_UNAVAILABLE,
     WEIGHTS_MEDIA_TYPES,
     capability_manifest,
 )
 from agora_trainer.modality import MODALITIES
 from agora_trainer.records import RECORDS_MEDIA_TYPE, RECORDS_SHAPE
-from conftest import config_for
+from conftest import config_for, recorded_ladder
 
 
 def manifest_for(**env: str) -> dict[str, Any]:
@@ -142,6 +145,35 @@ class TestPorts:
                 if p["plane"] == "entity"
             )
             assert out["types"] == ["model", m.name]
+
+
+class TestEngineState:
+    """agora ADR-0001: an advertised capability that always refuses is a routing lie."""
+
+    def test_with_no_engine_every_modality_is_advertised_unavailable(self) -> None:
+        for entry in manifest_for()["capabilities"]:
+            assert entry["state"] == STATE_UNAVAILABLE, entry["modality"]
+            assert entry["unavailable"]["reason"] == NO_ENGINE_REASON
+            # The KFT §8.1 grade `invoke` will answer with — discoverable before dispatching.
+            assert entry["unavailable"]["code"] == "out-of-envelope"
+            assert "engine" not in entry
+
+    def test_a_wired_engine_makes_its_modalities_available_and_names_itself(self) -> None:
+        manifest = capability_manifest(config_for(), recorded_ladder())
+        states = {c["modality"]: (c["state"], c.get("engine")) for c in manifest["capabilities"]}
+        assert states["text-generation"] == (STATE_AVAILABLE, "llama-factory")
+        assert states["image-text-to-text"] == (STATE_AVAILABLE, "llama-factory")
+        assert states["text-to-image"] == (STATE_AVAILABLE, "diffusers")
+        assert all(c["state"] == STATE_AVAILABLE for c in manifest["capabilities"])
+
+    def test_the_ports_and_cost_are_published_either_way(self) -> None:
+        """What the capability is *for* does not change with the engine — a caller repairs on it."""
+        unavailable = caps_for_modality(manifest_for(), "text-generation")
+        available = caps_for_modality(
+            capability_manifest(config_for(), recorded_ladder()), "text-generation"
+        )
+        for field in ("name", "endpoint", "methods", "inputs", "outputs", "cost"):
+            assert unavailable[field] == available[field], field
 
 
 class TestCost:

@@ -5,14 +5,15 @@ for the vision/video-language modalities (`image-text-to-text`, `video-text-to-t
 **VLM** trainer; this adapter wraps it behind the :class:`~agora_trainer.engine.EngineAdapter`
 interface so the runner drives it exactly as it drives the diffusers rung.
 
-**Where the training actually runs.** On a GPU-equipped deployment :meth:`launch` shells out to
-LLaMA-Factory with a config derived from the job's ``hyperparams`` and streams its per-step
-trainer logs. This build ships no GPU and no LLaMA-Factory, so :meth:`launch` **replays a
-recorded run** — a real run's per-step logs captured as a fixture — exactly as the
-provider-router serves a keyless request from its offline placeholder rather than fabricating a
-backend. The telemetry the runner emits is therefore real recorded training data, not a
-synthesized loss curve (KFT §6). A live run is injected by constructing the adapter with a
-``run_source``; the default replays the fixture.
+**Where the training actually runs.** Out of process, on the compute
+:mod:`agora_trainer.placement` selected: a launcher runs LLaMA-Factory with a config derived from
+the job's ``hyperparams`` and streams its per-step trainer logs back as :class:`StepRecord`s. That
+launcher is the adapter's ``run_source``, and agora imports no training framework to stand in for
+it (agora ADR-0001). **With no ``run_source`` this rung is unconfigured and refuses**
+(:class:`~agora_trainer.engine.EngineNotConfigured`, a KFT §8.1 ``out-of-envelope`` refusal) rather
+than answering with :func:`recorded_text_run` — a recorded run reads exactly like a completed one,
+which is the worst failure shape available here, because a caller cannot tell it from success. The
+recording remains what a test (or an offline demo) *explicitly injects*.
 
 **Multimodal data (FT-I).** For the VLM modalities the paired samples — which image/clip goes with
 which text — are read from the **dataset-jsonl-header training records** (asset id + text per row),
@@ -30,7 +31,7 @@ from importlib import resources
 from typing import Any
 
 from . import lineage
-from .engine import PreparedData, RunResult, StepRecord
+from .engine import EngineNotConfigured, PreparedData, RunResult, StepRecord
 from .modality import BY_NAME
 from .pairing import AssetFetch, default_fetch, fetch_all, paired_samples
 from .telemetry import TelemetryEvent
@@ -76,7 +77,12 @@ def _records_of(doc: dict[str, Any]) -> tuple[StepRecord, ...]:
 
 
 def recorded_text_run() -> list[StepRecord]:
-    """The captured LLaMA-Factory run replayed by :meth:`LlamaFactoryAdapter.launch`."""
+    """A captured LLaMA-Factory run — **test data**, injected as a ``run_source``, never a default.
+
+    Kept because it is real per-step trainer output, so a test that needs a stream exercises the
+    shape a live engine produces. Nothing reaches it implicitly: an unconfigured rung refuses
+    (agora ADR-0001).
+    """
     return list(_records_of(_load_fixture(_RUN_FIXTURE)))
 
 
@@ -97,8 +103,11 @@ class LlamaFactoryAdapter:
         records_source: Iterable[Mapping[str, Any]] | None = None,
         fetch: AssetFetch = default_fetch,
     ) -> None:
-        #: An injected live run (a real LLaMA-Factory launch); ``None`` replays the fixture.
+        #: The launcher's per-step output (a real LLaMA-Factory run); ``None`` — the served
+        #: default — means no engine is wired and every job this rung serves is refused.
         self._run_source = run_source
+        #: agora ADR-0001: a rung is configured only when an engine was actually wired to it.
+        self.configured = run_source is not None
         #: Injected dataset-jsonl-header training records (the FT-I join); ``None`` → the fixture.
         self._records_source = records_source
         #: The KMI ``fetch:asset`` seam for lazy media pulls (KMI §7).
@@ -136,14 +145,18 @@ class LlamaFactoryAdapter:
         return tuple(doc.get("records", ()))
 
     def launch(self, job: dict[str, Any], prepared: PreparedData) -> Iterator[StepRecord]:
-        """Yield the run's step records in monotonic order.
+        """Yield the configured engine's step records in monotonic order.
 
-        A live deployment shells out to LLaMA-Factory here using ``prepared`` + the job's
-        ``hyperparams``; absent one, the recorded run is replayed. Either way the records are
-        real per-step trainer logs, never a fabricated curve.
+        The launcher runs LLaMA-Factory out of process on the placed compute using ``prepared`` +
+        the job's ``hyperparams``; this yields what it reports. With no engine wired the rung
+        refuses (agora ADR-0001) — the runner has already raised by here, so this guard is the
+        backstop for a caller driving the adapter directly.
         """
-        source = self._run_source if self._run_source is not None else recorded_text_run()
-        yield from source
+        if self._run_source is None:
+            raise EngineNotConfigured(
+                self.name, str(job.get("modality", "")), str(job.get("method", ""))
+            )
+        yield from self._run_source
 
     def emit_telemetry(self, job: dict[str, Any], record: StepRecord) -> TelemetryEvent:
         """One §6 event for one step — content-addressed by job+step (idempotent)."""

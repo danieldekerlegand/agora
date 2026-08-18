@@ -9,11 +9,12 @@ from agora_trainer.grant import Grant
 from agora_trainer.llama_factory import LlamaFactoryAdapter
 from agora_trainer.runner import RunRejected, run
 from agora_trainer.telemetry import TelemetryEvent
-from conftest import valid_text_job
+from conftest import recorded_ladder, valid_text_job
 
 
 def _events(**overrides: object) -> list[TelemetryEvent]:
-    return list(run(valid_text_job(**overrides)))
+    """A run on a ladder with its engines wired — the default one refuses (agora ADR-0001)."""
+    return list(run(valid_text_job(**overrides), ladder=recorded_ladder()))
 
 
 class TestHappyPath:
@@ -39,7 +40,12 @@ class TestHappyPath:
     def test_the_model_id_is_deterministic_in_the_run_anchor(self) -> None:
         """Same job (§5.2 anchor) mints the same model; a re-train (new job id) mints a new one."""
         assert _events()[-1].model == _events()[-1].model
-        other = list(run(valid_text_job(job="orchestrator:activity:ft-run/retrain")))
+        other = list(
+            run(
+                valid_text_job(job="orchestrator:activity:ft-run/retrain"),
+                ladder=recorded_ladder(),
+            )
+        )
         assert other[-1].model != _events()[-1].model
 
 
@@ -56,14 +62,14 @@ class TestMultimodalRun:
 
     def test_a_text_to_image_job_runs_through_the_diffusers_rung(self) -> None:
         """The media-plane modalities are wired (US-4): they stream telemetry to a terminal."""
-        events = list(run(self._t2i_job()))
+        events = list(run(self._t2i_job(), ladder=recorded_ladder()))
         assert events[-1].terminal
         assert events[-1].model is not None and events[-1].model.startswith("agora:model:ft-")
         assert events[-1].weights
 
     def test_the_terminal_event_carries_the_full_lineage_bundle(self) -> None:
         """The §5 artifact bundle rides the terminal event — model entity + PROV + weight assets."""
-        bundle = list(run(self._t2i_job()))[-1].artifacts
+        bundle = list(run(self._t2i_job(), ladder=recorded_ladder()))[-1].artifacts
         assert bundle is not None
         # §5.1 the model links to its base; §5.2 the run activity generated the model + weights.
         assert bundle.model.based_on == "pinakes:model:qwen2.5-3b-instruct"
