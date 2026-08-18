@@ -191,6 +191,12 @@ is still inert (`apr_router.erl:216` returns `no live transport configured`; the
 in `provider-router-erl/src/`). `req_llm` is a candidate for *both* halves at once, which is why the
 call belongs with `chief/73-canonical-router-live-transport` rather than being taken twice.
 
+**The prior question — should agora dial at all, or front a self-hosted LiteLLM? — is closed:** it
+dials for itself, and a gateway is adoptable as a *backend* rather than as the dispatch path. The
+recovered ADR-0004 reasoning, LiteLLM's maintenance figures as a **dependency** (re-observed
+2026-08-18), the gateway/governance boundary and the conditions that would re-open the question are
+in [`canonical-router-transport-decision.md`](canonical-router-transport-decision.md).
+
 ## discovery registry — capability discovery, addresses not proxies
 
 **What it is:** the KCB registry. `find` a capability and it returns an **address**; it ranks
