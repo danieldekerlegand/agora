@@ -29,6 +29,7 @@ from __future__ import annotations
 import importlib
 import sys
 import tomllib
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,7 @@ from agora_provider_router.ladder import MODALITIES, PLACEHOLDER, resolve_all
 from agora_provider_router.litellm_dispatch import (
     CALLS,
     ENABLE_ENV,
+    MISSING_MESSAGE,
     NATIVE_ADAPTERS,
     Adapter,
 )
@@ -103,6 +105,19 @@ ROUTES: dict[str, str] = {
     "video": "/v1/video/generations",
 }
 
+#: The read-only surface a client discovers this router through, in the order the byte-for-byte
+#: corpus captures it (``capture_python_surface.py``'s ``READS``, minus ``/mcp``'s no-stream
+#: answer, which is a transport fact rather than a ladder one). Together with :data:`ROUTES`
+#: this is "the surface" the adapter must leave exactly where it found it while switched off.
+SURFACE_READS: tuple[str, ...] = (
+    "/health",
+    "/doctor",
+    "/v1/models",
+    "/v1/providers",
+    "/.well-known/agent-card.json",
+    "/.well-known/kcb-manifest.json",
+)
+
 #: Every rung this adapter adds, as ``(vendor, modality)`` — derived from
 #: :data:`NATIVE_ADAPTERS` rather than listed, so a rung added by a later story is held to
 #: the guards below without anyone remembering to widen a list. That is the whole point of
@@ -147,6 +162,38 @@ def every_native_keyed(**env: str) -> dict[str, str]:
         if vendor.wire == "native":
             keys.update(borrowed(name))
     return {**keys, **env}
+
+
+def unswitched(env: Mapping[str, str]) -> dict[str, str]:
+    """The same configuration with :data:`ENABLE_ENV` removed — i.e. the default surface.
+
+    Written as a subtraction rather than as a second literal so the "with" and "without"
+    halves of a reachability proof cannot drift apart: whatever else a configuration carries,
+    the *only* difference between the two is the one variable under test.
+    """
+    return {name: value for name, value in env.items() if name != ENABLE_ENV}
+
+
+def surface_bytes(env: Mapping[str, str]) -> list[tuple[str, int, str]]:
+    """Every discovery read and every generation route, as ``(path, status, exact body)``.
+
+    The bytes, not parsed JSON — that is the standard the conformance corpus holds this
+    router to (``apr_conformance_SUITE`` compares text), so it is the standard "the surface
+    is unchanged" has to be asserted at here too.
+    """
+    app.dependency_overrides[get_router] = lambda: Router(config_for(**env))
+    try:
+        client = TestClient(app)
+        captured: list[tuple[str, int, str]] = []
+        for path in SURFACE_READS:
+            read = client.get(path)
+            captured.append((path, read.status_code, read.text))
+        for modality in sorted(ROUTES):
+            generated = client.post(ROUTES[modality], json=dict(REQUESTS[modality]))
+            captured.append((ROUTES[modality], generated.status_code, generated.text))
+        return captured
+    finally:
+        app.dependency_overrides.clear()
 
 
 class Dumpable:
@@ -207,7 +254,24 @@ def paid(modality: str, **env: str) -> TierResolution:
 
 
 class TestOffByDefault:
-    """The default surface must be exactly what it was — the Erlang router has no LiteLLM."""
+    """The default surface must be exactly what it was — the Erlang router has no LiteLLM.
+
+    Two claims live here, and they are not the same one.
+
+    *Reachable only with the variable set* is asserted **per rung**, over :data:`RUNGS`: a
+    vendor keyed but unswitched stays ``pending-adapter`` and is absent from ``/v1/models``,
+    and the very same configuration plus ``AGORA_LITELLM=1`` resolves it. Written as a
+    subtraction (:func:`unswitched`) so the two halves differ in exactly one variable, and
+    derived from :data:`NATIVE_ADAPTERS` so a rung added later is held to it unasked.
+
+    *Unchanged* is about bytes: :func:`surface_bytes` answers identically whether or not a
+    ``litellm`` module is importable, and with the variable unset the library is never
+    imported at all. That is what keeps
+    ``provider-router-erl/test/apr_conformance_SUITE_data/python-surface.json`` a capture of
+    a router the canonical Erlang one can be held to — the other half of that equality, that
+    re-running the capture still reproduces the corpus byte for byte, is
+    ``tests/test_python_surface_corpus.py``.
+    """
 
     def test_a_native_vendor_stays_pending_without_the_variable(self) -> None:
         resolution = paid("text", ANTHROPIC_API_KEY="sk-ant-test")
@@ -216,13 +280,94 @@ class TestOffByDefault:
         assert resolution.reason is not None and "anthropic" in resolution.reason
 
     def test_the_default_transport_is_a_plain_post(self) -> None:
+        """The switch decides this, and a pile of vendor keys does not."""
         assert default_transport(config_for(ANTHROPIC_API_KEY="sk-ant-test")) is http_transport
+        assert default_transport(config_for(**unswitched(every_native_keyed()))) is http_transport
 
     def test_an_unset_or_false_variable_is_off(self) -> None:
         for off in ("", "0", "no", "off", "maybe"):
             assert not litellm_dispatch.enabled({ENABLE_ENV: off})
         for on in ("1", "true", "YES", "on"):
             assert litellm_dispatch.enabled({ENABLE_ENV: on})
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_each_rung_is_reachable_only_with_the_variable_set(self, rung: tuple[str, str]) -> None:
+        """One variable is the whole difference between an honest refusal and a live rung."""
+        vendor, modality = rung
+        keyed = borrowed(vendor)
+
+        refused = paid(modality, **unswitched(keyed))
+        assert refused.status == "pending-adapter"
+        assert refused.backend is None
+        assert refused.reason is not None and vendor in refused.reason
+
+        reached = paid(modality, **keyed)
+        assert reached.status == "ready", "the refusal above is the switch's doing, not a gap"
+        assert reached.backend is not None and reached.backend.provider == vendor
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_no_rung_is_advertised_to_a_client_without_it(self, rung: tuple[str, str]) -> None:
+        """``/v1/models`` is what a client picks from, so a rung it cannot reach must be absent."""
+        vendor, modality = rung
+        keyed = borrowed(vendor)
+
+        def owners(env: Mapping[str, str]) -> set[str]:
+            app.dependency_overrides[get_router] = lambda: Router(config_for(**env))
+            try:
+                listed = TestClient(app).get("/v1/models").json()["data"]
+            finally:
+                app.dependency_overrides.clear()
+            return {m["owned_by"] for m in listed if m["agora"]["modality"] == modality}
+
+        assert vendor not in owners(unswitched(keyed))
+        assert vendor in owners(keyed), "unadvertised by the switch, not by the model list"
+
+    def test_the_library_is_never_imported_with_the_variable_unset(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Not merely unused — unimported, across the whole surface with every vendor keyed.
+
+        The lazy import carries two promises at once: a deployment that never switches the
+        adapter on pays none of LiteLLM's ~166 MB, and the default surface cannot be moved by
+        an import side effect in a library the corpus knows nothing about.
+
+        An OpenAI-wire vendor is keyed alongside the native ones, under a zero ceiling: that
+        is what makes the drive reach the *pricing* layer (a paid rung has to be costed to be
+        refused, and ``litellm_prices`` is the other lazy importer in the package) while still
+        dialing nothing at all.
+        """
+        monkeypatch.delitem(sys.modules, "litellm", raising=False)
+        env = unswitched(every_native_keyed(OPENAI_API_KEY="sk-not-a-real-key"))
+        app.dependency_overrides[get_router] = lambda: Router(config_for(**env))
+        try:
+            client = TestClient(app)
+            for path in SURFACE_READS:
+                assert client.get(path).status_code == 200, f"{path} did not answer"
+            for modality in sorted(ROUTES):
+                answered = client.post(ROUTES[modality], json={**REQUESTS[modality], BUDGET_KEY: 0})
+                assert answered.status_code == 200, f"{ROUTES[modality]} did not answer"
+                assert answered.headers["X-Agora-Cost-Units"] == "0", "something was dialed"
+        finally:
+            app.dependency_overrides.clear()
+        assert "litellm" not in sys.modules
+
+    def test_the_surface_does_not_move_when_the_extra_is_merely_installed(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Byte for byte, with and without an importable ``litellm``, the switch left unset.
+
+        Installing an optional extra is a deployment's decision about weight; it is not a
+        contract change, and the conformance corpus — captured on hosts that may or may not
+        have it — would be a lottery if it were.
+        """
+        env = unswitched(every_native_keyed())
+        monkeypatch.delitem(sys.modules, "litellm", raising=False)
+        without = surface_bytes(env)
+
+        fake = FakeLiteLLM()
+        monkeypatch.setitem(sys.modules, "litellm", fake)
+        assert surface_bytes(env) == without
+        assert fake.calls == [], "an unswitched adapter handed something over"
 
 
 class TestBorrowedAdapters:
@@ -715,6 +860,14 @@ class TestTheLadderStillAlwaysCompletes:
 
 
 class TestTheExtraIsOptional:
+    """``AGORA_LITELLM=1`` on a host without the extra degrades the ladder; it never denies.
+
+    Asserted per rung, because "the request still completes" is a claim about every rung the
+    adapter adds and not only about the one somebody wrote a test for — and the message has
+    to stay *actionable*, which is checkable: it names the variable that asked for the rung
+    and an install line the packaging metadata agrees exists.
+    """
+
     def test_the_variable_without_the_package_degrades_it_never_denies(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -724,6 +877,52 @@ class TestTheExtraIsOptional:
         assert completion.tier == PLACEHOLDER
         refused = next(a for a in completion.attempts if a.tier == "paid")
         assert refused.reason is not None and "pip install" in refused.reason
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_every_rung_degrades_to_the_placeholder_rather_than_failing(
+        self, monkeypatch: pytest.MonkeyPatch, rung: tuple[str, str]
+    ) -> None:
+        """The rung is lost and the walk continues, on the message that says how to get it."""
+        vendor, modality = rung
+        monkeypatch.setitem(sys.modules, "litellm", None)
+        completion = run(
+            Router(config_for(**borrowed(vendor))).complete(modality, dict(REQUESTS[modality]))
+        )
+
+        assert completion.tier == PLACEHOLDER
+        assert completion.actual.units == 0.0
+        lost = next(a for a in completion.attempts if a.tier == "paid")
+        assert lost.provider == vendor
+        assert lost.reason is not None and MISSING_MESSAGE in lost.reason
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_and_still_answers_a_client_on_its_own_route(
+        self, monkeypatch: pytest.MonkeyPatch, rung: tuple[str, str]
+    ) -> None:
+        """End to end: a missing optional dependency is never a 5xx."""
+        vendor, modality = rung
+        monkeypatch.setitem(sys.modules, "litellm", None)
+        app.dependency_overrides[get_router] = lambda: Router(config_for(**borrowed(vendor)))
+        try:
+            response = TestClient(app).post(ROUTES[modality], json=dict(REQUESTS[modality]))
+        finally:
+            app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        assert response.headers["X-Agora-Tier"] == PLACEHOLDER
+        assert response.headers["X-Agora-Cost-Units"] == "0"
+
+    def test_the_message_names_the_variable_and_an_install_that_exists(self) -> None:
+        """Actionable, checked against the packaging metadata rather than against itself."""
+        project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
+        installs = [
+            f"pip install '{project['name']}[{extra}]'"
+            for extra in project["optional-dependencies"]
+        ]
+        assert ENABLE_ENV in MISSING_MESSAGE
+        assert any(install in MISSING_MESSAGE for install in installs), (
+            f"{MISSING_MESSAGE!r} names no extra this package declares: {installs}"
+        )
 
 
 #: agora modality → the ``mode`` LiteLLM's own price map files that modality under. ``music``

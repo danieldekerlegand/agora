@@ -145,7 +145,13 @@ verified — the gaps are listed in
 It is **off by default and optional** for two reasons: 86 dependencies and ~166 MB is a
 deployment's call to make, and the canonical router is Erlang (ADR-0004), whose conformance suite
 asserts the two surfaces answer with identical bytes — so the Python router's default surface has
-to stay exactly what it was.
+to stay exactly what it was. Both are checked rather than promised: unswitched, every rung stays
+`pending-adapter` and is absent from `/v1/models`; installing the extra without setting the
+variable changes the surface by zero bytes and does not even *import* the library; and the
+byte-for-byte corpus is re-captured — including under an ambient `AGORA_LITELLM=1` — and diffed
+by `tests/test_python_surface_corpus.py`. Set the variable without installing the extra and the
+rung fails with the install line and the walk continues: an uninstalled optional dependency
+degrades the ladder, it never denies service.
 
 The adapter is a `Transport`, nothing more. It can add rungs the router could not dial before; it
 cannot reorder the ladder, relax a ceiling, or displace the placeholder, because a rung over

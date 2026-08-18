@@ -155,6 +155,21 @@ plus the test that proves the pair round-trips.
    `capture_python_surface.py` after this change reproduces `python-surface.json` byte for
    byte.
 
+### What holds the two of them (`chief/51` US-3, 2026-08-18)
+
+Both reasons above are claims a later rung could quietly cost, so both are checks rather than
+prose. Every one is derived from `NATIVE_ADAPTERS`, so a rung a later story adds is held to
+them without anyone remembering to widen a list.
+
+| The claim | What holds it |
+|---|---|
+| Each `(vendor, modality)` rung is reachable **only** with `AGORA_LITELLM=1` — unswitched it stays `pending-adapter` and is absent from `/v1/models` | `TestOffByDefault`, per rung, the two halves written as a subtraction so they differ in exactly that one variable |
+| Merely *installing* the extra moves nothing: the whole discovery-and-generation surface answers identical bytes with and without an importable `litellm` | `TestOffByDefault::test_the_surface_does_not_move_when_the_extra_is_merely_installed` |
+| With the variable unset the library is never **imported** — the weight promise, and the reason no import side effect can reach the corpus | `TestOffByDefault::test_the_library_is_never_imported_with_the_variable_unset`, driving the surface with an OpenAI-wire vendor keyed under a zero ceiling so the *pricing* layer (the package's other lazy importer) is exercised too |
+| A missing extra degrades the ladder on an actionable message and never denies service, for every rung, in-process and over its own route | `TestTheExtraIsOptional`, per rung; the message is checked against `pyproject.toml`'s own distribution and extra names rather than against itself |
+| Re-running `capture_python_surface.py` reproduces `python-surface.json` byte for byte, **even with the switch set in the ambient environment** | `test_python_surface_corpus.py` — one run inheriting the host's environment, one run under `AGORA_LITELLM=1` plus a covered vendor's key, both diffed against the corpus bytes |
+| No captured environment switches the adapter on, and every variable the corpus sets — plus `AGORA_LITELLM` itself — falls under a prefix `apr_conformance_SUITE` scrubs | `TestTheCorpusPinsTheDefaultSurface`, reading `SCRUBBED_PREFIXES` out of the Erlang suite rather than restating it |
+
 ## Why this stays a Python-side borrow — the two reasons the code is right
 
 The scope correction above says the record was wrong. This section says why the **code** was
