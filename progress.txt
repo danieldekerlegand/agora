@@ -1008,3 +1008,69 @@ Full Erlang gate green (compile + dialyzer + eunit 103 + ct 51/7 skipped); `make
   the compute decision that nothing currently dispatches to. US-2 hangs the refusal off exactly
   that gap (`config.py` is the place a `AGORA_TRAINER_*` engine knob goes — the trainer's config is
   a thin, secret-free `TrainerConfig.from_env`).
+
+## US-3 — Close the loop with lugh (2026-08-18)
+
+**Base integrated first.** `git rebase main` (main@321ee80, 8 commits). One conflict, in
+`provider-router/src/agora_provider_router/litellm_dispatch.py` — a docstring both sides had
+re-wrapped. Kept **main's** wrap (already-merged work, and within the 100-col limit); the other
+pre-existing breakage this branch had fixed (`quickstart.test.ts`'s link base) turned out to be
+fixed on main too and dropped out of the diff. `make check` exit 0 after the rebase, before any
+story work.
+
+**What changed.** D9 says agora's general trainer is where a specialized provider's graded refusals
+route. Nobody had ever followed one across. Now walked, with the two halves deliberately split:
+
+- `trainer/tests/capture_lugh_refusals.py` — runs the sibling's own `kft.admit()` over three jobs
+  **derived from the sibling's own canonical job fixture** and records each `JobRejected.report`
+  verbatim. Three cases, one per structural edge of that provider's envelope: `unsupported-modality`
+  (media plane), `unsupported-method` (`dpo`), `unsupported-compute-class` (off-machine placement).
+  It resolves `../lugh/src` against this tree AND the primary working tree via git's common dir
+  (the worktree case), mirroring `_koine_schemas_dir` in `test_schema_drift.py`.
+- `trainer/tests/data/lugh-refusal-handoff.json` — the corpus.
+- `trainer/tests/test_refusal_handoff.py` — replays every captured job into the real app. **Their
+  half is recorded; agora's half is computed live**, which is the whole point: a fixture standing in
+  for a run is the defect this tasklist closed. It also re-runs the capture against a live sibling
+  and byte-diffs it, SKIPPING loudly where none is reachable.
+- `docs/explanation/refusal-handoff-lugh-to-agora.md` (linked from the docs map) + a
+  `trainer/README.md` pointer. `trainer/pyproject.toml` gains a `lugh.*` mypy override.
+- `rosetta/strategy/DECISIONS.md` D9 — authored **in that repo** (rosetta@6455d04, on its `main`).
+
+**What the loop showed.** All three jobs clear agora's own admission — no 422 — so the boundary
+between the two providers is the *engine*, not the contract. Unconfigured (the shipped default):
+501 `out-of-envelope`, empty `route_to`, nothing readable as a completed run. Wired: the modality
+and compute-class handoffs stream to a terminal §6 event with a minted `agora:model:ft-*` id.
+
+**The finding: `dpo` is refused even fully wired.** It is on the advertised §3.1 surface
+(`modality.MODALITIES`) but no §9 ladder rung implements it — `llama_factory.SERVES` already said
+so — so it draws `no-engine`, not `engine-not-configured`. One of D9's three exits still has no
+destination that runs it. Recorded rather than repaired: ladder coverage is engine work per
+ADR-0001, and the SERVES comment is a deliberate, documented prior decision. It IS the sharpest
+open edge of D9 and the obvious next story if the register wants that exit honoured.
+
+## Learnings for future iterations
+
+- **The warmup path `../lugh/src/pinakes_ml/kft.py` is stale.** That package was renamed: it is
+  `../lugh/src/lugh/kft.py` now (a vestigial `src/pinakes_ml/__pycache__/` is what survives). The
+  research map is otherwise sound.
+- **`lugh.kft` imports with stdlib only** — `sys.path.insert(0, "../lugh/src"); from lugh import kft`
+  works under the trainer's own venv with no lugh environment installed. That is what makes a live
+  cross-repo capture cheap. Its entry point is `kft.admit(job)` raising `kft.JobRejected`, whose
+  `.report` is the caller-facing document.
+- **Cross-repo verification shape that works here**: capture the *other* repo's behaviour into a
+  committed corpus, compute *this* repo's behaviour live, and add a third test that re-runs the
+  capture against the live sibling and byte-diffs it. Skip loudly when the sibling is absent. Same
+  discipline as `test_schema_drift.py` and `koine-pin-drift.ts`; a capture is a claim about someone
+  else's behaviour and a stale one is the same failure mode in a new place.
+- **mypy strict covers `trainer/tests/`**, so a test-only import of a sibling repo needs a
+  `[[tool.mypy.overrides]] module = "lugh.*"` block in `trainer/pyproject.toml` (the `jsonschema`
+  override right above it is the precedent).
+- **CLAUDE.md's "never by caller" rule and a cross-repo capture**: the participant's name survives
+  only in `tests/` (filenames, docstrings, the corpus) as attributed sample data, marked as such in
+  the capture script's docstring. `src/agora_trainer/` still contains **zero** occurrences — checked,
+  and worth re-checking if this pattern is copied. A second specialized provider gets its own
+  capture beside this one, never a case inside it.
+- **`/tmp` is shared across chief worktrees.** A scratch script at `/tmp/probe.py` was silently
+  another run's file; use a run-scoped subdirectory.
+- **Run `node scripts/check-doc-links.mjs` from the REPO ROOT.** Run from a subdirectory it scans
+  only that subtree and reports a cheerfully wrong "0 dead".
