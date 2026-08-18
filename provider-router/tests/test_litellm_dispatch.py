@@ -13,6 +13,15 @@ importantly, **how many times it hands anything over at all**. ``TestTheCeilingS
 counts the calls, exactly as the spike's experiment 8 did. The real library is exercised
 separately by :class:`TestAgainstTheRealLibrary`, which skips when the extra is absent — the
 same rule the conformance suites give an absent sibling area.
+
+The invariant half is asserted **per rung**, over :data:`RUNGS` — derived from
+:data:`NATIVE_ADAPTERS` rather than written down — because a new ``(vendor, modality)`` pair is
+exactly the event that could quietly cost one of the hand-built guarantees
+(``docs/archive/router-hand-built-behaviours.md`` §2.3). Every rung the adapter adds is
+separately shown to be refused before the transport under a zero ceiling, in-process and over
+its own HTTP route; to fall through to a cheaper rung undialed; to stay ``unpriced`` and
+refusable where no layer prices it; and to leave the terminal placeholder and the never-raising
+``resolve_all`` exactly where they were.
 """
 
 from __future__ import annotations
@@ -37,8 +46,8 @@ from agora_provider_router.backends import (
     TierResolution,
     resolve_tier,
 )
-from agora_provider_router.cost import BUDGET_HEADER, BUDGET_KEY, project
-from agora_provider_router.ladder import MODALITIES, PLACEHOLDER
+from agora_provider_router.cost import BUDGET_HEADER, BUDGET_KEY, RATES, project, within
+from agora_provider_router.ladder import MODALITIES, PLACEHOLDER, resolve_all
 from agora_provider_router.litellm_dispatch import (
     CALLS,
     ENABLE_ENV,
@@ -72,6 +81,73 @@ VIDEO_PROMPT: dict[str, Any] = {"prompt": "a cat, filmed on 16mm", "seconds": "4
 #: What that costs on Runway, stated the same relative way.
 RUNWAY_UNITS = project("video", "runway", VIDEO_PROMPT).units
 
+#: modality → a request body in the shape that modality's route relays. One per modality, so
+#: the guards below can be asserted over *every* rung the adapter adds rather than over the
+#: text one and a hope — and over every modality for the always-completes invariant, which is
+#: a claim about the ladder as a whole and not only about the rungs LiteLLM covers.
+REQUESTS: dict[str, dict[str, Any]] = {
+    "text": PROMPT,
+    "image": {"prompt": "a cat, in oils", "n": 1},
+    "speech": {"input": "a cat, read aloud"},
+    "music": {"prompt": "a cat, in D minor"},
+    "video": VIDEO_PROMPT,
+}
+
+#: modality → the OpenAI-surface route that relays it, so the ceiling can be proved end to
+#: end — through the header a stock SDK can set — for each rung and not only in-process.
+ROUTES: dict[str, str] = {
+    "text": "/v1/chat/completions",
+    "image": "/v1/images/generations",
+    "speech": "/v1/audio/speech",
+    "music": "/v1/audio/music-generations",
+    "video": "/v1/video/generations",
+}
+
+#: Every rung this adapter adds, as ``(vendor, modality)`` — derived from
+#: :data:`NATIVE_ADAPTERS` rather than listed, so a rung added by a later story is held to
+#: the guards below without anyone remembering to widen a list. That is the whole point of
+#: re-proving them per rung: the hand-built behaviours are a property of the ladder, and a
+#: new rung is exactly the event that could quietly cost one.
+RUNGS: tuple[tuple[str, str], ...] = tuple(
+    (vendor, modality)
+    for vendor, adapter in sorted(NATIVE_ADAPTERS.items())
+    for modality in adapter.modalities
+)
+
+
+def rung_id(rung: tuple[str, str]) -> str:
+    """``("runway", "video")`` → ``runway-video``, so a parametrized failure names the rung."""
+    return "-".join(rung)
+
+
+def borrowed(vendor: str, **env: str) -> dict[str, str]:
+    """A key for one vendor plus the switch, in the spelling *every* vendor accepts.
+
+    The namespaced ``AGORA_PROVIDER_<NAME>_API_KEY`` form rather than a per-vendor standard
+    one (``ANTHROPIC_API_KEY``, ``RUNWAY_API_KEY``): a table-driven test cannot know the
+    non-namespaced spelling a vendor added tomorrow will take, and the namespaced form is
+    the one :mod:`agora_provider_router.config` documents as package-neutral.
+    """
+    return {
+        f"AGORA_PROVIDER_{vendor.upper()}_API_KEY": f"{vendor}-test-key",
+        ENABLE_ENV: "1",
+        **env,
+    }
+
+
+def every_native_keyed(**env: str) -> dict[str, str]:
+    """A key for every native-wire vendor agora routes, plus the switch.
+
+    The worst case for the always-completes invariant: every rung the adapter could possibly
+    turn on is turned on, so the covered ones dial and the uncovered ones refuse, in one
+    configuration.
+    """
+    keys: dict[str, str] = {ENABLE_ENV: "1"}
+    for name, vendor in PAID_VENDORS.items():
+        if vendor.wire == "native":
+            keys.update(borrowed(name))
+    return {**keys, **env}
+
 
 class Dumpable:
     """Stands in for a LiteLLM ``ModelResponse``: a pydantic model, not a dict."""
@@ -95,6 +171,10 @@ class FakeLiteLLM:
         self.calls: list[dict[str, Any]] = []
         self.surfaces: list[str] = []
         self.response: Any = Dumpable({"id": "borrowed"})
+        #: Raised instead of answering — a vendor that took the call and failed it. The call
+        #: is recorded first, because "dialed and failed" is the state a budget audit has to
+        #: be able to tell apart from "never contacted".
+        self.error: Exception | None = None
 
     async def acompletion(self, **kwargs: Any) -> Any:
         return self._record("acompletion", kwargs)
@@ -108,6 +188,8 @@ class FakeLiteLLM:
     def _record(self, surface: str, kwargs: dict[str, Any]) -> Any:
         self.calls.append(kwargs)
         self.surfaces.append(surface)
+        if self.error is not None:
+            raise self.error
         return self.response
 
 
@@ -396,6 +478,240 @@ class TestTheCeilingStillRefuses:
         completion = run(router.complete("text", {**PROMPT, BUDGET_KEY: ANTHROPIC_UNITS * 2}))
         assert completion.tier == "paid"
         assert len(fake_litellm.calls) == 1
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_every_rung_the_adapter_adds_is_refused_before_the_transport(
+        self, fake_litellm: FakeLiteLLM, rung: tuple[str, str]
+    ) -> None:
+        """The same proof, per rung, from :data:`NATIVE_ADAPTERS` rather than by hand.
+
+        A rung this adapter *adds* is precisely a vendor the router could not dial before, so
+        "over the ceiling means never contacted" has to be re-established for each one — the
+        refusal lives above the transport boundary, and a new rung is a new thing below it.
+        """
+        vendor, modality = rung
+        router = Router(config_for(**borrowed(vendor)))
+        completion = run(router.complete(modality, {**REQUESTS[modality], BUDGET_KEY: 0}))
+
+        assert completion.tier == PLACEHOLDER
+        assert completion.actual.units == 0.0
+        assert fake_litellm.calls == [], f"{vendor} was contacted for {modality}"
+        refused = next(a for a in completion.attempts if a.tier == "paid")
+        assert (refused.provider, refused.dialed) == (vendor, False)
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_and_a_generous_ceiling_reaches_each_of_them(
+        self, fake_litellm: FakeLiteLLM, rung: tuple[str, str]
+    ) -> None:
+        """Non-vacuity, per rung: the refusal above is the ceiling's doing, not an absence."""
+        vendor, modality = rung
+        units = project(modality, vendor, REQUESTS[modality]).units
+        assert units > 0, f"{vendor}/{modality} costs nothing — the proof above proves nothing"
+        router = Router(config_for(**borrowed(vendor)))
+        completion = run(router.complete(modality, {**REQUESTS[modality], BUDGET_KEY: units * 2}))
+
+        assert completion.tier == "paid"
+        assert completion.backend.provider == vendor
+        assert fake_litellm.surfaces == [CALLS[modality]]
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_each_falls_through_to_a_cheaper_tier_without_being_dialed(
+        self, fake_litellm: FakeLiteLLM, rung: tuple[str, str]
+    ) -> None:
+        """Refused, not aborted: the walk reaches the free rung under it, unborrowed.
+
+        mlx-serve serves every modality, so the same configuration stands up a cheaper rung
+        for each pair — and the adapter is the real one with only the direct POST beneath it
+        stood in for, so the walk still decides between a LiteLLM rung and an httpx one.
+        """
+        vendor, modality = rung
+        units = project(modality, vendor, REQUESTS[modality]).units
+        dialed: list[Backend] = []
+        transport = litellm_dispatch.transport(recording_transport(dialed), timeout=1.0)
+        config = config_for(MLX_SERVE_BASE_URL="http://mlx.test:9000/v1", **borrowed(vendor))
+        completion = run(
+            Router(config, transport).complete(
+                modality, {**REQUESTS[modality], BUDGET_KEY: units / 2}
+            )
+        )
+
+        assert completion.tier == "mlx", "the only affordable rung served it"
+        assert [b.provider for b in dialed] == ["mlx-serve"]
+        assert fake_litellm.calls == [], f"{vendor} was skipped, not raced"
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_the_zero_ceiling_header_refuses_each_rung_over_http(
+        self, fake_litellm: FakeLiteLLM, rung: tuple[str, str]
+    ) -> None:
+        """End to end for every rung, on its own route, with the header a stock SDK can set."""
+        vendor, modality = rung
+        app.dependency_overrides[get_router] = lambda: Router(config_for(**borrowed(vendor)))
+        try:
+            response = TestClient(app).post(
+                ROUTES[modality], json=dict(REQUESTS[modality]), headers={BUDGET_HEADER: "0"}
+            )
+        finally:
+            app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        assert response.headers["X-Agora-Tier"] == PLACEHOLDER
+        assert response.headers["X-Agora-Cost-Units"] == "0"
+        assert fake_litellm.calls == []
+
+
+class TestAnUnpricedRungIsRefusableNotFree:
+    """``unpriced`` is not free — §2.2's first row, re-asserted over every rung added here.
+
+    The concrete risk a Phase-B adapter carries: a ``(vendor, modality)`` pair becomes
+    dialable in :data:`NATIVE_ADAPTERS` and nobody adds a rate for it. LiteLLM's own
+    ``cost_per_token`` would call that state ``(0, 0)`` — *free* where it means *unknown* —
+    and an unknown vendor priced at zero is the cheapest route in the ladder. The shipped
+    rate is deleted here to stand that state up for each new rung rather than describe it.
+    """
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_a_rung_no_layer_prices_is_refused_and_never_dialed(
+        self, fake_litellm: FakeLiteLLM, monkeypatch: pytest.MonkeyPatch, rung: tuple[str, str]
+    ) -> None:
+        vendor, modality = rung
+        monkeypatch.delitem(RATES[modality], vendor)
+
+        cost = project(modality, vendor, REQUESTS[modality])
+        assert (cost.unpriced, cost.units) == (True, 0.0), "priced zero, not flagged unknown"
+        assert within(cost, 1_000_000.0) is False, "an unpriced rung must stay refusable"
+
+        completion = run(
+            Router(config_for(**borrowed(vendor))).complete(
+                modality, {**REQUESTS[modality], BUDGET_KEY: 1_000_000.0}
+            )
+        )
+        assert completion.tier == PLACEHOLDER
+        assert fake_litellm.calls == [], "an unpriceable rung is refused before the transport"
+        refused = next(a for a in completion.attempts if a.tier == "paid")
+        assert refused.dialed is False
+        assert refused.projected is not None and refused.projected.unpriced
+        assert refused.reason is not None and f"no published {modality} rate" in refused.reason
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_but_only_a_ceiling_refuses_it(
+        self, fake_litellm: FakeLiteLLM, monkeypatch: pytest.MonkeyPatch, rung: tuple[str, str]
+    ) -> None:
+        """Unknown is refusable, not banned: a caller who states no ceiling still gets the rung.
+
+        The distinction is the whole content of the flag. Refusing an unpriced rung outright
+        would make a missing rate an outage; pricing it zero would make it the cheapest route.
+        """
+        vendor, modality = rung
+        monkeypatch.delitem(RATES[modality], vendor)
+        completion = run(
+            Router(config_for(**borrowed(vendor))).complete(modality, dict(REQUESTS[modality]))
+        )
+        assert completion.tier == "paid"
+        assert completion.actual.unpriced is True
+        assert len(fake_litellm.calls) == 1
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_the_optional_rate_source_cannot_price_a_new_rung_at_zero(
+        self, fake_litellm: FakeLiteLLM, monkeypatch: pytest.MonkeyPatch, rung: tuple[str, str]
+    ) -> None:
+        """Both borrowings on at once: a model the map misses is a miss, never a zero.
+
+        :class:`FakeLiteLLM` carries no ``model_cost`` at all, which is the strongest form of
+        "the source has nothing to say" — and the cost model must then fall through to the
+        shipped sheet, and past it to ``unpriced``, in exactly that order.
+        """
+        vendor, modality = rung
+        sourced = borrowed(
+            vendor,
+            AGORA_PRICE_LITELLM="1",
+            **{f"AGORA_PROVIDER_{vendor.upper()}_MODEL": "no-such-model"},
+        )
+        shipped = project(modality, vendor, REQUESTS[modality], sourced, model="no-such-model")
+        assert (shipped.unpriced, shipped.rate) == (False, RATES[modality][vendor])
+
+        monkeypatch.delitem(RATES[modality], vendor)
+        unknown = project(modality, vendor, REQUESTS[modality], sourced, model="no-such-model")
+        assert (unknown.unpriced, unknown.units) == (True, 0.0)
+        assert within(unknown, 1_000_000.0) is False
+
+
+class TestTheLadderStillAlwaysCompletes:
+    """N1, the row no borrowed adapter may touch: the terminal rung, and never raising.
+
+    Asserted with *every* native-wire vendor keyed and the adapter on — the configuration in
+    which the most rungs are live at once — because the invariant is a property of the whole
+    ladder rather than of the rungs LiteLLM happens to cover.
+    """
+
+    @pytest.mark.parametrize("modality", MODALITIES)
+    def test_every_modality_answers_with_every_native_vendor_keyed(
+        self, fake_litellm: FakeLiteLLM, modality: str
+    ) -> None:
+        completion = run(
+            Router(config_for(**every_native_keyed())).complete(modality, dict(REQUESTS[modality]))
+        )
+        assert isinstance(completion.response, dict) and completion.response
+        assert completion.backend.modality == modality
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_a_borrowed_rung_that_fails_still_lands_on_the_placeholder(
+        self, fake_litellm: FakeLiteLLM, rung: tuple[str, str]
+    ) -> None:
+        """A vendor that takes the call and errors costs the rung, never the request."""
+        vendor, modality = rung
+        fake_litellm.error = RuntimeError("the vendor is having a day")
+        completion = run(
+            Router(config_for(**borrowed(vendor))).complete(modality, dict(REQUESTS[modality]))
+        )
+        assert completion.tier == PLACEHOLDER
+        assert completion.actual.units == 0.0
+        failed = next(a for a in completion.attempts if a.tier == "paid")
+        assert failed.dialed is True, "it was contacted — that is a different fact from refused"
+        assert failed.reason is not None and "having a day" in failed.reason
+        assert len(fake_litellm.calls) == 1
+
+    @pytest.mark.parametrize("modality", MODALITIES)
+    def test_a_zero_ceiling_spends_nothing_in_any_modality(
+        self, fake_litellm: FakeLiteLLM, modality: str
+    ) -> None:
+        """Every rung the adapter could turn on, turned on, against a ceiling of zero."""
+        completion = run(
+            Router(config_for(**every_native_keyed())).complete(
+                modality, {**REQUESTS[modality], BUDGET_KEY: 0}
+            )
+        )
+        assert completion.tier == PLACEHOLDER
+        assert completion.actual.units == 0.0
+        assert fake_litellm.calls == []
+        assert all(not a.dialed for a in completion.attempts if a.tier == "paid")
+
+    def test_resolve_all_never_raises_with_the_adapter_on(self, fake_litellm: FakeLiteLLM) -> None:
+        """``/doctor`` always answers — including on a ladder configuration that is nonsense."""
+        hostile = every_native_keyed(
+            AGORA_TEXT_LADDER="paid,not-a-tier", AGORA_VIDEO_LADDER=",,,", AGORA_PREFER_LOCAL="1"
+        )
+        report = resolve_all(config_for(**hostile).env)
+        assert set(report) == set(MODALITIES)
+        assert report["text"]["ladder"][-1] == PLACEHOLDER
+        assert "error" in report["text"], "the rejected token is reported, not swallowed"
+        assert fake_litellm.calls == [], "resolution never dials anything"
+
+    def test_the_doctor_report_ends_every_modality_on_the_placeholder(
+        self, fake_litellm: FakeLiteLLM
+    ) -> None:
+        report = Router(config_for(**every_native_keyed())).doctor()
+        assert set(report) == set(MODALITIES)
+        for modality, entry in report.items():
+            assert entry["ladder"][-1] == PLACEHOLDER, f"{modality} lost its terminal rung"
+            assert entry["tiers"][-1]["status"] == "ready"
+        assert fake_litellm.calls == []
+
+    def test_the_request_shapes_these_guards_use_cover_the_whole_ladder(self) -> None:
+        """A new modality or surface has to bring its body and route, or these guards go blind."""
+        assert set(REQUESTS) == set(MODALITIES)
+        assert set(ROUTES) == set(MODALITIES)
+        assert set(CALLS) <= set(REQUESTS)
+        assert RUNGS, "no rungs to guard — NATIVE_ADAPTERS is empty"
 
 
 class TestTheExtraIsOptional:
