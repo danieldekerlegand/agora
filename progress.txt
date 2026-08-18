@@ -43,6 +43,15 @@
   (leave `REBAR_BASE_DIR` alone, or `apr_testpaths` stops finding the sibling areas). Build the
   translator with `rust:1-slim` *inside the same OS* — a host-built binary in `priv/` makes
   `apr_translate:enabled()` true and every conversion die.
+- **A degrade cannot prove a capability.** `pending-adapter`, an undialed attempt and a
+  placeholder answer are the ladder REPORTING that it did not dial — they look identical whether a
+  rung was unreachable or was never sent, so a test asserting only "a response came back" passes
+  against a router with no transport at all (agora:73 US-2). Assert the reported STATE:
+  `apr_router:dispatch_state/0` separates `renders` (wire coverage, 8 `(vendor,modality)` pairs)
+  from `sender` (dispatch). Same shape as the CONTACTED-not-won rule above.
+- **`/doctor` and the four other reads are pinned BYTE FOR BYTE** against the Python router by
+  `apr_conformance_SUITE`. New router state that a test wants to see belongs in an exported Erlang
+  function, not on that surface — a key there is a two-language change plus a corpus regeneration.
 - **Under `mypy --strict`, a helper taking `**env: str` plus another parameter needs that
   parameter positional-only** (`def f(calls, ceiling, /, **env: str)`) — the splat could otherwise
   supply it. Splitting into two helpers (conftest's `router_for`) is the other way out.
@@ -1178,3 +1187,76 @@ open edge of D9 and the obvious next story if the register wants that exit honou
   `scripts/check-doc-links.mjs`). `make check` was confirmed EXIT=0 with main's copies of those
   three files temporarily swapped in, then restored untouched — do not "fix" them on the branch,
   the rebase brings the real fixes and an edit there only invites a conflict.
+
+## US-2 — Correct `69`'s wording so the next reader is not misled (agora:73)
+
+**The defect was two true sentences, not a broken line.** `69` wrote that the canonical router
+*"reaches ALL SEVEN native-wire vendors — anthropic, gemini, replicate, elevenlabs, runway, luma,
+minimax — through a Rust port program"*. True of **wire coverage** (8 `(vendor,modality)` pairs the
+Rust codec can render), false of **dispatch** (`apr_router:default_transport/0` answered
+`no live transport configured`; no HTTP client existed in `provider-router-erl/src/` at all). Read
+as the second, it says the router dials seven vendors. It dialed none, for two tasklists.
+
+### What landed
+
+- **`apr_router:dispatch_state/0` + `/1`** — the router's own answer to "can it dial", reported
+  rather than read out of source. `renders` is the coverage set; `sender` is the shipped
+  transport's `{Module, Function, Arity}`, or `inert` for an anonymous one. That classifier is not
+  a technicality: `apr_transport:live/0` is deliberately an external fun (holds no configuration,
+  survives a module reload, compares for identity), while the pre-73 default was an inline
+  `fun(_Backend, _Payload) -> {error, <<"no live transport configured">>} end`. A shipped transport
+  that cannot name itself is the shape the defect had. `dispatch_state/1` exists so a test can ask
+  what the report would say of a transport this module does not ship.
+- **`apr_backends:native_wire_coverage/0`** — the 8 pairs, *derived* from `paid_providers/1` ×
+  `paid_vendors()`'s `wire => native`, so widening the ladder moves the number and nothing has to
+  remember to. (Guard against exactly the failure this story is about: a restated constant is a
+  claim, a derived one is a measurement.)
+- **`test/apr_dispatch_state_tests.erl`** — 7 eunit cases. Shipped sender is `{apr_transport, dial,
+  2}`; an inline anonymous default reports `inert`; coverage is exactly the 8 pairs and each is
+  cross-checked against the ladder; live and inert transports render the identical 8 while
+  disagreeing on `can_dial`; `AGORA_TRANSLATOR=off` leaves coverage at 8 and `can_dial` true while
+  `translator` reads `absent`.
+- **Docs.** New §6 in `docs/explanation/canonical-router-transport-decision.md`, *"Coverage is not
+  dispatch — how to read the two numbers"*: a table (owner, unit, agora:60→73 value, today,
+  reporting function) plus *"The `pending-adapter` degrade is honest reporting, not evidence"*.
+  `69`'s description and its US-1 acceptance criterion carry a dated WORDING CORRECTION block;
+  `prior-art.md`, `docs/archive/router-hand-built-behaviours.md` and
+  `docs/archive/litellm-dispatch-adapter.md` say *renders* where they said *dials/reaches*, each
+  pointing at §6; `provider-router-erl/README.md` gained the same note beside the transport section.
+- **ROADMAP Phase B re-ordered around the sender.** The transport row (`chief/73`, 🚧 — US-3 still
+  open) leads the table, `69` flipped to ✅, and `52` is re-worded as *"breadth on top of the
+  transport above, not instead of it"* with criteria that should be provable against a real dial.
+  New intro paragraph states the order and why; phase status ⬜ planned → 🚧 in progress, 1½/6.
+
+### Verification
+
+Erlang gate in an `erlang:26` container (no rebar3 on this host), with the Rust translator built
+first in `rust:1-slim` so the native-wire cases run rather than skip: `rebar3 compile` OK,
+`rebar3 dialyzer` zero warnings, `rebar3 eunit` **All 131 tests passed** (124 before), `rebar3 ct`
+**Passed 83, Skipped 1** — the skip is the deliberately opt-in `a_real_vendor_answers_when_one_is_configured`.
+Repo-wide `make check`: **EXIT=0** (it clean-skips the Erlang gate on this host, which is why the
+container run is the real observation). `node scripts/check-doc-links.mjs --ratchet --base main` →
+`doc-links: 2 dead vs 2 on main`, no regression.
+
+### Learnings for future iterations
+
+- **The report is an Erlang function, not an HTTP key — on purpose.** `/doctor` is pinned *byte for
+  byte* against the Python router by `apr_conformance_SUITE`, so adding a `dispatch` block there
+  would have been a two-language contract change (both routers or neither) plus a corpus
+  regeneration. When a story asks for "the router's own reported state", check first whether the
+  natural place to put it is under that equality; an exported function is reportable, assertable
+  and free of the corpus.
+- **An always-completes ladder cannot tell you whether anything dialed.** A degrade that reports a
+  rung which did not answer looks identical whether the rung was unreachable or was never sent, so
+  a suite asserting "a response came back" is green against a router with no transport at all. If a
+  property matters, assert the *state*, not the outcome — this is the same lesson as the existing
+  pattern "safety invariants are asserted on what was CONTACTED, not on what won".
+- **Prefer a derived number to a restated one in the record.** "8 pairs" appeared in five documents
+  as prose. It is now computed by `apr_backends:native_wire_coverage/0` and pinned once; the docs
+  cite the function. A vendor is *not* a unit of coverage (`replicate` is two pairs), which is part
+  of how "8 pairs" and "all seven vendors" became interchangeable in the first place.
+- **Erlang gate on a machine with no Erlang, full fidelity:** build the translator first, or 9 ct
+  cases skip —
+  `mkdir -p provider-router-erl/priv && docker run --rm -v "$PWD":/w rust:1-slim sh -c 'cd /w/translation && cargo build --quiet -p translation-wire --bin agora-translation-port && cp target/debug/agora-translation-port /w/provider-router-erl/priv/agora-translation-port'`
+  then the `erlang:26` run from the Codebase Patterns section. Both images are bookworm, so the
+  binary the Rust one produces is the one the Erlang one can exec.
