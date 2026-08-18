@@ -87,6 +87,7 @@ needs_translator() ->
 end_per_testcase(_Case, _Config) ->
     lists:foreach(fun os:unsetenv/1,
                   [?ANTHROPIC, ?REPLICATE, ?OPENAI, "AGORA_TRANSLATOR",
+                   "AGORA_PROVIDER_ANTHROPIC_BASE_URL",
                    "AGORA_TEXT_LADDER", "AGORA_IMAGE_LADDER"]),
     ok.
 
@@ -249,15 +250,21 @@ the_contract_surface_is_unchanged_by_the_binding(Config) ->
     %% US-1..US-4's surface, with a native vendor keyed and the translator bound: the five
     %% generation routes and the manifest answer exactly as before. The binding widens which
     %% rungs can be dialed; it changes no byte of the contract.
+    %%
+    %% Nothing is injected on this path and the shipped transport is live (agora:73 US-1), so
+    %% the keyed vendor is pointed at a loopback address that refuses the connection. On a host
+    %% with the translator built this case would otherwise POST a fake key at api.anthropic.com.
     keyed(?ANTHROPIC),
+    true = os:putenv("AGORA_PROVIDER_ANTHROPIC_BASE_URL", unreachable_vendor()),
     lists:foreach(
       fun(Path) ->
               {200, Headers, Body} = post(Config, Path, <<"{\"prompt\":\"hi\"}">>),
               {ok, Decoded} = apr_json:decode(Body),
               true = apr_json:is_key(<<"id">>, Decoded),
               true = apr_json:is_key(<<"agora">>, Decoded),
-              %% No live transport is configured over HTTP, so every rung falls through — the
-              %% always-completes end state, reported as such.
+              %% Every rung falls through — nothing answers at the keyed vendor's address and
+              %% no other tier is configured — which is the always-completes end state,
+              %% reported as such.
               <<"placeholder">> = header(<<"x-agora-tier">>, Headers),
               nomatch = binary:match(Body, list_to_binary(?KEY))
       end,
@@ -270,6 +277,14 @@ the_contract_surface_is_unchanged_by_the_binding(Config) ->
     ok.
 
 %% --- helpers ----------------------------------------------------------------
+
+%% A loopback port that was bound and released: a refused connection, immediately, with no
+%% DNS lookup and no packet leaving the box.
+unreachable_vendor() ->
+    {ok, Socket} = gen_tcp:listen(0, [{ip, {127, 0, 0, 1}}]),
+    {ok, Port} = inet:port(Socket),
+    ok = gen_tcp:close(Socket),
+    "http://127.0.0.1:" ++ integer_to_list(Port) ++ "/v1".
 
 %% One paid vendor per case, so "which one answered" is never ambiguous.
 keyed(Var) ->

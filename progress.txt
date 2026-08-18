@@ -35,6 +35,34 @@
 - **Unpriced is not free, anywhere in the stack.** The router flags a cost it could not compute,
   and both `find` and `path` rank those last however expensive the priced alternative is. A
   missing price read as 0 makes the unknown route the system's favourite.
+- **The router's shipped transport is LIVE** (`apr_transport.erl`, agora:73 US-1). Any test that
+  sets a `*_API_KEY` and then dispatches without `#{transport => ...}` will really dial — point
+  the vendor at a loopback port that was bound and released, never at a hostname.
+- **The Erlang gate runs without Erlang on the host:** `docker run --rm -v "$PWD":/w erlang:26 sh
+  -c 'cd /w/provider-router-erl && rebar3 compile && rebar3 dialyzer && rebar3 eunit && rebar3 ct'`
+  (leave `REBAR_BASE_DIR` alone, or `apr_testpaths` stops finding the sibling areas). Build the
+  translator with `rust:1-slim` *inside the same OS* — a host-built binary in `priv/` makes
+  `apr_translate:enabled()` true and every conversion die.
+- **Proving one modality dials proves the socket, not the ladder.** Route, billable unit,
+  settling source (`usage` vs `data` vs the measured request), envelope and vendor mix all differ
+  per modality — `apr_media_SUITE` dials image and speech because `apr_transport_SUITE` dialing
+  text does not cover them. `docs/reference/live-modalities.md` is the matrix of what has actually
+  been dialed vs merely rendered.
+- **A native-wire request is `{path, body}` — there is nowhere to put a header**, and every
+  backend is dialed with `content-type` + `authorization: Bearer` only. Loopback cannot catch a
+  vendor whose auth or control lives in another header; a POST to the real API with a deliberately
+  invalid credential can (form-rejected vs value-rejected), for free.
+- **`warnings_as_errors` rejects `0.0 = …` in an Erlang pattern** (the OTP 27 `-0.0` change) —
+  write `true = Expr == 0.0`.
+- **A degrade cannot prove a capability.** `pending-adapter`, an undialed attempt and a
+  placeholder answer are the ladder REPORTING that it did not dial — they look identical whether a
+  rung was unreachable or was never sent, so a test asserting only "a response came back" passes
+  against a router with no transport at all (agora:73 US-2). Assert the reported STATE:
+  `apr_router:dispatch_state/0` separates `renders` (wire coverage, 8 `(vendor,modality)` pairs)
+  from `sender` (dispatch). Same shape as the CONTACTED-not-won rule above.
+- **`/doctor` and the four other reads are pinned BYTE FOR BYTE** against the Python router by
+  `apr_conformance_SUITE`. New router state that a test wants to see belongs in an exported Erlang
+  function, not on that surface — a key there is a two-language change plus a corpus regeneration.
 - **Under `mypy --strict`, a helper taking `**env: str` plus another parameter needs that
   parameter positional-only** (`def f(calls, ceiling, /, **env: str)`) — the splat could otherwise
   supply it. Splitting into two helpers (conftest's `router_for`) is the other way out.
@@ -1074,3 +1102,233 @@ open edge of D9 and the obvious next story if the register wants that exit honou
   another run's file; use a run-scoped subdirectory.
 - **Run `node scripts/check-doc-links.mjs` from the REPO ROOT.** Run from a subdirectory it scans
   only that subtree and reports a cheerfully wrong "0 dead".
+---
+## 73/US-0 — Recover why the router is Erlang, then choose the transport
+- **The decision, in one line: the canonical router dials for itself.** The 2026-08-13 re-frame
+  ("front a self-hosted LiteLLM instead of building a transport") is **DECLINED as the dispatch
+  path** and **ADOPTED as a backend**; US-1's build-a-transport scope stands unchanged.
+- New: `docs/explanation/canonical-router-transport-decision.md` — the recovered ADR-0004
+  reasoning, LiteLLM as a *dependency* (figures re-observed today), the gateway/governance
+  boundary, and the three conditions that would re-open the question. Linked from
+  `docs/README.md` (Explanation) — "a document not linked here does not exist" — and pointed at
+  from `docs/explanation/prior-art.md`, which had left the call open to `chief/73`.
+- Also corrected: `docs/README.md`'s own one-line summary said the provider-router was "now
+  fronting LiteLLM". It never has — the canonical router contains no LiteLLM at all.
+- Gate (docs-only change): `node scripts/check-doc-links.mjs --ratchet --base main` →
+  `doc-links: 2 dead vs 2 on main`, no regression.
+
+### Learnings for future iterations
+- **ADR-0004 is not a file you can read.** The deployment-history ADRs (0002/0003/0004) live in
+  the operator's *private* integration repo (`DESIGN.md` §"Decision records", `README.md`
+  §Layout). Its reasoning is recoverable from four public places and nowhere else: `DESIGN.md`
+  §"Erlang is the canonical implementation", `provider-router-erl/README.md`, the module doc of
+  `apr_translate.erl` (port-not-NIF), and the supervision tree itself. Cite those, not "ADR-0004
+  says".
+- **The recovered reason is supervision + subscribe fan-out, NOT throughput** — and the code says
+  so: `apr_rung_worker` dials inside `handle_call/3`, so concurrent requests to one
+  `(modality, tier)` pair already serialize on that worker by design. Do not argue a
+  latency/GIL case the router does not make for itself; a future story that wants per-request
+  rung concurrency is changing something deliberate.
+- **The NIF argument does not carry over to an out-of-process gateway.** `apr_translate.erl`'s
+  "a fault must not become the node's fault" is an argument about address space; anything below
+  the injected `transport` boundary (a port, a sidecar, an HTTP gateway) is already just a rung
+  that can fail. The decline rests on other grounds — chiefly that fronting a gateway removes
+  *none* of the transport work, since a LiteLLM proxy is reached by the very HTTP call the BEAM
+  cannot yet make.
+- **Re-verify dated third-party figures; they move.** The tasklist's "LiteLLM 53K★" is a
+  2026-08-02/13 sweep. Observed 2026-08-18 from the PyPI JSON API and the GitHub API: 56,599
+  stars, 375 contributors, 1,172 releases, 118 in 90 days (~1.3/day), 87 declared dependencies,
+  MIT on PyPI but NOASSERTION on the repo, and 1.82.7/1.82.8 **absent from the index entirely**
+  (not merely excluded by the `>=1.95` floor, as `docs/archive/litellm-dispatch-adapter.md`
+  records). Both APIs are reachable from this environment with plain `curl`, so a dependency
+  claim in this repo can be measured rather than repeated.
+- **The boundary rule worth reusing verbatim: a gateway is a backend, never a governor.**
+  Anything below `apr_router.erl`'s `transport` option may answer only "did the dial succeed and
+  what came back". The concrete reason it sits there: LiteLLM prices an unmapped model at
+  `(0, 0)` — free where agora means unknown — so a ceiling check that moved below the boundary
+  would let `unpriced` pass.
+
+---
+## US-1 (73-canonical-router-live-transport) — Give the canonical router a real transport
+- **New `provider-router-erl/src/apr_transport.erl`** — the sender. One POST to the address
+  `apr_backends:dispatch_url/1` names, headers from `dispatch_headers/1`, over OTP's own `httpc`,
+  TLS-verified (`httpc:ssl_verify_host_options/1`). `apr_router:default_transport/0` returns it;
+  the `{error, <<"no live transport configured">>}` stub is gone. `inets` + `ssl` added to the
+  app's `applications`. Knobs: `AGORA_HTTP_TIMEOUT_MS` (25000) / `AGORA_HTTP_CONNECT_TIMEOUT_MS`
+  (5000), unreadable values falling back rather than raising.
+- **New `test/apr_transport_SUITE.erl` + `test/apr_vendor.erl`** — 13 cases against an OpenAI-wire
+  cowboy server on loopback, with *nothing injected*: end-to-end paid dial (`dialed => true`,
+  `ok => true`, the vendor's body relayed, its `usage` settling actual cost), the same over the
+  application's own `/v1/chat/completions`, a native-wire rung dialed *through* the translator to
+  `/v1/messages` in Anthropic's shape and back as the OpenAI envelope, six failure modes each
+  ending at the free placeholder, and a ceiling of 0 leaving the vendor's socket untouched.
+- **Fixed two suites that would have dialed the real internet.** `apr_budget_SUITE` and
+  `apr_translate_SUITE` each keyed a vendor and POSTed over HTTP with no transport injected —
+  harmless against an inert default, a live POST of a fake key at api.openai.com /
+  api.anthropic.com against a real one. Both now point the keyed vendor at a loopback port nothing
+  is listening at, which is what "the rung is keyed but undialable" always meant.
+- **Docs:** `docs/explanation/canonical-router-transport-decision.md` §5 records `httpc` over
+  `req_llm` and `gun` against prior-art.md's six questions, plus what was and was not verified;
+  `prior-art.md` and `ROADMAP.md` no longer say the shipped default is inert; the router README
+  gained a "The transport — how a rung is actually dialed" section.
+
+### Learnings for future iterations
+- **A live default transport turns every keyed-vendor test into potential egress.** Grep for
+  suites that set `*_API_KEY` and then dispatch without `#{transport => ...}` before changing
+  anything about dispatch. The fix is a loopback port that was bound and released (instant
+  `econnrefused`, no DNS, nothing off the box) — not a hostname like `vendor.test`, whose DNS
+  lookup is both slow and somebody else's business.
+- **The Erlang gate can be run without Erlang on the host.** `docker run --rm -v "$PWD":/w
+  erlang:26` + `cd /w/provider-router-erl && rebar3 compile && rebar3 dialyzer && rebar3 eunit &&
+  rebar3 ct` runs the real gate; `rust:1-slim` with `CARGO_TARGET_DIR` pointed at a volume builds
+  the translator port program so the seven translator cases run instead of skipping (83 passing
+  vs 76). Two traps: leave `REBAR_BASE_DIR` alone or `apr_testpaths:repo_file/1` stops finding the
+  sibling areas and three conformance cases skip silently; and never copy a host-built
+  `translation/target/debug/agora-translation-port` into a Linux container — a Mach-O binary in
+  `priv/` makes `apr_translate:enabled()` true and every conversion exit with status 8.
+- **`unmatched_returns` + `warnings_as_errors` means `_ = ` on every ignored call** —
+  `application:ensure_all_started/1`, `persistent_term:erase/1`.
+- **Starting an httpc profile per dial would put a node-global serialization point on the hot
+  path** (two `application_controller` calls plus one into `inets_sup`). The profile name is
+  cached in `persistent_term` and invalidated only by an `exit` from `httpc:request` — so a dead
+  profile manager is replaced on the next dial rather than poisoning every subsequent one, and an
+  ordinary bad-URL `error` does not churn a persistent_term write.
+- **This branch is 8 commits behind main and inherits three already-fixed-on-main gate failures**
+  (ruff E501 x2 in `provider-router/*litellm_dispatch*`, eslint `no-useless-escape` in
+  `scripts/check-doc-links.mjs`). `make check` was confirmed EXIT=0 with main's copies of those
+  three files temporarily swapped in, then restored untouched — do not "fix" them on the branch,
+  the rebase brings the real fixes and an edit there only invites a conflict.
+
+## US-2 — Correct `69`'s wording so the next reader is not misled (agora:73)
+
+**The defect was two true sentences, not a broken line.** `69` wrote that the canonical router
+*"reaches ALL SEVEN native-wire vendors — anthropic, gemini, replicate, elevenlabs, runway, luma,
+minimax — through a Rust port program"*. True of **wire coverage** (8 `(vendor,modality)` pairs the
+Rust codec can render), false of **dispatch** (`apr_router:default_transport/0` answered
+`no live transport configured`; no HTTP client existed in `provider-router-erl/src/` at all). Read
+as the second, it says the router dials seven vendors. It dialed none, for two tasklists.
+
+### What landed
+
+- **`apr_router:dispatch_state/0` + `/1`** — the router's own answer to "can it dial", reported
+  rather than read out of source. `renders` is the coverage set; `sender` is the shipped
+  transport's `{Module, Function, Arity}`, or `inert` for an anonymous one. That classifier is not
+  a technicality: `apr_transport:live/0` is deliberately an external fun (holds no configuration,
+  survives a module reload, compares for identity), while the pre-73 default was an inline
+  `fun(_Backend, _Payload) -> {error, <<"no live transport configured">>} end`. A shipped transport
+  that cannot name itself is the shape the defect had. `dispatch_state/1` exists so a test can ask
+  what the report would say of a transport this module does not ship.
+- **`apr_backends:native_wire_coverage/0`** — the 8 pairs, *derived* from `paid_providers/1` ×
+  `paid_vendors()`'s `wire => native`, so widening the ladder moves the number and nothing has to
+  remember to. (Guard against exactly the failure this story is about: a restated constant is a
+  claim, a derived one is a measurement.)
+- **`test/apr_dispatch_state_tests.erl`** — 7 eunit cases. Shipped sender is `{apr_transport, dial,
+  2}`; an inline anonymous default reports `inert`; coverage is exactly the 8 pairs and each is
+  cross-checked against the ladder; live and inert transports render the identical 8 while
+  disagreeing on `can_dial`; `AGORA_TRANSLATOR=off` leaves coverage at 8 and `can_dial` true while
+  `translator` reads `absent`.
+- **Docs.** New §6 in `docs/explanation/canonical-router-transport-decision.md`, *"Coverage is not
+  dispatch — how to read the two numbers"*: a table (owner, unit, agora:60→73 value, today,
+  reporting function) plus *"The `pending-adapter` degrade is honest reporting, not evidence"*.
+  `69`'s description and its US-1 acceptance criterion carry a dated WORDING CORRECTION block;
+  `prior-art.md`, `docs/archive/router-hand-built-behaviours.md` and
+  `docs/archive/litellm-dispatch-adapter.md` say *renders* where they said *dials/reaches*, each
+  pointing at §6; `provider-router-erl/README.md` gained the same note beside the transport section.
+- **ROADMAP Phase B re-ordered around the sender.** The transport row (`chief/73`, 🚧 — US-3 still
+  open) leads the table, `69` flipped to ✅, and `52` is re-worded as *"breadth on top of the
+  transport above, not instead of it"* with criteria that should be provable against a real dial.
+  New intro paragraph states the order and why; phase status ⬜ planned → 🚧 in progress, 1½/6.
+
+### Verification
+
+Erlang gate in an `erlang:26` container (no rebar3 on this host), with the Rust translator built
+first in `rust:1-slim` so the native-wire cases run rather than skip: `rebar3 compile` OK,
+`rebar3 dialyzer` zero warnings, `rebar3 eunit` **All 131 tests passed** (124 before), `rebar3 ct`
+**Passed 83, Skipped 1** — the skip is the deliberately opt-in `a_real_vendor_answers_when_one_is_configured`.
+Repo-wide `make check`: **EXIT=0** (it clean-skips the Erlang gate on this host, which is why the
+container run is the real observation). `node scripts/check-doc-links.mjs --ratchet --base main` →
+`doc-links: 2 dead vs 2 on main`, no regression.
+
+### Learnings for future iterations
+
+- **The report is an Erlang function, not an HTTP key — on purpose.** `/doctor` is pinned *byte for
+  byte* against the Python router by `apr_conformance_SUITE`, so adding a `dispatch` block there
+  would have been a two-language contract change (both routers or neither) plus a corpus
+  regeneration. When a story asks for "the router's own reported state", check first whether the
+  natural place to put it is under that equality; an exported function is reportable, assertable
+  and free of the corpus.
+- **An always-completes ladder cannot tell you whether anything dialed.** A degrade that reports a
+  rung which did not answer looks identical whether the rung was unreachable or was never sent, so
+  a suite asserting "a response came back" is green against a router with no transport at all. If a
+  property matters, assert the *state*, not the outcome — this is the same lesson as the existing
+  pattern "safety invariants are asserted on what was CONTACTED, not on what won".
+- **Prefer a derived number to a restated one in the record.** "8 pairs" appeared in five documents
+  as prose. It is now computed by `apr_backends:native_wire_coverage/0` and pinned once; the docs
+  cite the function. A vendor is *not* a unit of coverage (`replicate` is two pairs), which is part
+  of how "8 pairs" and "all seven vendors" became interchangeable in the first place.
+- **Erlang gate on a machine with no Erlang, full fidelity:** build the translator first, or 9 ct
+  cases skip —
+  `mkdir -p provider-router-erl/priv && docker run --rm -v "$PWD":/w rust:1-slim sh -c 'cd /w/translation && cargo build --quiet -p translation-wire --bin agora-translation-port && cp target/debug/agora-translation-port /w/provider-router-erl/priv/agora-translation-port'`
+  then the `erlang:26` run from the Codebase Patterns section. Both images are bookworm, so the
+  binary the Rust one produces is the one the Erlang one can exec.
+
+---
+## 73/US-3 — Unblock the two downstream consumers explicitly
+- **Image and speech dial, at BOTH of each modality's vendors.** New
+  `provider-router-erl/test/apr_media_SUITE.erl` (10 ct cases, all green): image at `openai`
+  (`POST /v1/images/generations`, `gpt-image-1`) and at `replicate` through the translator
+  (`POST /v1/models/black-forest-labs/flux-schnell/predictions`, prompt nested under `input`,
+  converted back to the `image.generation` envelope); speech at `openai`
+  (`POST /v1/audio/speech`, `gpt-4o-mini-tts`) and at `elevenlabs` through the translator
+  (`POST /v1/text-to-speech/21m00Tcm4TlvDq8ikWAM/with-timestamps`, base64 audio converted back to
+  `speech.generation`). **Nothing is injected** — the rungs are configured at `apr_vendor` on
+  loopback and `apr_router:default_transport/0` finds it — and both modalities are also dialed
+  over the application's own listener and handler.
+- **The per-modality safety properties are re-proven, not inherited from text.** An image ceiling
+  refuses the rung with `[] = apr_vendor:taken()` (the vendor's socket untouched) while the
+  unbudgeted control dials; a 503/500 vendor is one recorded attempt and the request still lands
+  on the free placeholder with `image.generation`/`speech.generation` in the envelope at 0.0
+  units. Worth the duplication: image settles off `data` (asked 3, sent 2 → 2.0 images,
+  `estimate => false`) and speech off the measured request (13.0 characters, `estimate => true`),
+  so these are *different settling rules*, not the same assertion in another modality.
+- **New `docs/reference/live-modalities.md`** — the matrix a consumer repo checks instead of
+  assuming: every (modality, vendor) pair with its wire, its route, whether it needs the
+  translator, and whether it has been dialed over a real socket or so far only rendered; plus
+  where a running node reports it for itself (`apr_router:dispatch_state/0`, `GET /doctor`).
+  Linked from `docs/README.md` (Reference) and `provider-router-erl/README.md`.
+- **The honest limit found while doing this, recorded there:** a translated request is
+  `{path, body}` and carries **no headers**, and every backend is dialed with `content-type` +
+  `authorization: Bearer <key>` only (`apr_backends:dispatch_headers/1`, identical in both
+  routers). So a vendor wanting its credential under another header name, or a per-request
+  control header, cannot be asked for one through this seam. Measured against the live ElevenLabs
+  API with a deliberately invalid credential: `authorization: Bearer` → `401
+  invalid_authorization_header` (refused on its FORM), `xi-api-key` → `401 invalid_api_key`
+  (refused on its VALUE). And Replicate answers a create-prediction before the artifact exists,
+  which the codec converts as *"carried no artifact"* — a dialed attempt, and the ladder walks on.
+  Both are codec breadth (`chief/52`), not transport work; they are recorded in `docs/reference/`
+  rather than in the roadmap row because the party who needs to know is the consumer choosing a
+  vendor.
+- **Downstream, in both directions:** ROADMAP's `chief/73` row is ✅ and says so — formant's `61`
+  image-ladder consolidation and the D9 finetune routing claim are unblocked. The caveat that
+  matters to formant: image dials at `openai` unconditionally, at `replicate` subject to the async
+  answer above, so dial this router once per depended-on modality **before** deleting a working
+  registry. `live-modalities.md` §4 states that in capability terms (no caller names in the tree).
+
+### Learnings for future iterations
+- **A modality is not a modality is not a modality.** Proving `text` dials proves the *socket*, not
+  the *ladder for another modality*: image/speech differ in route, billable unit, settling source
+  (`data` vs `usage` vs the measured request), envelope and vendor mix. When a story says "confirm
+  X is dialable", dial X — the text case is a control, not a proof.
+- **`warnings_as_errors` rejects `0.0 = …` in a pattern** (OTP 27 `-0.0` change). Write
+  `true = Expr == 0.0`, the way `apr_zero_spend_SUITE` already does.
+- **A native-wire vendor's request is `{path, body}` — there is nowhere to put a header.** Before
+  claiming a native pair is dialable against the real vendor, check whether that vendor's auth or
+  control lives in a header. Loopback cannot see this: `apr_vendor` accepts whatever it is sent.
+- **A public vendor API will tell you which header form it accepts, for free.** A POST with a
+  deliberately invalid credential distinguishes *rejected on form* from *rejected on value*
+  (`invalid_authorization_header` vs `invalid_api_key`) — no key, no charge, and the claim in the
+  doc is measured rather than assumed.
+- **Two ct suites that both `apr_vendor:start()` are fine** (CT runs suites sequentially and each
+  stops it in `end_per_suite`), but both must clear their env vars in `init_per_testcase` **and**
+  `end_per_testcase` — a `*_API_KEY` left set with the live transport shipped is not a stray rung,
+  it is a rung that gets dialed.

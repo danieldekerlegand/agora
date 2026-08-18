@@ -8,6 +8,10 @@
    [kernel,
     stdlib,
     crypto,
+    %% The live transport dials over TLS-verified HTTP (`apr_transport'), so the client and
+    %% its trust store are started with the router rather than on first use.
+    inets,
+    ssl,
     cowboy]},
   {env, [{port, 8080}]},
   {modules, []},

@@ -145,13 +145,20 @@ cannot close until an orchestrator-side KCB *client* replaces the `Runner::Stub`
 
 *Depends on:* the KFT contract (`koine/specs/fine-tuning.md`; the previously-cited `koine:20-kft-finetune-profile` stem never existed — koine's `chief/20` is `20-kgp-standards-alignment`, and the KFT profile is the spec itself). The cross-repo runtime the trainer's stream dials is now **merged**: the orchestrator-side client is `cuneiform:90-finetune-client` (merged, `Runner::Kcb`), and the specialized provider is **lugh** (`lugh:30-kft-provider-manifest`, merged) — the previously-cited `pinakes:90-finetune-provider` was never authored (pinakes `90` became `90-extract-lugh`; cuneiform `102-retarget-finetune-provider-to-lugh` records the retarget). `chief/50`'s `dependsOn` encodes both. Source: `trainer/README.md` follow-up table.
 
-### Phase B — Provider-router adapter breadth — ⬜ planned (scale: M)
+### Phase B — Provider-router adapter breadth — 🚧 in progress, 1½/6 (scale: M)
 
 Widen vendor coverage on the **canonical** path — the hand-written Rust `wire` codec the Erlang
 router drives — and adopt a maintained price map as a *source of rates* underneath
 `AGORA_PRICE_TABLE`. Vendor dispatch is **not** "the one thing the router punts on": it is agora's
 own codec, and it is the broader of the two paths in this tree. All of this sits **below** the
 transport boundary; every differentiator stays hand-built.
+
+**Ordered around the sender, because breadth is worthless without one.** The rows below run
+transport → record → codec → adopt-or-not → superseded-side parity → prices. That order is not
+cosmetic: until `chief/73` US-1 the codec rendered eight `(vendor,modality)` pairs and the router
+**sent none of them**, so every pair `chief/52` might have added would have reached the same
+refusal the existing ones did. *Widening what a router renders has no observable effect until
+something sends it* — `52` is breadth **on top of** a transport, never instead of one.
 
 > ⚠️ **Correction (2026-08-11, restated 2026-08-13) — the canonical dispatch path is Rust, not
 > LiteLLM.** The canonical Erlang router (ADR-0004) has **no LiteLLM code path**: nothing in
@@ -171,20 +178,33 @@ transport boundary; every differentiator stays hand-built.
 > this correction across the docs.
 >
 > **Coverage is not dispatch.** The codec *renders* each vendor's native request; the *sender* is
-> a separate concern and the shipped default is still inert (`apr_router.erl:216` →
-> `no live transport configured`, and there is no HTTP client in `provider-router-erl/src/`).
-> `chief/73` is that story, and widening what the router can render while nothing sends it is work
-> with no observable effect — so `73` sequences ahead of `52`.
+> a separate concern, and it was missing — the shipped default returned `no live transport
+> configured` and there was no HTTP client in `provider-router-erl/src/` at all. `chief/73` US-1 is
+> that story and it has landed: `apr_transport.erl`, one TLS-verified POST over OTP's own `httpc`,
+> returned by `apr_router:default_transport/0` and proven end to end by `apr_transport_SUITE`
+> (`docs/explanation/canonical-router-transport-decision.md` §5 records why `httpc` over `req_llm`
+> and `gun`). Widening what the router renders was work with no observable effect until then, which
+> is why `73` sequenced ahead of `52`.
+>
+> **Read every count below as coverage unless it says dispatch.** The two are tabulated side by
+> side in [§6 of the transport decision record](docs/explanation/canonical-router-transport-decision.md#6-coverage-is-not-dispatch--how-to-read-the-two-numbers),
+> which also records why the `pending-adapter` / undialed-attempt degrade is the router **reporting
+> honestly that it did not dial** and never evidence that it could — a suite asserting only "a
+> response came back" passes identically either way, which is exactly how this sat unnoticed for
+> two tasklists. `chief/73` US-2 closes that: `apr_router:dispatch_state/0` reports the router's own
+> dispatch state and `apr_dispatch_state_tests.erl` asserts it, so "can it dial" is answerable from
+> the suite rather than by reading source.
 
 | Status | Milestone | Tasklist |
 |---|---|---|
-| ⬜ | **Correct the dispatch record** — the docs still read as if LiteLLM were the router's dispatch path; state that the canonical router has zero LiteLLM and renders via the Rust port program, record why the code is right (BEAM-embedding cost + the March 2026 PyPI backdoor), and record **`agentjido/req_llm`** as the untried option for canonical-side breadth · S | `chief/69-router-dispatch-record-correction` *(proposed)* |
-| ⬜ | Erlang/Rust `wire` codec widens past its 8 `(vendor,modality)` pairs (`translation/crates/wire/src/lib.rs`) — **the vendor-breadth path of record**, on top of a transport `chief/73` must land first · M | `chief/52-wire-codec-vendor-breadth` *(proposed)* |
+| ✅ | **The sender — first, because nothing below it is observable without one.** A live transport for the canonical router: `apr_transport.erl`, one TLS-verified POST over OTP's own `httpc`, shipped as `apr_router:default_transport/0` (US-1); the wording correction that kept the gap invisible, coverage ≠ dispatch, plus `apr_router:dispatch_state/0` so the suite can answer "can it dial" (US-2); **image and speech dialed end to end at both of each one's vendors** (`apr_media_SUITE`), written down per modality in [the live matrix](docs/reference/live-modalities.md) so a consumer repo can check rather than assume — which is what unblocks formant's image-ladder consolidation and the D9 finetune routing claim (US-3) · M | `chief/73-canonical-router-live-transport` |
+| ✅ | **Correct the dispatch record** — the docs still read as if LiteLLM were the router's dispatch path; state that the canonical router has zero LiteLLM and renders via the Rust port program, record why the code is right (BEAM-embedding cost + the March 2026 PyPI backdoor), and record **`agentjido/req_llm`** as the untried option for canonical-side breadth · S | `chief/69-router-dispatch-record-correction` |
+| ⬜ | Erlang/Rust `wire` codec widens past its 8 `(vendor,modality)` pairs (`translation/crates/wire/src/lib.rs`) — **the vendor-breadth path of record, and breadth *on top of* the transport above, not instead of it**: each new pair is only worth adding because `chief/73`'s sender exists to dial it, and its acceptance criteria should be provable against a real dial rather than against a rendered request nobody sends · M | `chief/52-wire-codec-vendor-breadth` *(proposed, after `73`)* |
 | ⬜ | **Evaluate `agentjido/req_llm` as the adopt half of the build-vs-adopt call** — 558★, Apache-2.0, **v1.20.0** (2026-08-10), **1,205 models / 21 provider integrations**, native BEAM, normalized tokens + USD cost (facts re-verified 2026-08-13). Judge it on the six criteria in [`docs/explanation/prior-art.md`](docs/explanation/prior-art.md#provider-router--an-openai-compatible-model-gateway): below the transport boundary, always-completes intact, `unpriced` never passes a ceiling, Elixir-in-a-rebar3-build, KCB manifest unchanged, maintainer pool. 21 maintained integrations against 7 hand-written codecs is the asymmetry that decides it · S | `chief/75-req-llm-breadth-evaluation` *(proposed, one call with `chief/73`)* |
 | ⬜ | Python/LiteLLM adapter widens past the 2-of-7 native-wire vendors it dials today (anthropic/gemini text) — **superseded-router scope only**, and it is chasing parity the canonical path already has; do it only to keep the byte-for-byte corpus meaningful, or not at all · M | `chief/51-litellm-adapter-vendor-breadth` *(proposed, re-scoped)* |
 | ⬜ | Adopt LiteLLM's maintained price map as an `AGORA_PRICE_TABLE` source, layered *under* the `unpriced`/`budget_units`/non-text `measure()` rules, never replacing them · S | `chief/53-litellm-price-map-source` *(proposed)* |
 
-*Depends on:* `69` should land before `51`/`52`/`75` so breadth work is scoped against the corrected record, and `73` (a live transport) before `52` — rendering more vendors changes nothing observable until something dials. `75` and `73`/US-1 are **one decision, not two**: `req_llm` would be both the sender and the breadth, so whichever runs first records the call for both. Sources: `provider-router-erl/src/apr_translate.erl`, `provider-router-erl/src/apr_router.erl`, `translation/crates/wire/src/lib.rs`, `docs/archive/litellm-dispatch-adapter.md`, `docs/explanation/prior-art.md`, `docs/explanation/spike-litellm-leaf.md` §5.
+*Depends on:* `73` (a live transport) before `52` — rendering more vendors changes nothing observable until something dials — and `69` before `51`/`52`/`75` so breadth work is scoped against the corrected record. Both have landed, so `52`/`75`/`51`/`53` are unblocked in that order. `75` and `73`/US-1 are **one decision, not two**: `req_llm` would be both the sender and the breadth, so whichever runs first records the call for both. Sources: `provider-router-erl/src/apr_translate.erl`, `provider-router-erl/src/apr_router.erl`, `translation/crates/wire/src/lib.rs`, `docs/archive/litellm-dispatch-adapter.md`, `docs/explanation/prior-art.md`, `docs/explanation/spike-litellm-leaf.md` §5.
 
 ### Phase B2 — Verified-defect closure (prior-art sweep, 2026-08) — ⬜ planned (scale: S–M)
 

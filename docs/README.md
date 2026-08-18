@@ -2,7 +2,7 @@
 
 > **Status:** Current · **Updated:** 2026-08-18 · **Owner:** agora
 
-**agora** is the runtime commons implementing koine's contracts — the provider-router (LLM gateway, now fronting LiteLLM), the KCB discovery registry, the KINP resolver, the conformance console, and a Rust data-translation engine. The Erlang router is canonical; the Python one remains as its executable spec.
+**agora** is the runtime commons implementing koine's contracts — the provider-router (LLM gateway, which dials for itself and fronts no gateway), the KCB discovery registry, the KINP resolver, the conformance console, and a Rust data-translation engine. The Erlang router is canonical; the Python one remains as its executable spec.
 
 The map. Structured per the ecosystem
 [documentation standard](../../rosetta/docs/reference/documentation-standard.md) —
@@ -25,6 +25,7 @@ The map. Structured per the ecosystem
 *information-oriented — what it is*
 
 - [The local backend posture — bind, auth, and the default that is never inherited](reference/local-backend-posture.md)
+- [Which modalities dial, and where — the live matrix](reference/live-modalities.md)
 
 ## Explanation
 
@@ -33,6 +34,7 @@ The map. Structured per the ecosystem
 - [How agora relates to existing tools](explanation/prior-art.md)
 - [Spike — does LiteLLM cover the leaf gateway's needs?](explanation/spike-litellm-leaf.md)
 - [Following a refused fine-tuning job across the boundary](explanation/refusal-handoff-lugh-to-agora.md)
+- [The canonical router's transport — the LiteLLM-fronting question, closed](explanation/canonical-router-transport-decision.md)
 
 ## Decisions
 

@@ -16,12 +16,21 @@ for this story was *GO, NARROWED*. **Code:**
 > occurrence an attributed reference to the *Python* side or to this document. No code, no
 > configuration and no test assertion stands behind any of them.
 >
-> The canonical Erlang router (ADR-0004) dials **all seven** native-wire vendors — anthropic,
-> gemini, replicate, elevenlabs, runway, luma, minimax — through the **Rust port program**
-> [`translation/crates/wire`](../../translation/crates/wire), built by
+> The canonical Erlang router (ADR-0004) **renders** for all seven native-wire vendors —
+> anthropic, gemini, replicate, elevenlabs, runway, luma, minimax — through the **Rust port
+> program** [`translation/crates/wire`](../../translation/crates/wire), built by
 > [`provider-router-erl/build-translator.sh`](../../provider-router-erl/build-translator.sh) and
 > driven by [`apr_translate.erl`](../../provider-router-erl/src/apr_translate.erl) as a supervised
 > external OS process.
+>
+> **Renders, not dials — the distinction matters and this note originally blurred it.** When
+> this correction was written the router could put a request into any of those seven wire
+> formats and **send none of them**: `apr_router:default_transport/0` answered `no live transport
+> configured`. Coverage was 8 `(vendor,modality)` pairs; dispatch was zero. The sender landed
+> separately, in `chief/73` US-1 (`apr_transport.erl`), so as of 2026-08-18 the word *dials* is
+> earned — but the two numbers are still different questions, and
+> [the transport decision record §6](../explanation/canonical-router-transport-decision.md#6-coverage-is-not-dispatch--how-to-read-the-two-numbers)
+> is where they are read side by side.
 >
 > **A port, not a NIF, and that is the point.** That rationale is not re-argued here; it is
 > quoted from where it is enforced, the module doc of `apr_translate.erl`:

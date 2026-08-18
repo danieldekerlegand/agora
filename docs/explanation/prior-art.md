@@ -118,12 +118,20 @@ it, so the next survey can re-check a claim the same way this one was — Python
 
 **Vendor dispatch is agora's own, and LiteLLM is not on the canonical path** (verified
 2026-08-11, restated 2026-08-13). The canonical
-router is Erlang (ADR-0004) and contains no LiteLLM: it reaches all seven vendors whose wire
+router is Erlang (ADR-0004) and contains no LiteLLM: it renders for all seven vendors whose wire
 format is not OpenAI-shaped — anthropic, gemini, replicate, elevenlabs, runway, luma, minimax —
 through the Rust codec in [`translation/crates/wire`](../../translation/crates/wire), driven by
 `provider-router-erl/src/apr_translate.erl` as a **supervised external OS process (a port, not a
 NIF)** so that a fault in wire-format code costs one pipe rather than the node. That codec
 covers **8 `(vendor,modality)` pairs across all seven vendors**.
+
+That number is **wire coverage**, and it is not the same claim as **dispatch**. Until `chief/73`
+US-1 the router rendered all eight pairs and *sent none of them* — the shipped
+`default_transport/0` answered `no live transport configured` — and every rung degraded honestly
+to the free placeholder while doing it. Both halves are dialable now (`apr_transport.erl`), and
+the two questions are kept apart deliberately: see
+[the transport decision record §6](canonical-router-transport-decision.md#6-coverage-is-not-dispatch--how-to-read-the-two-numbers),
+and `apr_router:dispatch_state/0` for the router's own answer.
 
 LiteLLM's own adapters *are* borrowed rather than reimplemented — but only in the **superseded
 Python router**, off by default behind `AGORA_LITELLM=1`, where they make **2 of 7** vendors
@@ -186,10 +194,19 @@ evaluation rather than a default. What that evaluation has to answer, before any
    vendoring discipline rather than at a veto.
 
 One clarification that keeps this comparison honest: the Rust codec provides **wire coverage** — it
-renders each vendor's native request. The **sender** is a separate concern, and the shipped default
-is still inert (`apr_router.erl:216` returns `no live transport configured`; there is no HTTP client
-in `provider-router-erl/src/`). `req_llm` is a candidate for *both* halves at once, which is why the
-call belongs with `chief/73-canonical-router-live-transport` rather than being taken twice.
+renders each vendor's native request — and the **sender** is a separate concern. It now exists:
+`chief/73` US-1 built `apr_transport.erl` over OTP's own `httpc`, and it is what
+`apr_router:default_transport/0` returns, so a rendered request is actually sent. `req_llm` was a
+candidate for *both* halves at once, which is why the call belonged with
+`chief/73-canonical-router-live-transport`; it was declined as the **sender** there (the reasoning
+is in [`canonical-router-transport-decision.md`](canonical-router-transport-decision.md) §5) and
+remains open as a candidate for **breadth**, which is `chief/75`'s and `chief/52`'s question.
+
+**The prior question — should agora dial at all, or front a self-hosted LiteLLM? — is closed:** it
+dials for itself, and a gateway is adoptable as a *backend* rather than as the dispatch path. The
+recovered ADR-0004 reasoning, LiteLLM's maintenance figures as a **dependency** (re-observed
+2026-08-18), the gateway/governance boundary and the conditions that would re-open the question are
+in [`canonical-router-transport-decision.md`](canonical-router-transport-decision.md).
 
 ## discovery registry — capability discovery, addresses not proxies
 

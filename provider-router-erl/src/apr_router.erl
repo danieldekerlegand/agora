@@ -23,6 +23,7 @@
 -module(apr_router).
 
 -export([resolutions/2, resolve/2, candidates/2, doctor/0, doctor/1,
+         dispatch_state/0, dispatch_state/1,
          complete/2, complete/3, completion_tier/1, routing/1, response/1]).
 
 -type modality() :: atom().
@@ -31,7 +32,12 @@
                        projected := apr_cost:cost(), actual := apr_cost:cost(),
                        budget_units := float() | undefined}.
 
--export_type([completion/0]).
+-type dispatch_state() :: #{sender := {module(), atom(), arity()} | inert,
+                           can_dial := boolean(),
+                           renders := [{binary(), modality()}],
+                           translator := enabled | absent}.
+
+-export_type([completion/0, dispatch_state/0]).
 
 %% A rung gets this long to answer before it counts as unavailable; overridable per request
 %% (`call_timeout' in the options) so a test can force a timeout without a real slow backend.
@@ -84,6 +90,52 @@ modality_doctor(Modality, Config) ->
                 _ -> Base ++ [{<<"error">>, Error}]
             end,
     {atom_to_binary(Modality, utf8), {obj, Entry}}.
+
+%% @doc What this router can do with a request — *reported*, so "can it dial" is answerable
+%% from the suite rather than by reading source. Dials nothing.
+%%
+%% **Wire coverage and dispatch capability are different questions, and conflating them is what
+%% let agora:73's defect sit unnoticed for two tasklists.** `renders' is the set of
+%% `{Vendor, Modality}' pairs that can be put into a vendor's own wire format
+%% ({@link apr_backends:native_wire_coverage/0}); `sender' is whether anything *sends* what was
+%% rendered. Between agora:60 and agora:73 `renders' was 8 and `sender' was `inert' — every
+%% native rung resolved, rendered and fell through to the free placeholder. Both numbers were
+%% true at once, which is why one of them was quoted as if it answered the other.
+%%
+%% `translator' is a third, narrower question again: `absent' only costs the *native* pairs,
+%% since an OpenAI-wire vendor needs no conversion. A `pending-adapter' rung and an undialed
+%% attempt are this router reporting honestly that it did not dial — never evidence that it
+%% could have.
+-spec dispatch_state() -> dispatch_state().
+dispatch_state() -> dispatch_state(default_transport()).
+
+%% @doc {@link dispatch_state/0} for a specific transport, so a test can ask what the report
+%% would say of one this module does not ship.
+%%
+%% `sender' is `{Module, Function, Arity}' for a **named** function and `inert' for anything
+%% anonymous. That is not a technicality: {@link apr_transport:live/0} is deliberately an
+%% external fun rather than a closure — it holds no configuration, so a running node picks up a
+%% reloaded module and a caller can compare it for identity — while the pre-agora:73 default was
+%% an anonymous `fun(_Backend, _Payload) -> {error, <<"no live transport configured">>} end'
+%% written inline here. A shipped transport that cannot name itself is the shape the defect had.
+-spec dispatch_state(apr_transport:transport()) -> dispatch_state().
+dispatch_state(Transport) ->
+    Sender = sender(Transport),
+    #{sender => Sender,
+      can_dial => Sender =/= inert,
+      renders => apr_backends:native_wire_coverage(),
+      translator => case apr_translate:enabled() of true -> enabled; false -> absent end}.
+
+sender(Transport) ->
+    case erlang:fun_info(Transport, type) of
+        {type, external} ->
+            {module, Module} = erlang:fun_info(Transport, module),
+            {name, Name} = erlang:fun_info(Transport, name),
+            {arity, Arity} = erlang:fun_info(Transport, arity),
+            {Module, Name, Arity};
+        _ ->
+            inert
+    end.
 
 %% @doc `completion.tier' — the tier that ultimately served the request.
 -spec completion_tier(completion()) -> atom().
@@ -209,9 +261,14 @@ attempt_describe(Attempt) ->
 nn(undefined) -> null;
 nn(Value) -> Value.
 
-%% The default transport is intentionally inert: the OpenAI-wire HTTP dial (and the
-%% native-wire translator path, agora:80 US-5) is wired in a later story. Until then a
-%% configured-but-undialable rung falls through exactly as an unreachable one would, so
-%% always-completes holds. Tests inject their own transport.
-default_transport() ->
-    fun(_Backend, _Payload) -> {error, <<"no live transport configured">>} end.
+%% The shipped default is the live dial ({@link apr_transport}) — one POST at the address
+%% {@link apr_backends:dispatch_url/1} names, and nothing else. It was inert until agora:73
+%% US-1, which is what made a configured rung fall through exactly as an unreachable one did.
+%%
+%% Nothing above this line changed when it went live, and that is the design rather than a
+%% coincidence: the transport answers only *did the dial succeed*, so the ladder order, the
+%% pre-dial ceiling and the terminal placeholder are as true of a real vendor as they were of
+%% the refusal. A transport that cannot reach anybody returns `{error, _}' rather than
+%% raising, so the walk records the attempt and moves on. Tests inject their own to stand in
+%% for a vendor.
+default_transport() -> apr_transport:live().
