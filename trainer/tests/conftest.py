@@ -1,15 +1,57 @@
-"""Shared fixtures: a config from an explicit environment, and canonical finetune jobs.
+"""Shared fixtures: a config from an explicit environment, canonical jobs, and a wired engine.
 
 Every test states its whole configuration inline, so a developer's real environment cannot
 silently change what the manifest advertises. The job builders return fresh dicts so a test
 that mutates one cannot leak into another.
+
+**Engines are wired explicitly.** agora ships no training engine (agora ADR-0001): the served
+default refuses every job and advertises every modality as unavailable. So a test that needs a
+run injects the recorded runs the way a deployment injects its launcher — through
+:func:`recorded_ladder` — and a test that wants the honest default asks for the
+``unwired_engines`` fixture. Nothing falls back to a recording on its own; that is the defect
+this arrangement exists to keep out.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Any
 
+import pytest
+
+from agora_trainer.app import app, get_ladder
 from agora_trainer.config import TrainerConfig
+from agora_trainer.diffusers import DiffusersAdapter, recorded_image_run
+from agora_trainer.engine import EngineAdapter
+from agora_trainer.llama_factory import LlamaFactoryAdapter, recorded_text_run
+
+
+def recorded_ladder() -> tuple[EngineAdapter, ...]:
+    """The §9 ladder with both rungs wired to their recorded runs (KFT §9).
+
+    The test-suite stand-in for a deployment's launcher: same injection point (``run_source``),
+    same adapter code, real captured per-step logs. A rung is *configured* here, so it runs
+    instead of refusing.
+    """
+    return (
+        LlamaFactoryAdapter(run_source=recorded_text_run()),
+        DiffusersAdapter(run_source=recorded_image_run()),
+    )
+
+
+@pytest.fixture(autouse=True)
+def wired_engines() -> Iterator[None]:
+    """Wire the recorded ladder into the app for every test that drives its HTTP surface."""
+    app.dependency_overrides[get_ladder] = recorded_ladder
+    yield
+    app.dependency_overrides.pop(get_ladder, None)
+
+
+@pytest.fixture
+def unwired_engines() -> Iterator[None]:
+    """The served default: no engine configured, so `invoke` refuses (agora ADR-0001)."""
+    app.dependency_overrides.pop(get_ladder, None)
+    yield
 
 
 def config_for(**env: str) -> TrainerConfig:

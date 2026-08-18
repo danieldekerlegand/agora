@@ -304,6 +304,12 @@
                   "full",
                   "dpo"
                 ],
+                "state": "unavailable",
+                "unavailable": {
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured",
+                  "detail": "this deployment has no KFT §9 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired"
+                },
                 "inputs": [
                   {
                     "plane": "entity",
@@ -362,6 +368,12 @@
                   "lora",
                   "qlora"
                 ],
+                "state": "unavailable",
+                "unavailable": {
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured",
+                  "detail": "this deployment has no KFT §9 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired"
+                },
                 "inputs": [
                   {
                     "plane": "entity",
@@ -427,6 +439,12 @@
                   "lora",
                   "qlora"
                 ],
+                "state": "unavailable",
+                "unavailable": {
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured",
+                  "detail": "this deployment has no KFT §9 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired"
+                },
                 "inputs": [
                   {
                     "plane": "entity",
@@ -492,6 +510,12 @@
                   "lora",
                   "full"
                 ],
+                "state": "unavailable",
+                "unavailable": {
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured",
+                  "detail": "this deployment has no KFT §9 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired"
+                },
                 "inputs": [
                   {
                     "plane": "entity",
@@ -551,6 +575,12 @@
                 "methods": [
                   "lora"
                 ],
+                "state": "unavailable",
+                "unavailable": {
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured",
+                  "detail": "this deployment has no KFT §9 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired"
+                },
                 "inputs": [
                   {
                     "plane": "entity",

@@ -12,11 +12,12 @@ are read from the **dataset-jsonl-header training records** (asset id + text per
 join — KFT §4.1, FT-I). Each media asset is `fetch`ed lazily via the KMI ``fetch:asset`` seam
 (:mod:`agora_trainer.pairing`, KMI §7); nothing is inlined into the job.
 
-**Where the training actually runs.** As with the LLaMA-Factory rung, a GPU-equipped deployment
-shells out to diffusers here; this build ships no GPU, so :meth:`launch` replays a recorded run —
-real per-step logs with FT-L preview-grid asset ids — rather than fabricating a curve. Outputs are
-minted through the shared :mod:`agora_trainer.lineage` authority (§5.1/§5.3), so the model + weight
-ids and their lineage match every other engine's.
+**Where the training actually runs.** As with the LLaMA-Factory rung: out of process, on the
+placed compute, behind the adapter's ``run_source`` (agora ADR-0001). With no ``run_source`` this
+rung is unconfigured and :meth:`launch` **refuses** (a KFT §8.1 ``out-of-envelope`` refusal)
+instead of replaying :func:`recorded_image_run`, which is test data a caller must never receive in
+answer to a served `invoke`. Outputs are minted through the shared :mod:`agora_trainer.lineage`
+authority (§5.1/§5.3), so the model + weight ids and their lineage match every other engine's.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from importlib import resources
 from typing import Any
 
 from . import lineage
-from .engine import PreparedData, RunResult, StepRecord
+from .engine import EngineNotConfigured, PreparedData, RunResult, StepRecord
 from .pairing import AssetFetch, default_fetch, fetch_all, paired_samples
 from .telemetry import TelemetryEvent
 
@@ -51,7 +52,11 @@ def _load_fixture() -> dict[str, Any]:
 
 
 def recorded_image_run() -> list[StepRecord]:
-    """The captured diffusers run replayed by :meth:`DiffusersAdapter.launch` (FT-L previews)."""
+    """A captured diffusers run (FT-L previews) — **test data**, injected as a ``run_source``.
+
+    As with the LLaMA-Factory recording: real per-step output kept for tests, never what an
+    unconfigured rung answers with (agora ADR-0001).
+    """
     records: list[StepRecord] = []
     for entry in _load_fixture().get("steps", ()):
         records.append(
@@ -78,8 +83,11 @@ class DiffusersAdapter:
         records_source: Iterable[Mapping[str, Any]] | None = None,
         fetch: AssetFetch = default_fetch,
     ) -> None:
-        #: An injected live run (a real diffusers launch); ``None`` replays the fixture.
+        #: The launcher's per-step output (a real diffusers launch); ``None`` — the served
+        #: default — means no engine is wired and every job this rung serves is refused.
         self._run_source = run_source
+        #: agora ADR-0001: a rung is configured only when an engine was actually wired to it.
+        self.configured = run_source is not None
         #: Injected dataset-jsonl-header training records (the FT-I join); ``None`` → the fixture.
         self._records_source = records_source
         #: The KMI ``fetch:asset`` seam for lazy media pulls (KMI §7).
@@ -103,9 +111,12 @@ class DiffusersAdapter:
         return PreparedData(media=media, samples=samples, cardinality=len(samples))
 
     def launch(self, job: dict[str, Any], prepared: PreparedData) -> Iterator[StepRecord]:
-        """Yield the run's step records — real recorded diffusion logs, never a fabricated curve."""
-        source = self._run_source if self._run_source is not None else recorded_image_run()
-        yield from source
+        """Yield the configured engine's step records; refuse when none is wired (ADR-0001)."""
+        if self._run_source is None:
+            raise EngineNotConfigured(
+                self.name, str(job.get("modality", "")), str(job.get("method", ""))
+            )
+        yield from self._run_source
 
     def emit_telemetry(self, job: dict[str, Any], record: StepRecord) -> TelemetryEvent:
         """One §6 event for one step — content-addressed by job+step, carrying FT-L previews."""

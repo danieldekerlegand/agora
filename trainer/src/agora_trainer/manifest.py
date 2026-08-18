@@ -22,6 +22,15 @@ Two choices mirror the provider-router's manifest discipline:
   routes a job to the one that accepts its modality. The modality rides the entity ports' `types`
   (the §5.1 model-entity `modality` refinement), so the registry can find the trainer *by
   modality* — ``find({produces:{entityType:"text-generation"}})`` — as well as by capability name.
+* **A capability whose engine is not wired says so.** Each `finetune` capability carries a
+  ``state``: ``available`` when a configured §9 engine serves that modality, else ``unavailable``
+  with the KFT §8.1 grade (``out-of-envelope``) and the reason (``engine-not-configured``) that
+  `invoke` will refuse with. agora ships no training engine (agora ADR-0001), so the default
+  manifest advertises every modality as unavailable — the limitation is discoverable *before* a
+  caller dispatches, and the manifest agrees with admission rather than promising a run the
+  provider would refuse. The ports, methods and cost stay published either way: they describe
+  what this provider *is for*, which is what a registry routes and a caller repairs against, and
+  they become true again the moment a launcher is configured.
 * **No endpoint is advertised that is not served.** A manifest address is a promise a peer will
   dial directly (ADR-0001 decision 3); a dead one is worse than an absent one. This build serves
   ``/health``, the A2A agent card, this manifest, the `finetune` ``/invoke`` + ``/subscribe``
@@ -43,6 +52,7 @@ from typing import Any
 
 from . import KCB_VERSION, __version__
 from .config import TrainerConfig
+from .engine import REFUSAL_GRADE, EngineAdapter, engine_for
 from .modality import MODALITIES, Modality
 from .records import RECORDS_MEDIA_TYPE, RECORDS_SHAPE
 
@@ -80,6 +90,21 @@ WEIGHTS_MEDIA_TYPES: tuple[str, ...] = (
 
 #: The KINP entity type of a model, before its `modality` refinement (KFT §5.1).
 MODEL_ENTITY_TYPE = "model"
+
+#: A capability's ``state``: whether a configured §9 engine stands behind it (agora ADR-0001).
+STATE_AVAILABLE = "available"
+STATE_UNAVAILABLE = "unavailable"
+
+#: Why an unavailable capability is unavailable — the same problem code `invoke` refuses with,
+#: so the manifest and the refusal name one thing.
+NO_ENGINE_REASON = "engine-not-configured"
+
+#: What a caller is told about an unavailable capability, in the manifest, before it dispatches.
+NO_ENGINE_DETAIL = (
+    "this deployment has no KFT §9 engine configured for this modality, so `invoke` refuses "
+    "every job for it (agora ADR-0001); the ports and methods describe what the capability is "
+    "for, and it becomes available when an engine is wired"
+)
 
 #: What each capability's nominal ``est_units`` is priced against — a single reference run per
 #: modality, fixed so two providers' figures are comparable (the real gate is FT-E, US-3).
@@ -154,8 +179,30 @@ def training_set_ports(modality: Modality) -> list[dict[str, Any]]:
     return ports
 
 
-def capability(modality: Modality, base_url: str) -> dict[str, Any]:
-    """The `finetune` capability for one modality (KFT §2)."""
+def availability(modality: Modality, ladder: Iterable[EngineAdapter]) -> dict[str, Any]:
+    """The capability's ``state`` for ``modality`` — available only with a configured engine.
+
+    An advertised capability that always refuses is a routing lie, so the state, the KFT §8.1
+    grade a caller would get (``out-of-envelope`` — re-routable) and the reason are published
+    here, where a caller looks *before* dispatching (agora ADR-0001).
+    """
+    engine = engine_for(modality.name, modality.methods, ladder)
+    if engine is not None:
+        return {"state": STATE_AVAILABLE, "engine": engine}
+    return {
+        "state": STATE_UNAVAILABLE,
+        "unavailable": {
+            "code": REFUSAL_GRADE,
+            "reason": NO_ENGINE_REASON,
+            "detail": NO_ENGINE_DETAIL,
+        },
+    }
+
+
+def capability(
+    modality: Modality, base_url: str, ladder: Iterable[EngineAdapter] = ()
+) -> dict[str, Any]:
+    """The `finetune` capability for one modality (KFT §2), stated with its engine's state."""
     return {
         "name": CAPABILITY_NAME,
         # The capability's own dialable endpoint (KCB §2) — `endpointFor` prefers it, so a
@@ -166,6 +213,7 @@ def capability(modality: Modality, base_url: str) -> dict[str, Any]:
         # specialized provider's narrower one (KFT §3.1/§8, FT-K).
         "modality": modality.name,
         "methods": list(modality.methods),
+        **availability(modality, ladder),
         "inputs": [base_model_port(modality), *training_set_ports(modality)],
         "outputs": [finetuned_model_port(modality), weights_port()],
         "cost": {
@@ -178,8 +226,15 @@ def capability(modality: Modality, base_url: str) -> dict[str, Any]:
     }
 
 
-def capability_manifest(config: TrainerConfig) -> dict[str, Any]:
-    """The full KCB manifest for ``config``. Never raises."""
+def capability_manifest(
+    config: TrainerConfig, ladder: Iterable[EngineAdapter] = ()
+) -> dict[str, Any]:
+    """The full KCB manifest for ``config`` and the §9 engine ``ladder``. Never raises.
+
+    ``ladder`` defaults to empty — no engine — so a caller that forgets it under-promises rather
+    than over-promises; the served manifest passes the ladder `invoke` actually runs on, so the
+    two can never disagree (agora ADR-0001).
+    """
     base = config.base_url.rstrip("/")
     return {
         "kcb_version": KCB_VERSION,
@@ -201,7 +256,7 @@ def capability_manifest(config: TrainerConfig) -> dict[str, Any]:
             _each(MODALITIES, base_model_port)
             + [port for m in MODALITIES for port in training_set_ports(m)],
         ),
-        "capabilities": [capability(m, base) for m in MODALITIES],
+        "capabilities": [capability(m, base, ladder) for m in MODALITIES],
         "auth": {
             "scheme": "capability-token",
             # KFT §7: `invoke:finetune` per-world, per-capability, carrying a `budget_units`

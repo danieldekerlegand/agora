@@ -6,6 +6,23 @@ consumes training data (KGP knowledge / KMI media) plus a base-model entity (KIN
 a new model entity (KINP) plus weight assets (KMI), advertised as the `finetune` capability
 (KCB §2, KFT §2).
 
+> ## ⚠️ This trainer has no training engine
+>
+> It implements everything KFT asks of a `finetune` provider — admission, the §4.2 egress gate,
+> §4.3 licensing, FT-J placement, the §7 estimate and ceiling, §6 telemetry, the §5.3 export
+> matrix, §8 registration, FT-K selection — and **nothing runs behind the §9 engine seam**. agora
+> imports no training framework by decision: the engine runs **out of process**, on the placed
+> compute, behind a launcher wired into each adapter's `run_source`
+> ([agora ADR-0001](../docs/decisions/adr-0001-trainer-engine-out-of-process.md)).
+>
+> With no launcher configured — the default, and what `make check-trainer` gates — the manifest
+> advertises every modality as `"state": "unavailable"` and `POST /invoke` answers **501** with a
+> KFT §8.1 graded refusal (`"code": "out-of-envelope"`, reason `engine-not-configured`) that a
+> caller can act on and re-route. It does **not** replay a recorded run: a recording reads exactly
+> like a completed training run, so a caller could not tell it from success — the worst available
+> failure shape, and the one this provider previously had. The recordings survive as test data a
+> test or an offline demo *explicitly injects*.
+
 **Distinct from the provider-router, never merged** (ADR-0001 decision 1). The provider-router
 routes *inference* to model backends; the trainer runs long-lived, stateful, GPU *fine-tuning*
 jobs. They share the bus, not a process — this package imports nothing from
@@ -37,13 +54,17 @@ training-telemetry over the same request:
   with exit-code semantics matching agora's validators: **0** ok / **1** invalid / **2** usage —
   over the CLI (`agora-trainer-validate <job.json>`) and mirrored to HTTP (200 / 422 / 400).
 - **Engine ladder** (KFT §9): an admitted job is dispatched by `modality × method` to an engine
-  adapter (`prepare_data → launch → emit_telemetry → export`). US-2 wires the **LLaMA-Factory**
-  rung (`text-generation` × {sft, lora, qlora}); a compatible-but-unwired modality (e.g.
-  `text-to-image`, US-4's diffusers rung) is an honest `501`, distinct from a rejection.
+  adapter (`prepare_data → launch → emit_telemetry → export`). The **LLaMA-Factory** rung serves
+  `text-generation` × {sft, lora, qlora} and the VLM modalities; the **diffusers** rung serves the
+  media plane. Each rung reports whether an engine is actually `configured` behind it, and three
+  outcomes stay distinct: an incompatible pair is a `422` rejection, a pair no rung serves is a
+  `501` (`no-engine`), and a rung with no engine wired is a `501` (`engine-not-configured`) — the
+  default build's answer to every job.
 - **Telemetry** (KFT §6): one event per training step in monotonic order, content-addressed by
   `job + step` so redelivery is idempotent, closed by a terminal event carrying the minted
-  finetuned-model id + weight/export asset ids. Where no GPU / LLaMA-Factory is present the
-  adapter replays a **recorded run** (real per-step logs), never a fabricated loss curve.
+  finetuned-model id + weight/export asset ids. The events are whatever the configured engine
+  reported — never a fabricated loss curve, and never a recording served in answer to a real
+  `invoke` (see the banner above).
 
 ### `subscribe` — the same stream, for consumers that did not open the run (agora:50 US-1)
 

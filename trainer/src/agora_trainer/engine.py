@@ -19,6 +19,13 @@ The lifecycle an adapter implements is a fixed four-step sequence:
 * :meth:`EngineAdapter.export` mints the run's outputs — the finetuned-model entity id (§5.1)
   and its weight/export asset ids (§5.3) — as a :class:`RunResult` for the terminal event.
 
+**An engine is wired, or the rung refuses.** Every adapter reports whether an engine is actually
+behind it (:attr:`EngineAdapter.configured`). agora ships none — the commons imports no training
+framework (agora ADR-0001) — so the default ladder is unconfigured and a job that reaches it is
+refused in the KFT §8.1 vocabulary (:class:`EngineNotConfigured`), never answered with a recorded
+run. The recorded runs stay as fixtures a test or a deployment *explicitly injects* through
+``run_source``.
+
 Adapter *selection* is by ``modality`` + ``method`` (§9): :func:`select_adapter` walks the
 registered ladder and returns the first rung that serves the pair, or raises
 :class:`UnsupportedJob`. US-2 registers the LLaMA-Factory rung (text-generation); US-4 appends
@@ -75,7 +82,45 @@ class RunResult:
     ts: str = ""
 
 
-class UnsupportedJob(Exception):
+#: The KFT §8.1 grade every refusal from this module carries: the job is coherent (it cleared
+#: admission) but outside what *this* provider can take, so **another provider may** — which is
+#: precisely the routing signal §8.1 exists to give a caller.
+REFUSAL_GRADE = "out-of-envelope"
+
+
+class EngineRefusal(Exception):
+    """A KFT §8.1 graded refusal from the §9 engine ladder — never a failed run.
+
+    The job was admitted (KFT §3/§4.2/§7 all passed) and then found no engine to run it. That is
+    a refusal, not an error and emphatically not a result: :meth:`describe` renders it in the
+    §8.1 vocabulary so a caller can grade it (``out-of-envelope`` — re-routable) and repair or
+    re-route, exactly as it would a refusal from any other provider.
+    """
+
+    #: The §8.1 problem code identifying *which* engine-ladder refusal this is.
+    problem_code = "no-engine"
+
+    def describe(self) -> dict[str, Any]:
+        """The refusal report (KFT §8.1) — a graded ``code``, a route hint, and the problem.
+
+        ``route_to`` is empty by design: §8.1 makes it a SHOULD and states outright that an empty
+        route is a truthful answer and a wrong one is worse than none. This deployment's own
+        directory names *itself* when no registry is configured
+        (:func:`agora_trainer.bridge.self_directory`), and naming the provider that just refused
+        is the one hint guaranteed to be wrong.
+        """
+        return {
+            "ok": False,
+            "status": "unsupported",
+            "code": REFUSAL_GRADE,
+            "route_to": [],
+            "problems": [
+                {"code": self.problem_code, "path": "/modality", "message": str(self)},
+            ],
+        }
+
+
+class UnsupportedJob(EngineRefusal):
     """No registered engine serves this ``modality`` × ``method`` (KFT §9)."""
 
 
@@ -85,6 +130,10 @@ class EngineAdapter(Protocol):
 
     #: The engine's stable name, surfaced in telemetry/provenance (e.g. ``"llama-factory"``).
     name: str
+    #: Whether an engine is actually wired behind this rung (agora ADR-0001). False — the served
+    #: default — means every job this rung serves is refused with :class:`EngineNotConfigured`
+    #: rather than run, and the manifest advertises the modality as unavailable.
+    configured: bool
 
     def supports(self, modality: str, method: str) -> bool:
         """True when this engine serves the ``modality`` × ``method`` pair (§9)."""
@@ -109,6 +158,29 @@ class EngineAdapter(Protocol):
         ...
 
 
+class EngineNotConfigured(EngineRefusal):
+    """The rung that serves this job has no engine wired to it (agora ADR-0001).
+
+    Distinct from :class:`UnsupportedJob`, and the distinction is the whole point: there the
+    ladder has no rung for the pair, here the rung exists, advertises the pair, and has nothing
+    behind it. agora ADR-0001 makes this the **served default** — the commons ships no training
+    framework, so an unconfigured deployment refuses in the KFT vocabulary rather than replaying
+    a recorded run that a caller could not tell apart from a completed training run.
+    """
+
+    problem_code = "engine-not-configured"
+
+    def __init__(self, engine: str, modality: str, method: str) -> None:
+        self.engine = engine
+        super().__init__(
+            f"the {engine!r} engine serves {modality!r} × {method!r} but no engine is configured "
+            "on this deployment, so nothing can run the job (agora ADR-0001); this provider "
+            "refuses rather than replaying a recorded run. Wiring a `run_source` — a launcher "
+            "that runs the engine on the placed compute and streams its per-step logs back — "
+            "makes it available."
+        )
+
+
 def select_adapter(modality: str, method: str, ladder: Iterable[EngineAdapter]) -> EngineAdapter:
     """The first engine on ``ladder`` that serves ``modality`` × ``method`` (KFT §9).
 
@@ -123,3 +195,20 @@ def select_adapter(modality: str, method: str, ladder: Iterable[EngineAdapter]) 
     raise UnsupportedJob(
         f"no engine adapter serves modality {modality!r} with method {method!r} (KFT §9)"
     )
+
+
+def engine_for(
+    modality: str, methods: Iterable[str], ladder: Iterable[EngineAdapter]
+) -> str | None:
+    """The name of the **configured** engine serving ``modality``, or ``None`` when none is.
+
+    What the manifest asks before advertising a modality as available (KFT §2, agora ADR-0001):
+    an unconfigured rung is a rung that refuses, and advertising it unqualified would be the
+    routing lie the manifest ↔ admission cross-gate exists to prevent.
+    """
+    rungs = tuple(ladder)
+    for method in methods:
+        for adapter in rungs:
+            if adapter.configured and adapter.supports(modality, method):
+                return adapter.name
+    return None

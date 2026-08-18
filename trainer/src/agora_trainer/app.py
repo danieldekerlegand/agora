@@ -34,7 +34,7 @@ from .bridge import (
     submit,
 )
 from .config import TrainerConfig
-from .engine import UnsupportedJob
+from .engine import EngineAdapter, EngineRefusal
 from .grant import Grant
 from .journal import RunJournal, RunRegistry
 from .lineage import ArtifactBundle
@@ -49,7 +49,7 @@ from .manifest import (
     capability_manifest,
 )
 from .registration import RegistrationRejected, Registrations, register_bundle
-from .runner import RunRejected, run
+from .runner import LADDER, RunRejected, run
 from .telemetry import TelemetryEvent
 from .validate import Problem, Report, Status
 
@@ -133,6 +133,20 @@ def get_directory(config: ConfigDep) -> Directory:
     return self_directory(config.identity, f"{config.base_url}{INVOKE_PATH}")
 
 
+def get_ladder() -> tuple[EngineAdapter, ...]:
+    """The §9 engine ladder this process runs jobs on (KFT §9, agora ADR-0001).
+
+    A dependency, not a module constant, for the same reason ``get_config`` is one: it is the
+    seam a deployment wires its launcher into and a test injects a recorded run through. The
+    default ladder has **no engine configured**, so `invoke` refuses and the manifest advertises
+    every modality as unavailable — one ladder answers both, so they cannot disagree.
+    """
+    return LADDER
+
+
+LadderDep = Annotated[tuple[EngineAdapter, ...], Depends(get_ladder)]
+
+
 def get_dispatch() -> Dispatch:
     """How an admitted job reaches the selected provider — a direct `invoke` over HTTP."""
     return http_dispatch()
@@ -161,13 +175,17 @@ def a2a_agent_card(config: ConfigDep) -> dict[str, Any]:
 
 
 @app.get(MANIFEST_PATH)
-def kcb_manifest(config: ConfigDep) -> dict[str, Any]:
-    """The trainer's KCB capability manifest (KCB §2, KFT §2) — what the registry indexes."""
-    return capability_manifest(config)
+def kcb_manifest(config: ConfigDep, ladder: LadderDep) -> dict[str, Any]:
+    """The trainer's KCB capability manifest (KCB §2, KFT §2) — what the registry indexes.
+
+    Built from the same ladder `invoke` runs on, so a modality it would refuse for want of an
+    engine is advertised as unavailable rather than promised (agora ADR-0001).
+    """
+    return capability_manifest(config, ladder)
 
 
 @app.post(INVOKE_PATH)
-async def invoke(request: Request, runs: RunsDep) -> Response:
+async def invoke(request: Request, runs: RunsDep, ladder: LadderDep) -> Response:
     """`invoke` the `finetune` capability (KCB §4) — admit the job, then stream §6 telemetry.
 
     Admission (KFT §3/§4.2/§7) runs first, over the full gate: an unreadable body is a usage
@@ -177,7 +195,10 @@ async def invoke(request: Request, runs: RunsDep) -> Response:
     grant ceiling rides the ``X-Agora-Budget-Units`` header. A valid job is run and its
     training-telemetry stream (§6) is returned as newline-delimited JSON: one event per step in
     monotonic order, then the terminal event carrying the finetuned-model id + weight asset ids.
-    A modality that is compatible but has no wired engine yet (US-4) is a distinct 501.
+    A job with no engine to run it is a distinct 501 carrying a KFT §8.1 **graded refusal** —
+    either no rung serves the pair, or (the default build, agora ADR-0001) the rung that serves it
+    has no engine configured. Both are ``out-of-envelope``: coherent job, not this provider, so a
+    caller can re-route. This provider never answers a served `invoke` with a recorded run.
 
     Every emitted event is also written to the run's journal, so a consumer that did not open the
     run can `subscribe` to the identical ordered sequence (KCB §4) — this response is the caller's
@@ -188,20 +209,11 @@ async def invoke(request: Request, runs: RunsDep) -> Response:
     except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
         return _reject(_usage_report("request body is not valid JSON"))
     try:
-        events = run(payload, grant=_grant_from(request))
+        events = run(payload, ladder=ladder, grant=_grant_from(request))
     except RunRejected as exc:
         return _reject(exc.report)
-    except UnsupportedJob as exc:
-        return JSONResponse(
-            status_code=501,
-            content={
-                "ok": False,
-                "status": "unsupported",
-                "problems": [
-                    Problem("no-engine", "/modality", str(exc)).describe(),
-                ],
-            },
-        )
+    except EngineRefusal as exc:
+        return JSONResponse(status_code=501, content=exc.describe())
 
     job_id = str(payload["job"])
     journal = runs.open(job_id)

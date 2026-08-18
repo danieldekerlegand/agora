@@ -9,6 +9,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from agora_trainer.app import app
+from agora_trainer.manifest import MANIFEST_PATH, STATE_UNAVAILABLE
 from conftest import valid_text_job
 
 client = TestClient(app)
@@ -94,3 +95,67 @@ class TestRejected:
         )
         assert response.status_code == 422
         assert any(p["code"] == "budget" for p in response.json()["problems"])
+
+
+class TestNoEngineConfigured:
+    """agora ADR-0001: with no §9 engine wired, `invoke` refuses — it never replays a recording.
+
+    This is the assertion the defect needed. A recorded run reads exactly like a completed
+    training run — terminal event, minted model id, weight assets — so a caller cannot tell it
+    apart from success. An honest refusal is the only outcome it can act on.
+    """
+
+    def test_it_refuses_rather_than_returning_a_recorded_run(self, unwired_engines: None) -> None:
+        response = client.post("/invoke", json=valid_text_job())
+        assert response.status_code == 501
+        body = response.json()
+        assert body["ok"] is False
+        # Not a telemetry stream, and nothing in it can be mistaken for a completed run.
+        assert not response.headers["content-type"].startswith("application/x-ndjson")
+        assert not any(
+            key in json.dumps(body) for key in ("terminal", "train_loss", "agora:model:ft-")
+        )
+
+    def test_the_refusal_is_graded_in_the_kft_vocabulary(self, unwired_engines: None) -> None:
+        """KFT §8.1: a `code` from the graded vocabulary, and a truthful (empty) route hint."""
+        body = client.post("/invoke", json=valid_text_job()).json()
+        assert body["code"] == "out-of-envelope"  # coherent job, not this provider — re-routable
+        assert body["route_to"] == []  # §8.1: an empty route is truthful; a wrong one is worse
+        assert [p["code"] for p in body["problems"]] == ["engine-not-configured"]
+        assert "agora ADR-0001" in body["problems"][0]["message"]
+
+    def test_every_modality_refuses_the_same_way(self, unwired_engines: None) -> None:
+        jobs = {
+            "text-generation": valid_text_job(),
+            "text-to-image": valid_text_job(
+                modality="text-to-image",
+                method="lora",
+                dataset={"media": ["analyzer:asset:blake3-aa"]},
+            ),
+            "image-text-to-text": valid_text_job(
+                modality="image-text-to-text",
+                method="qlora",
+                dataset={"knowledge": ["kgp:pack:sha256-7b1e"], "media": ["analyzer:asset:aa"]},
+            ),
+        }
+        for modality, job in jobs.items():
+            response = client.post("/invoke", json=job)
+            assert response.status_code == 501, modality
+            assert response.json()["problems"][0]["code"] == "engine-not-configured", modality
+
+    def test_the_manifest_said_so_before_the_caller_dispatched(self, unwired_engines: None) -> None:
+        """The manifest ↔ admission cross-gate: what refuses is not advertised as available."""
+        manifest = client.get(MANIFEST_PATH).json()
+        for entry in manifest["capabilities"]:
+            assert entry["state"] == STATE_UNAVAILABLE, entry["modality"]
+            assert entry["unavailable"]["reason"] == "engine-not-configured"
+        job = valid_text_job()
+        assert client.post("/invoke", json=job).status_code == 501
+
+    def test_a_wired_engine_is_advertised_as_available_and_runs(self) -> None:
+        """The other half of the cross-gate — `wired_engines` is autouse, so this one streams."""
+        manifest = client.get(MANIFEST_PATH).json()
+        text = next(c for c in manifest["capabilities"] if c["modality"] == "text-generation")
+        assert text["state"] == "available"
+        assert text["engine"] == "llama-factory"
+        assert client.post("/invoke", json=valid_text_job()).status_code == 200

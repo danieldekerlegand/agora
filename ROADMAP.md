@@ -111,7 +111,19 @@ is the Chief tasklist that delivered a row (✅ merged), the pre-Chief bootstrap
 | ✅ | **KMI** media-interchange — `translation/` engine over OpenTimelineIO, additive koine layer preserved | `30-translation-otio` |
 | ✅ | Model gateway (leaf) — `provider-router-erl/` **canonical** (ADR-0004) + `provider-router/` as byte-for-byte spec-of-record | US-AG1–4 + ADR-0004 |
 | 🚧 | **KCS** conformance — `console/` scenario runner + UI; data plane covered, control-plane telemetry reader (`spans.ts`) provisional and future-KCS predicates report `pending` | closed by Phase D |
-| 🚧 | **KFT** fine-tune — `trainer/` **general** provider implemented & gated; the schema validator + the live §6/§5.3/§8 endpoints are still pending | closed by Phase A |
+| 🚧 | **KFT** fine-tune — `trainer/`'s **general** provider implements and gates every KFT surface *except the engine*: it has **no trainer behind the §9 seam**, so it advertises every modality `unavailable` and refuses jobs with a graded §8.1 code ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md)) until a deployment wires an out-of-process launcher. The schema validator + the live §6/§5.3/§8 endpoints are also still pending | closed by Phase A + `74-trainer-engine-or-honest-refusal` |
+
+> **The general trainer does not train (yet).** `trainer/` is a complete KFT *provider* — admission
+> (§3.1/FT-F), the normative §4.2 egress gate, §4.3 licensing, FT-J placement, the §7 estimate and
+> ceiling, §6 telemetry with a journal and `subscribe`, the §5.3 export matrix with §5.4
+> inheritance, §8 registration, FT-K selection — with **nothing behind the §9 engine seam**. agora
+> imports no training framework by decision
+> ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md)); the engine runs out of
+> process behind a configured launcher. Until one is configured the manifest advertises each
+> modality as `unavailable` and `invoke` refuses with the §8.1 grade `out-of-envelope` (reason
+> `engine-not-configured`), which a caller can re-route on. It does **not** replay a recorded run:
+> a fixture that reads as a completed training run is indistinguishable from success, and lugh's
+> refusal codes name this provider as a destination.
 
 > **Reality reconciliation.** The ecosystem overview still describes the "Rust data-translation
 > engine + Erlang provider-router" as *in progress / planned*. That framing is **superseded**: both
@@ -129,6 +141,7 @@ cannot close until an orchestrator-side KCB *client* replaces the `Runner::Stub`
 |---|---|---|
 | ⬜ | ajv/jsonschema validator + conformance CI for `finetune-job.schema.json` (KFT §3); semantic admission (modality×method, egress) stays in the providers — a named-but-unbuilt agora tasklist · S/M | `chief/41-finetune-job-validator` *(proposed)* |
 | ⬜ | Un-404 the trainer's real §6 telemetry stream / §5.3 export / §8 registry, driven by the orchestrator-side KCB finetune **client** that replaces `Runner::Stub` (discover → invoke → subscribe → issue `invoke:finetune` grants) · M, cross-repo | `chief/50-finetune-live-endpoints` *(proposed)* |
+| ⬜ | Give the general trainer an engine: the out-of-process launcher behind `run_source` — a maintained training image, a config derived from the job's `hyperparams`, per-step logs streamed back — which is what turns today's honest refusal into a run ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md) completion condition; needs a funded GPU deployment) · L | *(unscheduled)* |
 
 *Depends on:* the KFT contract (`koine/specs/fine-tuning.md`; the previously-cited `koine:20-kft-finetune-profile` stem never existed — koine's `chief/20` is `20-kgp-standards-alignment`, and the KFT profile is the spec itself). The cross-repo runtime the trainer's stream dials is now **merged**: the orchestrator-side client is `cuneiform:90-finetune-client` (merged, `Runner::Kcb`), and the specialized provider is **lugh** (`lugh:30-kft-provider-manifest`, merged) — the previously-cited `pinakes:90-finetune-provider` was never authored (pinakes `90` became `90-extract-lugh`; cuneiform `102-retarget-finetune-provider-to-lugh` records the retarget). `chief/50`'s `dependsOn` encodes both. Source: `trainer/README.md` follow-up table.
 

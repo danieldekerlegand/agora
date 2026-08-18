@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from agora_trainer.diffusers import DiffusersAdapter
+from agora_trainer.diffusers import DiffusersAdapter, recorded_image_run
 from agora_trainer.pairing import AssetMeta
 from conftest import valid_text_job
 
@@ -63,7 +63,7 @@ class TestPairedSamples:
 
 class TestRun:
     def test_the_recorded_run_is_monotonic_and_carries_preview_samples(self) -> None:
-        adapter = DiffusersAdapter()
+        adapter = DiffusersAdapter(run_source=recorded_image_run())
         records = list(adapter.launch(_t2i_job(), adapter.prepare_data(_t2i_job())))
         steps = [r.step for r in records]
         assert steps == sorted(steps) and len(set(steps)) == len(steps)
@@ -71,7 +71,7 @@ class TestRun:
         assert any(r.samples for r in records)
 
     def test_export_mints_a_model_and_weight_assets(self) -> None:
-        adapter = DiffusersAdapter()
+        adapter = DiffusersAdapter(run_source=recorded_image_run())
         prepared = adapter.prepare_data(_t2i_job())
         result = adapter.export(_t2i_job(), prepared, list(adapter.launch(_t2i_job(), prepared)))
         assert result.model.startswith("agora:model:ft-")
