@@ -17,42 +17,13 @@
  * A partial encoding therefore cannot go green quietly. It fails here, and the failure names
  * the prose document that has no encoding.
  */
-import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readdirSync } from 'node:fs';
 
 import { parseScenario, SPEC_VERSIONS } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import { encodingOf, KOINE_SCENARIOS } from './index.ts';
-
-const HERE = dirname(fileURLToPath(import.meta.url)); // console/src/kcs/scenarios
-
-/**
- * koine's `scenarios/` directory. koine is a SIBLING of the agora working tree (ADR-0001),
- * resolved against this tree's own root AND the PRIMARY working tree (via git's common dir),
- * so a git worktree — whose own `../koine` does not exist — still finds the one checkout that
- * does. Mirrors `findKoineSpecsDir` in `schemas/src/conformance/koine-pin-drift.ts`.
- */
-function findKoineScenariosDir(): string | undefined {
-  const roots = [resolve(HERE, '..', '..', '..', '..')]; // this working tree's repo root
-  try {
-    const commonDir = execFileSync(
-      'git',
-      ['rev-parse', '--path-format=absolute', '--git-common-dir'],
-      { cwd: HERE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-    ).trim();
-    if (commonDir) roots.push(dirname(commonDir)); // the primary working tree's root
-  } catch {
-    // git unavailable — the relative candidate above is the only one we can try.
-  }
-  for (const root of roots) {
-    const dir = join(dirname(root), 'koine', 'scenarios');
-    if (existsSync(join(dir, 'README.md'))) return dir;
-  }
-  return undefined;
-}
+import { findKoineScenariosDir, skippedBanner } from './koine-prose.ts';
 
 /** Every prose pressure test koine holds, by the path `EncodedScenario.source` names it at. */
 function koineScenarioSources(dir: string): string[] {
@@ -93,14 +64,11 @@ describe('every koine pressure test is encoded', () => {
       // the difference between "checked" and "had no way to check" (ADR-0001 makes koine a
       // sibling, not a dependency).
       console.warn(
-        [
-          '='.repeat(78),
-          'koine scenario-coverage gate: SKIPPED — no koine sibling checkout found.',
-          '  The encodings in console/src/kcs/scenarios/ were NOT compared to koine/scenarios/,',
-          '  so this run proves nothing about the count. To enforce it: clone koine next to',
-          '  agora (../koine) and re-run `make check-console`.',
-          '='.repeat(78),
-        ].join('\n'),
+        skippedBanner(
+          'koine scenario-coverage gate',
+          'The encodings in console/src/kcs/scenarios/ were NOT compared to koine/scenarios/, ' +
+            'so this run proves nothing about the count.',
+        ),
       );
       return;
     }
