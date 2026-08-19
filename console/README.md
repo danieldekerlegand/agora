@@ -24,6 +24,8 @@ neither does anything else, because the console only ever dials on its own behal
 | `src/kcs/outcome.ts` | step outcomes and the conformance report |
 | `src/kcs/archive.ts` | the report's content address + the archive envelope (§4.4) |
 | `src/kcs/scenarios/` | koine's seven pressure tests, encoded — replayed offline and deterministically by the gate |
+| `src/live/peer.ts` | a stand-in recording **served** over a real socket: manifest, MCP and A2A surfaces, CAS/subscribe/emit |
+| `src/live/run.ts` | the same encoded documents run over live links — crawl, dial, and the live-vs-standin record |
 | `src/commons.ts` | bootstrap: crawl the providers into a registry, then run a scenario |
 | `src/scenarios/` | the scenario documents themselves |
 | `src/scenarios/library.ts` | the library the UI lists and runs from |
@@ -221,6 +223,36 @@ rather than dialed at a guessed URL.
 Sweeping again appends to the same observation log, so the feed accumulates and `since` filters
 against real elapsed observation rather than the last button press. No report is produced: nothing
 was asked of the fabric, so there is nothing to conform to — only what was seen.
+
+## Over live links — `src/live/`
+
+The replay path (`src/kcs/scenarios/replay.ts`) hands the runner bundled fixtures and a
+`fetch` that throws. That proves the encoding is **well-formed**; it cannot prove the fabric
+holds, because nothing in a replay ever opens a connection.
+
+`src/live/` runs the **same documents, unedited**, against participants that are really
+listening. `startPeer` serves a delta-N stand-in recording over a real socket — a
+`/.well-known/kcb-manifest.json` for the crawl (KCB §3), an MCP `initialize` → `tools/list`
+→ `tools/call` surface *or* an A2A agent-card → `message/send` one, and the CAS / subscribe
+/ emit addresses for the data-plane verbs. `runLiveScenario` then crawls each peer for real,
+lets `wireFor` pick the protocol off the manifest it fetched, and reports which participants
+were **live** and which were **standin**, with the address dialed and the time it took.
+
+Promoting a participant is `promoteStandins(scenario, [identity])`: what a peer serves when
+it goes live is what its recording already said it answers. No scenario is edited and no
+second fixture format exists — which is delta N's promise ("the day the peer adopts the bus
+the scenario is unchanged") made executable rather than asserted.
+
+**A live run never degrades to a fixture.** That is the one outcome this path exists to
+prevent, because it makes an unrun suite look green, so it is closed from three sides: the
+pre-flight crawl throws `UnreachableParticipantError` naming the participant and the address;
+the fixture loader refuses the recording of any participant declared live; and the report's
+own `participants` are re-checked afterwards. `transportFailures` counts steps against a live
+peer that did not pass — a refusal the document asked for is not one of them.
+
+What this is **not** is the participant's own implementation. A peer that has not adopted the
+bus still has not adopted it; what these runs put under test is the *fabric* — real
+discovery, a real manifest, a real handshake, a real refusal — not somebody's inference.
 
 ### On stand-in fixtures
 
