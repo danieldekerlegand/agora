@@ -1366,3 +1366,72 @@ container run is the real observation). `node scripts/check-doc-links.mjs --ratc
   koine published two INFORMATIVE patch revisions and agora's four-language pin table lagged. The
   Erlang conformance corpus was regenerated with its own documented command, not hand-edited.
 - Next: US-2 — one deliberate mutation per scenario, each turning the run red.
+
+---
+
+## US-3 — The result is citable gate evidence, produced without touching koine (b2468dd)
+
+**What I did.** Added `console/src/live/evidence.ts` and the artifact it writes,
+`console/evidence/kcs-live-run.json`.
+
+- `produceEvidence()` runs every encoded scenario over live links with `LIVE_CAST` listening,
+  and shapes the result into a document a reader can cite without opening a second file: the
+  cast, suite `verdict` / `green` / `live_pass`, `coverage` (13 live, 9 stand-in, 22 total,
+  59%), a per-identity live/stand-in tally, and per scenario its **koine prose source**, the
+  spec it gates, its verdict, its coverage, its live identities and every stand-in with the
+  recording behind it.
+- **Content-addressed** (`evidence_id`) over everything but `generated_at` — the same split
+  `kcs/archive.ts` makes for a report, and for the same reason. `verifyEvidence` re-derives
+  it, so an edited verdict stops answering to its own name. `addressedPart` is an explicit
+  projection, not "the document minus two fields", so a field added later is *outside* the
+  address until somebody decides otherwise.
+- **One command, named inside the file**: `node console/src/live/evidence.ts` (= `make
+  kcs-evidence`), and `--check` (= `make check-kcs-evidence`) re-runs the suite and compares
+  the *address*, printing what moved — a verdict, the coverage, a scenario that appeared or
+  vanished. `evidence.test.ts` runs `--check` inside `make check-console`, which is what makes
+  the artifact current rather than merely committed.
+- **Nothing writes to koine.** `writeEvidence` resolves its target from the module's own
+  location and refuses any path outside `console/`, and `diskFixtures` refuses any read
+  outside `console/src/`. Both are tested. `git status` after the commit lists only agora
+  files.
+- `summary.test.ts` now imports `LIVE_CAST` instead of restating the cast, so the coverage
+  numbers it asserts are a gate on the artifact's own cast.
+
+**Files changed.** `console/src/live/{evidence.ts,evidence.test.ts}` (new),
+`console/evidence/kcs-live-run.json` (new, generated), `console/src/live/summary.test.ts`,
+`console/src/kcs/archive.ts` (exported `contentAddress`), `Makefile`, `console/README.md`,
+`CLAUDE.md`, plus the strip-loader fixes below.
+
+**Verification.** `make check` exit 0, every area green. Console gate: eslint + tsc + vitest,
+**28 files / 319 tests passed, 0 failed** (13 the new evidence suite). `node
+console/src/live/evidence.ts --check` → "is current
+(sha256-5a86b0b0a64dcf4bb10344c72d0ecbcef617e40474ab13bdf613371ca76a04f4)", exit 0.
+
+**Learnings for future iterations.**
+
+- **`node <path>.ts` binds the strip-only rule to the whole import graph.** Making the
+  generator runnable the way the repo runs its other scripts (`node schemas/src/validate.ts`)
+  cost two mechanical sweeps, both now written into `CLAUDE.md`:
+  1. **Parameter properties are out** — `constructor(private readonly x: T)` is a
+     `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`. Fixed in `console/src/kcs/{a2a-wire,link,log,standin}.ts`,
+     `console/src/live/{run,summary}.ts`, `console/src/monitor/monitor.ts`,
+     `registry/src/{crawl,registry,server}.ts`, `resolver/src/{server,types}.ts`. Note
+     `exactOptionalPropertyTypes` makes the mechanical rewrite of an *optional* one
+     (`store?: ManifestStore`) need `store: ManifestStore | undefined` on the field.
+  2. **JSON imports need `with { type: 'json' }`** — bare `import x from './x.json'` is Vite's
+     extension, not Node's. Added across `console/src/fixtures/{koine,session,standins}.ts`
+     (31 imports). No-op for eslint, tsc, vitest and the bundle.
+  A grep for parameter properties has to be multi-line: `constructor\((private|...` misses the
+  common case where the *first* parameter carries no modifier.
+- The evidence generator reads its stand-ins **off disk** (`diskFixtures`) rather than through
+  `fixtures/standins.ts`'s bundled map, because a static JSON import loads whether or not the
+  loader is used. Same bytes, and it keeps a shell command independent of the bundler.
+- The artifact's address settles across runs because the live path already excludes everything
+  volatile: no ports, no durations, no timestamps in what is addressed. That is the property
+  that makes `--check` meaningful, so keep ephemeral values out of anything new that lands in
+  `LiveRunEvidence`.
+- The tasklist is finished. What the artifact records as the next real gap is unchanged from
+  US-2's note: 9 of 22 slots are stand-ins because `cost_within_ceiling` needs routing metadata
+  the MCP and A2A wires do not read (only the openai wire reads `body.agora`). Teaching those
+  two wires to read `structuredContent.agora` / an A2A data part would take the committed
+  evidence from 59% to ~100% live — and, being one command, re-citing it is one command too.
