@@ -33,7 +33,17 @@
         "A live run that cannot reach a participant fails loudly and names it. Silently degrading to a fixture is the one outcome this tasklist exists to prevent, because it makes an unrun suite look green."
       ],
       "notes": "console gate green: eslint + tsc + vitest, 26 files / 296 tests passed, 0 failed. New src/live/live.test.ts: 9 passed. kcs:format-stress runs end to end over live links with analyzer promoted to a real listening peer and mediastore stood in — green=true, transportFailures=[] over MCP and over A2A alike; the delta-O over-ceiling invoke came back as a real HTTP 402. Unreachable peers throw UnreachableParticipantError naming the identity and the manifest URL, and the guarded fixture loader refuses a live participant's recording.",
-      "passes": true
+      "passes": true,
+      "diffSize": {
+        "files": 6,
+        "lines": 1119,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": true
+      }
     },
     {
       "id": "US-2",
@@ -44,7 +54,17 @@
         "Replacing a standin with a real participant is a fixture change, not a scenario rewrite — proven by promoting one standin and re-running with no edit to the encoded document."
       ],
       "notes": "console gate green: eslint + tsc + vitest, 27 files / 306 tests passed, 0 failed. New src/live/summary.test.ts: 10 passed. Full suite over live links with a 5-name cast: 13 of 22 participant slots live (59%), 9 stand-in, green with 0 transport failures; kcs:worlds-to-fabric came back 3/3 live-pass and kcs:format-stress 1/2 partial-live. The same suite with an empty cast reports verdict=no-live-links, livePass=false and 'NO LIVE LINKS' on line 1 despite green=true. Promotion checked to be a cast change only: JSON.stringify(FORMAT_STRESS) is identical before and after promoting analyzer.",
-      "passes": true
+      "passes": true,
+      "diffSize": {
+        "files": 5,
+        "lines": 613,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": true
+      }
     },
     {
       "id": "US-3",
@@ -55,7 +75,18 @@
         "No koine file is edited by this tasklist. The evidence flows back by being citable, per ADR-0001."
       ],
       "notes": "make check: exit 0, all areas green (console gate: eslint + tsc + vitest, 28 files / 319 tests passed, 0 failed; 13 of them the new evidence suite). The committed artifact console/evidence/kcs-live-run.json records 7 scenarios, 13/22 participant slots live (59%), 9 stand-in, verdict partial-live, green with 0 transport failures, addressed sha256-5a86b0b0a64dcf4bb10344c72d0ecbcef617e40474ab13bdf613371ca76a04f4 over every field but generated_at. One committed command regenerates it (`node console/src/live/evidence.ts`, = `make kcs-evidence`) and `--check` re-runs the suite and compares the address: it printed 'is current' and exited 0, and evidence.test.ts runs that same check inside make check-console. git status shows only agora files changed; no koine file is edited, and the writer refuses any path outside the console package.",
-      "passes": true
+      "passes": true,
+      "diffSize": {
+        "files": 25,
+        "lines": 968,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": true
+      }
     }
-  ]
+  ],
+  "mergedToMain": "f32508e"
 }
