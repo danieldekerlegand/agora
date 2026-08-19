@@ -2,24 +2,36 @@
   "project": "agora",
   "category": "feature",
   "branchName": "chief/75-encode-scenarios-as-kcs",
-  "description": "koine's six pressure-test scenarios are hand-walked PROSE. A human reads one and reasons about whether the fabric would hold. Nothing replays them, so nothing catches the day one stops being true.\n\nKCS is the contract that fixes this — conformance-scenario.md gives an observation model (§4) and a cross-plane assertion vocabulary (§5), and §6 names the encoding as a downstream console tasklist. Per ADR-0001 koine holds the spec and the prose; agora holds the console runtime. This is agora's half.\n\nThe surface already exists: console/src/kcs carries assertions.ts, bindings.ts, a2a-wire.ts and archive.ts. This tasklist encodes the six scenarios against that surface and extends it only where a scenario needs something it does not yet express — it is not a rewrite of the console.\n\nAuthored from koine's parked placeholder 62-encode-scenarios-as-kcs, which was a marker for work that could only ever run here.",
+  "description": "koine's six pressure-test scenarios are hand-walked PROSE. A human reads one and reasons about whether the fabric would hold. Nothing replays them, so nothing catches the day one stops being true.\n\nKCS is the contract that fixes this \u2014 conformance-scenario.md gives an observation model (\u00a74) and a cross-plane assertion vocabulary (\u00a75), and \u00a76 names the encoding as a downstream console tasklist. Per ADR-0001 koine holds the spec and the prose; agora holds the console runtime. This is agora's half.\n\nThe surface already exists: console/src/kcs carries assertions.ts, bindings.ts, a2a-wire.ts and archive.ts. This tasklist encodes the six scenarios against that surface and extends it only where a scenario needs something it does not yet express \u2014 it is not a rewrite of the console.\n\nAuthored from koine's parked placeholder 62-encode-scenarios-as-kcs, which was a marker for work that could only ever run here.",
   "dependsOn": [],
-  "touches": ["console", "schemas"],
+  "touches": [
+    "console",
+    "schemas"
+  ],
   "iters": 7,
-  "crossRepo": ["koine"],
-  "verify": ["make check"],
-  "warmup": ["ls console/src/kcs", "sed -n '1,60p' console/src/kcs/assertions.ts", "ls ../koine/scenarios"],
+  "crossRepo": [
+    "koine"
+  ],
+  "verify": [
+    "make check"
+  ],
+  "warmup": [
+    "ls console/src/kcs",
+    "sed -n '1,60p' console/src/kcs/assertions.ts",
+    "ls ../koine/scenarios"
+  ],
   "userStories": [
     {
       "id": "US-1",
       "title": "Every one of the six scenarios is encoded, and the count is the gate",
       "acceptanceCriteria": [
-        "All 6 prose scenarios are encoded as KCS documents under console/src/kcs, each named for the scenario it replays (worlds-to-fabric, media-transform, the two finetune passes, and the format-stress). 6 encoded, 0 skipped — a partial encoding names which scenario was left and why, and does not pass.",
+        "All 6 prose scenarios are encoded as KCS documents under console/src/kcs, each named for the scenario it replays (worlds-to-fabric, media-transform, the two finetune passes, and the format-stress). 6 encoded, 0 skipped \u2014 a partial encoding names which scenario was left and why, and does not pass.",
         "Each document conforms to the ratified KCS 0.2.0 observation model and cross-plane assertion vocabulary by reference, not by a local re-definition of either.",
         "Extending console/src/kcs is allowed where a scenario needs an assertion the surface cannot express; replacing what is already there is not. Any new assertion type is used by at least one encoded scenario.",
         "GATES: make check is green."
       ],
-      "notes": null
+      "notes": "All SEVEN koine prose scenarios encoded under console/src/kcs/scenarios/ (koine holds seven, not six \u2014 worlds-to-fabric, media-transform, three KFT passes, live-schema-mutation, format-stress), so 0 skipped whichever six were meant. coverage.test.ts reads koine's own scenarios/ dir and asserts the set matches \u2014 ENFORCED here (koine found at /Users/dldekerlegand/Development/koine), SKIPS loudly with no koine sibling. Conformance is by reference: parseScenario (@agora/schemas) for the document shape, kcs/runner.ts for the \u00a74 observation model, kcs/assertions.ts for \u00a75 \u2014 that list stays closed at 17 names (assertions.test.ts asserts it, and that no extension shadows it). Extension only where \u00a75 provably cannot speak: kcs/versioning.ts adds 5 predicates for the four assertions e2e-live-schema-mutation's own finding V-8 says have no predicate, declared as console extensions, each used by that scenario. make check-console: GREEN, 239 passed, 0 failed, 21 files. Full make check: green everywhere (koine pins ENFORCED all 6 match; provider-router 174 passed/2 skipped; router-erl under docker 83 passed/11 skipped; trainer 52 passed; conformance 6 artifacts x 2 validators VALID; translation 20 passed/1 skipped) EXCEPT resolver/src/main.test.ts (1 failed | 83 passed), blocked by EADDRINUSE 127.0.0.1:8788 from an orphaned sibling-worktree process (praxis, PID 62123, PPID 1) \u2014 environmental, not this branch. Separate commit 1853a9f repins KCB 0.4.3 -> 0.4.5, which was red on the branch base.",
+      "passes": true
     },
     {
       "id": "US-2",
@@ -27,9 +39,10 @@
       "acceptanceCriteria": [
         "The load-bearing assertions survive the encoding and are checked per scenario: the identity firewall, cost accounting, world-scoping, and egress/license gating. A scenario whose encoding drops one of these is not encoded, it is summarised.",
         "A deliberate mutation test proves the assertions bite: break one invariant per scenario in a fixture and the corresponding document must FAIL. 6 mutations, 6 failures, 0 false passes.",
-        "The prose scenarios stay the source of truth and no koine file is edited by this tasklist — the encoding cites them, it does not replace them."
+        "The prose scenarios stay the source of truth and no koine file is edited by this tasklist \u2014 the encoding cites them, it does not replace them."
       ],
-      "notes": null
+      "notes": "The four families are declared per scenario in console/src/kcs/scenarios/invariants.ts and checked from BOTH sides: every \u00a75 assertion in every encoded document that belongs to a family is either claimed (cited to a substring of koine's own prose), declared a regression guard (cited to the spec, for the one case the pass never tested it \u2014 finetune-multimodal's ceiling), or declared silent WITH a reason, and a silent family that turns out to have an assertion fails. The four honest absences are cited: worlds-to-fabric has no cost ceiling (KINP/KGP end to end), media-transform and finetune-multimodal mint no identity link (their firewall check is a world-scoping one), live-schema-mutation emits no claim (control plane end to end). MUTATIONS: 7 scenarios, 7 mutations, 7 failures, 0 false passes \u2014 each a single-field fixture edit that must go red AT A NAMED ASSERTION, with the same assertion re-checked green on the unmutated run; families covered identity x2, cost x2, egress x2, world-scoping x1 (all four). Verified the gates BITE by 5 deliberate breakages, each red with the right message: dropping an assertion from the declaration, dropping it from the document, neutralising a mutation, falsifying a citation, and parking a carried family under `silent`. koine is untouched \u2014 `git -C ../koine status --porcelain` empty; koine-prose.ts is read-only and is now the ONE lookup both the count gate and the citation gate share. GATES: make check EXIT=0, fully green \u2014 console 280 passed / 23 files (was 239 / 21), schemas 84, sdk+examples 65, registry+resolver 146, grants 46, studio 24, knowledge 128, provider-router 174, trainer 52, koine pin drift ENFORCED all 6 match, translation 20 passed/1 skipped. provider-router-erl SKIPPED (no rebar3 on host) \u2014 not touched by this story.",
+      "passes": true
     },
     {
       "id": "US-3",
@@ -39,7 +52,8 @@
         "The suite runs in make check, so a scenario that stops holding fails the build rather than waiting for someone to re-read the prose.",
         "Replay time is recorded, and the suite is fast enough to sit in the default gate rather than behind a flag."
       ],
-      "notes": null
+      "notes": "REPLAY: offline by construction (replay.ts hands the runner bundled fixtures and a throwing HTTP seam) and determinism.test.ts now traps globalThis.fetch + XMLHttpRequest around three consecutive passes over all seven, comparing the FULL canonicalised report byte for byte plus the sha256 address each pass mints. 3 runs, 7 scenarios, 0 divergences. Also checked cross-PROCESS: three separate vitest processes minted identical report ids for all seven (diff clean). Non-vacuity is asserted too \u2014 each load-bearing mutation must move the bytes AND the address. GATE WIRING: gate.test.ts asserts the chain hop by hop off the files that configure it \u2014 make check -> check-ts -> npm run test -> workspaces(console) -> vitest run -> this directory, with no path filter, no vitest exclude, no suppressed test and no env read. TIME RECORDED: timing.ts measures one sequential pass on every gate run and prints it green or red \u2014 observed TOTAL 9.4 ms in the make check log (9.7 / 10.4 / 9.9 ms warm, 88.7 ms cold-or-loaded, no single scenario above ~4.4 ms), against a 2 s budget, so it sits in the default gate rather than behind a flag. Proved all six new gates BITE: a real clock in replay (red, diff points at the `at` stamp \u2014 and the ADDRESS did NOT move, since it excludes wall-clock, which is why both are compared), a deliberate fetch dial (red), check-ts dropped from `check` (red), a path filter on the console test script (red), `describe.skip.each` (red \u2014 it also forced widening the scan from `\\.(skip|...)\\(` to `\\b`), and a 0.1 ms budget (red). GATES: make check EXIT=0, fully green \u2014 console 287 passed / 25 files (was 280 / 23), schemas 84, sdk+examples 65, registry+resolver 146, grants 46, studio 24, knowledge 128, provider-router 409 passed/20 skipped, trainer 288 passed, koine pin drift ENFORCED all 6 match, translation 20 passed/1 skipped. provider-router-erl SKIPPED (no rebar3 on host) \u2014 not touched by this story.",
+      "passes": true
     }
   ]
 }

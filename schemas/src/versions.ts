@@ -95,7 +95,7 @@
  */
 export const SPEC_VERSIONS = {
   /** Capability bus — `koine/specs/capability-bus.md` (Candidate) */
-  kcb: '0.4.3',
+  kcb: '0.4.5',
   /** Identity / naming — `koine/specs/identity.md` (Ratified) */
   kinp: '0.2.1',
   /** Grounding packs — `koine/specs/grounding-pack.md` (Candidate; governs the relation registry) */

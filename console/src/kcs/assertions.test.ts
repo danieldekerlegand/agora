@@ -9,9 +9,10 @@ import {
   isImplemented,
   type AssertionContext,
 } from './assertions.ts';
-import { readFacts } from './facts.ts';
+import { noFacts, readFacts } from './facts.ts';
 import { ObservationLog } from './log.ts';
 import type { StepOutcome } from './outcome.ts';
+import { EXTENSION_NAMES } from './versioning.ts';
 
 const SCENARIO: ScenarioDocument = {
   kcs_version: '0.2.0',
@@ -86,6 +87,25 @@ describe('the KCS §5 vocabulary', () => {
     expect(ASSERTION_PLANES.media).toContain('source_world_is');
     expect(ASSERTION_PLANES.control).toContain('dangling_ref_tolerated');
     expect(ASSERTION_NAMES).toHaveLength(17);
+  });
+
+  it('keeps the console extensions out of it', () => {
+    // KCS 0.2.0 is Ratified and ADR-0001 puts the contract in koine: the §5 list above is a
+    // citation, not a place to add to. The escape hatch KCS §7 open question 1 leans toward
+    // lives in `versioning.ts` under its own name, and a name appearing in both would make
+    // the report's "this is §5" claim false for one of them.
+    expect(ASSERTION_NAMES.filter((name) => EXTENSION_NAMES.includes(name))).toEqual([]);
+    expect(EXTENSION_NAMES.length).toBeGreaterThan(0);
+  });
+
+  it('implements every extension it declares, and never passes one it has not', () => {
+    for (const name of EXTENSION_NAMES) {
+      expect(isImplemented(name)).toBe(true);
+      // Asked about a capability nothing ever declared, every one of them must fail —
+      // an extension is held to the same "nothing contradicted it is not a pass" rule.
+      const verdict = evaluateAssertion(name, ['compose', 'before', 'after'], context());
+      expect(verdict.ok).toBe(false);
+    }
   });
 
   it('implements every one of them', () => {
@@ -392,7 +412,10 @@ describe('dangling_ref_tolerated', () => {
       direction: 'response',
       entities: [],
       detail: { status: 404, dangling: true },
-      facts: { claims: [], links: [], packs: [], assets: [{ id: ref, attaches_to: [], constituents: [], present: false }] },
+      facts: {
+        ...noFacts(),
+        assets: [{ id: ref, attaches_to: [], constituents: [], present: false }],
+      },
     });
     return ctx;
   }
@@ -417,7 +440,7 @@ describe('dangling_ref_tolerated', () => {
     const verdict = evaluateAssertion('looks_fine_to_me', [], context());
     expect(verdict.ok).toBe(false);
     expect(verdict.pending).toBeUndefined();
-    expect(verdict.detail).toMatch(/not a KCS §5 predicate/);
+    expect(verdict.detail).toMatch(/neither a KCS §5 predicate nor a console extension/);
   });
 });
 

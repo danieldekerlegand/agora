@@ -1,0 +1,62 @@
+{
+  "identity": "provider:agent:specialist-trainer",
+  "manifest": {
+    "kcb_version": "0.4.5",
+    "identity": "provider:agent:specialist-trainer",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "finetune",
+        "modality": "text-generation",
+        "methods": ["sft"],
+        "inputs": [
+          { "plane": "knowledge", "shape": "finetune-job", "dialect": "grounding-only" }
+        ],
+        "outputs": [{ "plane": "entity", "types": ["model"] }],
+        "cost": {
+          "est_units": 5200,
+          "tier": "local",
+          "unit": "budget_units",
+          "meter": "gpu-seconds"
+        }
+      }
+    ]
+  },
+  "invoke": {
+    "finetune.run.local": {
+      "body": {
+        "agora": {
+          "tier": "local",
+          "provider": "provider",
+          "model": "provider:ent:slm-nl-edit-v1",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 9000,
+            "projected_units": 5200,
+            "actual_units": 5106
+          }
+        },
+        "run": { "job": "provider:src:job-e9d7", "placement": "local-mps-36gb" }
+      }
+    },
+    "registry.publish": {
+      "status": 403,
+      "reason": "the model and its GGUF export inherited local-only plus the union license; a cross-boundary registration is refused (KFT 5.4/8)"
+    },
+    "eval.in-tier": {
+      "body": {
+        "agora": {
+          "tier": "local",
+          "provider": "provider",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 9000,
+            "projected_units": 8,
+            "actual_units": 8
+          }
+        },
+        "eval": { "suite": "nl-edit", "placement": "in-tier", "score": 0.77 }
+      }
+    }
+  }
+}

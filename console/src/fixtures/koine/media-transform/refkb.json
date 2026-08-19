@@ -1,0 +1,37 @@
+{
+  "identity": "refkb:agent:resolver",
+  "manifest": {
+    "kcb_version": "0.4.5",
+    "identity": "refkb:agent:resolver",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "resolve.reconcile",
+        "inputs": [{ "plane": "entity", "types": ["ent", "asset"] }],
+        "outputs": [{ "plane": "entity", "types": ["ent"] }],
+        "cost": { "est_units": 0, "tier": "local", "unit": "budget_units" }
+      }
+    ]
+  },
+  "emit": {
+    "body": {
+      "pack_id": "sha256-c9081a",
+      "accepted": 1,
+      "assertions": [
+        {
+          "id": "analyzer:claim:sha256-aa41c9",
+          "world": "worldsim:world:alderforest#save-7f",
+          "subject": "analyzer:asset:blake3-d4e5f6",
+          "relation": "cine:continuity_break",
+          "object": "worldsim:world:alderforest#save-7f:ent:npc-renaud",
+          "confidence": 0.72,
+          "prov": {
+            "agent": "refkb:agent:resolver",
+            "activity": "analyzer:src:analysis-7c02",
+            "asserted": "2026-07-20T10:02:00Z"
+          }
+        }
+      ]
+    }
+  }
+}

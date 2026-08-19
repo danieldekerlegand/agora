@@ -1,0 +1,560 @@
+/**
+ * What each encoded pressure test is *load-bearing* on — and the one edit that proves it.
+ *
+ * ## The problem this file exists for
+ *
+ * An encoding can replay green and still be a **summary**. Drop the assertion that says the
+ * fiction never reaches consensus reality, keep the eleven that say the run completed, and
+ * the report is indistinguishable from a real one — right up until the day the firewall
+ * fails open and nothing goes red. `scenarios.test.ts` cannot catch that: it asks whether
+ * every assertion the document declares held, and a document that declares the wrong
+ * assertions passes it perfectly.
+ *
+ * So this file states, per scenario and per invariant family, **which assertions carry the
+ * property koine's prose was written to test**, and holds the encoding to it from both
+ * sides:
+ *
+ * * `carries` — the prose puts weight here, these assertion ids are what carry it, and
+ *   `prose` is a substring that must still be present in koine's own document. A delta that
+ *   moves in koine shows up as a failing citation rather than as an encoding that quietly
+ *   drifted away from the thing it claims to replay.
+ * * `guard` — the encoding asserts the family although *this* pass never tested it. It is a
+ *   regression guard, cited to the spec section instead of to the prose, and it is declared
+ *   rather than inferred so nobody mistakes it for a finding of the pass.
+ * * `silent` — neither the prose nor the encoding puts weight here, with the reason. This is
+ *   the escape hatch, so it is the one that is checked hardest: `invariants.test.ts` fails if
+ *   a family declared silent turns out to have an assertion in the document after all.
+ *
+ * Between the three, **every** §5 assertion in every encoded document that belongs to one of
+ * the four families is accounted for. An assertion nobody claimed, and a claim no assertion
+ * backs, both fail.
+ *
+ * ## And the mutation, which is the part that cannot be argued with
+ *
+ * A declaration is still just prose about prose. Each scenario therefore carries one
+ * `mutation`: a single-field edit to one loaded fixture — a `based_on` flipped to `same_as`,
+ * a refusal turned into a 200, a cost pushed past its ceiling — that must turn the replay
+ * **red at a named assertion**. That is the difference between "the document asserts the
+ * firewall" and "the assertion bites": one is a claim about a file, the other is a run that
+ * went red because reality moved.
+ *
+ * The mutations are spread across all four families on purpose (identity ×2, egress ×2,
+ * cost ×2, world-scoping ×1), so no family is left proven only by declaration.
+ *
+ * **koine is never edited from here.** Every `prose` string below is a *read* of
+ * `koine/scenarios/*.md`; the citation gate opens those files and searches them, and that is
+ * the only contact this tree has with them.
+ */
+import type { ScenarioDocument } from '@agora/schemas';
+
+import {
+  EXHAUST_MEDIASTORE,
+  FINETUNE_TRAINER,
+  FORMAT_STRESS_MEDIASTORE,
+  MEDIA_TRANSFORM_MEDIASTORE,
+  MULTIMODAL_SPECIALIST,
+  MUTATION_MEDIASTORE,
+  WORLDS_TO_FABRIC_REFKB,
+} from '../../fixtures/koine.ts';
+import { KOINE_SCENARIOS } from './index.ts';
+import { at, type Injury } from './replay.ts';
+
+/**
+ * The four properties the whole exercise is about.
+ *
+ * Not a re-cut of KCS §5's planes — §5 groups predicates by *where they read*, and these
+ * group them by *what fails if they are missing*. `tier_resolved` sits with the egress gate
+ * rather than with cost because in KFT §4.2 the tier is what the egress class **pins**; a
+ * run that landed on rented compute is the gate failing, not the budget.
+ */
+export type Invariant =
+  | 'identity-firewall'
+  | 'cost-accounting'
+  | 'world-scoping'
+  | 'egress-license-gating';
+
+export const INVARIANTS: readonly Invariant[] = [
+  'identity-firewall',
+  'cost-accounting',
+  'world-scoping',
+  'egress-license-gating',
+];
+
+/** Which §5 (and extension) predicates can carry each family. */
+export const INVARIANT_PREDICATES: Record<Invariant, readonly string[]> = {
+  'identity-firewall': ['firewall_holds', 'no_sameas_across_worlds', 'based_on_exists', 'resolves_to'],
+  'cost-accounting': ['cost_within_ceiling'],
+  'world-scoping': ['claim_in_world', 'source_world_is', 'analysis_attributed_to_constituent'],
+  'egress-license-gating': ['refused', 'tier_resolved'],
+};
+
+/** The family a predicate belongs to, or `undefined` for one outside all four. */
+export function familyOf(predicate: string): Invariant | undefined {
+  return INVARIANTS.find((family) => INVARIANT_PREDICATES[family].includes(predicate));
+}
+
+/** The prose tests it, these assertions carry it, and `prose` must still be in koine's file. */
+export interface Carries {
+  assertions: readonly string[];
+  prose: string;
+  why: string;
+}
+
+/** The encoding asserts it, this pass did not test it — a regression guard, cited to the spec. */
+export interface Guard {
+  assertions: readonly string[];
+  spec: string;
+  why: string;
+}
+
+/** Neither the prose nor the encoding puts weight here. */
+export interface Silent {
+  silent: string;
+}
+
+export type Coverage = Carries | Guard | Silent;
+
+export function isSilent(coverage: Coverage): coverage is Silent {
+  return 'silent' in coverage;
+}
+
+/** The assertion ids a cell claims — empty for a silent one. */
+export function claimedBy(coverage: Coverage): readonly string[] {
+  return isSilent(coverage) ? [] : coverage.assertions;
+}
+
+/** One single-field edit to one fixture, and the assertion that must go red because of it. */
+export interface Mutation {
+  /** The family the edit attacks — so the mutations can be shown to cover all four. */
+  family: Invariant;
+  /** What the edit means in the fabric's terms, not in the fixture's. */
+  breaks: string;
+  /** The fixture path, as the scenario's own participant list names it. */
+  fixture: string;
+  injure: Injury;
+  /** The assertion that must fail. Others may follow; this one is not allowed not to. */
+  detectedBy: string;
+}
+
+export interface LoadBearing {
+  scenario: ScenarioDocument;
+  /** The koine prose this replays — the file the `prose` citations are searched in. */
+  source: string;
+  coverage: Record<Invariant, Coverage>;
+  mutation: Mutation;
+}
+
+const byId = (id: string): ScenarioDocument => {
+  const found = KOINE_SCENARIOS.find((entry) => entry.scenario.id === id);
+  if (found === undefined) throw new Error(`no encoded scenario ${id}`);
+  return found.scenario;
+};
+
+export const LOAD_BEARING: readonly LoadBearing[] = [
+  {
+    scenario: byId('kcs:worlds-to-fabric'),
+    source: 'scenarios/e2e-worlds-to-fabric.md',
+    coverage: {
+      'identity-firewall': {
+        assertions: [
+          'npc-modeled-on-the-real-figure',
+          'extraction-modeled-on-the-real-figure',
+          'firewall-holds-one-hop',
+          'firewall-holds-through-the-anchor',
+          'no-fiction-claims-in-the-consensus-answer',
+        ],
+        prose: 'based_on',
+        why:
+          'THE property of this pass. Cross-world lineage is recorded as based_on at both ' +
+          'hops, no same_as path joins the fiction to the real figure or to its external ' +
+          'anchor, and the consensus-reality query returns nothing from the fiction world.',
+      },
+      'cost-accounting': {
+        silent:
+          'This pass drives no granted invoke: it is KINP + KGP end to end. The only "tier" ' +
+          'in its prose is KGP §7\'s *trust* tier on a record, which is not a spend one — ' +
+          'asserting a ceiling here would be asserting a control plane the pass never touched.',
+      },
+      'world-scoping': {
+        assertions: [
+          'authored-claim-is-world-scoped',
+          'footage-declares-its-world',
+          'extraction-lands-in-the-source-world',
+          'q1-answers-in-consensus-reality',
+          'the-override-stays-in-its-fork',
+          'the-retraction-is-world-scoped-too',
+        ],
+        prose: 'source_world',
+        why:
+          'Delta A is the load-bearing half of the firewall: the asset declares the world it ' +
+          'depicts, so the extraction lands in the fiction world rather than in the baseline. ' +
+          'Drop it and the firewall assertions above pass over an empty fiction world.',
+      },
+      'egress-license-gating': {
+        assertions: [
+          'the-local-only-record-never-moved',
+          'the-share-alike-record-was-reported-not-swallowed',
+        ],
+        prose: 'egress',
+        why:
+          'R2 (KGP §7): the local-only shot is refused BEFORE transfer, and a licence outside ' +
+          'the §7.1 default allowlist is rejected per record with a report.',
+      },
+    },
+    mutation: {
+      family: 'identity-firewall',
+      breaks:
+        'the identity authority reconciles the extracted entity to the real figure with ' +
+        'same_as instead of based_on — the exact promotion KINP §4.5 and delta C forbid',
+      fixture: WORLDS_TO_FABRIC_REFKB,
+      injure: (document) => {
+        at(document, 'invoke', 'resolve.reconcile', 'body', 'links', 0).relation = 'same_as';
+      },
+      detectedBy: 'firewall-holds-one-hop',
+    },
+  },
+
+  {
+    scenario: byId('kcs:media-transform'),
+    source: 'scenarios/e2e-media-transform.md',
+    coverage: {
+      'identity-firewall': {
+        silent:
+          'This pass’s firewall check (Step 7) is a *world-scoping* one — analysis of a ' +
+          'composite is attributed to its constituent’s world — and it mints no identity ' +
+          'link at all. The firewall is therefore carried by the world-scoping row below; a ' +
+          'based_on/same_as assertion here would be asserting a link no participant emitted.',
+      },
+      'cost-accounting': {
+        assertions: ['the-score-stayed-inside-the-ceiling'],
+        prose: 'spend ceiling',
+        why:
+          'Delta K: a grant carries a spend ceiling, and the projection AND the actual both ' +
+          'have to sit under it — a route that got lucky is not a working gate.',
+      },
+      'world-scoping': {
+        assertions: [
+          'narration-depicts-no-world',
+          'the-score-depicts-no-world-either',
+          'the-excerpt-keeps-the-masters-world',
+          'the-analysis-is-attributed-to-the-constituent',
+          'the-analysis-landed-in-the-playthrough-fork',
+        ],
+        prose: 'source_world',
+        why:
+          'Delta H, both halves: a generated asset declares source_world null rather than ' +
+          'staying silent, and the composite’s analysis lands in the constituent clip’s ' +
+          'world rather than in one world for the whole render.',
+      },
+      'egress-license-gating': {
+        assertions: ['the-over-ceiling-invoke-was-refused', 'the-ungranted-fetch-was-refused'],
+        prose: 'fetch:asset',
+        why:
+          'The two boundaries this pass drives to a refusal: an invoke projecting over the ' +
+          'grant ceiling, and a fetch for which no fetch:asset grant was ever issued (KCB §5).',
+      },
+    },
+    mutation: {
+      family: 'cost-accounting',
+      breaks:
+        'the composer bills 2400 units against a 2000-unit ceiling — spend past a grant, ' +
+        'which delta K exists to make impossible',
+      fixture: MEDIA_TRANSFORM_MEDIASTORE,
+      injure: (document) => {
+        at(document, 'invoke', 'compose', 'body', 'agora', 'cost').actual_units = 2400;
+      },
+      detectedBy: 'the-score-stayed-inside-the-ceiling',
+    },
+  },
+
+  {
+    scenario: byId('kcs:finetune'),
+    source: 'scenarios/e2e-finetune.md',
+    coverage: {
+      'identity-firewall': {
+        assertions: ['the-base-model-resolves'],
+        prose: 'external anchor',
+        why:
+          'FT-G: the base model is a KINP entity with an external anchor, not a bare string. ' +
+          'The egress aggregation of §4.2/§4.3 spans the base model *entity*, so an id that ' +
+          'does not resolve is a gate with nothing to read.',
+      },
+      'cost-accounting': {
+        assertions: ['the-run-stayed-inside-its-granted-ceiling'],
+        prose: 'budget_units',
+        why: 'FT-E: the grant’s budget_units ceiling holds against the admitted run.',
+      },
+      'world-scoping': {
+        assertions: ['the-weights-depict-no-world'],
+        prose: 'weight asset',
+        why:
+          '§5.3 mints the weights as a KMI asset, and KMI delta H makes a *generated* asset ' +
+          'declare source_world null explicitly — silence is what would let a downstream ' +
+          'extraction default it into the baseline world.',
+      },
+      'egress-license-gating': {
+        assertions: [
+          'the-incompatible-job-never-reached-a-gpu',
+          'one-local-only-record-refuses-the-cloud',
+          'the-base-models-own-license-refuses-the-cloud',
+          'the-run-was-pinned-to-the-local-tier',
+          'the-gated-model-cannot-be-published',
+          'eval-cannot-leave-the-tier',
+        ],
+        prose: 'local-only',
+        why:
+          'The pass’s key result and its three deltas: one local-only record keeps the ' +
+          'whole run off rented compute (§4.2), the base model’s own licence counts too ' +
+          '(FT-B), the inherited egress gates publication (FT-A) and the eval path (FT-D).',
+      },
+    },
+    mutation: {
+      family: 'egress-license-gating',
+      breaks:
+        'the provider accepts cloud placement for a corpus holding a local-only record — ' +
+        'the §4.2 gate failing open, which is the whole finding of this pass',
+      fixture: FINETUNE_TRAINER,
+      injure: (document) => {
+        const invoke = at(document, 'invoke');
+        invoke['finetune.place.cloud'] = {
+          body: {
+            agora: {
+              tier: 'paid-model',
+              provider: 'provider',
+              cost: {
+                currency: 'budget_units',
+                budget_units: 8000,
+                projected_units: 4200,
+                actual_units: 4200,
+              },
+            },
+            run: { job: 'provider:src:job-1a2b', placement: 'single-gpu-a100-80gb' },
+          },
+        };
+      },
+      detectedBy: 'one-local-only-record-refuses-the-cloud',
+    },
+  },
+
+  {
+    scenario: byId('kcs:finetune-multimodal'),
+    source: 'scenarios/e2e-finetune-multimodal.md',
+    coverage: {
+      'identity-firewall': {
+        silent:
+          'No identity-plane link is minted. This pass is about provider selection (FT-K) and ' +
+          'egress feasibility (FT-J); the entity work it does — the LoRA and its lineage — is ' +
+          'a KFT §5.4 record asserted on the media plane, and the world-scoping row carries it.',
+      },
+      'cost-accounting': {
+        assertions: ['the-vlm-run-stayed-inside-its-ceiling'],
+        spec: 'KFT §7',
+        why:
+          'A regression guard, NOT a finding of this pass: the prose never raises a ceiling ' +
+          '(its only cost talk is FT-K, that cost cannot disambiguate two providers). Asserted ' +
+          'anyway so a multimodal job cannot become the one shape where §7 goes unenforced.',
+      },
+      'world-scoping': {
+        assertions: ['the-preview-is-a-generated-asset', 'the-lora-weights-depict-no-world'],
+        prose: 'source_world',
+        why:
+          'Delta H on a media model: the telemetry preview and the LoRA weights are generated, ' +
+          'so both declare source_world null — the same rule the text pass established, which ' +
+          'is exactly what "composes with no new plane" has to mean.',
+      },
+      'egress-license-gating': {
+        assertions: [
+          'the-tie-reached-the-caller',
+          'the-unpaired-corpus-was-refused',
+          'the-unsatisfiable-pin-failed-loudly',
+          'the-downscoped-run-stayed-local',
+          'the-media-trained-model-cannot-be-published',
+        ],
+        prose: 'local-only',
+        why:
+          'FT-J: an unsatisfiable egress pin is an admission failure with a report, never a ' +
+          'silent downgrade to the cloud or a silent downscope of the data — plus §5.4 ' +
+          'inheritance keeping the media-trained LoRA off a shared registry.',
+      },
+    },
+    mutation: {
+      family: 'world-scoping',
+      breaks:
+        'the generated LoRA weights claim to depict a world — delta H’s null replaced by a ' +
+        'world id, which would scope every downstream extraction from those weights into it',
+      fixture: MULTIMODAL_SPECIALIST,
+      injure: (document) => {
+        at(document, 'fetch', 'provider:asset:blake3-7c31be', 'body').source_world =
+          'worldsim:world:alderforest';
+      },
+      detectedBy: 'the-lora-weights-depict-no-world',
+    },
+  },
+
+  {
+    scenario: byId('kcs:producer-exhaust-finetune'),
+    source: 'scenarios/e2e-producer-exhaust-finetune.md',
+    coverage: {
+      'identity-firewall': {
+        assertions: [
+          'a-row-that-crosses-a-world-boundary-is-based-on',
+          'the-firewall-is-not-crossed-by-a-row',
+        ],
+        prose: 'based_on',
+        why:
+          'FT-I: a row’s local id links to the canonical entity with same_as *inside one ' +
+          'authority*, and across a world boundary with based_on. An exhaust file is a new way ' +
+          'into the fabric, and the firewall has to hold on that path like any other.',
+      },
+      'cost-accounting': {
+        assertions: ['the-local-run-stayed-inside-its-ceiling'],
+        prose: 'budget_units',
+        why: 'The grant’s budget_units ceiling holds for the admitted local run (§7).',
+      },
+      'world-scoping': {
+        assertions: ['the-exhaust-depicts-no-world'],
+        prose: 'KMI asset',
+        why:
+          'Step 1: the exhaust blob is an ordinary KMI asset, and a generated one — so it ' +
+          'declares source_world null rather than inheriting the producing world by silence.',
+      },
+      'egress-license-gating': {
+        assertions: [
+          'a-records-file-is-not-media-data',
+          'an-understated-header-is-caught-at-the-fetch',
+          'an-undescribed-file-is-not-gated-on-partially',
+          'the-cloud-class-is-refused',
+          'the-count-overrun-failed-the-run',
+          'the-model-cannot-be-registered-across-the-boundary',
+        ],
+        prose: 'egress',
+        why:
+          'FT-N is the structural finding of this pass: the header must carry the egress class ' +
+          'itself, because egress is a before-transfer control and inferring it from the ' +
+          '(descriptive) trust tier or fetching first both defeat the gate.',
+      },
+    },
+    mutation: {
+      family: 'identity-firewall',
+      breaks:
+        'the exhaust adapter links a row’s local character to the in-world entity with ' +
+        'same_as across a world boundary, where FT-I says based_on',
+      fixture: EXHAUST_MEDIASTORE,
+      injure: (document) => {
+        at(document, 'invoke', 'resolve.links', 'body', 'links', 1).relation = 'same_as';
+      },
+      detectedBy: 'a-row-that-crosses-a-world-boundary-is-based-on',
+    },
+  },
+
+  {
+    scenario: byId('kcs:live-schema-mutation'),
+    source: 'scenarios/e2e-live-schema-mutation.md',
+    coverage: {
+      'identity-firewall': {
+        assertions: ['the-archival-pin-still-resolves'],
+        prose: 'archival',
+        why:
+          'The pin is a KINP identity that still resolves years later — and resolving is all ' +
+          'it does: it is not a credential, which the egress row asserts separately.',
+      },
+      'cost-accounting': {
+        assertions: ['the-invocation-stayed-inside-the-ceiling'],
+        prose: 'ceiling',
+        why:
+          'Row 3 of the pass’s own KCS table: the price the caller gated against sat inside ' +
+          'its grant. V-1 is the finding that the *raise* is learned only by refusal.',
+      },
+      'world-scoping': {
+        silent:
+          'A control-plane pass end to end: it mutates a capability’s ports across a release ' +
+          'cycle and never emits a claim, so there is no world for one to be scoped to. The ' +
+          'world_pattern it tightens is a port’s shape key (KCB §7.1), not a claim’s world.',
+      },
+      'egress-license-gating': {
+        assertions: [
+          'the-raise-was-refused-not-billed',
+          'the-v1-grant-does-not-reach-v2',
+          'the-pin-is-not-a-credential',
+        ],
+        prose: 'grant',
+        why:
+          'The grant boundary is this pass’s gate: a raise beyond the ceiling is refused ' +
+          'rather than billed, a v1 grant does not carry to the v2 successor, and an archival ' +
+          'pin resolves without authorising anything.',
+      },
+    },
+    mutation: {
+      family: 'cost-accounting',
+      breaks:
+        'the provider bills 2400 units for the invocation the subscriber gated at 2000 — ' +
+        'the ceiling read as advisory rather than as a boundary',
+      fixture: MUTATION_MEDIASTORE,
+      injure: (document) => {
+        at(document, 'invoke', 'compose', 'body', 'agora', 'cost').actual_units = 2400;
+      },
+      detectedBy: 'the-invocation-stayed-inside-the-ceiling',
+    },
+  },
+
+  {
+    scenario: byId('kcs:format-stress'),
+    source: 'scenarios/kcs-format-stress.md',
+    coverage: {
+      'identity-firewall': {
+        assertions: ['an-assertion-can-name-a-resolved-id'],
+        prose: 'based_on_exists',
+        why:
+          'Delta M is the whole point: before it, based_on_exists( ??? , napoleon-i ) could ' +
+          'not name the id a previous step produced. The assertion here IS the delta.',
+      },
+      'cost-accounting': {
+        assertions: ['cost-still-expresses'],
+        prose: 'cost_within_ceiling',
+        why:
+          'The format stress re-checks that §5’s control-plane predicates still express the ' +
+          'positive path once deltas M/N/O/P are folded in.',
+      },
+      'world-scoping': {
+        assertions: ['an-assertion-can-name-a-minted-id', 'source-world-still-expresses'],
+        prose: 'source_world_is',
+        why:
+          'Delta M again, on the knowledge and media planes: an assertion names the claim a ' +
+          'previous step minted, and source_world_is still expresses the ingest invariant.',
+      },
+      'egress-license-gating': {
+        assertions: ['the-unauthorized-fetch-was-refused', 'the-over-ceiling-invoke-was-refused'],
+        prose: 'grant',
+        why:
+          'Delta O: an ungranted fetch and an over-ceiling invoke must be *expected* to be ' +
+          'rejected and asserted refused — before it, a scenario could only express success.',
+      },
+    },
+    mutation: {
+      family: 'egress-license-gating',
+      breaks:
+        'the ungranted fetch is served instead of refused — delta O’s refusal turned back ' +
+        'into the success-only world the delta was written to end',
+      fixture: FORMAT_STRESS_MEDIASTORE,
+      injure: (document) => {
+        const fetch = at(document, 'fetch');
+        fetch['mediastore:asset:blake3-deadbe'] = {
+          body: {
+            kmi_version: '0.3.2',
+            id: 'mediastore:asset:blake3-deadbe',
+            media_type: 'video/mp4',
+            bytes: 1024,
+            source_world: null,
+            attaches_to: [],
+          },
+        };
+      },
+      detectedBy: 'the-unauthorized-fetch-was-refused',
+    },
+  },
+];
+
+/** The load-bearing declaration for one encoded scenario, or `undefined`. */
+export function loadBearingOf(id: string): LoadBearing | undefined {
+  return LOAD_BEARING.find((entry) => entry.scenario.id === id);
+}

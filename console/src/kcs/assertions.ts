@@ -30,6 +30,7 @@ import {
 } from './facts.ts';
 import type { Observation, ObservationLog, Sighting } from './log.ts';
 import type { StepOutcome } from './outcome.ts';
+import { EXTENSION_EVALUATORS, EXTENSION_NAMES } from './versioning.ts';
 
 export interface AssertionContext {
   scenario: ScenarioDocument;
@@ -504,28 +505,47 @@ const EVALUATORS: Record<string, Evaluator> = {
   },
 };
 
-/** Evaluate one §5 predicate. An unknown or unimplemented name never passes. */
+/**
+ * Evaluate one predicate. An unknown or unimplemented name never passes.
+ *
+ * Three tiers, in this order and no other:
+ *
+ * 1. **KCS §5 vocabulary** — the closed seventeen above, cited to the ratified spec.
+ * 2. **Console extensions** (`./versioning.ts`) — the escape hatch KCS §7 open question 1
+ *    leans toward, holding only what §5 provably cannot say (finding V-8 of
+ *    `koine/scenarios/e2e-live-schema-mutation.md`). §5 is consulted first so an extension
+ *    can never shadow a ratified name, and the shadowing case is a *failing gate* rather
+ *    than a precedence rule (`assertions.test.ts`).
+ * 3. **Neither** — a failure naming the predicate. Unchanged: the escape hatch widens what
+ *    a scenario can *say*, never what can quietly pass.
+ */
 export function evaluateAssertion(
   predicate: string,
   args: Json[],
   context: AssertionContext,
 ): AssertionVerdict {
-  const evaluator = EVALUATORS[predicate];
+  const evaluator = EVALUATORS[predicate] ?? EXTENSION_EVALUATORS[predicate];
   if (evaluator !== undefined) return evaluator(args, context);
-  if (ASSERTION_NAMES.includes(predicate)) {
+  if (ASSERTION_NAMES.includes(predicate) || EXTENSION_NAMES.includes(predicate)) {
     return {
       ok: false,
       pending: true,
-      detail: `${predicate} is KCS §5 vocabulary this build cannot evaluate yet`,
+      detail: ASSERTION_NAMES.includes(predicate)
+        ? `${predicate} is KCS §5 vocabulary this build cannot evaluate yet`
+        : `${predicate} is a declared console extension this build cannot evaluate yet`,
       support: [],
     };
   }
-  return { ok: false, detail: `${predicate} is not a KCS §5 predicate`, support: [] };
+  return {
+    ok: false,
+    detail: `${predicate} is neither a KCS §5 predicate nor a console extension`,
+    support: [],
+  };
 }
 
 /** True when this build can actually evaluate `predicate` (the console's own doctor). */
 export function isImplemented(predicate: string): boolean {
-  return EVALUATORS[predicate] !== undefined;
+  return EVALUATORS[predicate] !== undefined || EXTENSION_EVALUATORS[predicate] !== undefined;
 }
 
 function step(args: Json[], context: AssertionContext): [string, StepOutcome | undefined] {

@@ -1,0 +1,36 @@
+{
+  "identity": "analyzer:agent:pipeline",
+  "invoke": {
+    "binding.cached": {
+      "body": {
+        "kcb_version": "0.4.5",
+        "bound_at": "2026-05-02T00:00:00Z",
+        "capabilities": [
+          {
+            "name": "compose",
+            "version": "1.2.0",
+            "deprecated": false,
+            "rank": 0,
+            "inputs": [
+              {
+                "plane": "knowledge",
+                "shape": "mood-descriptor",
+                "dialect": "grounding-only",
+                "schema_id": "sha256-3a9155"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "media",
+                "media_types": ["audio/midi"],
+                "world_pattern": "*",
+                "schema_id": "sha256-c27f80"
+              }
+            ],
+            "cost": { "est_units": 1200, "tier": "paid" }
+          }
+        ]
+      }
+    }
+  }
+}

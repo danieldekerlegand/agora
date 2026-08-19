@@ -1,0 +1,73 @@
+{
+  "identity": "analyzer:agent:pipeline",
+  "fetch": {
+    "analyzer:asset:blake3-a1b2c3": {
+      "body": {
+        "kmi_version": "0.3.1",
+        "id": "analyzer:asset:blake3-a1b2c3",
+        "media_type": "video/mp4",
+        "bytes": 734003200,
+        "source_world": "worldsim:world:alderforest",
+        "attaches_to": [
+          "worldsim:world:alderforest:ent:npc-renaud",
+          "worldsim:world:alderforest"
+        ],
+        "produced_by": "worldsim:src:session-7f",
+        "prov": {
+          "agent": "analyzer:agent:pipeline",
+          "activity": "analyzer:src:ingest-1a2b",
+          "asserted": "2026-07-17T18:40:00Z"
+        }
+      }
+    },
+    "analyzer:asset:blake3-7f10de": {
+      "status": 403,
+      "reason": "egress local-only: analyzer:asset:blake3-7f10de depicts the player, not the fiction (KGP 7.2)"
+    }
+  },
+  "invoke": {
+    "extract.knowledge": {
+      "body": {
+        "world": "worldsim:world:alderforest",
+        "assertions": [
+          {
+            "id": "analyzer:claim:sha256-c31d70",
+            "world": "worldsim:world:alderforest",
+            "subject": "analyzer:local:ent:e-8842",
+            "relation": "commands",
+            "object": "analyzer:local:ent:e-8842-army",
+            "confidence": 0.55,
+            "license": "CC-BY-4.0",
+            "egress": "exportable",
+            "prov": {
+              "agent": "analyzer:agent:pipeline",
+              "activity": "analyzer:src:run-1a2b",
+              "method": "vision-asr@2.3",
+              "asserted": "2026-07-18T02:05:00Z"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "emit": {
+    "body": {
+      "pack_id": "sha256-4c9b02",
+      "accepted": 1,
+      "assertions": [
+        {
+          "id": "analyzer:claim:sha256-b0f7d1",
+          "world": "worldsim:world:alderforest",
+          "subject": "analyzer:claim:sha256-c31d70",
+          "relation": "retracts",
+          "reason": "misdetection",
+          "prov": {
+            "agent": "analyzer:agent:pipeline",
+            "activity": "analyzer:src:review-9c4d",
+            "asserted": "2026-07-20T11:30:00Z"
+          }
+        }
+      ]
+    }
+  }
+}

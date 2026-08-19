@@ -1,7 +1,7 @@
 {
   "identity": "consumer:agent:composer",
   "manifest": {
-    "kcb_version": "0.4.3",
+    "kcb_version": "0.4.5",
     "identity": "consumer:agent:composer",
     "endpoints": {},
     "capabilities": [

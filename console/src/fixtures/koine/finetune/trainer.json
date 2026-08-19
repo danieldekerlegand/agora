@@ -1,0 +1,191 @@
+{
+  "identity": "provider:agent:trainer",
+  "manifest": {
+    "kcb_version": "0.4.5",
+    "identity": "provider:agent:trainer",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "finetune.text-generation",
+        "modality": "text-generation",
+        "methods": ["sft", "lora", "qlora", "dpo"],
+        "inputs": [
+          { "plane": "knowledge", "shape": "finetune-job", "dialect": "grounding-only" }
+        ],
+        "outputs": [{ "plane": "entity", "types": ["model"] }],
+        "cost": {
+          "est_units": 4800,
+          "tier": "paid-model",
+          "unit": "budget_units",
+          "meter": "gpu-seconds",
+          "basis": "one SFT pass over the admitted corpus"
+        }
+      },
+      {
+        "name": "finetune.text-to-image",
+        "modality": "text-to-image",
+        "methods": ["lora"],
+        "inputs": [
+          { "plane": "knowledge", "shape": "finetune-job", "dialect": "grounding-only" }
+        ],
+        "outputs": [{ "plane": "entity", "types": ["model"] }],
+        "cost": {
+          "est_units": 6400,
+          "tier": "paid-model",
+          "unit": "budget_units",
+          "meter": "gpu-seconds"
+        }
+      }
+    ]
+  },
+  "invoke": {
+    "finetune.admit": {
+      "body": {
+        "agora": {
+          "tier": "local",
+          "provider": "provider",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 8000,
+            "projected_units": 0,
+            "actual_units": 0
+          }
+        },
+        "admission": {
+          "effective_egress": "local-only",
+          "effective_license": ["CC-BY-4.0", "PERSONAL"],
+          "pinned_compute": "local-mps-36gb",
+          "rejected_compute": "single-gpu-a100-80gb",
+          "estimate_units": 4200,
+          "aggregated_over": ["dataset", "base_model"]
+        }
+      }
+    },
+    "finetune.text-to-image": {
+      "status": 422,
+      "reason": "modality text-to-image is incompatible with method dpo — rejected at admission, before compute was committed (KFT 3.1, FT-F)"
+    },
+    "finetune.place.cloud": {
+      "status": 403,
+      "reason": "effective egress local-only: one local-only record in the training set keeps the whole run off rented compute (KFT 4.2 / KGP 7.2)"
+    },
+    "finetune.place.cloud.job2": {
+      "status": 403,
+      "reason": "the dataset is exportable but the base model carries a non-commercial license and its own egress class — the aggregation spans data AND base (KFT 4.2/4.3, FT-B)"
+    },
+    "finetune.run.local": {
+      "body": {
+        "agora": {
+          "tier": "local",
+          "provider": "provider",
+          "model": "provider:ent:slm-rulegen-v1",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 8000,
+            "projected_units": 4200,
+            "actual_units": 4118
+          }
+        },
+        "run": {
+          "job": "provider:src:job-1a2b",
+          "seed": 20260722,
+          "placement": "local-mps-36gb"
+        }
+      }
+    },
+    "registry.publish": {
+      "status": 403,
+      "reason": "the finetuned model inherited local-only from {training data union base model}; inherited egress gates registration (KFT 5.4/8, FT-A)"
+    },
+    "eval.in-tier": {
+      "body": {
+        "agora": {
+          "tier": "local",
+          "provider": "provider",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 8000,
+            "projected_units": 12,
+            "actual_units": 12
+          }
+        },
+        "eval": { "suite": "rule-gen", "placement": "in-tier", "score": 0.81 }
+      }
+    },
+    "finetune.retrain": {
+      "body": {
+        "agora": {
+          "tier": "local",
+          "provider": "provider",
+          "model": "provider:ent:slm-rulegen-v2",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 8000,
+            "projected_units": 4200,
+            "actual_units": 4203
+          }
+        },
+        "links": [
+          {
+            "id": "provider:claim:sha256-51ce70",
+            "subject": "provider:ent:slm-rulegen-v2",
+            "relation": "supersedes",
+            "object": "provider:ent:slm-rulegen-v1",
+            "confidence": 1,
+            "prov": {
+              "agent": "provider:agent:trainer",
+              "activity": "provider:src:job-9d4e",
+              "asserted": "2026-07-22T14:00:00Z",
+              "pinned_inputs": ["provider:asset:blake3-4d1e77"],
+              "seed": 20260722
+            }
+          }
+        ]
+      }
+    }
+  },
+  "fetch": {
+    "provider:asset:blake3-91aa30": {
+      "body": {
+        "kmi_version": "0.3.2",
+        "id": "provider:asset:blake3-91aa30",
+        "media_type": "application/vnd.koine.model+gguf",
+        "bytes": 2147483648,
+        "source_world": null,
+        "attaches_to": ["provider:ent:slm-rulegen-v1"],
+        "egress": "local-only",
+        "license": ["CC-BY-4.0", "PERSONAL"],
+        "prov": {
+          "agent": "provider:agent:trainer",
+          "activity": "provider:src:job-1a2b",
+          "asserted": "2026-07-22T11:40:00Z"
+        }
+      }
+    }
+  },
+  "subscribe": {
+    "finetune": {
+      "frames": [
+        {
+          "event": "training-telemetry",
+          "step": 400,
+          "metrics": { "loss": 1.42, "lr": 0.00008 }
+        },
+        {
+          "event": "training-telemetry",
+          "step": 800,
+          "metrics": { "loss": 1.09, "lr": 0.00006 },
+          "assets": [
+            {
+              "kmi_version": "0.3.2",
+              "id": "provider:asset:blake3-6b2f18",
+              "media_type": "application/vnd.koine.model+safetensors",
+              "source_world": null,
+              "attaches_to": ["provider:ent:slm-rulegen-v1"]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

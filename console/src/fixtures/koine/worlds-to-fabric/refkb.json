@@ -1,0 +1,116 @@
+{
+  "identity": "refkb:agent:resolver",
+  "invoke": {
+    "resolve.reconcile": {
+      "body": {
+        "candidates": 2,
+        "links": [
+          {
+            "world": "worldsim:world:alderforest",
+            "subject": "analyzer:local:ent:e-8842",
+            "relation": "based_on",
+            "object": "refkb:ent:napoleon-i",
+            "confidence": 0.83,
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "analyzer:src:run-1a2b",
+              "asserted": "2026-07-18T06:20:00Z"
+            }
+          },
+          {
+            "world": "worldsim:world:alderforest",
+            "subject": "analyzer:local:ent:e-8842",
+            "relation": "same_as",
+            "object": "worldsim:world:alderforest:ent:npc-renaud",
+            "confidence": 0.9,
+            "license": "CC-BY-SA-4.0",
+            "egress": "exportable",
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "analyzer:src:run-1a2b",
+              "asserted": "2026-07-18T06:20:00Z"
+            }
+          }
+        ]
+      }
+    },
+    "query.lineage": {
+      "body": {
+        "assertions": [
+          {
+            "id": "refkb:claim:sha256-77e0b4",
+            "world": "refkb:world:consensus-reality",
+            "subject": "refkb:ent:napoleon-i",
+            "relation": "same_as",
+            "object": "wikidata:ent:q517",
+            "confidence": 1,
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "refkb:src:external-anchor",
+              "asserted": "2026-07-01T00:00:00Z"
+            }
+          }
+        ]
+      }
+    },
+    "query.facts": {
+      "body": {
+        "world": "refkb:world:consensus-reality",
+        "assertions": [
+          {
+            "id": "refkb:claim:sha256-1c4a90",
+            "world": "refkb:world:consensus-reality",
+            "subject": "refkb:ent:napoleon-i",
+            "relation": "born_in",
+            "object": "refkb:ent:ajaccio",
+            "confidence": 0.99,
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "refkb:src:external-anchor",
+              "asserted": "2026-07-01T00:00:00Z"
+            }
+          },
+          {
+            "id": "refkb:claim:sha256-2d5b01",
+            "world": "refkb:world:consensus-reality",
+            "subject": "refkb:ent:napoleon-i",
+            "relation": "commanded",
+            "object": "refkb:ent:grande-armee",
+            "confidence": 0.99,
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "refkb:src:external-anchor",
+              "asserted": "2026-07-01T00:00:00Z"
+            }
+          }
+        ]
+      }
+    },
+    "pack.admit": {
+      "status": 409,
+      "reason": "license CC-BY-SA-4.0 is outside the KGP 7.1 default allowlist — record rejected with a report, claim id unchanged"
+    }
+  },
+  "emit": {
+    "body": {
+      "pack_id": "sha256-7b1e44",
+      "accepted": 0,
+      "deduplicated": 1,
+      "assertions": [
+        {
+          "id": "worldsim:claim:sha256-9f3c1a",
+          "world": "worldsim:world:alderforest",
+          "subject": "worldsim:world:alderforest:ent:npc-renaud",
+          "relation": "commands",
+          "object": "worldsim:world:alderforest:ent:army-of-ash",
+          "confidence": 0.55,
+          "prov": {
+            "agent": "refkb:agent:resolver",
+            "activity": "refkb:src:merge-review",
+            "asserted": "2026-07-18T06:22:00Z"
+          }
+        }
+      ]
+    }
+  }
+}

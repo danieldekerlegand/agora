@@ -66,6 +66,23 @@
 - **Under `mypy --strict`, a helper taking `**env: str` plus another parameter needs that
   parameter positional-only** (`def f(calls, ceiling, /, **env: str)`) — the splat could otherwise
   supply it. Splitting into two helpers (conftest's `router_for`) is the other way out.
+- **koine's scenarios are cast from KINP §3.4's *illustrative placeholder* namespaces**
+  (`worldsim` / `analyzer` / `refkb` / `mediastore` / `orchestrator` / `provider`), which §3.4 states
+  are "examples of what a registration looks like, not a reserved set". They are role names published
+  in a contracts repo, so — unlike a deployment's own cast — they may ship in a public runtime.
+- **KCS §5's assertion list is a CITATION of a ratified spec, not a place to add to.**
+  `console/src/kcs/assertions.ts` stays closed at 17 names; a predicate §5 provably cannot express
+  goes in `kcs/versioning.ts` as a declared **console extension**, mapped to the koine finding it
+  discharges (KCS §7 open question 1's escape hatch). A name in both lists is a failing gate.
+- **`readFacts` only descends the CONTAINERS list in `console/src/kcs/facts.ts`.** A plane-typed
+  record nested under any other key is invisible to every assertion, silently — so a new koine field
+  that carries records (KFT §6's `samples`) is a one-line change there or the scenario asserts nothing.
+- **The Erlang gate SKIPS silently with no rebar3 on the host**, so `make check` can look green on a
+  change that was never compiled. Run it under docker explicitly before believing an Erlang edit:
+  `docker run --rm -v "$PWD":/w erlang:26 sh -c 'cd /w/provider-router-erl && rebar3 compile && rebar3 dialyzer && rebar3 eunit && rebar3 ct'`
+- **`resolver/src/main.test.ts` binds 127.0.0.1:8788** (the zero-config default). If exactly that one
+  test fails, run `lsof -nP -iTCP:8788 -sTCP:LISTEN` before hunting a regression — a stray process
+  from another worktree squatting the port looks identical to a broken boot.
 ---
 ## Bootstrap
 - Repo skeleton created (README, CLAUDE.md, .gitignore, tasks/chief/10-agora-bootstrap.json).
@@ -1332,3 +1349,20 @@ container run is the real observation). `node scripts/check-doc-links.mjs --ratc
   stops it in `end_per_suite`), but both must clear their env vars in `init_per_testcase` **and**
   `end_per_testcase` — a `*_API_KEY` left set with the live transport shipped is not a stray rung,
   it is a rung that gets dialed.
+
+---
+## 75-encode-scenarios-as-kcs — US-1 — Every one of the six scenarios is encoded, and the count is the gate
+- koine holds **seven** prose pressure tests, not six (its own `scenarios/README.md` says so). All
+  seven are now encoded under `console/src/kcs/scenarios/`, so "0 skipped" holds under any reading.
+- `coverage.test.ts` reads koine's own `scenarios/` beside the checkout and fails naming any prose
+  document with no encoding — SKIPPING loudly where no koine sibling is reachable, the same shape as
+  `schemas/src/conformance/koine-pin-drift.ts`.
+- Conformance is **by reference**: `parseScenario` (@agora/schemas) for the document shape,
+  `kcs/runner.ts` for §4, `kcs/assertions.ts` for §5. The only extension is `kcs/versioning.ts` —
+  five predicates for the four assertions `e2e-live-schema-mutation`'s own finding **V-8** says have
+  no §5 predicate, plus the one observation kind they read (`ObservedCapability` in `facts.ts`).
+- Load-bearing gates are encoded as **refusals** (`expect: reject` + `refused`), never as prose.
+- Separate commit: repinned KCB `0.4.3 → 0.4.5`. `make check` was already red on this branch's base —
+  koine published two INFORMATIVE patch revisions and agora's four-language pin table lagged. The
+  Erlang conformance corpus was regenerated with its own documented command, not hand-edited.
+- Next: US-2 — one deliberate mutation per scenario, each turning the run red.

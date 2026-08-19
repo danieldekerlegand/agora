@@ -1,0 +1,70 @@
+{
+  "identity": "worldsim:agent:author",
+  "subscribe": {
+    "worldsim:world:alderforest": {
+      "frames": [
+        {
+          "kgp_version": "0.5.1",
+          "pack_id": "sha256-de17a0",
+          "kind": "delta",
+          "dialect": "grounding-only",
+          "worlds": ["worldsim:world:alderforest"],
+          "assertions": [
+            {
+              "id": "worldsim:claim:sha256-9f3c1a",
+              "world": "worldsim:world:alderforest",
+              "subject": "worldsim:world:alderforest:ent:npc-renaud",
+              "relation": "commands",
+              "object": "worldsim:world:alderforest:ent:army-of-ash",
+              "confidence": 1,
+              "license": "CC-BY-4.0",
+              "egress": "exportable",
+              "prov": {
+                "agent": "worldsim:agent:author",
+                "activity": "worldsim:src:authoring-1a2b",
+                "asserted": "2026-07-17T09:00:00Z"
+              }
+            }
+          ],
+          "links": [
+            {
+              "world": "worldsim:world:alderforest",
+              "subject": "worldsim:world:alderforest:ent:npc-renaud",
+              "relation": "based_on",
+              "object": "refkb:ent:napoleon-i",
+              "confidence": 0.8,
+              "license": "CC-BY-4.0",
+              "egress": "exportable",
+              "prov": {
+                "agent": "worldsim:agent:author",
+                "activity": "worldsim:src:authoring-1a2b",
+                "asserted": "2026-07-17T09:00:00Z"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "invoke": {
+    "query.facts": {
+      "body": {
+        "world": "worldsim:world:alderforest#save-7f",
+        "assertions": [
+          {
+            "id": "worldsim:claim:sha256-5a7e0f",
+            "world": "worldsim:world:alderforest#save-7f",
+            "subject": "refkb:ent:paris",
+            "relation": "destroyed",
+            "confidence": 1,
+            "prov": {
+              "agent": "worldsim:agent:author",
+              "activity": "worldsim:src:session-7f",
+              "asserted": "2026-07-19T21:14:00Z"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

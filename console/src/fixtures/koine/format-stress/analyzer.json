@@ -1,0 +1,101 @@
+{
+  "identity": "analyzer:agent:pipeline",
+  "subscribe": {
+    "worldsim:world:alderforest": {
+      "frames": [
+        {
+          "kgp_version": "0.5.1",
+          "pack_id": "sha256-1d0e44",
+          "kind": "delta",
+          "dialect": "grounding-only",
+          "worlds": ["worldsim:world:alderforest"],
+          "assertions": [
+            {
+              "id": "analyzer:claim:sha256-c31d70",
+              "world": "worldsim:world:alderforest",
+              "subject": "analyzer:local:ent:e-8842",
+              "relation": "commands",
+              "object": "analyzer:local:ent:e-8842-army",
+              "confidence": 0.55,
+              "prov": {
+                "agent": "analyzer:agent:pipeline",
+                "activity": "analyzer:src:run-1a2b",
+                "asserted": "2026-07-18T02:05:00Z"
+              }
+            }
+          ],
+          "links": [
+            {
+              "world": "worldsim:world:alderforest",
+              "subject": "analyzer:local:ent:e-8842",
+              "relation": "based_on",
+              "object": "refkb:ent:napoleon-i",
+              "confidence": 0.83,
+              "prov": {
+                "agent": "analyzer:agent:pipeline",
+                "activity": "analyzer:src:run-1a2b",
+                "asserted": "2026-07-18T06:20:00Z"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "invoke": {
+    "extract.knowledge": {
+      "body": {
+        "agora": {
+          "tier": "local",
+          "provider": "analyzer",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 500,
+            "projected_units": 0,
+            "actual_units": 0
+          }
+        },
+        "assertions": [
+          {
+            "id": "analyzer:claim:sha256-c31d70",
+            "world": "worldsim:world:alderforest",
+            "subject": "analyzer:local:ent:e-8842",
+            "relation": "commands",
+            "object": "analyzer:local:ent:e-8842-army",
+            "confidence": 0.55,
+            "prov": {
+              "agent": "analyzer:agent:pipeline",
+              "activity": "analyzer:src:run-1a2b",
+              "asserted": "2026-07-18T02:05:00Z"
+            }
+          }
+        ]
+      }
+    },
+    "extract.premium": {
+      "status": 402,
+      "reason": "the premium extraction tier projects 4800 budget_units over a ceiling of 500 — the paid tier is refused rather than billed (KCB 5/7)"
+    }
+  },
+  "emit": {
+    "body": {
+      "pack_id": "sha256-90bb17",
+      "accepted": 1,
+      "assertions": [
+        {
+          "id": "analyzer:claim:sha256-5c11d8",
+          "world": "worldsim:world:alderforest",
+          "subject": "analyzer:local:ent:e-8842",
+          "relation": "commands",
+          "object": "worldsim:world:alderforest:ent:army-of-ash",
+          "confidence": 0.55,
+          "prov": {
+            "agent": "analyzer:agent:pipeline",
+            "activity": "analyzer:src:run-1a2b",
+            "asserted": "2026-07-18T06:30:00Z"
+          }
+        }
+      ]
+    }
+  }
+}

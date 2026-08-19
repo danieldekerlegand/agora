@@ -1,0 +1,105 @@
+{
+  "identity": "provider:agent:general-trainer",
+  "manifest": {
+    "kcb_version": "0.4.5",
+    "identity": "provider:agent:general-trainer",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "finetune",
+        "modality": "image-text-to-text",
+        "methods": ["sft", "lora", "qlora", "dpo", "grpo"],
+        "inputs": [
+          { "plane": "knowledge", "shape": "finetune-job", "dialect": "grounding-only" }
+        ],
+        "outputs": [{ "plane": "entity", "types": ["model"] }],
+        "cost": {
+          "est_units": 9600,
+          "tier": "paid-model",
+          "unit": "budget_units",
+          "meter": "gpu-seconds"
+        }
+      },
+      {
+        "name": "caption.image",
+        "inputs": [{ "plane": "media", "media_types": ["image/png"] }],
+        "outputs": [
+          { "plane": "knowledge", "shape": "caption-text", "dialect": "grounding-only" }
+        ],
+        "cost": { "est_units": 3, "tier": "local", "unit": "budget_units" }
+      }
+    ]
+  },
+  "invoke": {
+    "finetune.admit.job3": {
+      "body": {
+        "agora": {
+          "tier": "paid-model",
+          "provider": "provider",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 12000,
+            "projected_units": 9600,
+            "actual_units": 0
+          }
+        },
+        "admission": {
+          "join": "records",
+          "paired_samples": 4820,
+          "referenced_corpora": { "media": 4820, "knowledge": 1 },
+          "effective_egress": "exportable"
+        }
+      }
+    },
+    "finetune.admit.unpaired": {
+      "status": 422,
+      "reason": "dataset.knowledge[] and dataset.media[] are referenced corpora, not a per-sample join — the image-to-text pairing must ride the training records (KFT 3/4.1, FT-I)"
+    },
+    "finetune.select.tie": {
+      "status": 409,
+      "reason": "two finetune providers accept text-generation at equal specialization and equal cost — the tie is surfaced to the caller, never resolved silently (KFT 8/9, FT-K)"
+    },
+    "finetune.run.job3": {
+      "body": {
+        "agora": {
+          "tier": "paid-model",
+          "provider": "provider",
+          "model": "provider:ent:vlm-uistate-v1",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 12000,
+            "projected_units": 9600,
+            "actual_units": 9411
+          }
+        },
+        "run": { "job": "provider:src:job-3c11", "seed": 20260722 }
+      }
+    }
+  },
+  "subscribe": {
+    "finetune": {
+      "frames": [
+        {
+          "event": "training-telemetry",
+          "step": 500,
+          "metrics": { "loss": 0.91 },
+          "samples": [
+            {
+              "kmi_version": "0.3.2",
+              "id": "provider:asset:blake3-a10f55",
+              "media_type": "image/png",
+              "bytes": 524288,
+              "source_world": null,
+              "attaches_to": ["provider:ent:vlm-uistate-v1"],
+              "prov": {
+                "agent": "provider:agent:general-trainer",
+                "activity": "provider:src:job-3c11",
+                "asserted": "2026-07-22T12:00:00Z"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

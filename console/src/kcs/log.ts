@@ -18,6 +18,7 @@ import {
   noFacts,
   type Facts,
   type ObservedAsset,
+  type ObservedCapability,
   type ObservedClaim,
   type ObservedLink,
 } from './facts.ts';
@@ -120,6 +121,17 @@ export class ObservationLog {
     return this.sightings((facts) => facts.links);
   }
 
+  /**
+   * Every capability declaration the run observed (KCB §2/§7).
+   *
+   * The control plane's answer to `claimsSeen`/`assetsSeen`, and the reason it is a
+   * *sequence* rather than a lookup: KCB §7's properties are about the same `(name, major)`
+   * seen twice, so a predicate needs both sightings and the step each came from.
+   */
+  capabilitiesSeen(): Sighting<ObservedCapability>[] {
+    return this.sightings((facts) => facts.capabilities);
+  }
+
   /** The facts one step produced, merged — what a per-step assertion evaluates over. */
   factsForStep(id: string): Facts {
     const merged = noFacts();
@@ -129,6 +141,7 @@ export class ObservationLog {
       merged.assets.push(...entry.facts.assets);
       merged.links.push(...entry.facts.links);
       merged.packs.push(...entry.facts.packs);
+      merged.capabilities.push(...entry.facts.capabilities);
     }
     return merged;
   }

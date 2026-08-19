@@ -1,0 +1,23 @@
+{
+  "identity": "refkb:agent:resolver",
+  "invoke": {
+    "resolve.model": {
+      "body": {
+        "links": [
+          {
+            "id": "refkb:claim:sha256-b41d09",
+            "subject": "refkb:ent:qwen2-5-3b-instruct",
+            "relation": "same_as",
+            "object": "huggingface:ent:qwen-qwen2-5-3b-instruct",
+            "confidence": 1,
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "refkb:src:external-anchor",
+              "asserted": "2026-07-21T00:00:00Z"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,229 @@
+{
+  "identity": "analyzer:agent:pipeline",
+  "manifest": {
+    "kcb_version": "0.4.5",
+    "identity": "analyzer:agent:pipeline",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "narrate",
+        "inputs": [
+          { "plane": "knowledge", "shape": "narration-script", "dialect": "grounding-only" }
+        ],
+        "outputs": [{ "plane": "media", "media_types": ["audio/wav"] }],
+        "cost": { "est_units": 40, "tier": "paid-model", "unit": "budget_units" }
+      },
+      {
+        "name": "conform",
+        "inputs": [{ "plane": "media", "media_types": ["video/mp4", "audio/wav"] }],
+        "outputs": [
+          { "plane": "media", "media_types": ["application/vnd.opentimelineio+json"] }
+        ],
+        "cost": { "est_units": 0, "tier": "local", "unit": "budget_units" }
+      },
+      {
+        "name": "export",
+        "inputs": [
+          { "plane": "media", "media_types": ["application/vnd.opentimelineio+json"] }
+        ],
+        "outputs": [{ "plane": "media", "media_types": ["application/vnd.cmx3600.edl"] }],
+        "cost": { "est_units": 0, "tier": "local", "unit": "budget_units" }
+      },
+      {
+        "name": "render",
+        "inputs": [
+          { "plane": "media", "media_types": ["application/vnd.opentimelineio+json"] }
+        ],
+        "outputs": [{ "plane": "media", "media_types": ["video/mp4"] }],
+        "cost": { "est_units": 90, "tier": "paid-model", "unit": "budget_units" }
+      },
+      {
+        "name": "analyze.continuity",
+        "inputs": [{ "plane": "media", "media_types": ["video/mp4"] }],
+        "outputs": [{ "plane": "knowledge", "dialect": "grounding-only" }],
+        "cost": { "est_units": 12, "tier": "paid-model", "unit": "budget_units" }
+      }
+    ]
+  },
+  "invoke": {
+    "narrate": {
+      "body": {
+        "agora": {
+          "tier": "paid-model",
+          "provider": "analyzer",
+          "model": "tts-v2",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 500,
+            "projected_units": 40,
+            "actual_units": 38
+          }
+        },
+        "assets": [
+          {
+            "kmi_version": "0.3.2",
+            "id": "analyzer:asset:blake3-8801cd",
+            "media_type": "audio/wav",
+            "bytes": 2646000,
+            "source_world": null,
+            "attaches_to": [],
+            "produced_by": "analyzer:src:narrate-9f21",
+            "prov": {
+              "agent": "analyzer:agent:pipeline",
+              "activity": "analyzer:src:narrate-9f21",
+              "asserted": "2026-07-20T09:05:00Z"
+            }
+          }
+        ]
+      }
+    },
+    "conform": {
+      "body": {
+        "agora": {
+          "tier": "local",
+          "provider": "analyzer",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 500,
+            "projected_units": 0,
+            "actual_units": 0
+          }
+        },
+        "assets": [
+          {
+            "kmi_version": "0.3.2",
+            "id": "analyzer:asset:blake3-33bb22",
+            "media_type": "video/mp4",
+            "bytes": 41943040,
+            "source_world": "worldsim:world:alderforest#save-7f",
+            "attaches_to": ["worldsim:world:alderforest#save-7f:ent:npc-renaud"],
+            "excerpt": {
+              "source": "worldsim:asset:blake3-11c0aa",
+              "start": "00:04:12:00",
+              "end": "00:04:31:12"
+            },
+            "prov": {
+              "agent": "analyzer:agent:pipeline",
+              "activity": "analyzer:src:conform-5d80",
+              "asserted": "2026-07-20T09:20:00Z"
+            }
+          },
+          {
+            "kmi_version": "0.3.2",
+            "id": "analyzer:asset:blake3-77aa11",
+            "media_type": "application/vnd.opentimelineio+json",
+            "bytes": 18422,
+            "source_world": null,
+            "attaches_to": [],
+            "prov": {
+              "agent": "analyzer:agent:pipeline",
+              "activity": "analyzer:src:conform-5d80",
+              "asserted": "2026-07-20T09:20:00Z"
+            }
+          }
+        ],
+        "links": [
+          {
+            "subject": "analyzer:asset:blake3-33bb22",
+            "relation": "media:excerpt_of",
+            "object": "worldsim:asset:blake3-11c0aa",
+            "confidence": 1
+          },
+          {
+            "subject": "analyzer:asset:blake3-77aa11",
+            "relation": "media:derived_from",
+            "object": "analyzer:asset:blake3-33bb22",
+            "confidence": 1
+          }
+        ]
+      }
+    },
+    "render": {
+      "body": {
+        "agora": {
+          "tier": "paid-model",
+          "provider": "analyzer",
+          "model": "render-v4",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 500,
+            "projected_units": 90,
+            "actual_units": 88
+          }
+        },
+        "assets": [
+          {
+            "kmi_version": "0.3.2",
+            "id": "analyzer:asset:blake3-d4e5f6",
+            "media_type": "video/mp4",
+            "bytes": 96468992,
+            "source_world": null,
+            "attaches_to": [],
+            "media_map": [
+              {
+                "asset": "analyzer:asset:blake3-33bb22",
+                "path": "media/alderforest/save-7f/clip-0412.mp4"
+              },
+              {
+                "asset": "analyzer:asset:blake3-8801cd",
+                "path": "media/narration/vo-01.wav"
+              },
+              {
+                "asset": "mediastore:asset:blake3-5c0e33",
+                "path": "media/score/theme-01.wav"
+              }
+            ],
+            "prov": {
+              "agent": "analyzer:agent:pipeline",
+              "activity": "analyzer:src:render-6e11",
+              "asserted": "2026-07-20T09:44:00Z"
+            }
+          }
+        ],
+        "links": [
+          {
+            "subject": "analyzer:asset:blake3-d4e5f6",
+            "relation": "media:derived_from",
+            "object": "analyzer:asset:blake3-77aa11",
+            "confidence": 1
+          },
+          {
+            "subject": "analyzer:asset:blake3-d4e5f6",
+            "relation": "media:derived_from",
+            "object": "analyzer:asset:blake3-33bb22",
+            "confidence": 1
+          }
+        ]
+      }
+    },
+    "analyze.continuity": {
+      "body": {
+        "agora": {
+          "tier": "paid-model",
+          "provider": "analyzer",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 500,
+            "projected_units": 12,
+            "actual_units": 12
+          }
+        },
+        "assertions": [
+          {
+            "id": "analyzer:claim:sha256-aa41c9",
+            "world": "worldsim:world:alderforest#save-7f",
+            "subject": "analyzer:asset:blake3-d4e5f6",
+            "relation": "cine:continuity_break",
+            "object": "worldsim:world:alderforest#save-7f:ent:npc-renaud",
+            "confidence": 0.72,
+            "prov": {
+              "agent": "analyzer:agent:pipeline",
+              "activity": "analyzer:src:analysis-7c02",
+              "asserted": "2026-07-20T10:02:00Z"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

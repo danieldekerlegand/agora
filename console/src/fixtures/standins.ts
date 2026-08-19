@@ -22,6 +22,7 @@
  */
 import type { Json } from '@agora/schemas';
 
+import { KOINE_FIXTURES } from './koine.ts';
 import producer from './standin-producer.json';
 import monitorProcessor from './monitor/processor.json';
 import monitorProducer from './monitor/producer.json';
@@ -77,6 +78,10 @@ export function monitorStandins(): Record<string, Json> {
 }
 
 const FIXTURES: Record<string, unknown> = {
+  // The koine-derived set (`./koine.ts`) — the stand-ins for the seven encoded pressure
+  // tests. Merged in rather than restated so `bundledFixtures` stays the ONE loader a gate
+  // hands the runner: a scenario should not have to know which of two maps its peer is in.
+  ...KOINE_FIXTURES,
   [PRODUCER_STANDIN]: producer,
   [CURATOR_STANDIN]: curator,
   ...MONITORED,
