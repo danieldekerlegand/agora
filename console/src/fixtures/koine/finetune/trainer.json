@@ -1,7 +1,7 @@
 {
   "identity": "provider:agent:trainer",
   "manifest": {
-    "kcb_version": "0.4.3",
+    "kcb_version": "0.4.5",
     "identity": "provider:agent:trainer",
     "endpoints": {},
     "capabilities": [

@@ -1,7 +1,7 @@
 {
   "identity": "mediastore:agent:composer",
   "manifest": {
-    "kcb_version": "0.4.3",
+    "kcb_version": "0.4.5",
     "identity": "mediastore:agent:composer",
     "endpoints": {},
     "capabilities": [
@@ -25,7 +25,7 @@
   "invoke": {
     "describe.compose.1-3-0": {
       "body": {
-        "kcb_version": "0.4.3",
+        "kcb_version": "0.4.5",
         "capabilities": [
           {
             "name": "compose",
@@ -55,7 +55,7 @@
     },
     "describe.compose.1-4-0": {
       "body": {
-        "kcb_version": "0.4.3",
+        "kcb_version": "0.4.5",
         "capabilities": [
           {
             "name": "compose",
@@ -85,7 +85,7 @@
     },
     "describe.compose.unbumped": {
       "body": {
-        "kcb_version": "0.4.3",
+        "kcb_version": "0.4.5",
         "capabilities": [
           {
             "name": "compose",
@@ -115,7 +115,7 @@
     },
     "describe.compose.reserialized": {
       "body": {
-        "kcb_version": "0.4.3",
+        "kcb_version": "0.4.5",
         "capabilities": [
           {
             "name": "compose",
@@ -145,7 +145,7 @@
     },
     "describe.compose.successor": {
       "body": {
-        "kcb_version": "0.4.3",
+        "kcb_version": "0.4.5",
         "capabilities": [
           {
             "name": "compose",
