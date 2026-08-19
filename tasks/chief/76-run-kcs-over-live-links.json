@@ -1,0 +1,44 @@
+{
+  "project": "agora",
+  "category": "feature",
+  "branchName": "chief/76-run-kcs-over-live-links",
+  "description": "An encoded KCS suite that only ever replays against recorded fixtures proves the encoding is well-formed. It does not prove the fabric holds. The payoff arrives when the same documents drive REAL MCP/A2A connections between real participants.\n\nKCS 0.2.0 already expresses the gap that makes this runnable before every provider exists: delta-N standins let a scenario name a participant that has not been adopted yet (the still-planned media KCB provider) and drive it from a fixture, so the suite runs end to end without pretending the participant is live.\n\nPer ADR-0001 the console runtime is downstream: agora runs the suite, and koine only records the result as gate evidence. This tasklist therefore produces an artifact koine's ratification can cite — it does not edit koine.\n\nAuthored from koine's parked placeholder 63-run-kcs-over-live-links.",
+  "dependsOn": ["75-encode-scenarios-as-kcs"],
+  "touches": ["console", "provider-router", "clients"],
+  "iters": 7,
+  "crossRepo": ["koine"],
+  "verify": ["make check"],
+  "warmup": ["ls console/src/kcs", "sed -n '1,50p' console/src/kcs/a2a-wire.ts", "ls clients"],
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "The suite drives real MCP/A2A connections, not a mock transport",
+      "acceptanceCriteria": [
+        "The encoded documents run over a real MCP/A2A connection to a live participant — the transport is the one a peer would actually dial, not an in-process double. The run records which participants were live and which were standins, per scenario.",
+        "At least one scenario completes end to end over live links with 0 transport-level failures, and the participant, endpoint and duration are recorded beside the result.",
+        "A live run that cannot reach a participant fails loudly and names it. Silently degrading to a fixture is the one outcome this tasklist exists to prevent, because it makes an unrun suite look green."
+      ],
+      "notes": null
+    },
+    {
+      "id": "US-2",
+      "title": "Not-yet-adopted providers are standins, and they are labelled as such",
+      "acceptanceCriteria": [
+        "Providers with no adoption yet are driven by delta-N standin fixtures as KCS 0.2.0 expresses them, and every standin is marked in the result — a reader can tell at a glance how much of the suite was real.",
+        "The ratio is reported, not hidden: the summary states how many participants were live versus standin. A suite that is entirely standins reports as such and does not read as a live pass.",
+        "Replacing a standin with a real participant is a fixture change, not a scenario rewrite — proven by promoting one standin and re-running with no edit to the encoded document."
+      ],
+      "notes": null
+    },
+    {
+      "id": "US-3",
+      "title": "The result is citable gate evidence, produced without touching koine",
+      "acceptanceCriteria": [
+        "The run emits a committed artifact — participants, standins, per-scenario pass/fail, and the command that regenerates it — that koine's ratification gates can cite directly.",
+        "The artifact is regenerable by that one committed command, so a stale result can be told from a current one.",
+        "No koine file is edited by this tasklist. The evidence flows back by being citable, per ADR-0001."
+      ],
+      "notes": null
+    }
+  ]
+}

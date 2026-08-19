@@ -1,0 +1,47 @@
+{
+  "project": "agora",
+  "category": "feature",
+  "branchName": "chief/77-kgp-projection-and-roundtrip-fixture",
+  "description": "KGP §4 (ADR-0006) says a canonical pack projects to RDF-star / PROV / JSON-LD and comes back unchanged. Nothing proves it. koine records this as the last open blocker on KGP 0.5.0 re-ratification, and ADR-0001 puts the proof downstream: koine holds the §4.1 mapping and the golden-positive schema fixtures, agora holds the fixture that exercises them.\n\nSCOPE NOTE, measured before authoring: knowledge/src has canonicalisation and claim-id minting (claim.ts: canonicalClaim, claimId, §3.3 convergence) and a PROV-shaped provenance TYPE — but no projection. The only RDF-star / JSON-LD mentions in that tree are comments explaining that koine's identity discipline is deliberately NOT borrowed from them. So this is not 'add a fixture to an existing projection'. The projection is the bulk of the work and the round-trip is what proves it. koine's placeholder called it a fixture; that framing understates it, and the tasklist is named for what it actually builds.\n\nAuthored from koine's parked placeholder 64-kgp-projection-roundtrip-fixture.",
+  "dependsOn": [],
+  "touches": ["knowledge", "schemas"],
+  "iters": 8,
+  "crossRepo": ["koine"],
+  "verify": ["make check"],
+  "warmup": ["ls knowledge/src", "sed -n '1,60p' knowledge/src/claim.ts", "sed -n '1,40p' knowledge/src/pack.ts", "head -20 knowledge/README.md"],
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "The projection exists: canonical pack out to all three encodings",
+      "acceptanceCriteria": [
+        "knowledge/src projects a KGP canonical pack to RDF-star, PROV and JSON-LD, implementing koine's §4.1 mapping by reference rather than inventing a second mapping alongside it.",
+        "Each encoding is exercised by the golden-positive pack fixtures the schema side already ships — 3 encodings, 0 unhandled pack shapes among them.",
+        "A pack construct the mapping does not cover fails with a named error rather than emitting a lossy encoding. Silent partial projection is the failure mode the round-trip in US-2 would otherwise have to catch late.",
+        "GATES: make check is green."
+      ],
+      "notes": null
+    },
+    {
+      "id": "US-2",
+      "title": "It round-trips back byte-lossless, and the invariants survive every encoding",
+      "acceptanceCriteria": [
+        "Projecting a canonical pack and parsing it back yields a pack byte-identical to the original, for all 3 encodings. Not equivalent-after-normalisation: byte-identical, because a normalisation step is where losslessness quietly goes to die.",
+        "§3.3 claim-id convergence survives every encoding: the same fact from two producers still mints one id and merges, and both provenance records still survive the round trip.",
+        "The §7 confidence, license and local-only filters survive every encoding — a local-only claim that round-trips into a shareable one is a containment breach, so it is asserted per encoding rather than once.",
+        "A mutation test proves the check bites: perturb one field in each encoding and the round-trip must FAIL. 3 mutations, 3 failures, 0 false passes."
+      ],
+      "notes": null
+    },
+    {
+      "id": "US-3",
+      "title": "The clean result is the re-ratification evidence, and it regenerates",
+      "acceptanceCriteria": [
+        "The fixture is a committed artifact recording the packs used, the three encodings, the round-trip result per encoding, and the one command that regenerates it.",
+        "Its clean result is stated plainly enough to be cited as the KGP 0.5.0 re-ratification evidence, so nobody has to re-derive whether the blocker is closed.",
+        "The fixture runs in make check, so losslessness stays proven rather than having been proven once.",
+        "No koine file is edited by this tasklist; the evidence flows back by citation, per ADR-0001."
+      ],
+      "notes": null
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "project": "agora",
+  "category": "feature",
+  "branchName": "chief/75-encode-scenarios-as-kcs",
+  "description": "koine's six pressure-test scenarios are hand-walked PROSE. A human reads one and reasons about whether the fabric would hold. Nothing replays them, so nothing catches the day one stops being true.\n\nKCS is the contract that fixes this — conformance-scenario.md gives an observation model (§4) and a cross-plane assertion vocabulary (§5), and §6 names the encoding as a downstream console tasklist. Per ADR-0001 koine holds the spec and the prose; agora holds the console runtime. This is agora's half.\n\nThe surface already exists: console/src/kcs carries assertions.ts, bindings.ts, a2a-wire.ts and archive.ts. This tasklist encodes the six scenarios against that surface and extends it only where a scenario needs something it does not yet express — it is not a rewrite of the console.\n\nAuthored from koine's parked placeholder 62-encode-scenarios-as-kcs, which was a marker for work that could only ever run here.",
+  "dependsOn": [],
+  "touches": ["console", "schemas"],
+  "iters": 7,
+  "crossRepo": ["koine"],
+  "verify": ["make check"],
+  "warmup": ["ls console/src/kcs", "sed -n '1,60p' console/src/kcs/assertions.ts", "ls ../koine/scenarios"],
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "Every one of the six scenarios is encoded, and the count is the gate",
+      "acceptanceCriteria": [
+        "All 6 prose scenarios are encoded as KCS documents under console/src/kcs, each named for the scenario it replays (worlds-to-fabric, media-transform, the two finetune passes, and the format-stress). 6 encoded, 0 skipped — a partial encoding names which scenario was left and why, and does not pass.",
+        "Each document conforms to the ratified KCS 0.2.0 observation model and cross-plane assertion vocabulary by reference, not by a local re-definition of either.",
+        "Extending console/src/kcs is allowed where a scenario needs an assertion the surface cannot express; replacing what is already there is not. Any new assertion type is used by at least one encoded scenario.",
+        "GATES: make check is green."
+      ],
+      "notes": null
+    },
+    {
+      "id": "US-2",
+      "title": "The encoding preserves what each prose scenario actually asserts",
+      "acceptanceCriteria": [
+        "The load-bearing assertions survive the encoding and are checked per scenario: the identity firewall, cost accounting, world-scoping, and egress/license gating. A scenario whose encoding drops one of these is not encoded, it is summarised.",
+        "A deliberate mutation test proves the assertions bite: break one invariant per scenario in a fixture and the corresponding document must FAIL. 6 mutations, 6 failures, 0 false passes.",
+        "The prose scenarios stay the source of truth and no koine file is edited by this tasklist — the encoding cites them, it does not replace them."
+      ],
+      "notes": null
+    },
+    {
+      "id": "US-3",
+      "title": "The suite replays deterministically and is wired into the gate",
+      "acceptanceCriteria": [
+        "The encoded suite replays against recorded fixtures with no network, and the same input produces byte-identical results across three consecutive runs on one machine.",
+        "The suite runs in make check, so a scenario that stops holding fails the build rather than waiting for someone to re-read the prose.",
+        "Replay time is recorded, and the suite is fast enough to sit in the default gate rather than behind a flag."
+      ],
+      "notes": null
+    }
+  ]
+}
