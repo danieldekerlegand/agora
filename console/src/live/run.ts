@@ -47,7 +47,8 @@ import { startPeer, type LivePeer, type LiveTransport } from './peer.ts';
 export type ParticipantMode = 'live' | 'standin';
 
 /**
- * Thrown when a participant a run declared **live** could not be reached.
+ * Thrown when a participant a run declared **live** could not be reached — or when a
+ * participant was reached neither live nor by a recording, and so cannot be labelled at all.
  *
  * Loud and by name, because the alternative is the failure mode this whole path exists to
  * close: a run that shrugs, replays the recording, and reports green.
@@ -59,7 +60,7 @@ export class UnreachableParticipantError extends Error {
     readonly reason: string,
   ) {
     super(
-      `${identity} was declared live but could not be reached at ${address}: ${reason}. ` +
+      `${identity} could not be reached at ${address}: ${reason}. ` +
         'A live run does not fall back to its stand-in fixture — that would make an unrun ' +
         'suite look green.',
     );
@@ -174,8 +175,17 @@ export async function runLiveScenario(options: LiveRunOptions): Promise<LiveScen
   });
 
   const participants = report.participants.map((outcome): LiveParticipantRecord => {
-    const mode: ParticipantMode = outcome.stubbed ? 'standin' : 'live';
     const dial = dialled.get(outcome.identity);
+    if (!outcome.stubbed && !outcome.discovered) {
+      // Reached neither way: no registration to dial and no recording to read. Counting it
+      // as live would inflate the ratio with a slot nothing ever happened on.
+      throw new UnreachableParticipantError(
+        outcome.identity,
+        dial?.endpoint ?? 'no address',
+        outcome.note ?? 'it is neither in the registry nor standing in',
+      );
+    }
+    const mode: ParticipantMode = outcome.stubbed ? 'standin' : 'live';
     if (live.has(outcome.identity) && mode !== 'live') {
       throw new UnreachableParticipantError(
         outcome.identity,

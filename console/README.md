@@ -26,6 +26,7 @@ neither does anything else, because the console only ever dials on its own behal
 | `src/kcs/scenarios/` | koine's seven pressure tests, encoded — replayed offline and deterministically by the gate |
 | `src/live/peer.ts` | a stand-in recording **served** over a real socket: manifest, MCP and A2A surfaces, CAS/subscribe/emit |
 | `src/live/run.ts` | the same encoded documents run over live links — crawl, dial, and the live-vs-standin record |
+| `src/live/summary.ts` | how much of a suite was real: the live-vs-stand-in ratio, per scenario and over the suite |
 | `src/commons.ts` | bootstrap: crawl the providers into a registry, then run a scenario |
 | `src/scenarios/` | the scenario documents themselves |
 | `src/scenarios/library.ts` | the library the UI lists and runs from |
@@ -253,6 +254,27 @@ peer that did not pass — a refusal the document asked for is not one of them.
 What this is **not** is the participant's own implementation. A peer that has not adopted the
 bus still has not adopted it; what these runs put under test is the *fabric* — real
 discovery, a real manifest, a real handshake, a real refusal — not somebody's inference.
+
+### How much of it was real — `src/live/summary.ts`
+
+`runLiveSuite({ scenarios, cast })` runs the whole encoded suite with the **cast** listening
+and everyone else stood in for, and `formatLiveSummary` prints the ratio on the first line.
+The cast is a list of identities and nothing else: promoting a peer is a change to *who is
+running*, never to what is encoded, which is the property `summary.test.ts` checks by running
+`kcs:format-stress` both ways and comparing the document byte for byte before and after.
+
+The reporting rules are the point, not the formatting:
+
+- **Every stand-in is labelled** with the delta-N recording that drove it. A record that
+  cannot say how it was reached — live with no address, stood in with no fixture — is an
+  `UnlabelledParticipantError`, because an unlabelled slot is the slot a reader assumes was
+  real.
+- **The ratio is a field.** `coverage` counts participant *slots* live against stood in, per
+  scenario and over the suite, and `participants` tallies each identity across both.
+- **`livePass` means every slot was live and green.** A suite driven entirely by recordings
+  reports `no-live-links` and `livePass: false` even when every step passed — that run proves
+  the *encoding*, which is the replay path's claim, and it must not be citable as proof that
+  the fabric holds.
 
 ### On stand-in fixtures
 
