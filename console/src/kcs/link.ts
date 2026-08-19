@@ -23,12 +23,14 @@ import { wireFor, type InvocationResult, type Wire, type WireIO } from './wire.t
 
 /** The provider refused the call (an over-ceiling invoke, an unauthorized fetch, a 4xx). */
 export class RefusedError extends Error {
-  constructor(
-    readonly status: number,
-    readonly reason: string,
-  ) {
+  readonly status: number;
+  readonly reason: string;
+
+  constructor(status: number, reason: string) {
     super(`refused with ${status}: ${reason}`);
     this.name = 'RefusedError';
+    this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -148,10 +150,12 @@ export class Link implements Peer {
   readonly address: ProviderAddress;
   readonly stubbed = false;
 
-  constructor(
-    private readonly registration: Registration,
-    private readonly options: LinkOptions,
-  ) {
+  private readonly registration: Registration;
+  private readonly options: LinkOptions;
+
+  constructor(registration: Registration, options: LinkOptions) {
+    this.registration = registration;
+    this.options = options;
     this.identity = registration.identity;
     this.address = registration.address;
   }

@@ -72,7 +72,11 @@ export class ObservationLog {
   private readonly recorded: Observation[] = [];
   private seq = 0;
 
-  constructor(private readonly now: () => string = () => new Date().toISOString()) {}
+  private readonly now: () => string;
+
+  constructor(now: () => string = () => new Date().toISOString()) {
+    this.now = now;
+  }
 
   record(draft: ObservationDraft): Observation {
     // Ids the facts touched join `entities` automatically: §4.2 wants every entry stamped

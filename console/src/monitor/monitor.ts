@@ -120,7 +120,10 @@ export class FabricMonitor {
   private readonly problems: string[];
   private readonly watched = new Map<string, Watch>();
 
-  constructor(private readonly options: MonitorOptions) {
+  private readonly options: MonitorOptions;
+
+  constructor(options: MonitorOptions) {
+    this.options = options;
     this.log = new ObservationLog(options.now ?? (() => new Date().toISOString()));
     this.problems = [...(options.problems ?? [])];
     this.index();

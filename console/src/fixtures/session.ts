@@ -16,7 +16,7 @@ import { canonicalJson, type Json } from '@agora/schemas';
 
 import type { HttpFetch, HttpRequestInit, HttpResponse } from '../kcs/http.ts';
 
-import session from './provider-router.session.json';
+import session from './provider-router.session.json' with { type: 'json' };
 
 /** Where the capture was taken from — the router's own default bind address. */
 export const CAPTURED_FROM: string = session.captured_from;

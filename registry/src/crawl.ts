@@ -37,12 +37,12 @@ export interface CrawlOptions {
 }
 
 export class CrawlError extends Error {
-  constructor(
-    message: string,
-    readonly url: string,
-  ) {
+  readonly url: string;
+
+  constructor(message: string, url: string) {
     super(message);
     this.name = 'CrawlError';
+    this.url = url;
   }
 }
 

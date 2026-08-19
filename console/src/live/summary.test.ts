@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { KOINE_SCENARIOS } from '../kcs/scenarios/index.ts';
+import { LIVE_CAST } from './evidence.ts';
 import { ANALYZER, FORMAT_STRESS, MEDIASTORE } from '../kcs/scenarios/format-stress.ts';
 import {
   formatLiveSummary,
@@ -28,22 +29,20 @@ import type { LiveScenarioResult } from './run.ts';
 const SUITE = KOINE_SCENARIOS.map((entry) => entry.scenario);
 
 /**
- * The peers a run can bring up today.
+ * The peers a run can bring up today — the **committed** cast, imported rather than restated.
  *
- * A cast is a claim about *adoption*, so it is a list of names and nothing else — no scenario
+ * A cast is a claim about *adoption*, so it is a list of names and nothing else: no scenario
  * mentions it, and moving a name in or out is the entire diff between a more and a less real
  * run. The ones absent are absent for a stated reason: promoting a peer whose steps assert
  * `cost_within_ceiling` goes red, because neither the MCP nor the A2A wire extracts routing
  * metadata yet (the openai wire is the only one that reads `body.agora`). That is a gap in
  * the wires, and it is visible here as a stand-in rather than papered over.
+ *
+ * It comes from `evidence.ts` because that is the cast the committed artifact was produced
+ * with: the coverage numbers asserted below are therefore a gate on the artifact's own cast,
+ * and a name added there without re-measuring turns this file red.
  */
-const CAST = [
-  'worldsim:agent:author',
-  'analyzer:agent:pipeline',
-  'refkb:agent:resolver',
-  'orchestrator:agent:host',
-  'mediastore:agent:adapter',
-];
+const CAST = LIVE_CAST;
 
 /** A run's per-scenario live/total, as `id → "live/total"` — the shape a reader scans. */
 function coverageOf(summary: LiveSuiteSummary): Record<string, string> {

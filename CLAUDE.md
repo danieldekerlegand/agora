@@ -127,6 +127,14 @@ via an address the SDK projected. Keep it runnable with plain `node src/particip
 strip-only loader rejects TypeScript parameter properties and enums, so the SDK's own source must
 not grow either (see `RegistryFetchError`).
 
+**Anything invoked as `node <path>.ts` binds that rule to its whole import graph.** The repo runs
+several scripts that way — `node schemas/src/validate.ts`, `node console/src/live/evidence.ts`
+(the committed KCS live-run evidence, agora:76) — and Node's loader is strip-only *and* not Vite:
+every module reachable from one must avoid **parameter properties** (write the field and assign it
+in the body) and must spell JSON imports `import x from './x.json' with { type: 'json' }`. Both are
+no-ops for the bundler and the typecheck, so the fix is to the source rather than to the command;
+a script that needs a build step to run is a result nobody can reproduce from the README.
+
 `examples/local-inference/` is the same promise at cast scale: four **sample** thin participants
 (an app and three services, `example:agent:*`, each barely more than a local inference call) sharing
 one `wire.ts` that serves the KCB manifest, the AgentCard and both transports — A2A `message/send`

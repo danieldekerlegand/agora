@@ -75,12 +75,12 @@ export interface RegistryService {
 
 /** A 4xx the handler raises for a bad request; distinct from a bad *manifest*. */
 class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
     super(message);
     this.name = 'HttpError';
+    this.status = status;
   }
 }
 

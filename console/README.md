@@ -27,6 +27,8 @@ neither does anything else, because the console only ever dials on its own behal
 | `src/live/peer.ts` | a stand-in recording **served** over a real socket: manifest, MCP and A2A surfaces, CAS/subscribe/emit |
 | `src/live/run.ts` | the same encoded documents run over live links — crawl, dial, and the live-vs-standin record |
 | `src/live/summary.ts` | how much of a suite was real: the live-vs-stand-in ratio, per scenario and over the suite |
+| `src/live/evidence.ts` | the run written down — the committed artifact, addressed, and the one command that regenerates it |
+| `evidence/kcs-live-run.json` | that artifact: participants, stand-ins, per-scenario verdict, `sha256-…` |
 | `src/commons.ts` | bootstrap: crawl the providers into a registry, then run a scenario |
 | `src/scenarios/` | the scenario documents themselves |
 | `src/scenarios/library.ts` | the library the UI lists and runs from |
@@ -275,6 +277,34 @@ The reporting rules are the point, not the formatting:
   reports `no-live-links` and `livePass: false` even when every step passed — that run proves
   the *encoding*, which is the replay path's claim, and it must not be citable as proof that
   the fabric holds.
+
+### The result, written down — `evidence/kcs-live-run.json`
+
+A result that exists only in a terminal is not evidence. koine's ratification gate promotes
+`candidate → ratified` on the **machine-replayable** pass of a pressure test, so what it cites
+has to be a file: which participants listened, which were delta-N recordings, what each encoded
+scenario concluded, and how to produce it again.
+
+```
+node console/src/live/evidence.ts            # regenerate  (make kcs-evidence)
+node console/src/live/evidence.ts --check    # stale?      (make check-kcs-evidence)
+```
+
+Two properties make it citable rather than decorative:
+
+- **It is content-addressed over what it observed** (`evidence_id`, the same `sha256-` discipline
+  and the same split as a report's — wall-clock is excluded, because two runs that observed the
+  same fabric are the same evidence). So the artifact can be *challenged*: an edited verdict no
+  longer answers to its own name.
+- **Stale is detectable.** `--check` re-runs the suite and compares the address, so a committed
+  result that no longer describes what the suite does is a failure with the drift named, not a
+  file with an old date on it. `src/live/evidence.test.ts` runs that check inside
+  `make check-console`, which is what keeps the artifact current rather than merely committed.
+
+Per ADR-0001 the flow is one-way: agora runs the suite and writes this file, koine reads it. The
+writer resolves its target from its own module location and refuses any path outside this
+package, so a regeneration cannot reach a sibling checkout — evidence flows back by being
+citable, never by being pushed.
 
 ### On stand-in fixtures
 

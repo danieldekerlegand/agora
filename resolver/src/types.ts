@@ -194,11 +194,13 @@ export class ResolverUnavailableError extends Error {
  * the second is retryable, and per §6 the caller may proceed on its provisional local.
  */
 export class AuthorityUnreachableError extends ResolverUnavailableError {
-  constructor(
-    readonly authorityIdentity: string,
-    readonly reason: string,
-  ) {
+  readonly authorityIdentity: string;
+  readonly reason: string;
+
+  constructor(authorityIdentity: string, reason: string) {
     super(`${authorityIdentity} could not be reached (${reason}) and nothing was cached`);
     this.name = 'AuthorityUnreachableError';
+    this.authorityIdentity = authorityIdentity;
+    this.reason = reason;
   }
 }

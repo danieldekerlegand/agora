@@ -48,17 +48,18 @@ import {
  * it — the whole reason this module exists.
  */
 export class UnlabelledParticipantError extends Error {
-  constructor(
-    readonly scenario: string,
-    readonly identity: string,
-    reason: string,
-  ) {
+  readonly scenario: string;
+  readonly identity: string;
+
+  constructor(scenario: string, identity: string, reason: string) {
     super(
       `${scenario} cannot say how ${identity} was reached: ${reason}. ` +
         'An unlabelled participant is read as a real one, which is how a suite of ' +
         'recordings comes to be cited as a live pass.',
     );
     this.name = 'UnlabelledParticipantError';
+    this.scenario = scenario;
+    this.identity = identity;
   }
 }
 

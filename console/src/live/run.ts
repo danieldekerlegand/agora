@@ -54,17 +54,20 @@ export type ParticipantMode = 'live' | 'standin';
  * close: a run that shrugs, replays the recording, and reports green.
  */
 export class UnreachableParticipantError extends Error {
-  constructor(
-    readonly identity: string,
-    readonly address: string,
-    readonly reason: string,
-  ) {
+  readonly identity: string;
+  readonly address: string;
+  readonly reason: string;
+
+  constructor(identity: string, address: string, reason: string) {
     super(
       `${identity} could not be reached at ${address}: ${reason}. ` +
         'A live run does not fall back to its stand-in fixture — that would make an unrun ' +
         'suite look green.',
     );
     this.name = 'UnreachableParticipantError';
+    this.identity = identity;
+    this.address = address;
+    this.reason = reason;
   }
 }
 

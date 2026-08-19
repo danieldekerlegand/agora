@@ -46,12 +46,14 @@ const CLIENT_AGENT = 'agora-console';
  * surfaces it as its own outcome — a scenario sees an `input-required` task for what it is.
  */
 export class InputRequiredError extends Error {
-  constructor(
-    readonly taskId: string,
-    readonly prompt: string,
-  ) {
+  readonly taskId: string;
+  readonly prompt: string;
+
+  constructor(taskId: string, prompt: string) {
     super(`A2A task ${taskId} needs more input${prompt === '' ? '' : `: ${prompt}`}`);
     this.name = 'InputRequiredError';
+    this.taskId = taskId;
+    this.prompt = prompt;
   }
 }
 
