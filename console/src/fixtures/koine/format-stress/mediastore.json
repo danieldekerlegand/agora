@@ -1,0 +1,71 @@
+{
+  "identity": "mediastore:agent:composer",
+  "manifest": {
+    "kcb_version": "0.4.3",
+    "identity": "mediastore:agent:composer",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "compose",
+        "inputs": [
+          { "plane": "knowledge", "shape": "mood-descriptor", "dialect": "grounding-only" }
+        ],
+        "outputs": [{ "plane": "media", "media_types": ["audio/wav"], "world_pattern": "*" }],
+        "cost": {
+          "est_units": 24,
+          "tier": "paid-model",
+          "unit": "budget_units",
+          "basis": "one 30-second audio render"
+        }
+      }
+    ]
+  },
+  "fetch": {
+    "mediastore:asset:blake3-a1b2c3": {
+      "body": {
+        "kmi_version": "0.3.2",
+        "id": "mediastore:asset:blake3-a1b2c3",
+        "media_type": "video/mp4",
+        "bytes": 734003200,
+        "source_world": "worldsim:world:alderforest",
+        "attaches_to": ["analyzer:local:ent:e-8842"],
+        "prov": {
+          "agent": "mediastore:agent:composer",
+          "activity": "mediastore:src:ingest-1a2b",
+          "asserted": "2026-07-17T18:40:00Z"
+        }
+      }
+    },
+    "mediastore:asset:blake3-deadbe": {
+      "status": 403,
+      "reason": "no fetch:asset grant for mediastore:asset:blake3-deadbe (KCB 5)"
+    }
+  },
+  "invoke": {
+    "compose": {
+      "body": {
+        "agora": {
+          "tier": "paid-model",
+          "provider": "mediastore",
+          "model": "render-v3",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 2000,
+            "projected_units": 24,
+            "actual_units": 24
+          }
+        },
+        "assets": [
+          {
+            "kmi_version": "0.3.2",
+            "id": "mediastore:asset:blake3-5c0e33",
+            "media_type": "audio/wav",
+            "bytes": 5292000,
+            "source_world": null,
+            "attaches_to": []
+          }
+        ]
+      }
+    }
+  }
+}

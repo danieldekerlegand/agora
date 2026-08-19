@@ -1,0 +1,123 @@
+{
+  "identity": "mediastore:agent:adapter",
+  "fetch": {
+    "mediastore:asset:blake3-e9d7c1": {
+      "body": {
+        "kmi_version": "0.3.2",
+        "id": "mediastore:asset:blake3-e9d7c1",
+        "media_type": "application/vnd.koine.dataset+jsonl",
+        "bytes": 41943040,
+        "source_world": null,
+        "attaches_to": ["mediastore:ent:exhaust-2026-07"],
+        "header": {
+          "record": "dataset-jsonl-header",
+          "datasetKind": "accepted-nl-edits",
+          "source": "mediastore:src:runs-2026-07",
+          "tier": "personal",
+          "license": "PERSONAL",
+          "egress": "local-only",
+          "recordCount": 18240
+        },
+        "prov": {
+          "agent": "mediastore:agent:adapter",
+          "activity": "mediastore:src:exhaust-export",
+          "asserted": "2026-08-06T09:00:00Z"
+        }
+      }
+    },
+    "mediastore:asset:blake3-4b21f0": {
+      "body": {
+        "kmi_version": "0.3.2",
+        "id": "mediastore:asset:blake3-4b21f0",
+        "media_type": "application/vnd.koine.dataset+jsonl",
+        "bytes": 12582912,
+        "source_world": null,
+        "attaches_to": ["mediastore:ent:exhaust-2026-07"],
+        "header": {
+          "record": "dataset-jsonl-header",
+          "datasetKind": "preference-pairs",
+          "tier": "personal",
+          "license": "PERSONAL",
+          "egress": "local-only",
+          "recordCount": 3110
+        },
+        "prov": {
+          "agent": "mediastore:agent:adapter",
+          "activity": "mediastore:src:exhaust-export",
+          "asserted": "2026-08-06T09:00:00Z"
+        }
+      }
+    },
+    "mediastore:asset:blake3-77c3ab": {
+      "body": {
+        "kmi_version": "0.3.2",
+        "id": "mediastore:asset:blake3-77c3ab",
+        "media_type": "application/vnd.koine.dataset+jsonl",
+        "bytes": 2097152,
+        "source_world": null,
+        "attaches_to": ["mediastore:ent:exhaust-2026-07"],
+        "header": {
+          "record": "dataset-jsonl-header",
+          "datasetKind": "qa-labels",
+          "tier": "curated",
+          "license": "CC-BY-4.0",
+          "egress": "exportable",
+          "recordCount": 902
+        },
+        "prov": {
+          "agent": "mediastore:agent:adapter",
+          "activity": "mediastore:src:exhaust-export",
+          "asserted": "2026-08-06T09:00:00Z"
+        }
+      }
+    },
+    "mediastore:asset:blake3-30ae12": {
+      "body": {
+        "kmi_version": "0.3.2",
+        "id": "mediastore:asset:blake3-30ae12",
+        "media_type": "image/png",
+        "bytes": 3145728,
+        "source_world": null,
+        "attaches_to": ["mediastore:ent:shot-0412"],
+        "prov": {
+          "agent": "mediastore:agent:adapter",
+          "activity": "mediastore:src:generation-8811",
+          "asserted": "2026-08-05T18:22:00Z"
+        }
+      }
+    }
+  },
+  "invoke": {
+    "resolve.links": {
+      "body": {
+        "links": [
+          {
+            "id": "mediastore:claim:sha256-2f9c41",
+            "subject": "mediastore:local:ent:shot-0412",
+            "relation": "same_as",
+            "object": "mediastore:ent:shot-0412",
+            "confidence": 0.97,
+            "prov": {
+              "agent": "mediastore:agent:adapter",
+              "activity": "mediastore:src:exhaust-export",
+              "asserted": "2026-08-06T09:05:00Z"
+            }
+          },
+          {
+            "id": "mediastore:claim:sha256-8d10bb",
+            "world": "worldsim:world:alderforest",
+            "subject": "mediastore:local:ent:char-021",
+            "relation": "based_on",
+            "object": "worldsim:world:alderforest:ent:npc-renaud",
+            "confidence": 0.86,
+            "prov": {
+              "agent": "mediastore:agent:adapter",
+              "activity": "mediastore:src:exhaust-export",
+              "asserted": "2026-08-06T09:05:00Z"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

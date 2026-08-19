@@ -8,15 +8,21 @@
  * red gate rather than a menu item that fails when somebody clicks it.
  *
  * Order is the order the console offers them: the cheapest real round-trip first, then the
- * multi-participant sample.
+ * multi-participant sample, then the seven encoded koine pressure tests
+ * (`../kcs/scenarios/`) in the order koine's own index lists them.
  *
- * Both entries are **neutral** — a commons runtime ships the runner and a sample to prove it
- * runs, not a particular deployment's cast. The ecosystem's own conformance scenarios, with
- * their real participants and fixtures, live in the private `legacy` integration repo; they
- * are loaded from there rather than bundled here (see `console/README.md`).
+ * Every entry is **neutral**. The first two are the commons' own sample cast — a runtime
+ * ships the runner and a sample to prove it runs, not a particular deployment's. The seven
+ * koine encodings are cast from the KINP §3.4 *illustrative placeholder* namespaces, which
+ * §3.4 states are "examples of what a registration looks like, not a reserved set"; they are
+ * role names published in a contracts repo, so they may ship in a public runtime. An
+ * operator's own conformance scenarios, with that deployment's real participants and
+ * fixtures, live in the operator's private integration repo and are loaded from there rather
+ * than bundled here (see `console/README.md`).
  */
 import type { ScenarioDocument } from '@agora/schemas';
 
+import { KOINE_SCENARIOS } from '../kcs/scenarios/index.ts';
 import { PROVIDER_ROUTER_ROUNDTRIP } from './provider-router-roundtrip.ts';
 import { SAMPLE_PIPELINE } from './sample-pipeline.ts';
 
@@ -39,6 +45,14 @@ export const SCENARIO_LIBRARY: readonly LibraryEntry[] = [
     summary:
       'A scoped world stays out of the baseline across the media→knowledge bridge — the identity firewall.',
   },
+  // The seven koine pressure tests, encoded (`../kcs/scenarios/`). Spread rather than
+  // restated: the encodings' own list is what the coverage gate compares against koine, and a
+  // second hand-written copy here is how the menu and the gate drift apart.
+  ...KOINE_SCENARIOS.map((entry) => ({
+    scenario: entry.scenario,
+    summary: entry.summary,
+    source: `koine/${entry.source}`,
+  })),
 ];
 
 /** The library entry for a scenario id, or `undefined` — the console ships no others. */

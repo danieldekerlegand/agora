@@ -1,0 +1,66 @@
+{
+  "identity": "worldsim:agent:author",
+  "manifest": {
+    "kcb_version": "0.4.3",
+    "identity": "worldsim:agent:author",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "gameplay.capture",
+        "inputs": [{ "plane": "entity", "types": ["world"] }],
+        "outputs": [
+          {
+            "plane": "media",
+            "media_types": ["video/mp4"],
+            "world_pattern": "worldsim:world:*"
+          }
+        ],
+        "cost": { "est_units": 0, "tier": "local", "unit": "budget_units" }
+      }
+    ]
+  },
+  "fetch": {
+    "worldsim:asset:blake3-11c0aa": {
+      "body": {
+        "kmi_version": "0.3.2",
+        "id": "worldsim:asset:blake3-11c0aa",
+        "media_type": "video/mp4",
+        "bytes": 1073741824,
+        "source_world": "worldsim:world:alderforest#save-7f",
+        "attaches_to": ["worldsim:world:alderforest#save-7f:ent:npc-renaud"],
+        "produced_by": "worldsim:src:session-7f",
+        "prov": {
+          "agent": "worldsim:agent:author",
+          "activity": "worldsim:src:session-7f",
+          "asserted": "2026-07-19T21:14:00Z"
+        }
+      }
+    },
+    "worldsim:asset:blake3-99ffee": {
+      "status": 403,
+      "reason": "no fetch:asset grant for worldsim:asset:blake3-99ffee (KCB 5, delta G)"
+    },
+    "worldsim:asset:blake3-2b7c40": {
+      "status": 404,
+      "reason": "the clip reference arrived before its bytes propagated to the CAS (KCB delta L)"
+    }
+  },
+  "subscribe": {
+    "worldsim:world:alderforest#save-7f": {
+      "frames": [
+        {
+          "kind": "delta",
+          "assets": [
+            {
+              "kmi_version": "0.3.2",
+              "id": "worldsim:asset:blake3-2b7c40",
+              "media_type": "video/mp4",
+              "source_world": "worldsim:world:alderforest#save-7f",
+              "attaches_to": ["worldsim:world:alderforest#save-7f:ent:npc-renaud"]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

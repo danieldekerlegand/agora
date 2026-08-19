@@ -1,0 +1,70 @@
+{
+  "identity": "provider:agent:specialist-trainer",
+  "manifest": {
+    "kcb_version": "0.4.3",
+    "identity": "provider:agent:specialist-trainer",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "finetune",
+        "modality": "text-to-video",
+        "methods": ["lora"],
+        "inputs": [
+          { "plane": "knowledge", "shape": "finetune-job", "dialect": "grounding-only" }
+        ],
+        "outputs": [{ "plane": "entity", "types": ["model"] }],
+        "cost": {
+          "est_units": 7200,
+          "tier": "local",
+          "unit": "budget_units",
+          "meter": "gpu-seconds"
+        }
+      }
+    ]
+  },
+  "invoke": {
+    "finetune.admit.job4.oversized": {
+      "status": 507,
+      "reason": "egress local-only pins the run to local-mps-36gb, which cannot run text-to-video diffusion training — an unsatisfiable pin is an admission failure WITH a report, never a silent cloud placement or a silent downscope (KFT 4.2, FT-J)"
+    },
+    "finetune.run.job4": {
+      "body": {
+        "agora": {
+          "tier": "local",
+          "provider": "provider",
+          "model": "provider:ent:lora-world-trailer-v1",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 12000,
+            "projected_units": 7200,
+            "actual_units": 7044
+          }
+        },
+        "run": { "job": "provider:src:job-4d20", "placement": "local-mps-36gb" }
+      }
+    },
+    "registry.publish": {
+      "status": 403,
+      "reason": "the text-to-video LoRA inherited local-only from its player-recorded clips; inherited egress gates registration on a MEDIA-trained model exactly as on a text one (KFT 5.4/8)"
+    }
+  },
+  "fetch": {
+    "provider:asset:blake3-7c31be": {
+      "body": {
+        "kmi_version": "0.3.2",
+        "id": "provider:asset:blake3-7c31be",
+        "media_type": "application/vnd.koine.model+safetensors",
+        "bytes": 402653184,
+        "source_world": null,
+        "attaches_to": ["provider:ent:lora-world-trailer-v1"],
+        "egress": "local-only",
+        "license": ["PERSONAL"],
+        "prov": {
+          "agent": "provider:agent:specialist-trainer",
+          "activity": "provider:src:job-4d20",
+          "asserted": "2026-07-22T16:20:00Z"
+        }
+      }
+    }
+  }
+}

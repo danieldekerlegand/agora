@@ -1,0 +1,20 @@
+{
+  "identity": "provider:agent:trainer",
+  "invoke": {
+    "pin.describe": {
+      "body": {
+        "kft_version": "0.5.0",
+        "model": "provider:ent:score-critic-v1",
+        "pinned": {
+          "capability": "compose",
+          "version": "1.2.0",
+          "schema_ids": ["sha256-3a9155", "sha256-c27f80"]
+        }
+      }
+    },
+    "pin.retrain": {
+      "status": 403,
+      "reason": "the archival pin explains what was trained and does not authorize training again; a new invoke needs a grant against the major now served (KCB 7.4, KFT 11.5)"
+    }
+  }
+}

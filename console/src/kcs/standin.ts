@@ -21,7 +21,7 @@
  */
 import { isJsonObject, type Json, type JsonObject } from '@agora/schemas';
 
-import { readFacts } from './facts.ts';
+import { noFacts, readFacts } from './facts.ts';
 import type { ObservedAsset } from './facts.ts';
 import { detail, type ObservationLog } from './log.ts';
 import { readSpan, summariseSpan } from './spans.ts';
@@ -153,9 +153,7 @@ export class Standin implements Peer {
           reason: canned.reason ?? 'the stand-in declared a refusal',
         }),
         facts: {
-          claims: [],
-          links: [],
-          packs: [],
+          ...noFacts(),
           assets: [{ id: request.asset, attaches_to: [], constituents: [], present: !dangling }],
         },
       });

@@ -1,0 +1,45 @@
+{
+  "identity": "analyzer:agent:pipeline",
+  "fetch": {
+    "analyzer:asset:blake3-s1d904": {
+      "body": {
+        "kmi_version": "0.3.2",
+        "id": "analyzer:asset:blake3-s1d904",
+        "media_type": "image/png",
+        "bytes": 819200,
+        "source_world": null,
+        "attaches_to": ["analyzer:ent:ui-state-0412"],
+        "license": "CC-BY-4.0",
+        "egress": "exportable",
+        "prov": {
+          "agent": "analyzer:agent:pipeline",
+          "activity": "analyzer:src:screenshot-set",
+          "asserted": "2026-07-21T08:00:00Z"
+        }
+      }
+    },
+    "analyzer:asset:blake3-e9d701": {
+      "body": {
+        "kmi_version": "0.3.2",
+        "id": "analyzer:asset:blake3-e9d701",
+        "media_type": "application/vnd.koine.dataset+jsonl",
+        "bytes": 9437184,
+        "source_world": null,
+        "attaches_to": ["analyzer:ent:vlm-pairs-2026-07"],
+        "header": {
+          "record": "dataset-jsonl-header",
+          "datasetKind": "paired-vlm",
+          "tier": "curated",
+          "license": "CC-BY-4.0",
+          "egress": "exportable",
+          "recordCount": 4820
+        },
+        "prov": {
+          "agent": "analyzer:agent:pipeline",
+          "activity": "analyzer:src:pairing-export",
+          "asserted": "2026-07-21T09:30:00Z"
+        }
+      }
+    }
+  }
+}

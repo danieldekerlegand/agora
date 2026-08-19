@@ -1,0 +1,77 @@
+{
+  "identity": "provider:agent:trainer",
+  "manifest": {
+    "kcb_version": "0.4.3",
+    "identity": "provider:agent:trainer",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "finetune",
+        "modality": "text-generation",
+        "methods": ["sft", "lora", "dpo"],
+        "inputs": [
+          { "plane": "knowledge", "shape": "finetune-job", "dialect": "grounding-only" },
+          {
+            "plane": "media",
+            "media_types": ["application/vnd.koine.dataset+jsonl"],
+            "shape": "training-records"
+          }
+        ],
+        "outputs": [{ "plane": "entity", "types": ["model"] }],
+        "cost": {
+          "est_units": 5200,
+          "tier": "paid-model",
+          "unit": "budget_units",
+          "meter": "gpu-seconds"
+        }
+      }
+    ]
+  },
+  "invoke": {
+    "finetune.admit.as-media": {
+      "status": 422,
+      "reason": "the finetune media port advertises image/*, video/*, audio/* — a records JSONL does not route there, and it is not a GroundingPack either; it needs dataset.records[] (KFT 3/4.1, FT-M)"
+    },
+    "finetune.admit.records": {
+      "body": {
+        "agora": {
+          "tier": "local",
+          "provider": "provider",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 9000,
+            "projected_units": 0,
+            "actual_units": 0
+          }
+        },
+        "admission": {
+          "records": 3,
+          "headers": 3,
+          "effective_egress": "local-only",
+          "effective_license": ["PERSONAL", "CC-BY-4.0"],
+          "computed_before_transfer": true,
+          "inferred_from_tier": false,
+          "estimate_units": 5200,
+          "cardinality": 22252,
+          "routed_to": "provider:agent:specialist-trainer"
+        }
+      }
+    },
+    "finetune.admit.header-disagreement": {
+      "status": 409,
+      "reason": "the inline dataset.header[0] claims egress exportable while the fetched file's first record says local-only — the inline copy is a claim made to skip the fetch, so it is checked AT the fetch, in the safe direction (KFT 4.1, FT-N)"
+    },
+    "finetune.admit.positional-mismatch": {
+      "status": 422,
+      "reason": "records[] has 3 entries and header[] has 2 — one file is undescribed, so the 4.2/4.3 aggregate is incomplete and admission rejects rather than gating on a partial corpus (FT-O)"
+    },
+    "finetune.place.cloud": {
+      "status": 403,
+      "reason": "effective egress local-only over {records union knowledge union media union base}: the rented class is refused with a report rather than silently re-pinned (KFT 4.2)"
+    },
+    "finetune.run.count-overrun": {
+      "status": 413,
+      "reason": "the header declared recordCount 5000 and the ceiling was granted against that estimate; the fetched file holds 5,000,000 rows — fail with a report rather than train past the budget the grant authorized (KFT 7, FT-P)"
+    }
+  }
+}

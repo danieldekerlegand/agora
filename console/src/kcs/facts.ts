@@ -81,12 +81,50 @@ export interface ObservedLink {
   confidence?: number | undefined;
 }
 
+/**
+ * One entry of a provider's published `capabilities` list, as observed (KCB §2/§7).
+ *
+ * The control plane's own record kind, and the only one the four data-plane shapes above
+ * cannot hold. KCB §7 makes a capability's *declaration over time* the thing under test —
+ * a digest that moved, a version that did not, a successor served beside its predecessor,
+ * a deprecation marked before its removal — and none of that is a claim, an asset or a
+ * link. `koine/scenarios/e2e-live-schema-mutation.md` finding **V-8** is the record that
+ * KCS §5's control-plane group predates KCB §7 and so cannot express any of it; this is
+ * the observation half of the escape hatch KCS §7 open question 1 leans toward
+ * (`../kcs/versioning.ts` is the predicate half).
+ *
+ * Only what the provider *declared* is read. A digest is never recomputed here: §7.1's
+ * canonicalization is the provider's to run, and a console that recomputed it would be
+ * asserting against its own arithmetic rather than against the card it fetched.
+ */
+export interface ObservedCapability {
+  name: string;
+  /** KCB §7.1 semver. Required — an entry without one is not a versioned declaration. */
+  version: string;
+  /** The port canonicalization digests the entry declared, in declaration order (§7.1). */
+  schema_ids: string[];
+  /** The projected spend the entry advertised (§2.1 delta K) — outside the digest (§7.1). */
+  est_units?: number | undefined;
+  /** §7.3d: the entry is marked deprecated. */
+  deprecated: boolean;
+  /** §7.3a: the version the capability is removed at. */
+  removed_at?: string | undefined;
+  /** V-6's proposal: the version the deprecation was declared at. */
+  deprecated_at?: string | undefined;
+  /** Where the registry ranked it in the answer (§7.3d) — 0 is first. */
+  rank?: number | undefined;
+  /** V-4's transport binding: the tool name / endpoint this major is invocable at. */
+  transport?: string | undefined;
+}
+
 export interface Facts {
   claims: ObservedClaim[];
   assets: ObservedAsset[];
   links: ObservedLink[];
   /** Content-addressed pack ids seen (KGP §2.1). */
   packs: string[];
+  /** Capability declarations seen (KCB §2/§7) — the control plane's own record kind. */
+  capabilities: ObservedCapability[];
 }
 
 /** Containers a pack, a delta frame or a query result nests its records under. */
@@ -107,13 +145,19 @@ const CONTAINERS = [
   'delta',
   'snapshot',
   'result',
+  'capabilities',
+  // KFT §6's telemetry channel for sample previews (folded from
+  // `koine/scenarios/e2e-finetune-multimodal.md` FT-L). A generative run's only meaningful
+  // signal arrives under this key, and previews are KMI assets like any other — so a walk
+  // that skipped it would see a diffusion finetune stream nothing at all.
+  'samples',
 ];
 
 /** Bounded so a cyclic or pathological body cannot walk forever. */
 const MAX_DEPTH = 8;
 
 export function noFacts(): Facts {
-  return { claims: [], assets: [], links: [], packs: [] };
+  return { claims: [], assets: [], links: [], packs: [], capabilities: [] };
 }
 
 /** True when nothing on any plane was recognised — a control-plane-only exchange. */
@@ -122,7 +166,8 @@ export function isEmpty(facts: Facts): boolean {
     facts.claims.length === 0 &&
     facts.assets.length === 0 &&
     facts.links.length === 0 &&
-    facts.packs.length === 0
+    facts.packs.length === 0 &&
+    facts.capabilities.length === 0
   );
 }
 
@@ -172,6 +217,8 @@ function absorb(value: Json | undefined, facts: Facts, depth: number): void {
   }
   const asset = asAsset(value);
   if (asset !== undefined) facts.assets.push(asset);
+  const capability = asCapability(value);
+  if (capability !== undefined) facts.capabilities.push(capability);
   for (const key of CONTAINERS) {
     if (key in value) absorb(value[key], facts, depth + 1);
   }
@@ -226,6 +273,43 @@ function asAsset(value: JsonObject): ObservedAsset | undefined {
     asset.constituents.push(value.excerpt.source);
   }
   return asset;
+}
+
+/**
+ * A KCB §2 capability entry, as a provider published it.
+ *
+ * `name` + `version` is the minimum that identifies a *versioned declaration*: a
+ * capability entry with no `version` is the shape a manifest may still carry (KCB §2 makes
+ * it optional), and §7's whole vocabulary — a bump, a digest at an unchanged version, a
+ * successor beside its predecessor — is unstatable about it. Reading one anyway would put
+ * an entry with no version into a comparison that can only ever say "unchanged".
+ */
+function asCapability(value: JsonObject): ObservedCapability | undefined {
+  const name = value.name;
+  const version = value.version;
+  if (typeof name !== 'string' || typeof version !== 'string') return undefined;
+  const capability: ObservedCapability = {
+    name,
+    version,
+    schema_ids: [...digestsOf(value.inputs), ...digestsOf(value.outputs)],
+    deprecated: value.deprecated === true,
+  };
+  if (isJsonObject(value.cost) && typeof value.cost.est_units === 'number') {
+    capability.est_units = value.cost.est_units;
+  }
+  if (typeof value.removed_at === 'string') capability.removed_at = value.removed_at;
+  if (typeof value.deprecated_at === 'string') capability.deprecated_at = value.deprecated_at;
+  if (typeof value.rank === 'number') capability.rank = value.rank;
+  if (typeof value.transport === 'string') capability.transport = value.transport;
+  return capability;
+}
+
+/** The per-port `schema_id`s a capability entry declared (KCB §7.1), in declared order. */
+function digestsOf(ports: Json | undefined): string[] {
+  if (!Array.isArray(ports)) return [];
+  return ports
+    .map((port) => (isJsonObject(port) ? port.schema_id : undefined))
+    .filter((digest): digest is string => typeof digest === 'string');
 }
 
 /**

@@ -1,0 +1,28 @@
+{
+  "identity": "analyzer:agent:pipeline",
+  "fetch": {
+    "analyzer:asset:blake3-c70b41": {
+      "body": {
+        "kmi_version": "0.3.2",
+        "id": "analyzer:asset:blake3-c70b41",
+        "media_type": "image/png",
+        "bytes": 1048576,
+        "source_world": null,
+        "attaches_to": ["analyzer:ent:skin-reference-014"],
+        "license": "CC-BY-4.0",
+        "egress": "exportable",
+        "prov": {
+          "agent": "analyzer:agent:pipeline",
+          "activity": "analyzer:src:reference-set",
+          "asserted": "2026-07-21T08:00:00Z"
+        }
+      }
+    }
+  },
+  "invoke": {
+    "eval.run": {
+      "status": 403,
+      "reason": "the model under evaluation is local-only; eval MUST run in-tier, and eval data carries its own egress class (KFT 6.1, FT-D)"
+    }
+  }
+}

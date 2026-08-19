@@ -1,0 +1,16 @@
+{
+  "identity": "orchestrator:agent:host",
+  "invoke": {
+    "grant.describe": {
+      "body": {
+        "grant": {
+          "name": "invoke:compose",
+          "granted_major": 1,
+          "budget_units": 2000,
+          "issued": "2026-05-02T00:00:00Z",
+          "expires": null
+        }
+      }
+    }
+  }
+}
