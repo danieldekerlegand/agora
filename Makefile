@@ -158,6 +158,18 @@ check-grants:  ## Gate: the KCB §5 capability-grant issuer only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/grants
 check-console:  ## Gate: the console only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/console
+
+# The KCS-over-live-links evidence (agora:76) — the committed artifact koine's ratification
+# gates cite: which participants listened, which were delta-N recordings, what each encoded
+# pressure test concluded, content-addressed over the lot. Regeneration is ONE command, named
+# inside the file itself, and the staleness check is the same command with --check (which
+# console/src/live/evidence.test.ts already runs under check-console, so a stale artifact is a
+# red gate rather than a note). Per ADR-0001 it writes inside agora only — koine reads it.
+.PHONY: kcs-evidence check-kcs-evidence
+kcs-evidence:  ## Regenerate console/evidence/kcs-live-run.json (runs the encoded suite over live links)
+	node console/src/live/evidence.ts
+check-kcs-evidence:  ## Gate: the committed live-run evidence still describes what the suite does
+	node console/src/live/evidence.ts --check
 # Agora Studio — the topology/observability UI. Its own area, not a second console: the console
 # runs authored scenarios, Studio observes a fabric that is already running (ADR-0001 decision 7
 # binds both — observer, never hub).

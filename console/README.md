@@ -24,6 +24,11 @@ neither does anything else, because the console only ever dials on its own behal
 | `src/kcs/outcome.ts` | step outcomes and the conformance report |
 | `src/kcs/archive.ts` | the report's content address + the archive envelope (§4.4) |
 | `src/kcs/scenarios/` | koine's seven pressure tests, encoded — replayed offline and deterministically by the gate |
+| `src/live/peer.ts` | a stand-in recording **served** over a real socket: manifest, MCP and A2A surfaces, CAS/subscribe/emit |
+| `src/live/run.ts` | the same encoded documents run over live links — crawl, dial, and the live-vs-standin record |
+| `src/live/summary.ts` | how much of a suite was real: the live-vs-stand-in ratio, per scenario and over the suite |
+| `src/live/evidence.ts` | the run written down — the committed artifact, addressed, and the one command that regenerates it |
+| `evidence/kcs-live-run.json` | that artifact: participants, stand-ins, per-scenario verdict, `sha256-…` |
 | `src/commons.ts` | bootstrap: crawl the providers into a registry, then run a scenario |
 | `src/scenarios/` | the scenario documents themselves |
 | `src/scenarios/library.ts` | the library the UI lists and runs from |
@@ -221,6 +226,85 @@ rather than dialed at a guessed URL.
 Sweeping again appends to the same observation log, so the feed accumulates and `since` filters
 against real elapsed observation rather than the last button press. No report is produced: nothing
 was asked of the fabric, so there is nothing to conform to — only what was seen.
+
+## Over live links — `src/live/`
+
+The replay path (`src/kcs/scenarios/replay.ts`) hands the runner bundled fixtures and a
+`fetch` that throws. That proves the encoding is **well-formed**; it cannot prove the fabric
+holds, because nothing in a replay ever opens a connection.
+
+`src/live/` runs the **same documents, unedited**, against participants that are really
+listening. `startPeer` serves a delta-N stand-in recording over a real socket — a
+`/.well-known/kcb-manifest.json` for the crawl (KCB §3), an MCP `initialize` → `tools/list`
+→ `tools/call` surface *or* an A2A agent-card → `message/send` one, and the CAS / subscribe
+/ emit addresses for the data-plane verbs. `runLiveScenario` then crawls each peer for real,
+lets `wireFor` pick the protocol off the manifest it fetched, and reports which participants
+were **live** and which were **standin**, with the address dialed and the time it took.
+
+Promoting a participant is `promoteStandins(scenario, [identity])`: what a peer serves when
+it goes live is what its recording already said it answers. No scenario is edited and no
+second fixture format exists — which is delta N's promise ("the day the peer adopts the bus
+the scenario is unchanged") made executable rather than asserted.
+
+**A live run never degrades to a fixture.** That is the one outcome this path exists to
+prevent, because it makes an unrun suite look green, so it is closed from three sides: the
+pre-flight crawl throws `UnreachableParticipantError` naming the participant and the address;
+the fixture loader refuses the recording of any participant declared live; and the report's
+own `participants` are re-checked afterwards. `transportFailures` counts steps against a live
+peer that did not pass — a refusal the document asked for is not one of them.
+
+What this is **not** is the participant's own implementation. A peer that has not adopted the
+bus still has not adopted it; what these runs put under test is the *fabric* — real
+discovery, a real manifest, a real handshake, a real refusal — not somebody's inference.
+
+### How much of it was real — `src/live/summary.ts`
+
+`runLiveSuite({ scenarios, cast })` runs the whole encoded suite with the **cast** listening
+and everyone else stood in for, and `formatLiveSummary` prints the ratio on the first line.
+The cast is a list of identities and nothing else: promoting a peer is a change to *who is
+running*, never to what is encoded, which is the property `summary.test.ts` checks by running
+`kcs:format-stress` both ways and comparing the document byte for byte before and after.
+
+The reporting rules are the point, not the formatting:
+
+- **Every stand-in is labelled** with the delta-N recording that drove it. A record that
+  cannot say how it was reached — live with no address, stood in with no fixture — is an
+  `UnlabelledParticipantError`, because an unlabelled slot is the slot a reader assumes was
+  real.
+- **The ratio is a field.** `coverage` counts participant *slots* live against stood in, per
+  scenario and over the suite, and `participants` tallies each identity across both.
+- **`livePass` means every slot was live and green.** A suite driven entirely by recordings
+  reports `no-live-links` and `livePass: false` even when every step passed — that run proves
+  the *encoding*, which is the replay path's claim, and it must not be citable as proof that
+  the fabric holds.
+
+### The result, written down — `evidence/kcs-live-run.json`
+
+A result that exists only in a terminal is not evidence. koine's ratification gate promotes
+`candidate → ratified` on the **machine-replayable** pass of a pressure test, so what it cites
+has to be a file: which participants listened, which were delta-N recordings, what each encoded
+scenario concluded, and how to produce it again.
+
+```
+node console/src/live/evidence.ts            # regenerate  (make kcs-evidence)
+node console/src/live/evidence.ts --check    # stale?      (make check-kcs-evidence)
+```
+
+Two properties make it citable rather than decorative:
+
+- **It is content-addressed over what it observed** (`evidence_id`, the same `sha256-` discipline
+  and the same split as a report's — wall-clock is excluded, because two runs that observed the
+  same fabric are the same evidence). So the artifact can be *challenged*: an edited verdict no
+  longer answers to its own name.
+- **Stale is detectable.** `--check` re-runs the suite and compares the address, so a committed
+  result that no longer describes what the suite does is a failure with the drift named, not a
+  file with an old date on it. `src/live/evidence.test.ts` runs that check inside
+  `make check-console`, which is what keeps the artifact current rather than merely committed.
+
+Per ADR-0001 the flow is one-way: agora runs the suite and writes this file, koine reads it. The
+writer resolves its target from its own module location and refuses any path outside this
+package, so a regeneration cannot reach a sibling checkout — evidence flows back by being
+citable, never by being pushed.
 
 ### On stand-in fixtures
 

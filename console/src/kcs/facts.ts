@@ -151,6 +151,19 @@ const CONTAINERS = [
   // signal arrives under this key, and previews are KMI assets like any other — so a walk
   // that skipped it would see a diffusion finetune stream nothing at all.
   'samples',
+  // The two peer-to-peer transports' own envelopes (KCB §4). An `invoke` served over MCP
+  // answers a JSON-RPC `result` whose payload is `structuredContent` (beside the `content`
+  // blocks a text-only client reads); over A2A it answers a Task whose payload rides the
+  // `parts` of its terminal `status.message`, or of its `artifacts`. A walk that stopped at
+  // the envelope would see a peer that had adopted either transport state nothing at all on
+  // any plane — so a live link would observe strictly less than the delta-N stand-in it
+  // replaced, and the assertions could tell the difference.
+  'structuredContent',
+  'content',
+  'status',
+  'message',
+  'parts',
+  'artifacts',
 ];
 
 /** Bounded so a cyclic or pathological body cannot walk forever. */

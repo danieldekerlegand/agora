@@ -23,14 +23,14 @@
 import type { Json } from '@agora/schemas';
 
 import { KOINE_FIXTURES } from './koine.ts';
-import producer from './standin-producer.json';
-import monitorProcessor from './monitor/processor.json';
-import monitorProducer from './monitor/producer.json';
-import sampleProvider from './sample-provider.json';
-import curator from './standin-curator.json';
-import samplePipelineProcessor from './sample-pipeline/processor.json';
-import samplePipelineProducer from './sample-pipeline/producer.json';
-import samplePipelineCurator from './sample-pipeline/curator.json';
+import producer from './standin-producer.json' with { type: 'json' };
+import monitorProcessor from './monitor/processor.json' with { type: 'json' };
+import monitorProducer from './monitor/producer.json' with { type: 'json' };
+import sampleProvider from './sample-provider.json' with { type: 'json' };
+import curator from './standin-curator.json' with { type: 'json' };
+import samplePipelineProcessor from './sample-pipeline/processor.json' with { type: 'json' };
+import samplePipelineProducer from './sample-pipeline/producer.json' with { type: 'json' };
+import samplePipelineCurator from './sample-pipeline/curator.json' with { type: 'json' };
 
 /** Where each fixture lives, as a scenario names it. */
 export const PRODUCER_STANDIN = 'fixtures/standin-producer.json';

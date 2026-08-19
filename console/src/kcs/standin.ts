@@ -95,7 +95,10 @@ export class Standin implements Peer {
   readonly identity: string;
   readonly stubbed = true;
 
-  constructor(private readonly options: StandinOptions) {
+  private readonly options: StandinOptions;
+
+  constructor(options: StandinOptions) {
+    this.options = options;
     this.identity = options.identity;
   }
 

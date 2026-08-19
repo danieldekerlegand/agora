@@ -103,7 +103,7 @@ export function evidenceOf(report: ConformanceReport): Json {
 
 /** The report's content address. Same input bytes, same id, on any machine. */
 export async function reportId(report: ConformanceReport): Promise<string> {
-  return await digest(canonicalJson(evidenceOf(report)));
+  return await contentAddress(canonicalJson(evidenceOf(report)));
 }
 
 export interface ArchiveOptions {
@@ -146,8 +146,14 @@ export async function verifyArchive(archive: ReportArchive): Promise<boolean> {
   return (await reportId(archive.report)) === archive.report_id;
 }
 
-/** SHA-256 over UTF-8, lowerhex, prefixed — KGP §3.2 rule 7, via WebCrypto. */
-async function digest(input: string): Promise<string> {
+/**
+ * SHA-256 over UTF-8, lowerhex, prefixed — KGP §3.2 rule 7, via WebCrypto.
+ *
+ * Exported because a report is not the only thing the console writes down and cites: the live
+ * run's evidence (`live/evidence.ts`) is addressed the same way, and a second hash function
+ * with the same job is how two ids in one commons come to disagree about what `sha256-` means.
+ */
+export async function contentAddress(input: string): Promise<string> {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
   const hex = [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   return `${HASH_PREFIX}${hex}`;

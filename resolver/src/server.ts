@@ -98,12 +98,12 @@ export interface ResolverService {
 
 /** A 4xx the handler raises for a malformed request; distinct from a resolver refusal. */
 class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
     super(message);
     this.name = 'HttpError';
+    this.status = status;
   }
 }
 

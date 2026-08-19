@@ -108,7 +108,10 @@ export class CapabilityRegistry {
    * persisted sequence, so a re-register after restart still replaces-in-place and `list()`
    * ordering is unchanged. No re-crawl: the stored record is served as-is.
    */
-  constructor(private readonly store?: ManifestStore) {
+  private readonly store: ManifestStore | undefined;
+
+  constructor(store?: ManifestStore) {
+    this.store = store;
     for (const record of store?.load() ?? []) {
       const registration: Registration = { ...record, manifest: deepFreeze(record.manifest) };
       this.entries.set(registration.identity, registration);
