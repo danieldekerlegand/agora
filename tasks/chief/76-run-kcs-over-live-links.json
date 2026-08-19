@@ -3,12 +3,26 @@
   "category": "feature",
   "branchName": "chief/76-run-kcs-over-live-links",
   "description": "An encoded KCS suite that only ever replays against recorded fixtures proves the encoding is well-formed. It does not prove the fabric holds. The payoff arrives when the same documents drive REAL MCP/A2A connections between real participants.\n\nKCS 0.2.0 already expresses the gap that makes this runnable before every provider exists: delta-N standins let a scenario name a participant that has not been adopted yet (the still-planned media KCB provider) and drive it from a fixture, so the suite runs end to end without pretending the participant is live.\n\nPer ADR-0001 the console runtime is downstream: agora runs the suite, and koine only records the result as gate evidence. This tasklist therefore produces an artifact koine's ratification can cite — it does not edit koine.\n\nAuthored from koine's parked placeholder 63-run-kcs-over-live-links.",
-  "dependsOn": ["75-encode-scenarios-as-kcs"],
-  "touches": ["console", "provider-router", "clients"],
+  "dependsOn": [
+    "75-encode-scenarios-as-kcs"
+  ],
+  "touches": [
+    "console",
+    "provider-router",
+    "clients"
+  ],
   "iters": 7,
-  "crossRepo": ["koine"],
-  "verify": ["make check"],
-  "warmup": ["ls console/src/kcs", "sed -n '1,50p' console/src/kcs/a2a-wire.ts", "ls clients"],
+  "crossRepo": [
+    "koine"
+  ],
+  "verify": [
+    "make check"
+  ],
+  "warmup": [
+    "ls console/src/kcs",
+    "sed -n '1,50p' console/src/kcs/a2a-wire.ts",
+    "ls clients"
+  ],
   "userStories": [
     {
       "id": "US-1",
@@ -18,7 +32,8 @@
         "At least one scenario completes end to end over live links with 0 transport-level failures, and the participant, endpoint and duration are recorded beside the result.",
         "A live run that cannot reach a participant fails loudly and names it. Silently degrading to a fixture is the one outcome this tasklist exists to prevent, because it makes an unrun suite look green."
       ],
-      "notes": null
+      "notes": "console gate green: eslint + tsc + vitest, 26 files / 296 tests passed, 0 failed. New src/live/live.test.ts: 9 passed. kcs:format-stress runs end to end over live links with analyzer promoted to a real listening peer and mediastore stood in — green=true, transportFailures=[] over MCP and over A2A alike; the delta-O over-ceiling invoke came back as a real HTTP 402. Unreachable peers throw UnreachableParticipantError naming the identity and the manifest URL, and the guarded fixture loader refuses a live participant's recording.",
+      "passes": true
     },
     {
       "id": "US-2",
