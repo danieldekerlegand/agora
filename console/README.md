@@ -23,6 +23,7 @@ neither does anything else, because the console only ever dials on its own behal
 | `src/kcs/bindings.ts` | `${step.path}` (delta M) |
 | `src/kcs/outcome.ts` | step outcomes and the conformance report |
 | `src/kcs/archive.ts` | the report's content address + the archive envelope (§4.4) |
+| `src/kcs/scenarios/` | koine's seven pressure tests, encoded — replayed offline and deterministically by the gate |
 | `src/commons.ts` | bootstrap: crawl the providers into a registry, then run a scenario |
 | `src/scenarios/` | the scenario documents themselves |
 | `src/scenarios/library.ts` | the library the UI lists and runs from |
@@ -113,15 +114,40 @@ dialed for real either way, because the runner prefers a live registration over 
 
 Both are in the library and runnable on demand from the UI.
 
+### The encoded koine pressure tests — `src/kcs/scenarios/`
+
+koine's seven hand-walked pressure tests (`koine/scenarios/*.md`) are encoded here as KCS
+documents, one file each, and **replayed by the gate**. koine holds the prose and stays the
+source of truth; this half is the encoding, which cites it and never edits it.
+
+| What holds them honest | Where |
+|---|---|
+| every prose document has an encoding — 0 skipped | `coverage.test.ts` (reads koine; SKIPS loudly with no sibling checkout) |
+| the load-bearing invariants survive the encoding, cited to koine's own words | `invariants.ts` / `invariants.test.ts` |
+| the assertions bite — one mutation per scenario, each caught by a *named* assertion | `mutations.test.ts` |
+| every encoding replays green against its stand-ins | `scenarios.test.ts` |
+| the same input replays byte-identically, three consecutive runs, no network | `determinism.test.ts` |
+| the suite is in `make check` and cheap enough to stay there | `gate.test.ts` / `timing.ts` |
+
+Replay is offline by construction (`replay.ts`): the fixtures are handed to the runner
+directly and the HTTP seam throws, so a stand-in that went missing fails loudly instead of
+dialling somebody. The clock is injected too — a fixed stamp and a counter — which is what
+makes two runs of one document byte-identical and its report content-addressable (§4.4).
+**Measured cost: ~10 ms for all seven, one sequential pass** (~90 ms cold or under load),
+against a 2 s budget `gate.test.ts` prints on every run and fails on. That is why the suite
+sits in the default gate rather than behind a flag: a conformance suite somebody has to
+remember to run is prose again, with extra steps.
+
 ### Where the ecosystem's real scenarios live
 
-The commons is public and ships the **agnostic KCS runner** plus the neutral sample above.
-A particular deployment's conformance scenarios — its own participants, worlds, fixtures and
-the koine `e2e-*` documents they encode — live in the **private `legacy` integration repo**
-(`scenarios/`, with `scenarios/fixtures/`). They are loaded from there and run against the
-same runner, unchanged: nothing in `kcs/` knows a cast. Add a deployment scenario there, not
-here — a scenario bundled into this package puts that deployment's cast into a public
-runtime.
+The commons is public and ships the **agnostic KCS runner**, the neutral sample above and the
+koine encodings — all of which are cast-neutral: their peers are generic roles
+(`example:agent:*`, a producer, a processor, a curator) standing in for whoever plays them.
+A particular *deployment's* conformance scenarios — its own participants, worlds and fixtures —
+live in the **private `legacy` integration repo** (`scenarios/`, with `scenarios/fixtures/`).
+They are loaded from there and run against the same runner, unchanged: nothing in `kcs/` knows
+a cast. Add a deployment scenario there, not here — a scenario bundled into this package puts
+that deployment's cast into a public runtime.
 
 ## Manual mode — the capability explorer
 
