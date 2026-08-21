@@ -149,7 +149,13 @@ def validate_job(payload: Any) -> Report:
                 ),
             ),
         )
-    problems = [*_schema_problems(payload), *_compatibility_problems(payload)]
+    # Compatibility is a semantic predicate over a schema-valid job.  Returning here is
+    # important: a malformed job must be refused by the syntactic gate, without allowing a
+    # second semantic verdict to obscure which gate rejected it (KFT §3, FT-F).
+    schema_problems = _schema_problems(payload)
+    if schema_problems:
+        return Report(status=Status.INVALID, problems=tuple(schema_problems))
+    problems = _compatibility_problems(payload)
     status = Status.INVALID if problems else Status.OK
     return Report(status=status, problems=tuple(problems))
 

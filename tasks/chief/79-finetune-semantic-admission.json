@@ -13,13 +13,14 @@
     {
       "id": "US-1",
       "title": "Modality x method compatibility (FT-F) is refused before compute",
+      "passes": true,
       "acceptanceCriteria": [
         "A job whose method is incompatible with its modality is refused with a reason naming both — the worked example being dpo against text-to-image — and the refusal happens before any compute is allocated.",
         "The compatibility table is driven by koine's KFT contract rather than a local list, so a contract change does not need this code edited to stay correct.",
         "Every pairing the contract defines is exercised: valid pairs admit, invalid pairs refuse, 0 pairs unclassified. An unclassified pairing is a spec violation, not an omission.",
         "GATES: make check is green."
       ],
-      "notes": null
+      "notes": "make check green: provider-router 409 passed/20 skipped, trainer 290 passed, TypeScript and conformance gates green, translation Python binding 20 passed; Erlang skipped cleanly (rebar3 unavailable). Exhaustive 5x5 modality/method coverage passes, and schema-invalid dpo/text-to-image is refused before the semantic gate."
     },
     {
       "id": "US-2",
