@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from agora_trainer.modality import BY_NAME, METHODS
 from agora_trainer.validate import Status, main, validate_job
 from conftest import valid_text_job
 
@@ -73,6 +74,34 @@ class TestCompatibilityGate:
         )
         report = validate_job(job)
         assert report.ok
+
+    def test_every_kft_pair_is_classified(self) -> None:
+        """Exercise the complete KFT §3.1 matrix, not just its worked example."""
+        for modality, record in BY_NAME.items():
+            for method in METHODS:
+                job = valid_text_job(modality=modality, method=method)
+                if modality in {
+                    "image-text-to-text",
+                    "video-text-to-text",
+                    "text-to-image",
+                    "text-to-video",
+                }:
+                    media_type = "video" if "video" in modality else "image"
+                    job["dataset"] = {"media": [f"analyzer:asset:blake3-{media_type}"]}
+                report = validate_job(job)
+                compatible = method in record.methods
+                assert report.ok is compatible, (modality, method, report.describe())
+                if not compatible:
+                    assert any(p.code == "modality-method" for p in report.problems)
+
+    def test_schema_refusal_precedes_semantic_refusal(self) -> None:
+        """A malformed job is rejected by §3 before FT-F is evaluated."""
+        job = valid_text_job(modality="text-to-image", method="dpo")
+        del job["base_model"]
+        report = validate_job(job)
+        assert report.status is Status.INVALID
+        assert any(p.code == "schema" for p in report.problems)
+        assert not any(p.code == "modality-method" for p in report.problems)
 
 
 class TestReportShape:
