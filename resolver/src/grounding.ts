@@ -541,6 +541,12 @@ function readEnvelope(
   if (!isJsonObject(value)) {
     throw new GroundingPackError('malformed-pack', 'a grounding pack is a JSON object (KGP §2)');
   }
+  if (!isJsonObject(value.manifest)) {
+    throw new GroundingPackError(
+      'malformed-pack',
+      'a manifest-less pack is not a unit of transfer (KGP §2): the pack manifest is required',
+    );
+  }
   const version = str(value.kgp_version);
   if (version === undefined) {
     throw new GroundingPackError(
