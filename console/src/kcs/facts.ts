@@ -292,7 +292,15 @@ function asAsset(value: JsonObject): ObservedAsset | undefined {
   if (isJsonObject(value.excerpt) && typeof value.excerpt.source === 'string') {
     asset.constituents.push(value.excerpt.source);
   }
-  if (Array.isArray(value.media_map)) {
+  if (isJsonObject(value.media_map)) {
+    // KMI §4.3 defines the map as an asset-id keyed object. Keep malformed values as
+    // entries with an absent path so media_map_complete reports the dangling mapping.
+    asset.media_map = Object.entries(value.media_map).map(([assetId, path]) => ({
+      asset: assetId,
+      ...(typeof path === 'string' ? { path } : {}),
+    }));
+  } else if (Array.isArray(value.media_map)) {
+    // Accept the legacy fixture spelling while the console's stand-ins migrate to §4.3.
     asset.media_map = value.media_map
       .filter(isJsonObject)
       .map((entry) => ({

@@ -1,5 +1,5 @@
 # Chief Progress — 56-kmi-media-map-complete-predicate
-Started: Thu Aug 20 21:36:38 CDT 2026
+Started: Fri Aug 21 02:34:29 CDT 2026
 ---
 
 ## Base integration — 2026-08-21
@@ -24,3 +24,5 @@ facts tests passed. The full console gate is expected to include the base scenar
 - The console scenario coverage gate compares local scenario encodings directly to koine's prose
   files; adding a koine scenario requires updating the executable scenario, invariant declaration,
   live evidence, and count/coverage expectations together.
+- KMI §4.3's canonical media map is an object keyed by content-addressed asset id, not an array;
+  parsers must preserve malformed values so completeness assertions fail explicitly.
