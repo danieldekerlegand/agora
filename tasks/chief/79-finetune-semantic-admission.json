@@ -20,7 +20,7 @@
         "Every pairing the contract defines is exercised: valid pairs admit, invalid pairs refuse, 0 pairs unclassified. An unclassified pairing is a spec violation, not an omission.",
         "GATES: make check is green."
       ],
-      "notes": "make check-trainer green: ruff + format check + mypy green; pytest 290 passed, 0 failed. Exhaustive 5x5 modality/method coverage passes, and schema-invalid dpo/text-to-image is refused before the semantic gate."
+      "notes": "make check green: provider-router 409 passed/20 skipped, trainer 290 passed, TypeScript and conformance gates green, translation Python binding 20 passed; Erlang skipped cleanly (rebar3 unavailable). Exhaustive 5x5 modality/method coverage passes, and schema-invalid dpo/text-to-image is refused before the semantic gate."
     },
     {
       "id": "US-2",
