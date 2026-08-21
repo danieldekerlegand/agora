@@ -42,6 +42,32 @@ describe('reading emitted exchange telemetry', () => {
     expect(span?.provider).toBe('processor:agent:ingest');
   });
 
+  it('accepts only the ratified exchange discriminator and span envelope', () => {
+    expect(readSpan({ kind: 'span', verb: 'invoke' })).toBeUndefined();
+    expect(readSpan({ kind: 'telemetry', verb: 'invoke' })).toBeUndefined();
+    expect(readSpan({ type: 'exchange', verb: 'invoke' })).toBeUndefined();
+    expect(readSpan({ exchange: { verb: 'invoke' } })).toBeUndefined();
+    expect(readSpan({ telemetry: { verb: 'invoke' } })).toBeUndefined();
+  });
+
+  it('does not translate provisional telemetry field aliases', () => {
+    const span = readSpan({
+      kind: 'exchange',
+      verb: 'invoke',
+      span_id: 'wrong-id',
+      server: 'wrong-provider',
+      client: 'wrong-caller',
+      outcome: 'wrong-status',
+      at: 'wrong-time',
+    });
+    expect(span).toMatchObject({ verb: 'invoke' });
+    expect(span).not.toHaveProperty('id');
+    expect(span).not.toHaveProperty('provider');
+    expect(span).not.toHaveProperty('caller');
+    expect(span).not.toHaveProperty('status');
+    expect(span).not.toHaveProperty('started_at');
+  });
+
   it('does not read a KGP delta as an invocation', () => {
     // The whole point of the narrow recognition rule: a monitor that inferred control-plane
     // events out of knowledge-plane ones would report exchanges nobody made.
