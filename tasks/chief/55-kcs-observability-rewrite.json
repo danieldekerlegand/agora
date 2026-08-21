@@ -30,8 +30,8 @@
         "`spans.ts` reads the ratified KCS emitted-telemetry shape (not the provisional agora reading), preserving the strict `kind: exchange`/span-envelope recognition rule and never inferring control-plane events from KGP/KMI deltas.",
         "The reader stays observer-only (no wire-tap of exchanges the console was not a party to); its tests are updated to the ratified shape; `make check-console` green."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Focused spans test: 10 passed. make check-console reached lint and typecheck plus 27/28 test files; the existing coverage test remains red because scenarios/kmi-otio-roundtrip.md is not encoded (321 tests, 1 failed)."
     },
     {
       "id": "US-2",

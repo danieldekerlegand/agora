@@ -17,7 +17,7 @@
  *   absent at the invoke level — that is the documented limitation, not a bug in the monitor.
  *
  * The recognition rule is strict on purpose: a frame is telemetry only when it **says** it is
- * (`kind: exchange`, or a `span`/`exchange` envelope). A KGP delta must never be re-read as an
+ * (`kind: exchange`, or a `span` envelope). A KGP delta must never be re-read as an
  * invocation, or the monitor would start inventing control-plane events out of knowledge ones.
  */
 import { isJsonObject, type Json, type JsonObject } from '@agora/schemas';
