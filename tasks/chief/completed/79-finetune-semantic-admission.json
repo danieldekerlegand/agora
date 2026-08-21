@@ -4,11 +4,23 @@
   "branchName": "chief/79-finetune-semantic-admission",
   "description": "chief/41 shipped the SYNTACTIC gate: a finetune job that does not match finetune-job.schema.json is refused. A schema cannot express the rules that actually matter, so jobs that are well-formed and wrong still reach compute.\n\nKFT §3/§4 names three the schema cannot hold: modality x method compatibility (FT-F — dpo on text-to-image is well-formed and meaningless), egress and license aggregation over the union of data and base model (FT-B — the pair can be refusable when neither part is), and the inline dataset-jsonl header checks (FT-N..P). koine's finetune scenarios pin all three; the gate runtime is downstream with the F3 providers, per ADR-0001.\n\nThis layers on chief/41 rather than replacing it: syntax first, then semantics, both before any compute is spent. lugh adopts the same rules on its own provider path under lugh chief/400.\n\nAuthored from koine's parked placeholder 66-finetune-semantic-admission.",
   "dependsOn": [],
-  "touches": ["schemas", "provider-router", "trainer"],
+  "touches": [
+    "schemas",
+    "provider-router",
+    "trainer"
+  ],
   "iters": 8,
-  "crossRepo": ["koine"],
-  "verify": ["make check"],
-  "warmup": ["ls schemas/src", "grep -rn 'finetune' schemas/src --include=*.ts -l | head", "ls trainer/src | head"],
+  "crossRepo": [
+    "koine"
+  ],
+  "verify": [
+    "make check"
+  ],
+  "warmup": [
+    "ls schemas/src",
+    "grep -rn 'finetune' schemas/src --include=*.ts -l | head",
+    "ls trainer/src | head"
+  ],
   "userStories": [
     {
       "id": "US-1",
@@ -20,7 +32,17 @@
         "Every pairing the contract defines is exercised: valid pairs admit, invalid pairs refuse, 0 pairs unclassified. An unclassified pairing is a spec violation, not an omission.",
         "GATES: make check is green."
       ],
-      "notes": "make check green: provider-router 409 passed/20 skipped, trainer 290 passed, TypeScript and conformance gates green, translation Python binding 20 passed; Erlang skipped cleanly (rebar3 unavailable). Exhaustive 5x5 modality/method coverage passes, and schema-invalid dpo/text-to-image is refused before the semantic gate."
+      "notes": "make check green: provider-router 409 passed/20 skipped, trainer 290 passed, TypeScript and conformance gates green, translation Python binding 20 passed; Erlang skipped cleanly (rebar3 unavailable). Exhaustive 5x5 modality/method coverage passes, and schema-invalid dpo/text-to-image is refused before the semantic gate.",
+      "diffSize": {
+        "files": 3,
+        "lines": 42,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": false
+      }
     },
     {
       "id": "US-2",
@@ -30,7 +52,8 @@
         "The refusal names which side of the union carried the constraint, because 'refused' without that is unactionable for the caller.",
         "The aggregation matches how koine's finetune scenarios pin it, cited by reference rather than restated."
       ],
-      "notes": null
+      "notes": null,
+      "passes": true
     },
     {
       "id": "US-3",
@@ -41,7 +64,9 @@
         "A job refused semantically spends no compute — asserted by observing that the trainer is never invoked for a refused job, not by inspecting a log after the fact.",
         "No koine file is edited by this tasklist."
       ],
-      "notes": null
+      "notes": null,
+      "passes": true
     }
-  ]
+  ],
+  "mergedToMain": "d6d92bc"
 }
