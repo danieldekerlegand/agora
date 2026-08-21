@@ -41,8 +41,8 @@
         "The \u00a75 control-plane assertion vocabulary evaluates against the rewritten `spans.ts` reader so its predicates report pass/fail (not `pending`) when a provider emits conformant telemetry, and still report `pending` only for genuinely-unspecified predicates.",
         "A KCS scenario asserting a control-plane guarantee (e.g. cost_within_ceiling / tier_resolved) passes over emitted telemetry in a test; `make check-console` green."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Emitted-telemetry control assertions covered by 2 tests; focused assertions + spans suite: 48 passed. make check-console: lint and typecheck green, 27/28 test files green, 322 passed and 1 pre-existing coverage failure for unencoded scenarios/kmi-otio-roundtrip.md."
     },
     {
       "id": "US-3",

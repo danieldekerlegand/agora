@@ -103,8 +103,21 @@ const EVALUATORS: Record<string, Evaluator> = {
 
   tier_resolved(args, context) {
     const [id, outcome] = step(args, context);
-    if (outcome === undefined) return miss(id, context);
     const expected = args[1];
+    const telemetry = context.log.spansForStep(id);
+    if (telemetry.length > 0) {
+      const missing = telemetry.filter((sighting) => sighting.value.tier === undefined);
+      const wrong = telemetry.filter((sighting) => sighting.value.tier !== expected);
+      return {
+        ok: missing.length === 0 && wrong.length === 0,
+        detail:
+          missing.length > 0
+            ? `${id} emitted exchange telemetry without a tier`
+            : `${id} emitted tiers ${list(telemetry.map((sighting) => sighting.value.tier ?? 'none'))}, expected ${String(expected)}`,
+        support: support(telemetry),
+      };
+    }
+    if (outcome === undefined) return miss(id, context);
     const actual = outcome.result?.tier;
     return {
       ok: actual !== undefined && actual === expected,
@@ -120,8 +133,27 @@ const EVALUATORS: Record<string, Evaluator> = {
    */
   cost_within_ceiling(args, context) {
     const [id, outcome] = step(args, context);
-    if (outcome === undefined) return miss(id, context);
     const ceiling = args[1];
+    const telemetry = context.log.spansForStep(id);
+    if (telemetry.length > 0) {
+      if (typeof ceiling !== 'number') {
+        return { ok: false, detail: `cost_within_ceiling needs a numeric ceiling`, support: support(telemetry) };
+      }
+      const unreported = telemetry.filter((sighting) => sighting.value.actual_units === undefined);
+      const over = telemetry.filter(
+        (sighting) =>
+          sighting.value.actual_units !== undefined && sighting.value.actual_units > ceiling,
+      );
+      return {
+        ok: unreported.length === 0 && over.length === 0,
+        detail:
+          unreported.length > 0
+            ? `${id} emitted exchange telemetry without actual cost — an unreported cost is not a zero cost`
+            : `${id} emitted ${telemetry.map((sighting) => `${sighting.value.actual_units} units`).join(', ')} against a ceiling of ${ceiling}`,
+        support: support(unreported.length === 0 && over.length === 0 ? telemetry : [...unreported, ...over]),
+      };
+    }
+    if (outcome === undefined) return miss(id, context);
     const cost = outcome.result?.cost;
     if (typeof ceiling !== 'number') {
       return { ok: false, detail: `cost_within_ceiling needs a numeric ceiling`, support: [] };
@@ -143,6 +175,18 @@ const EVALUATORS: Record<string, Evaluator> = {
   /** Delta O: the step declared `expect: reject` and the provider did refuse it. */
   refused(args, context) {
     const [id, outcome] = step(args, context);
+    const telemetry = context.log.spansForStep(id);
+    if (telemetry.length > 0) {
+      const refused = telemetry.filter((sighting) => sighting.value.status === 'refused');
+      return {
+        ok: outcome?.expected === 'reject' && refused.length === telemetry.length,
+        detail:
+          refused.length === telemetry.length
+            ? `${id} emitted refusal telemetry`
+            : `${id} emitted no refused exchange telemetry`,
+        support: support(telemetry),
+      };
+    }
     if (outcome === undefined) return miss(id, context);
     return {
       ok: outcome.expected === 'reject' && outcome.refused !== undefined,

@@ -1,22 +1,17 @@
 # Chief Progress — 55-kcs-observability-rewrite
-Started: Fri Aug 21 02:20:26 CDT 2026
+Started: Fri Aug 21 02:31:26 CDT 2026
 ---
 
-## Codebase Patterns
+### US-2 — Extend the §5 control-plane assertion vocabulary so predicates can pass
 
-- KCS telemetry recognition is deliberately fail-closed: only a flat `kind: exchange` frame or
-  the `span` envelope is control-plane telemetry; KGP/KMI frames and legacy aliases are not
-  reinterpreted.
-
-### US-1 — Rewrite spans.ts against the ratified KCS emitted-telemetry contract
-
-- Rewrote `console/src/kcs/spans.ts` to consume only the canonical exchange discriminator and
-  span envelope, removing provisional kind and field aliases while preserving observer-only
-  subscription semantics.
-- Added strict-recognition and alias-rejection coverage in `console/src/kcs/spans.test.ts`.
-- Verification: focused span suite green (10 passed); lint and typecheck green. The console gate
-  has one unrelated baseline failure: `scenarios/kmi-otio-roundtrip.md` is not encoded (321
-  tests, 1 failed).
-- Learnings for future iterations: the current worktree's koine pin is KCS 0.2.0 and has no
-  observability schema; use the story's explicit `kind: exchange`/`span` boundary as the local
-  contract until the upstream extension is vendored.
+- Added observation-log access to provider-emitted exchange spans and updated `tier_resolved`,
+  `cost_within_ceiling`, and `refused` to evaluate conformant telemetry before falling back to
+  console-originated step outcomes.
+- Added tests covering a zero-ceiling/tier guarantee and an emitted refusal; changed files are
+  `console/src/kcs/log.ts`, `console/src/kcs/assertions.ts`, and their tests.
+- Verification: focused assertions + spans suite passed (48 tests). `make check-console` had
+  lint/typecheck green and 322 tests passed, with the existing coverage failure for the
+  unencoded `scenarios/kmi-otio-roundtrip.md` (1 failed).
+- Learnings for future iterations: emitted exchange spans are attached to observation entries;
+  control assertions must consume them by step and retain outcome fallback for console-made
+  calls. Telemetry reports actual units, so ceiling evaluation uses the emitted actual cost.
