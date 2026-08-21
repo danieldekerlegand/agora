@@ -4,11 +4,22 @@
   "branchName": "chief/78-manifestless-pack-rejection",
   "description": "A bare projection arriving without its manifest is not a unit of transfer — koine's schemas/README.md says so — and a validator that accepts one has admitted something the contract forbids. That is a defect in the enforcing runtime, not a missing nicety, which is why this is categorised fix rather than feature.\n\nMEASURED before authoring: every 'manifest' in knowledge/src refers to the KCB CAPABILITY manifest used for consumer discovery (consumer.ts). Nothing in the admission path knows about a PACK manifest at all, so today a manifest-less pack is not refused. koine holds the shape; ADR-0001 puts the enforcing validator here.\n\nAuthored from koine's parked placeholder 65-manifestless-pack-rejection.",
   "dependsOn": [],
-  "touches": ["knowledge", "schemas"],
+  "touches": [
+    "knowledge",
+    "schemas"
+  ],
   "iters": 4,
-  "crossRepo": ["koine"],
-  "verify": ["make check"],
-  "warmup": ["ls knowledge/src", "sed -n '1,50p' knowledge/src/admission.ts", "grep -n 'manifest' knowledge/src/*.ts | head"],
+  "crossRepo": [
+    "koine"
+  ],
+  "verify": [
+    "make check"
+  ],
+  "warmup": [
+    "ls knowledge/src",
+    "sed -n '1,50p' knowledge/src/admission.ts",
+    "grep -n 'manifest' knowledge/src/*.ts | head"
+  ],
   "userStories": [
     {
       "id": "US-1",
@@ -30,7 +41,9 @@
         "The pack-manifest concept is kept distinct in the code from the KCB CAPABILITY manifest already in consumer.ts. The two are unrelated and sharing a name in this tree is how the gap survived this long.",
         "No koine file is edited by this tasklist."
       ],
-      "notes": null
+      "notes": null,
+      "passes": true
     }
-  ]
+  ],
+  "mergedToMain": "b1a3361"
 }
