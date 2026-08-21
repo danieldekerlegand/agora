@@ -19,7 +19,8 @@
         "The refusal happens at admission, before any content is stored or forwarded — the point of refusing is that it never enters the system.",
         "GATES: make check is green."
       ],
-      "notes": null
+      "passes": true,
+      "notes": "Added resolver admission gate requiring a pack manifest before envelope parsing; the same projection is accepted when its manifest is present and the missing case leaves resolver.packs empty. make check: green; resolver 85 passed, provider-router 409 passed/20 skipped, trainer 288 passed, all TypeScript suites and translation checks passed; Erlang skipped because rebar3 is unavailable."
     },
     {
       "id": "US-2",

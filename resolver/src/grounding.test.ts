@@ -121,6 +121,19 @@ describe('ingesting a grounding pack — the §2 envelope', () => {
     }
   });
 
+  it('refuses a bare projection without its pack manifest, but accepts the same projection with it', () => {
+    const resolver = createGroundingResolver();
+    const complete = pack();
+    const projection = { ...complete };
+    delete projection.manifest;
+
+    expect(() => resolver.ingest(projection)).toThrow(
+      /manifest-less pack is not a unit of transfer/,
+    );
+    expect(resolver.packs).toEqual([]);
+    expect(() => resolver.ingest(complete)).not.toThrow();
+  });
+
   it('reads a pack from a newer minor but refuses a different major', () => {
     const resolver = createGroundingResolver();
     // 0.5.0 is additive over the pinned 0.4.0 (§3.4/§4.1 are about a projection this module does
