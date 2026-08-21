@@ -13,13 +13,14 @@
     {
       "id": "US-1",
       "title": "The projection exists: canonical pack out to all three encodings",
+      "passes": true,
       "acceptanceCriteria": [
         "knowledge/src projects a KGP canonical pack to RDF-star, PROV and JSON-LD, implementing koine's §4.1 mapping by reference rather than inventing a second mapping alongside it.",
         "Each encoding is exercised by the golden-positive pack fixtures the schema side already ships — 3 encodings, 0 unhandled pack shapes among them.",
         "A pack construct the mapping does not cover fails with a named error rather than emitting a lossy encoding. Silent partial projection is the failure mode the round-trip in US-2 would otherwise have to catch late.",
         "GATES: make check is green."
       ],
-      "notes": null
+      "notes": "knowledge projection tests: 3 encoding views exercised; named unsupported-arity rejection verified; make check green (409 router tests passed, 288 trainer tests passed, TypeScript workspace tests passed, translation gate passed; Erlang skipped because rebar3 is unavailable)."
     },
     {
       "id": "US-2",
