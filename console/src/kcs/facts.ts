@@ -68,8 +68,15 @@ export interface ObservedAsset {
   attaches_to: string[];
   /** Assets this one was made from — `excerpt.source` plus observed lineage links. */
   constituents: string[];
+  /** KMI delta-I's asset-id to path projection map, when the asset carries one. */
+  media_map?: ObservedMediaMapEntry[] | undefined;
   /** False when the CAS had no bytes for it: a dangling reference (KCB delta L). */
   present: boolean;
+}
+
+export interface ObservedMediaMapEntry {
+  asset?: string | undefined;
+  path?: string | undefined;
 }
 
 /** A claim using a reserved relation, read as the edge it is. */
@@ -284,6 +291,14 @@ function asAsset(value: JsonObject): ObservedAsset | undefined {
   else if (value.source_world === null) asset.source_world = null;
   if (isJsonObject(value.excerpt) && typeof value.excerpt.source === 'string') {
     asset.constituents.push(value.excerpt.source);
+  }
+  if (Array.isArray(value.media_map)) {
+    asset.media_map = value.media_map
+      .filter(isJsonObject)
+      .map((entry) => ({
+        ...(typeof entry.asset === 'string' ? { asset: entry.asset } : {}),
+        ...(typeof entry.path === 'string' ? { path: entry.path } : {}),
+      }));
   }
   return asset;
 }

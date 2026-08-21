@@ -58,7 +58,12 @@ export type Evaluator = (args: Json[], context: AssertionContext) => AssertionVe
 export const ASSERTION_PLANES: Record<string, readonly string[]> = {
   identity: ['no_sameas_across_worlds', 'based_on_exists', 'resolves_to', 'firewall_holds'],
   knowledge: ['claim_in_world', 'claims_converge', 'provenance_present'],
-  media: ['asset_attaches_to', 'source_world_is', 'analysis_attributed_to_constituent'],
+  media: [
+    'asset_attaches_to',
+    'source_world_is',
+    'analysis_attributed_to_constituent',
+    'media_map_complete',
+  ],
   control: [
     'capability_path_exists',
     'cost_within_ceiling',
@@ -490,6 +495,36 @@ const EVALUATORS: Record<string, Evaluator> = {
               misattributed.map((sighting) => sighting.value.world ?? 'no stated world'),
             )}, not in ${list([...worlds])}`,
       support: support(misattributed.length === 0 ? analysis : misattributed),
+    };
+  },
+
+  /** KMI delta I: every asset referenced by an NLE projection must resolve to a path. */
+  media_map_complete(args, context) {
+    const [id] = args;
+    const seen = assetsWithId(id, context);
+    if (seen.length === 0) return unseen('asset', id, context);
+    const incomplete = seen.flatMap((sighting) => {
+      const mediaMap = sighting.value.media_map;
+      if (mediaMap === undefined || mediaMap.length === 0) {
+        return [{ sighting, reason: 'has no media_map' }];
+      }
+      return mediaMap
+        .filter(
+          (entry) =>
+            typeof entry.asset !== 'string' ||
+            entry.asset.length === 0 ||
+            typeof entry.path !== 'string' ||
+            entry.path.length === 0,
+        )
+        .map((entry) => ({ sighting, reason: `${String(entry.asset)} has no path` }));
+    });
+    return {
+      ok: incomplete.length === 0,
+      detail:
+        incomplete.length === 0
+          ? `${String(id)} media_map resolves every projected asset to a path`
+          : `${String(id)} media_map is incomplete: ${incomplete.map((item) => item.reason).join(', ')}`,
+      support: support(incomplete.length === 0 ? seen : incomplete.map((item) => item.sighting)),
     };
   },
 
