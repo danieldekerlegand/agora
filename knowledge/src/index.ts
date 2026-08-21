@@ -68,6 +68,19 @@ export {
   type PackProvenance,
 } from './pack.ts';
 export {
+  KGP_VOCABULARY,
+  projectPack,
+  ProjectionError,
+  type JsonLdProjection,
+  type PackProjection,
+  type ProvProjection,
+  type ProvRecord,
+  type RdfStarProjection,
+  type RdfStarRecord,
+  type RdfStarStatement,
+  type RdfTerm,
+} from './projection.ts';
+export {
   consumerFromManifest,
   ConsumerError,
   httpConsumer,
