@@ -39,3 +39,19 @@ gate skipped because rebar3 is unavailable).
 
 - Animation state should be owned by a small deterministic clock-driven model; React's interval only
   schedules snapshots, which keeps incremental-stream behavior directly testable without a network.
+
+## Iteration — US-3
+
+Added selection to `studio/src/MessageViewer.tsx`: each in-flight mapped message is an accessible button,
+and selecting it opens a payload inspector with the mapped direction, edge transport, span timing, and
+payload when telemetry carries one. Missing payloads are explicitly reported as unavailable, and the
+selected message remains inspectable after animation state changes. Added rendering coverage for the
+payload/metadata view and the empty no-telemetry state; styled the control and inspector in `App.css`.
+
+Verification: `make check` green; Studio suite 153 tests passed. Erlang provider-router gate was skipped
+because `rebar3` is unavailable.
+
+### Learnings for future iterations
+
+- Keep selection sourced from `TopologyMessage`: edge metadata comes from the topology while payload
+  and timing remain the emitted span's own fields, preserving Studio's observer-only boundary.

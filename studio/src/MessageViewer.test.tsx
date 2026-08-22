@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { MessageAnimator, MessageViewer } from './MessageViewer.tsx';
@@ -11,12 +11,15 @@ const graph = topologyOf({
   },
 });
 
-const span = (id: string) => ({
+const span = (id: string, payload?: unknown) => ({
   id,
   caller: 'caller',
   provider: 'provider',
   verb: 'invoke',
+  started_at: '2026-08-21T19:00:00Z',
+  duration_ms: 42,
   entities: [],
+  ...(payload === undefined ? {} : { payload }),
 });
 
 describe('MessageAnimator', () => {
@@ -52,5 +55,22 @@ describe('MessageViewer', () => {
     unmount();
     render(<MessageViewer topology={graph} now={() => 2_000} />);
     expect(screen.getByText('no messages in flight')).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'message payload inspector' })).toBeNull();
+  });
+
+  it('shows the selected span payload and metadata without fabricating a payload', () => {
+    const { unmount } = render(
+      <MessageViewer topology={graph} spans={[span('inspect', { prompt: 'hello' })]} now={() => 2_000} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'inspect message inspect' }));
+
+    const inspector = screen.getByRole('complementary', { name: 'message payload inspector' });
+    expect(inspector.textContent).toContain('caller → provider');
+    expect(inspector.textContent).toContain('a2a');
+    expect(inspector.textContent).toContain('2026-08-21T19:00:00Z');
+    expect(inspector.textContent).toContain('42ms');
+    expect(inspector.textContent).toContain('"prompt": "hello"');
+    unmount();
   });
 });

@@ -65,6 +65,55 @@ export interface MessageViewerProps {
   now?: () => number;
 }
 
+type InspectableSpan = ObservedSpan & {
+  /** Payload is optional because the reader preserves only fields emitted by telemetry. */
+  payload?: unknown;
+};
+
+function payloadOf(span: ObservedSpan): unknown {
+  return (span as InspectableSpan).payload;
+}
+
+function payloadText(payload: unknown): string {
+  if (payload === undefined) return 'payload not included in telemetry';
+  if (typeof payload === 'string') return payload;
+  try {
+    return JSON.stringify(payload, null, 2);
+  } catch {
+    return 'payload could not be displayed';
+  }
+}
+
+function MessageInspector({ message }: { message: TopologyMessage }) {
+  const { edge, span } = message;
+  return (
+    <aside className="studio-message-inspector" aria-label="message payload inspector">
+      <h3>selected message</h3>
+      <dl>
+        <div>
+          <dt>direction</dt>
+          <dd>{edge.from} → {edge.to}</dd>
+        </div>
+        <div>
+          <dt>transport</dt>
+          <dd>{edge.transport ?? 'not reported'}</dd>
+        </div>
+        <div>
+          <dt>timing</dt>
+          <dd>
+            {span.started_at ?? 'start not reported'}
+            {span.duration_ms === undefined ? '' : ` · ${span.duration_ms}ms`}
+          </dd>
+        </div>
+        <div>
+          <dt>payload</dt>
+          <dd><pre>{payloadText(payloadOf(span))}</pre></dd>
+        </div>
+      </dl>
+    </aside>
+  );
+}
+
 export function useMessageAnimation(
   spans: readonly ObservedSpan[] | null | undefined,
   topology: Topology,
@@ -103,6 +152,7 @@ export function MessageViewer({
   if (durationMs !== undefined) options.durationMs = durationMs;
   if (now !== undefined) options.now = now;
   const animations = useMessageAnimation(spans, topology, options);
+  const [selected, setSelected] = useState<TopologyMessage | null>(null);
 
   return (
     <section className="studio-messages" aria-label="message flow">
@@ -118,16 +168,24 @@ export function MessageViewer({
               data-progress={progress}
               key={`${message.span.id ?? 'message'}-${index}`}
             >
-              <span
-                className="studio-message-packet"
-                style={{ transform: `translateX(${progress * 100}%)` }}
-              />
-              <span className="identity">{message.edge.from}</span> →{' '}
-              <span className="identity">{message.edge.to}</span>
+              <button
+                type="button"
+                className="studio-message-select"
+                aria-label={`inspect message ${message.span.id ?? index + 1}`}
+                onClick={() => setSelected(message)}
+              >
+                <span
+                  className="studio-message-packet"
+                  style={{ transform: `translateX(${progress * 100}%)` }}
+                />
+                <span className="identity">{message.edge.from}</span> →{' '}
+                <span className="identity">{message.edge.to}</span>
+              </button>
             </li>
           ))}
         </ul>
       )}
+      {selected ? <MessageInspector message={selected} /> : null}
     </section>
   );
 }

@@ -56,8 +56,8 @@
         "A rendering test (`*.test.tsx`) asserts selecting a message shows its payload and that the inspector is empty when nothing is selected / no telemetry is present (consistent with the 60 empty backbone)",
         "`make check` green; Studio stays source-first"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added click-to-inspect payload, direction, transport, and timing details from each mapped span; empty telemetry shows no inspector. make check green; Studio suite 153 passed."
     }
   ]
 }
