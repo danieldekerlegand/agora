@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
+
+import { topologyOf, type TopologyNode } from './topology.ts';
+import { messagesOnTopology } from './messages.ts';
+
+const span = (caller: string, provider: string, id: string): ObservedSpan => ({
+  caller,
+  provider,
+  id,
+  verb: 'invoke',
+  entities: [],
+});
+
+function topology() {
+  const node = (identity: string): TopologyNode => ({
+    identity,
+    address: { identity, endpoints: {} },
+    reachable: false,
+    discovered: true,
+  });
+  return topologyOf({
+    nodes: [node('caller'), node('provider')],
+    observed: {
+      participants: [],
+      connections: [{ from: 'caller', to: 'provider', transport: 'a2a' }],
+    },
+  });
+}
+
+describe('messagesOnTopology', () => {
+  it('maps each emitted span to its directed topology edge', () => {
+    const graph = topology();
+    const first = span('caller', 'provider', 'first');
+    const second = span('caller', 'provider', 'second');
+
+    const projection = messagesOnTopology([first, second], graph);
+
+    expect(projection.messages).toEqual([
+      { span: first, edge: graph.edges[0] },
+      { span: second, edge: graph.edges[0] },
+    ]);
+    expect(projection.dropped).toBe(0);
+  });
+
+  it('drops spans whose participants are not represented by an edge', () => {
+    const graph = topology();
+    const known = span('caller', 'provider', 'known');
+    const unknown = span('missing-caller', 'missing-provider', 'unknown');
+
+    const projection = messagesOnTopology([known, unknown], graph);
+
+    expect(projection.messages).toEqual([{ span: known, edge: graph.edges[0] }]);
+    expect(projection.dropped).toBe(1);
+  });
+
+  it('does not reverse an edge for a provider-to-caller span', () => {
+    const graph = topology();
+
+    expect(messagesOnTopology([span('provider', 'caller', 'reverse')], graph)).toEqual({
+      messages: [],
+      dropped: 1,
+    });
+  });
+});

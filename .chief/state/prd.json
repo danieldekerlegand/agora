@@ -1,22 +1,23 @@
 {
   "name": null,
   "project": "agora",
-  "category": "fix",
-  "branchName": "chief/56-kmi-media-map-complete-predicate",
-  "description": "Phase D (conformance / telemetry rewrite). Close the one known KCS gap DESIGN.md names: KMI delta-I gives every NLE projection an asset-id <-> path media map, and KCS §5 has NO predicate to read one. Add a `media_map_complete(projection)` predicate to the console's §5 media assertion vocabulary (`console/src/kcs/assertions.ts` `ASSERTION_PLANES.media`, alongside asset_attaches_to / source_world_is / analysis_attributed_to_constituent) that reads the KMI delta-I media map and asserts every projected asset id resolves to a path. Cross-repo: gated on koine's KMI delta-I media map. Evaluated over plane-typed observations, never generated text (§7 Q2). agora gates on `make check`; the console gates on `make check-console`.",
+  "category": "feature",
+  "branchName": "chief/63-studio-message-viewer-animated",
+  "description": "Add the animated on-the-wire message viewer to Agora Studio: messages flowing between services animated along the topology-graph edges (61) in real time, with payload inspection. It reads from the console's KCS telemetry reader (`console/src/kcs/spans.ts`) \u2014 the same span/telemetry surface the conformance console consumes \u2014 rather than inventing a new observability plane; it depends on `55-kcs-observability-rewrite` (Phase D) so it is built on the reader's ratified emitted-telemetry shape, never on the provisional `ObservedSpan` shape Phase D replaces; Studio remains an observer that never sees relayed traffic (it reads emitted telemetry/spans, ADR-0001). Scope: the `studio/` workspace only, reading `console/`'s span reader by reference. agora gates on `make check`.",
   "parked": false,
   "dependsOn": [
-    "koine:67-kmi-open-questions"
+    "60-studio-ui-backbone",
+    "55-kcs-observability-rewrite"
   ],
   "touches": [
-    "console"
+    "studio"
   ],
-  "iters": 6,
+  "iters": 8,
   "warmup": [
-    "sed -n '57,72p' console/src/kcs/assertions.ts",
-    "sed -n '195,205p' DESIGN.md",
-    "sed -n '500,540p' console/src/kcs/assertions.ts",
-    "sed -n '1,40p' console/src/kcs/assertions.test.ts"
+    "ls studio/src console/src/kcs",
+    "sed -n '1,60p' console/src/kcs/spans.ts",
+    "sed -n '1,25p' console/src/kcs/facts.ts; sed -n '1,20p' console/src/kcs/outcome.ts",
+    "sed -n '202,225p' ROADMAP.md"
   ],
   "verify": [
     "make check"
@@ -24,25 +25,39 @@
   "userStories": [
     {
       "id": "US-1",
-      "title": "Add media_map_complete(projection) to the §5 media vocabulary",
-      "description": "Add the `media_map_complete` predicate to `ASSERTION_PLANES.media` with an evaluator that reads a KMI delta-I NLE projection's asset-id <-> path media map and asserts every asset id in the projection resolves to a path — the KCS §5 predicate for the map that had none.",
+      "title": "Map telemetry spans onto graph edges",
+      "description": "Read messages from the console's KCS telemetry reader (`spans.ts`) and map each to the topology-graph edge it traversed, so the viewer is driven by real emitted telemetry.",
       "acceptanceCriteria": [
-        "`media_map_complete` is added to `ASSERTION_PLANES.media` (and thereby `ASSERTION_NAMES`) with an evaluator reading the KMI delta-I asset-id<->path media map; it is evaluated over the plane-typed media observation, never generated text (§7 Q2).",
-        "The predicate is registered on the media plane so a scenario naming it is not a silently-ignored assertion; `make check-console` green."
+        "The viewer sources messages from the console's KCS telemetry reader (`console/src/kcs/spans.ts`), reused by reference \u2014 Studio adds no second telemetry plane \u2014 and maps each span/message to the source\u2192target edge of the 61 graph",
+        "A test feeds a synthetic span set and asserts each message resolves to the correct edge, and that a span between two undiscovered/unmapped participants is dropped or flagged rather than drawn on a nonexistent edge",
+        "`make check` green (`npm run lint` + `npm run typecheck` + `vitest` for `studio/`)"
       ],
       "passes": true,
-      "notes": "Rebased onto main; media_map_complete is registered on ASSERTION_PLANES.media and reads plane-typed KMI media facts. make check-console: green, 28 test files and 331 tests passed."
+      "notes": "Added console KCS span projection by reference with exact directional caller→provider edge matching and dropped-count reporting; make check green, studio suite 149 passed."
     },
     {
       "id": "US-2",
-      "title": "Test complete vs dangling maps",
-      "description": "Pin the predicate with tests: it passes when the projection's media map is complete, and fails when a projected asset id has no path (a dangling entry), mirroring the console's existing assertion-evaluator test shape.",
+      "title": "Animate messages along edges in real time",
+      "description": "Animate each message travelling along its edge as it arrives, so the graph shows live on-the-wire flow.",
       "acceptanceCriteria": [
-        "A test asserts `media_map_complete` returns a passing verdict for a complete media map and a failing verdict for a projection with a dangling asset id (an id with no path), and reports through the standard `AssertionVerdict` path.",
-        "`make check-console` green; no other §5 predicate's behaviour changes."
+        "Messages animate along their mapped edges in real time as telemetry arrives (a message appears, travels source\u2192target, and clears), keeping up with an incremental span stream rather than only a static batch",
+        "A test asserts the animation state is driven by the span stream (a new span produces an in-flight message on the right edge; edges with no traffic stay idle) using a deterministic clock/test double \u2014 no real network",
+        "`make check` green; the viewer remains observer-only (reads telemetry, relays nothing)"
       ],
-      "passes": true,
-      "notes": "Added complete and dangling canonical media-map cases with standard AssertionVerdict detail/support assertions; make check-console: green, 28 test files and 333 tests passed."
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-3",
+      "title": "Payload inspection for a selected message",
+      "description": "Let a user select an animated (or recent) message and inspect its payload, so the flow view is also a debugging surface.",
+      "acceptanceCriteria": [
+        "Selecting a message opens a payload inspector showing its contents/metadata as read from the span (direction, transport MCP/A2A, timing, payload), with no payload fabricated beyond what telemetry carries",
+        "A rendering test (`*.test.tsx`) asserts selecting a message shows its payload and that the inspector is empty when nothing is selected / no telemetry is present (consistent with the 60 empty backbone)",
+        "`make check` green; Studio stays source-first"
+      ],
+      "passes": false,
+      "notes": ""
     }
   ]
 }

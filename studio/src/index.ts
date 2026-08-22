@@ -15,6 +15,11 @@ export { Connections, type ConnectionsProps } from './Connections.tsx';
 export { SpecViewer, type SpecViewerProps } from './SpecViewer.tsx';
 export { Stage, type StageProps } from './Stage.tsx';
 export { TopologyGraph, type TopologyGraphProps } from './TopologyGraph.tsx';
+export {
+  messagesOnTopology,
+  type MessageProjection,
+  type TopologyMessage,
+} from './messages.ts';
 export { useTopology, type TopologyReading } from './useTopology.ts';
 export {
   useConnections,

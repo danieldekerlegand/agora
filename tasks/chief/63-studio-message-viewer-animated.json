@@ -32,8 +32,8 @@
         "A test feeds a synthetic span set and asserts each message resolves to the correct edge, and that a span between two undiscovered/unmapped participants is dropped or flagged rather than drawn on a nonexistent edge",
         "`make check` green (`npm run lint` + `npm run typecheck` + `vitest` for `studio/`)"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added console KCS span projection by reference with exact directional caller→provider edge matching and dropped-count reporting; make check green, studio suite 149 passed."
     },
     {
       "id": "US-2",
