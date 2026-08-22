@@ -1,5 +1,6 @@
 import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
-import type { Topology, TopologyEdge } from './topology.ts';
+import type { Capability, CapabilityManifest } from '@agora/schemas';
+import type { Topology, TopologyEdge, TopologyNode } from './topology.ts';
 
 export interface LatencyStats {
   count: number;
@@ -21,9 +22,25 @@ export interface EdgeAnalytics {
   latency?: LatencyStats;
 }
 
+/** Settled spend in KCB budget units, with unknown prices kept separate from zero. */
+export interface CostStats {
+  count: number;
+  pricedCount: number;
+  unpricedCount: number;
+  units: number;
+  estimatedCount: number;
+}
+
+export interface CapabilityUsage {
+  capability: string;
+  count: number;
+}
+
 export interface Analytics {
   traffic: TrafficStats;
   latency?: LatencyStats;
+  cost: CostStats;
+  capabilities: CapabilityUsage[];
   edges: EdgeAnalytics[];
 }
 
@@ -48,6 +65,8 @@ export function analyticsOf(
 
   const analytics: Analytics = {
     traffic: trafficOf(records),
+    cost: costOf(records, topology.nodes),
+    capabilities: capabilityUsageOf(records, topology.nodes),
     edges: topology.edges.flatMap((edge) => {
       const edgeSpans = grouped.get(pairOf(edge.from, edge.to)) ?? [];
       if (edgeSpans.length === 0) return [];
@@ -64,6 +83,54 @@ export function analyticsOf(
 
 function pairOf(from: string, to: string): string {
   return `${from}\u0000${to}`;
+}
+
+function costOf(spans: readonly ObservedSpan[], nodes: readonly TopologyNode[]): CostStats {
+  const result: CostStats = { count: spans.length, pricedCount: 0, unpricedCount: 0, units: 0, estimatedCount: 0 };
+  for (const span of spans) {
+    const capability = advertisedCapability(span, nodes);
+    if (!capability?.cost || capability.cost.unpriced === true) {
+      result.unpricedCount += 1;
+      continue;
+    }
+    const actual = span.actual_units;
+    const units = typeof actual === 'number' && Number.isFinite(actual) ? actual : capability.cost.est_units;
+    result.pricedCount += 1;
+    result.units += units;
+    if (actual === undefined) result.estimatedCount += 1;
+  }
+  result.units = roundUnits(result.units);
+  return result;
+}
+
+function capabilityUsageOf(spans: readonly ObservedSpan[], nodes: readonly TopologyNode[]): CapabilityUsage[] {
+  const counts = new Map<string, number>();
+  for (const span of spans) {
+    const name = span.capability?.trim();
+    if (!name || !advertisedCapability(span, nodes)) continue;
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return [...counts].map(([capability, count]) => ({ capability, count }));
+}
+
+function advertisedCapability(span: ObservedSpan, nodes: readonly TopologyNode[]): Capability | undefined {
+  const provider = span.provider?.trim();
+  const name = span.capability?.trim();
+  if (!provider || !name) return undefined;
+  const node = nodes.find(({ identity }) => identity === provider);
+  const manifest = node?.advertised;
+  if (!isManifest(manifest)) return undefined;
+  return manifest.capabilities?.find((capability) => capability.name.trim() === name);
+}
+
+function isManifest(value: unknown): value is CapabilityManifest {
+  if (!value || typeof value !== 'object') return false;
+  const capabilities = (value as { capabilities?: unknown }).capabilities;
+  return capabilities === undefined || Array.isArray(capabilities);
+}
+
+function roundUnits(units: number): number {
+  return Math.round(units * 1_000_000) / 1_000_000;
 }
 
 function trafficOf(spans: readonly ObservedSpan[]): TrafficStats {

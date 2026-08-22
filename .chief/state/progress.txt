@@ -13,3 +13,11 @@ Implemented `studio/src/analytics.ts` and `Analytics.tsx` to project KCS exchang
 Verification: `make check-studio` passed: lint, TypeScript typecheck, and Vitest green with 155 tests passed.
 
 Learnings for future iterations: exact optional property types require conditionally assigning optional aggregate fields rather than assigning `undefined`; topology edge direction is the join key for per-connection telemetry.
+
+## US-2 — Cost and capability-usage dashboards
+
+Extended `studio/src/analytics.ts` with cost aggregation and capability usage. Cost joins spans to the provider node's advertised KCB manifest, settles from `actual_units` when present or falls back to the advertised `est_units`, and treats absent or explicitly unpriced costs as unpriced rather than free. The UI now renders cost and capability-usage cards; tests cover priced estimates, advertised capability grouping, explicit unpriced calls, and empty telemetry. Exported the new analytics types from the Studio entry point.
+
+Verification: `make check` green: Studio 156 tests passed; full suite passed with router 409 passed/20 skipped, trainer 290 passed, TypeScript workspaces green, translation bindings 20 passed/1 skipped; Erlang gate skipped because `rebar3` is unavailable.
+
+Learnings for future iterations: cost data is already expressed in KCB budget units by the router, so Studio should project `actual_units`/manifest `est_units` and never reinterpret them as currency. The manifest's `unpriced` flag and absent cost block must remain visible as unknown, including when an emitted span reports zero actual units.

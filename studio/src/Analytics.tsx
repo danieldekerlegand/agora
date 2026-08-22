@@ -1,4 +1,4 @@
-import { analyticsOf, type LatencyStats, type TrafficStats } from './analytics.ts';
+import { analyticsOf, type CostStats, type LatencyStats, type TrafficStats } from './analytics.ts';
 import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
 import type { Topology } from './topology.ts';
 
@@ -15,6 +15,13 @@ export function Analytics({ topology, spans = [] }: AnalyticsProps) {
       <div className="studio-analytics-grid">
         <Dashboard title="traffic" traffic={data.traffic} />
         <Dashboard title="latency" {...(data.latency ? { latency: data.latency } : {})} />
+        <CostDashboard cost={data.cost} />
+        <div className="studio-analytics-card">
+          <h3>capability usage</h3>
+          {data.capabilities.length === 0 ? <p>no advertised capability telemetry</p> : (
+            <ul>{data.capabilities.map(({ capability, count }) => <li key={capability}>{capability}: {count} calls</li>)}</ul>
+          )}
+        </div>
       </div>
       <h3>by connection</h3>
       {data.edges.length === 0 ? (
@@ -30,6 +37,16 @@ export function Analytics({ topology, spans = [] }: AnalyticsProps) {
         </ul>
       )}
     </section>
+  );
+}
+
+function CostDashboard({ cost }: { cost: CostStats }) {
+  return (
+    <div className="studio-analytics-card">
+      <h3>cost</h3>
+      <p>{cost.units.toFixed(2)} budget units{cost.estimatedCount ? ` · ${cost.estimatedCount} estimated` : ''}</p>
+      {cost.unpricedCount ? <p>{cost.unpricedCount} unpriced calls</p> : <p>{cost.pricedCount} priced calls</p>}
+    </div>
   );
 }
 
