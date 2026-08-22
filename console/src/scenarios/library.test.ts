@@ -31,6 +31,7 @@ describe('the scenario library', () => {
       'kcs:sample-pipeline',
       'kcs:worlds-to-fabric',
       'kcs:media-transform',
+      'kcs:kmi-otio-roundtrip',
       'kcs:finetune',
       'kcs:finetune-multimodal',
       'kcs:producer-exhaust-finetune',

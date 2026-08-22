@@ -39,6 +39,7 @@ import { FINETUNE } from './finetune.ts';
 import { FINETUNE_MULTIMODAL } from './finetune-multimodal.ts';
 import { FORMAT_STRESS } from './format-stress.ts';
 import { LIVE_SCHEMA_MUTATION } from './live-schema-mutation.ts';
+import { KMI_OTIO_ROUNDTRIP } from './kmi-otio-roundtrip.ts';
 import { MEDIA_TRANSFORM } from './media-transform.ts';
 import { PRODUCER_EXHAUST_FINETUNE } from './producer-exhaust-finetune.ts';
 import { WORLDS_TO_FABRIC } from './worlds-to-fabric.ts';
@@ -76,6 +77,12 @@ export const KOINE_SCENARIOS: readonly EncodedScenario[] = [
     summary:
       'Any-to-any across four participants: a cross-plane path, a CAS byte-fetch, a spend ' +
       'ceiling that refuses, and a composite whose analysis lands in its constituent’s world.',
+  },
+  {
+    source: 'scenarios/kmi-otio-roundtrip.md',
+    scenario: KMI_OTIO_ROUNDTRIP,
+    gates: 'KMI',
+    summary: 'An OTIO media exchange round-trips through the KMI media plane without reinterpretation.',
   },
   {
     source: 'scenarios/e2e-finetune.md',
@@ -124,4 +131,13 @@ export function encodingOf(source: string): EncodedScenario | undefined {
   return KOINE_SCENARIOS.find((entry) => entry.source === source);
 }
 
-export { FINETUNE, FINETUNE_MULTIMODAL, FORMAT_STRESS, LIVE_SCHEMA_MUTATION, MEDIA_TRANSFORM, PRODUCER_EXHAUST_FINETUNE, WORLDS_TO_FABRIC };
+export {
+  FINETUNE,
+  FINETUNE_MULTIMODAL,
+  FORMAT_STRESS,
+  KMI_OTIO_ROUNDTRIP,
+  LIVE_SCHEMA_MUTATION,
+  MEDIA_TRANSFORM,
+  PRODUCER_EXHAUST_FINETUNE,
+  WORLDS_TO_FABRIC,
+};

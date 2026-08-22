@@ -38,9 +38,9 @@ describe('every koine pressure test is encoded', () => {
     // Guards the koine comparison below against passing vacuously: if the list ever read
     // empty, "every source koine has is in this list" would still be false, but "every entry
     // parses" would be trivially true — so the shape is pinned here first.
-    expect(KOINE_SCENARIOS.length).toBe(7);
-    expect(new Set(KOINE_SCENARIOS.map((entry) => entry.scenario.id)).size).toBe(7);
-    expect(new Set(KOINE_SCENARIOS.map((entry) => entry.source)).size).toBe(7);
+    expect(KOINE_SCENARIOS.length).toBe(8);
+    expect(new Set(KOINE_SCENARIOS.map((entry) => entry.scenario.id)).size).toBe(8);
+    expect(new Set(KOINE_SCENARIOS.map((entry) => entry.source)).size).toBe(8);
     for (const entry of KOINE_SCENARIOS) {
       expect(entry.source.startsWith('scenarios/')).toBe(true);
       expect(entry.summary.length).toBeGreaterThan(0);
