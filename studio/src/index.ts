@@ -12,6 +12,14 @@ import { STUDIO_CONFIG_FORMAT } from './config.ts';
 
 export { App, type AppProps } from './App.tsx';
 export { Connections, type ConnectionsProps } from './Connections.tsx';
+export {
+  MessageAnimator,
+  MessageViewer,
+  useMessageAnimation,
+  type MessageAnimation,
+  type MessageAnimatorOptions,
+  type MessageViewerProps,
+} from './MessageViewer.tsx';
 export { SpecViewer, type SpecViewerProps } from './SpecViewer.tsx';
 export { Stage, type StageProps } from './Stage.tsx';
 export { TopologyGraph, type TopologyGraphProps } from './TopologyGraph.tsx';

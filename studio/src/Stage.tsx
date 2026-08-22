@@ -20,7 +20,9 @@
  * names are text on a page, not buttons, because Studio watches this fabric rather than
  * driving it (ADR-0001 decision 7).
  */
+import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
 import { Connections } from './Connections.tsx';
+import { MessageViewer } from './MessageViewer.tsx';
 import { SpecViewer } from './SpecViewer.tsx';
 import { TopologyGraph } from './TopologyGraph.tsx';
 import type { Backbone } from './backbone.ts';
@@ -47,9 +49,11 @@ export interface StageProps {
    * viewer reads alongside whatever discovery indexed. Studio reads none of its own.
    */
   cards?: Readonly<Record<string, unknown>>;
+  /** Emitted KCS telemetry supplied by the host; Studio never opens a transport to obtain it. */
+  spans?: readonly ObservedSpan[] | null;
 }
 
-export function Stage({ backbone, topology, connections, cards = {} }: StageProps) {
+export function Stage({ backbone, topology, connections, cards = {}, spans = [] }: StageProps) {
   const graph = graphOf(backbone, topology);
 
   if (graph.nodes.length === 0 && graph.edges.length === 0) {
@@ -68,6 +72,7 @@ export function Stage({ backbone, topology, connections, cards = {} }: StageProp
   return (
     <>
       <TopologyGraph topology={graph} />
+      <MessageViewer topology={graph} spans={spans} />
       <Connections connections={watched(graph, connections)} />
       <SpecViewer topology={graph} cards={cards} />
     </>

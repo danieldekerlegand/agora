@@ -22,3 +22,20 @@ Verification: `make check` green; Studio lint, typecheck, and 14 test files / 14
 
 - KCS `ObservedSpan` currently carries endpoint identities as `caller` and `provider`; the viewer
   must not infer edges from telemetry entities or create edges outside the supplied topology.
+
+## Iteration — US-2
+
+Added `studio/src/MessageViewer.tsx` with an incremental `MessageAnimator` driven by the console
+KCS `ObservedSpan` reader. New mapped spans enter at progress zero, advance along their exact
+caller-to-provider edge using a configurable deterministic duration, and are removed at completion.
+The `MessageViewer` renders the in-flight packets and receives telemetry as a prop, so Studio remains
+an observer and never relays traffic. Wired the viewer through `App`, `Stage`, and the public Studio
+index, with focused deterministic animator and rendering tests plus packet styling.
+
+Verification: `make check` green; Studio suite 152 tests passed (all project checks passed; Erlang
+gate skipped because rebar3 is unavailable).
+
+### Learnings for future iterations
+
+- Animation state should be owned by a small deterministic clock-driven model; React's interval only
+  schedules snapshots, which keeps incremental-stream behavior directly testable without a network.

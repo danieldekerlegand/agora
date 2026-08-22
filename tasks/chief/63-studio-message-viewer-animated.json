@@ -44,8 +44,8 @@
         "A test asserts the animation state is driven by the span stream (a new span produces an in-flight message on the right edge; edges with no traffic stay idle) using a deterministic clock/test double \u2014 no real network",
         "`make check` green; the viewer remains observer-only (reads telemetry, relays nothing)"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added MessageAnimator and MessageViewer: incremental KCS spans start on exact mapped edges, advance by deterministic duration, and clear after 1000ms; make check green, Studio suite 152 passed."
     },
     {
       "id": "US-3",

@@ -183,6 +183,45 @@
   font-size: 0.85rem;
 }
 
+.studio-messages {
+  margin-top: 1.25rem;
+  border-top: 1px solid #e6e6e6;
+  padding-top: 0.75rem;
+}
+
+.studio-messages h2 {
+  margin: 0 0 0.35rem;
+  color: #555;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.studio-messages ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-message {
+  position: relative;
+  overflow: hidden;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.85rem;
+}
+
+.studio-message-packet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0.35rem;
+  border-radius: 50%;
+  background: #2f6f3e;
+  transition: transform 16ms linear;
+}
+
 /* The connection panel. A health readout, not a control surface: there is no retry button
    here and there is not going to be one — Studio watches these links, it is not on them. */
 .studio-health {
