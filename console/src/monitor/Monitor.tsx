@@ -159,6 +159,12 @@ export function Monitor({ sources, events, problems = [], busy, onRefresh }: Mon
             <th scope="col">plane</th>
             <th scope="col">kind</th>
             <th scope="col">world</th>
+            <th scope="col">provider</th>
+            <th scope="col">caller</th>
+            <th scope="col">verb</th>
+            <th scope="col">tier</th>
+            <th scope="col">cost</th>
+            <th scope="col">status</th>
             <th scope="col">ids</th>
             <th scope="col">what</th>
           </tr>
@@ -174,6 +180,12 @@ export function Monitor({ sources, events, problems = [], busy, onRefresh }: Mon
               <td>{event.plane}</td>
               <td>{event.kind}</td>
               <td>{event.world ?? '—'}</td>
+              <td>{event.provider ?? '—'}</td>
+              <td>{event.caller ?? '—'}</td>
+              <td>{event.verb ?? '—'}</td>
+              <td>{event.tier ?? '—'}</td>
+              <td>{event.cost === undefined ? '—' : `${event.cost} budget units`}</td>
+              <td>{event.status ?? '—'}</td>
               <td>
                 {event.ids.map((id) => (
                   <code key={id}>{id} </code>

@@ -1,6 +1,12 @@
 # Chief Progress — 55-kcs-observability-rewrite
-Started: Fri Aug 21 02:31:26 CDT 2026
+Started: Fri Aug 21 19:06:20 CDT 2026
 ---
+
+## Codebase Patterns
+
+- Emitted exchange spans are attached to observation entries; control assertions consume them by step and retain outcome fallback for console-made calls.
+- Telemetry reports actual units, so ceiling evaluation uses the emitted actual cost.
+- The monitor projects emitted spans into explicit control-plane columns; data-plane rows keep those columns empty rather than guessing values.
 
 ### US-2 — Extend the §5 control-plane assertion vocabulary so predicates can pass
 
@@ -12,6 +18,10 @@ Started: Fri Aug 21 02:31:26 CDT 2026
 - Verification: focused assertions + spans suite passed (48 tests). `make check-console` had
   lint/typecheck green and 322 tests passed, with the existing coverage failure for the
   unencoded `scenarios/kmi-otio-roundtrip.md` (1 failed).
-- Learnings for future iterations: emitted exchange spans are attached to observation entries;
-  control assertions must consume them by step and retain outcome fallback for console-made
-  calls. Telemetry reports actual units, so ceiling evaluation uses the emitted actual cost.
+
+## US-3 — The control-plane panel is complete over emitted telemetry
+
+- Added explicit provider, caller, verb, tier, cost, and status fields to monitor events and rendered them in the fabric monitor table.
+- Added an App-level captured-stream test proving all emitted fields render and that the no-telemetry provider is visibly absent at invoke level.
+- Updated `DESIGN.md`, `console/README.md`, and monitor documentation from provisional-reader language to the ratified KCS emitted-telemetry contract.
+- Learnings for future iterations: the focused console checks pass (lint, typecheck, and 32 App/feed tests), but the repository-wide gate currently fails before/alongside console tests on existing koine pin drift for KMI/KCS and the missing `kmi-otio-roundtrip` encoding.

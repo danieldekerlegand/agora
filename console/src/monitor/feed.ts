@@ -40,6 +40,13 @@ export interface FabricEvent {
   /** Every KINP id the event links to (KINP §5) — what makes a row navigable. */
   ids: string[];
   summary: string;
+  /** The emitted-telemetry fields, present only on control-plane exchange rows. */
+  provider?: string | undefined;
+  caller?: string | undefined;
+  verb?: string | undefined;
+  tier?: string | undefined;
+  cost?: number | undefined;
+  status?: string | undefined;
   /** True when it came from a stand-in fixture rather than a live producer (KCS delta N). */
   standin: boolean;
 }
@@ -95,6 +102,12 @@ export function eventsFrom(entries: readonly Observation[]): FabricEvent[] {
         world: span.world,
         ids: [span.provider, span.caller, span.world, ...span.entities].filter(isId),
         summary: summariseSpan(span),
+        provider: span.provider,
+        caller: span.caller,
+        verb: span.verb,
+        tier: span.tier,
+        cost: span.actual_units,
+        status: span.status,
       });
     }
   }

@@ -206,11 +206,19 @@ describe('the live fabric monitor (passive mode)', () => {
     expect(screen.queryByTestId('verdict')).toBeNull();
   });
 
-  it('renders an exchange between two other peers, from the telemetry its server emitted', async () => {
+  it('renders every emitted control-plane field and leaves a silent provider absent', async () => {
     render(<App mode="monitor" run={replay} observe={watchStandins} />);
     const feed = await screen.findByRole('table', { name: 'fabric events' });
+    expect(within(feed).getAllByText('processor:agent:ingest').length).toBeGreaterThan(0);
+    expect(within(feed).getAllByText('consumer:agent:composer').length).toBeGreaterThan(0);
+    expect(within(feed).getAllByText('invoke').length).toBeGreaterThan(0);
+    expect(within(feed).getByText('local-model')).toBeTruthy();
+    expect(within(feed).getByText('18 budget units')).toBeTruthy();
+    expect(within(feed).getByText('ok')).toBeTruthy();
     expect(within(feed).getByText(/consumer:agent:composer → processor:agent:ingest/)).toBeTruthy();
-    expect(within(feed).getAllByText('control').length).toBe(1);
+    expect(screen.getByTestId('source-producer:agent:publisher').textContent).toContain(
+      'no exchange telemetry — invisible at the invoke level',
+    );
   });
 
   it('says out loud how much of the control plane it can see', async () => {

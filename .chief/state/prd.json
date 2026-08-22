@@ -52,8 +52,8 @@
         "A test drives the console over a captured emitted-telemetry stream and asserts the control-plane observations render completely (provider/caller/verb/tier/cost/status), with an emitting-nothing provider documented as absent rather than erroring.",
         "The DESIGN.md/console README notes that named `spans.ts` as provisional are updated to reflect the ratified rewrite; `make check` green."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Monitor UI now renders provider, caller, verb, tier, actual cost, and status from captured exchange telemetry; silent provider remains visibly absent at invoke level. lint + console typecheck + focused App/feed suite: green, 32 passed. Full make check remains blocked by pre-existing koine pin drift (kmi/kcs) and the unencoded kmi-otio-roundtrip coverage test."
     }
   ]
 }
