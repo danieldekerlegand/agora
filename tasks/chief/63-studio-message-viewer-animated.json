@@ -32,8 +32,8 @@
         "A test feeds a synthetic span set and asserts each message resolves to the correct edge, and that a span between two undiscovered/unmapped participants is dropped or flagged rather than drawn on a nonexistent edge",
         "`make check` green (`npm run lint` + `npm run typecheck` + `vitest` for `studio/`)"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added console KCS span projection by reference with exact directional caller→provider edge matching and dropped-count reporting; make check green, studio suite 149 passed."
     },
     {
       "id": "US-2",
@@ -44,8 +44,8 @@
         "A test asserts the animation state is driven by the span stream (a new span produces an in-flight message on the right edge; edges with no traffic stay idle) using a deterministic clock/test double \u2014 no real network",
         "`make check` green; the viewer remains observer-only (reads telemetry, relays nothing)"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added MessageAnimator and MessageViewer: incremental KCS spans start on exact mapped edges, advance by deterministic duration, and clear after 1000ms; make check green, Studio suite 152 passed."
     },
     {
       "id": "US-3",
@@ -56,8 +56,8 @@
         "A rendering test (`*.test.tsx`) asserts selecting a message shows its payload and that the inspector is empty when nothing is selected / no telemetry is present (consistent with the 60 empty backbone)",
         "`make check` green; Studio stays source-first"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added click-to-inspect payload, direction, transport, and timing details from each mapped span; empty telemetry shows no inspector. make check green; Studio suite 153 passed."
     }
   ]
 }

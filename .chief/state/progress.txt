@@ -1,53 +1,57 @@
-# Chief Progress — 56-kmi-media-map-complete-predicate
-Started: Fri Aug 21 02:34:29 CDT 2026
+# Chief Progress — 63-studio-message-viewer-animated
+Started: Fri Aug 21 19:24:18 CDT 2026
 ---
 
-## Base integration — 2026-08-21
+## Codebase Patterns
 
-Rebased onto main, preserving the main branch's completed KCS observability remediation and this
-branch's media-map predicate work. The console scenario coverage gate is now green on main.
+- Studio can reuse the console's KCS reader with a relative source import; keep telemetry projection
+  separate from topology assembly and let the current graph remain the sole authority for drawable
+  edges.
 
 ## Iteration — US-1
 
-Implemented `media_map_complete` in the console KCS assertion vocabulary and evaluator. The
-facts reader now preserves KMI delta-I `media_map` entries on observed assets, and the evaluator
-fails missing maps or entries without a non-empty path while reading only plane-typed facts.
-Updated the vocabulary guards in `console/src/kcs/assertions.test.ts`.
+Added `studio/src/messages.ts`, which projects `ObservedSpan` values imported from
+`console/src/kcs/spans.ts` onto exact directed caller-to-provider topology edges. Spans with missing
+or undiscovered endpoints are omitted and counted in the projection result. Exported the projection
+surface from Studio's source-first index and added synthetic mapping, unknown-participant, and
+reverse-direction tests in `studio/src/messages.test.ts`.
 
-Focused verification was clean: eslint, console TypeScript typecheck, and 44 targeted assertion /
-facts tests passed. The full console gate is expected to include the base scenario-coverage fix.
-
-### Learnings for future iterations
-
-- KMI media map data must be retained by `facts.ts` before an assertion can inspect it; unknown
-  asset fields are otherwise intentionally discarded.
-- The console scenario coverage gate compares local scenario encodings directly to koine's prose
-  files; adding a koine scenario requires updating the executable scenario, invariant declaration,
-  live evidence, and count/coverage expectations together.
-- KMI §4.3's canonical media map is an object keyed by content-addressed asset id, not an array;
-  parsers must preserve malformed values so completeness assertions fail explicitly.
-
-## Verification — US-1
-
-- Rebased onto `main` and resolved the progress-file conflicts while preserving both branches' intent.
-- `make check-console`: green — 28 test files, 331 tests passed.
-- US-1 state recorded in `.chief/state/prd.json` and `tasks/chief/56-kmi-media-map-complete-predicate.json`.
+Verification: `make check` green; Studio lint, typecheck, and 14 test files / 149 tests passed.
 
 ### Learnings for future iterations
 
-- Runtime PRD state can be overwritten by rebasing task-state commits; restore it from the active
-  tasklist before recording the story result.
+- KCS `ObservedSpan` currently carries endpoint identities as `caller` and `provider`; the viewer
+  must not infer edges from telemetry entities or create edges outside the supplied topology.
 
 ## Iteration — US-2
 
-Added focused tests in `console/src/kcs/assertions.test.ts` for `media_map_complete`: a canonical
-asset-id-keyed projection map passes when every value is a non-empty path, while a null path produces
-a failing `AssertionVerdict` with the dangling asset in its detail and observation support.
+Added `studio/src/MessageViewer.tsx` with an incremental `MessageAnimator` driven by the console
+KCS `ObservedSpan` reader. New mapped spans enter at progress zero, advance along their exact
+caller-to-provider edge using a configurable deterministic duration, and are removed at completion.
+The `MessageViewer` renders the in-flight packets and receives telemetry as a prop, so Studio remains
+an observer and never relays traffic. Wired the viewer through `App`, `Stage`, and the public Studio
+index, with focused deterministic animator and rendering tests plus packet styling.
 
-Verification: `make check-console` is green — 28 test files and 333 tests passed.
+Verification: `make check` green; Studio suite 152 tests passed (all project checks passed; Erlang
+gate skipped because rebar3 is unavailable).
 
 ### Learnings for future iterations
 
-- Canonical KMI delta-I media maps are easiest to test through `observing({ assets: [...] })`, which
-  exercises both the wire-shaped fact reader and the production evaluator without bypassing the
-  plane-typed observation boundary.
+- Animation state should be owned by a small deterministic clock-driven model; React's interval only
+  schedules snapshots, which keeps incremental-stream behavior directly testable without a network.
+
+## Iteration — US-3
+
+Added selection to `studio/src/MessageViewer.tsx`: each in-flight mapped message is an accessible button,
+and selecting it opens a payload inspector with the mapped direction, edge transport, span timing, and
+payload when telemetry carries one. Missing payloads are explicitly reported as unavailable, and the
+selected message remains inspectable after animation state changes. Added rendering coverage for the
+payload/metadata view and the empty no-telemetry state; styled the control and inspector in `App.css`.
+
+Verification: `make check` green; Studio suite 153 tests passed. Erlang provider-router gate was skipped
+because `rebar3` is unavailable.
+
+### Learnings for future iterations
+
+- Keep selection sourced from `TopologyMessage`: edge metadata comes from the topology while payload
+  and timing remain the emitted span's own fields, preserving Studio's observer-only boundary.

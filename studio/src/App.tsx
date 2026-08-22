@@ -20,6 +20,7 @@ import { useMemo } from 'react';
 import { SPEC_VERSIONS } from '@agora/schemas';
 
 import './App.css';
+import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
 import { Stage } from './Stage.tsx';
 import { backboneOf, type Backbone } from './backbone.ts';
 import type { TopologyQuery } from './topology.ts';
@@ -64,6 +65,8 @@ export interface AppProps {
    * hands them in, and a host that fetched none shows the indexed manifests and nothing more.
    */
   cards?: Readonly<Record<string, unknown>>;
+  /** Emitted KCS spans read by the host; Studio only projects the supplied records. */
+  spans?: readonly ObservedSpan[] | null;
 }
 
 export function App({
@@ -72,6 +75,7 @@ export function App({
   discovery = null,
   monitor = null,
   cards = {},
+  spans = [],
 }: AppProps = {}) {
   const fabric = backboneOf(backbone);
 
@@ -102,7 +106,7 @@ export function App({
       </header>
 
       <main className="studio-stage" aria-label="studio stage">
-        <Stage backbone={fabric} topology={topology} connections={connections} cards={cards} />
+        <Stage backbone={fabric} topology={topology} connections={connections} cards={cards} spans={spans} />
         {problem ? (
           <p className="studio-alert" role="alert">
             {problem}
