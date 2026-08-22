@@ -101,7 +101,7 @@ describe('producing it', () => {
     expect(evidence.generated_at).toBe(STAMP());
     expect(evidence.green).toBe(true);
     expect(evidence.transport_failures).toEqual([]);
-    expect(evidence.coverage).toEqual({ live: 13, standin: 9, total: 22, percent: '59%' });
+    expect(evidence.coverage).toEqual({ live: 16, standin: 10, total: 26, percent: '62%' });
     // Partly real is its own verdict, and it is not a live pass: the artifact must not read
     // like proof the whole fabric holds when nine slots were recordings.
     expect(evidence.verdict).toBe('partial-live');
@@ -114,7 +114,7 @@ describe('producing it', () => {
     const lines = formatEvidence(committed as LiveRunEvidence).split('\n');
 
     expect(lines[0]).toContain('PARTIAL LIVE');
-    expect(lines[1]).toContain('59% of participant slots live');
+    expect(lines[1]).toContain('62% of participant slots live');
     expect(lines[2]).toBe((committed as LiveRunEvidence).evidence_id);
     expect(lines[3]).toContain(EVIDENCE_COMMAND);
   });

@@ -30,8 +30,8 @@
         "`spans.ts` reads the ratified KCS emitted-telemetry shape (not the provisional agora reading), preserving the strict `kind: exchange`/span-envelope recognition rule and never inferring control-plane events from KGP/KMI deltas.",
         "The reader stays observer-only (no wire-tap of exchanges the console was not a party to); its tests are updated to the ratified shape; `make check-console` green."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Focused spans test: 10 passed; make check-console green (28 test files, 331 passed)."
     },
     {
       "id": "US-2",
@@ -41,8 +41,8 @@
         "The \u00a75 control-plane assertion vocabulary evaluates against the rewritten `spans.ts` reader so its predicates report pass/fail (not `pending`) when a provider emits conformant telemetry, and still report `pending` only for genuinely-unspecified predicates.",
         "A KCS scenario asserting a control-plane guarantee (e.g. cost_within_ceiling / tier_resolved) passes over emitted telemetry in a test; `make check-console` green."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Emitted-telemetry control assertions covered by 2 tests; focused assertions + spans suite: 48 passed; make check-console green (28 test files, 331 passed)."
     },
     {
       "id": "US-3",
@@ -52,8 +52,8 @@
         "A test drives the console over a captured emitted-telemetry stream and asserts the control-plane observations render completely (provider/caller/verb/tier/cost/status), with an emitting-nothing provider documented as absent rather than erroring.",
         "The DESIGN.md/console README notes that named `spans.ts` as provisional are updated to reflect the ratified rewrite; `make check` green."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Monitor UI renders provider, caller, verb, tier, actual cost, and status from captured exchange telemetry; silent provider remains absent at invoke level. make check green; console gate: 28 test files, 331 passed."
     }
   ]
 }

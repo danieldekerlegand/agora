@@ -6,20 +6,18 @@
  * happened: somebody invoked something on it, the ladder resolved a tier, it cost this much,
  * it was granted or refused.
  *
- * Why this is a separate, deliberately narrow reader, and why it is provisional:
+ * Why this is a separate, deliberately narrow reader:
  *
  * * ADR-0001 decision 7 lets a passive observer *subscribe*; it does not let it tap the wire
  *   between two other peers. So the only way the console can see an invoke it did not make is
  *   if the provider that served it **emits** a record of it. Nothing is inferred here from
  *   traffic the console was not a party to.
- * * koine has **no emitted-telemetry contract yet** (KCB §4 fixes discover/describe/invoke/
- *   subscribe/fetch and nothing about observability). The shape below is therefore agora's
- *   provisional reading, pending the KCB observability extension named in the 30-* tasklist.
- *   A provider that emits nothing is simply absent at the invoke level — that is the
- *   documented limitation, not a bug in the monitor.
+ * * The KCS emitted-telemetry extension defines an exchange as either a flat
+ *   `kind: exchange` frame or a `span` envelope. A provider that emits nothing is simply
+ *   absent at the invoke level — that is the documented limitation, not a bug in the monitor.
  *
  * The recognition rule is strict on purpose: a frame is telemetry only when it **says** it is
- * (`kind: exchange`, or a `span`/`exchange` envelope). A KGP delta must never be re-read as an
+ * (`kind: exchange`, or a `span` envelope). A KGP delta must never be re-read as an
  * invocation, or the monitor would start inventing control-plane events out of knowledge ones.
  */
 import { isJsonObject, type Json, type JsonObject } from '@agora/schemas';
@@ -49,11 +47,11 @@ export interface ObservedSpan {
   entities: string[];
 }
 
-/** What a frame calls itself when it is telemetry rather than a delta. */
-export const SPAN_KINDS: readonly string[] = ['exchange', 'span', 'telemetry'];
+/** The one flat-frame discriminator reserved by the KCS emitted-telemetry extension. */
+export const SPAN_KINDS: readonly string[] = ['exchange'];
 
-/** The envelopes a span may arrive wrapped in. */
-const SPAN_CONTAINERS: readonly string[] = ['span', 'exchange', 'telemetry'];
+/** The KCS span envelope; other object wrappers are not telemetry. */
+const SPAN_CONTAINERS: readonly string[] = ['span'];
 
 /**
  * The span a frame carries, or `undefined` when it carries none.
@@ -72,13 +70,13 @@ export function readSpan(value: Json | undefined): ObservedSpan | undefined {
   const span: ObservedSpan = { entities: strings(body.entities) };
   if (verb !== undefined) span.verb = verb;
   if (capability !== undefined) span.capability = capability;
-  assign(span, 'id', text(body.id ?? body.span_id));
-  assign(span, 'provider', text(body.provider ?? body.server ?? body.participant));
-  assign(span, 'caller', text(body.caller ?? body.client ?? body.consumer));
+  assign(span, 'id', text(body.id));
+  assign(span, 'provider', text(body.provider));
+  assign(span, 'caller', text(body.caller));
   assign(span, 'world', text(body.world));
   assign(span, 'tier', text(body.tier));
-  assign(span, 'status', text(body.status ?? body.outcome));
-  assign(span, 'started_at', text(body.started_at ?? body.at));
+  assign(span, 'status', text(body.status));
+  assign(span, 'started_at', text(body.started_at));
   assign(span, 'actual_units', number(body.actual_units));
   assign(span, 'duration_ms', number(body.duration_ms));
   // `null` is the emitter's positive "the caller carried no ceiling" — kept apart from an
@@ -113,7 +111,7 @@ function spanBody(value: JsonObject): JsonObject | undefined {
     const nested = value[key];
     if (isJsonObject(nested)) return nested;
   }
-  const kind = value.kind ?? value.type;
+  const kind = value.kind;
   return typeof kind === 'string' && SPAN_KINDS.includes(kind) ? value : undefined;
 }
 

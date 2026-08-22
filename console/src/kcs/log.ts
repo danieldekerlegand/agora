@@ -125,6 +125,18 @@ export class ObservationLog {
     return this.sightings((facts) => facts.links);
   }
 
+  /** Every emitted exchange record the run observed (KCS emitted-telemetry extension). */
+  spansSeen(): Sighting<ObservedSpan>[] {
+    return this.recorded.flatMap((entry) =>
+      entry.span === undefined ? [] : [{ entry, value: entry.span }],
+    );
+  }
+
+  /** Emitted exchange records carried by one step, for control-plane assertions. */
+  spansForStep(id: string): Sighting<ObservedSpan>[] {
+    return this.spansSeen().filter((sighting) => sighting.entry.step === id);
+  }
+
   /**
    * Every capability declaration the run observed (KCB §2/§7).
    *

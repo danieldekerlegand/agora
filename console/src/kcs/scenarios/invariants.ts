@@ -268,6 +268,46 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
   },
 
   {
+    scenario: byId('kcs:kmi-otio-roundtrip'),
+    source: 'scenarios/kmi-otio-roundtrip.md',
+    coverage: {
+      'identity-firewall': {
+        silent: 'The OTIO round-trip carries media bytes and emits no identity relation.',
+      },
+      'cost-accounting': {
+        assertions: ['the-score-stayed-inside-the-ceiling'],
+        prose: 'OTIO',
+        why: 'The round-trip remains inside the media exchange grant ceiling.',
+      },
+      'world-scoping': {
+        assertions: [
+          'narration-depicts-no-world',
+          'the-score-depicts-no-world-either',
+          'the-excerpt-keeps-the-masters-world',
+          'the-analysis-is-attributed-to-the-constituent',
+          'the-analysis-landed-in-the-playthrough-fork',
+        ],
+        prose: 'OTIO',
+        why: 'Generated OTIO output and its constituent analysis retain their declared world scope.',
+      },
+      'egress-license-gating': {
+        assertions: ['the-over-ceiling-invoke-was-refused', 'the-ungranted-fetch-was-refused'],
+        prose: 'OTIO',
+        why: 'The media exchange preserves both its spend and asset-fetch boundaries.',
+      },
+    },
+    mutation: {
+      family: 'cost-accounting',
+      breaks: 'the OTIO composer bills beyond its grant ceiling',
+      fixture: MEDIA_TRANSFORM_MEDIASTORE,
+      injure: (document) => {
+        at(document, 'invoke', 'compose', 'body', 'agora', 'cost').actual_units = 2400;
+      },
+      detectedBy: 'the-score-stayed-inside-the-ceiling',
+    },
+  },
+
+  {
     scenario: byId('kcs:finetune'),
     source: 'scenarios/e2e-finetune.md',
     coverage: {

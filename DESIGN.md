@@ -183,8 +183,9 @@ so a re-run over the same fabric dedups and an id that *moved* is itself the fin
    a live feed. Decision 7 bounds it: an observer may register as a consumer but may not read the
    wire between two other peers. So the **data plane is covered today** while the **control plane
    is visible only where a provider emits exchange telemetry** — the monitor says so per source.
-   An emitted-telemetry contract (a KCB observability extension) is the koine follow-up;
-   `console/src/kcs/spans.ts` is agora's provisional reader.
+   The ratified KCS emitted-telemetry contract defines the exchange record;
+   `console/src/kcs/spans.ts` is the strict reader for that contract. A provider that emits nothing
+   remains absent at the invoke level, rather than being inferred from another plane.
 
 **The scenarios that ship are illustrative, not normative.** The runner knows nothing about any
 particular cast — a scenario names its participants by KINP identity, and you write your own

@@ -17,7 +17,7 @@ neither does anything else, because the console only ever dials on its own behal
 | `src/kcs/standin.ts` | a fixture in place of a peer that has not adopted the bus (delta N) |
 | `src/kcs/wire.ts` | how a plane-typed `invoke` becomes a request on a peer's own protocol |
 | `src/kcs/facts.ts` | reading KGP claims / KMI assets / KINP links off a response |
-| `src/kcs/spans.ts` | reading emitted exchange telemetry — the control plane, provisionally |
+| `src/kcs/spans.ts` | strict reader for the ratified KCS emitted exchange telemetry contract |
 | `src/kcs/assertions.ts` | the §5 cross-plane vocabulary; unimplemented predicates are *pending*, never a pass |
 | `src/kcs/log.ts` | the observation log — ids, summaries and plane-typed facts, never bytes |
 | `src/kcs/bindings.ts` | `${step.path}` (delta M) |
@@ -210,11 +210,10 @@ exists to avoid. So coverage splits:
   invoke level** — the monitor says so per source rather than showing an empty view that reads
   like "no invocations happened".
 
-That gap is a gap in the *contracts*, and closing it is a koine follow-up: an emitted-telemetry
-contract (a KCB observability extension) fixing the span shape a provider publishes. The reader
-here is deliberately narrow and provisional — a frame is telemetry only when it says it is, so a
-KGP delta is never re-read as an invocation — and it is the one piece of this console that expects
-to be rewritten against a spec rather than to define one.
+The ratified KCS emitted-telemetry contract fixes the span shape a provider publishes. The reader
+here is deliberately narrow — a frame is telemetry only when it says it is, so a KGP delta is never
+re-read as an invocation. A provider that emits no telemetry remains absent at the invoke level;
+the monitor records that limitation instead of inferring a control-plane event.
 
 Watch targets are configured, not discovered by accident: registrations that publish a `subscribe`
 address, plus the fixtures in `src/fixtures/monitor/` for the peers that have not adopted the bus

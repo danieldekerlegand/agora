@@ -20,9 +20,8 @@
  *   between two other peers without tapping their wire, which is the proxy this topology
  *   forbids. The monitor therefore renders exchange telemetry when a provider *emits* it on
  *   its own stream (`kcs/spans.ts`), and **a provider that emits nothing is simply absent at
- *   the invoke level**. That is a documented limitation of the current contracts, not of this
- *   implementation: full control-plane visibility needs an emitted-telemetry contract in
- *   koine (a KCB observability extension — the follow-up named in the 30-* tasklist).
+ *   the invoke level**. That is the documented limitation of an observer-only view: no event is
+ *   inferred from another plane or from a wire the console cannot read.
  *
  * {@link describeMonitor} states both, and `monitor.test.ts` asserts the class has no verb
  * that could originate work — the same way the registry's "never proxies" is asserted rather

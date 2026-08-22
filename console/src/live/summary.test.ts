@@ -90,14 +90,15 @@ describe('a suite with part of the cast listening', () => {
     expect(coverageOf(summary)).toEqual({
       'kcs:worlds-to-fabric': '3/3',
       'kcs:media-transform': '3/4',
+      'kcs:kmi-otio-roundtrip': '3/4',
       'kcs:finetune': '2/3',
       'kcs:finetune-multimodal': '1/3',
       'kcs:producer-exhaust-finetune': '1/3',
       'kcs:live-schema-mutation': '2/4',
       'kcs:format-stress': '1/2',
     });
-    expect(summary.coverage).toEqual({ live: 13, standin: 9, total: 22, ratio: 13 / 22 });
-    expect(percent(summary.coverage)).toBe('59%');
+    expect(summary.coverage).toEqual({ live: 16, standin: 10, total: 26, ratio: 16 / 26 });
+    expect(percent(summary.coverage)).toBe('62%');
     // Partly real is its own verdict: it is not a live pass, and it is not nothing either.
     expect(summary.verdict).toBe('partial-live');
     expect(summary.livePass).toBe(false);
@@ -124,19 +125,19 @@ describe('a suite with part of the cast listening', () => {
       summary.participants.map((entry) => [entry.identity, `${entry.live} live / ${entry.standin} standin`]),
     );
 
-    expect(tally['analyzer:agent:pipeline']).toBe('6 live / 0 standin');
+    expect(tally['analyzer:agent:pipeline']).toBe('7 live / 0 standin');
     expect(tally['provider:agent:trainer']).toBe('0 live / 3 standin');
     // Two of the same platform's agents, one of them up and one of them not: the tally is per
     // identity, so a cast that half-adopted cannot round itself up to "mediastore is live".
     expect(tally['mediastore:agent:adapter']).toBe('1 live / 0 standin');
-    expect(tally['mediastore:agent:composer']).toBe('0 live / 3 standin');
+    expect(tally['mediastore:agent:composer']).toBe('0 live / 4 standin');
   }, 60_000);
 
   it('prints the ratio at the top, where a reader will actually see it', async () => {
     const text = formatLiveSummary(await runLiveSuite({ scenarios: SUITE, cast: CAST }));
 
     expect(text.split('\n')[0]).toBe('KCS over live links — PARTIAL LIVE');
-    expect(text).toContain('59% of participant slots live (13 live, 9 stand-in, 22 total)');
+    expect(text).toContain('62% of participant slots live (16 live, 10 stand-in, 26 total)');
     expect(text).toContain('stand-in: mediastore:agent:composer ← fixtures/koine/format-stress/mediastore.json');
   }, 60_000);
 });

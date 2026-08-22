@@ -12,6 +12,7 @@ import {
 import { noFacts, readFacts } from './facts.ts';
 import { ObservationLog } from './log.ts';
 import type { StepOutcome } from './outcome.ts';
+import { readSpan } from './spans.ts';
 import { EXTENSION_NAMES } from './versioning.ts';
 
 const SCENARIO: ScenarioDocument = {
@@ -480,6 +481,58 @@ describe('cost_within_ceiling', () => {
     const verdict = evaluateAssertion('cost_within_ceiling', ['completion', 0], context([silent]));
     expect(verdict.ok).toBe(false);
     expect(verdict.detail).toMatch(/not a zero cost/);
+  });
+});
+
+describe('control-plane assertions over emitted telemetry', () => {
+  it('passes a KCS scenario guarantee from the provider-emitted exchange frame', () => {
+    const ctx = context([
+      completion({ id: 'provider-call' }),
+    ]);
+    const span = readSpan({
+      kind: 'exchange',
+      provider: 'agora:agent:provider-router',
+      caller: 'agora:agent:console',
+      verb: 'invoke',
+      capability: 'completion',
+      tier: 'placeholder',
+      status: 'ok',
+      budget_units: 0,
+      actual_units: 0,
+    });
+    expect(span).toBeDefined();
+    ctx.log.record({
+      step: 'provider-call',
+      participant: 'agora:agent:provider-router',
+      direction: 'frame',
+      entities: [],
+      detail: {},
+      span,
+    });
+
+    expect(evaluateAssertion('tier_resolved', ['provider-call', 'placeholder'], ctx).ok).toBe(true);
+    expect(evaluateAssertion('cost_within_ceiling', ['provider-call', 0], ctx).ok).toBe(true);
+  });
+
+  it('uses emitted refusal status when a provider declines a rejected call', () => {
+    const ctx = context([completion({ id: 'over-ceiling', expected: 'reject' })]);
+    const span = readSpan({
+      kind: 'exchange',
+      provider: 'agora:agent:provider-router',
+      verb: 'invoke',
+      capability: 'completion',
+      status: 'refused',
+    });
+    ctx.log.record({
+      step: 'over-ceiling',
+      participant: 'agora:agent:provider-router',
+      direction: 'frame',
+      entities: [],
+      detail: {},
+      span,
+    });
+
+    expect(evaluateAssertion('refused', ['over-ceiling'], ctx).ok).toBe(true);
   });
 });
 
