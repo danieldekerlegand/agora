@@ -30,8 +30,8 @@
         "`media_map_complete` is added to `ASSERTION_PLANES.media` (and thereby `ASSERTION_NAMES`) with an evaluator reading the KMI delta-I asset-id<->path media map; it is evaluated over the plane-typed media observation, never generated text (\u00a77 Q2).",
         "The predicate is registered on the media plane so a scenario naming it is not a silently-ignored assertion; `make check-console` green."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Rebased onto main; media_map_complete is registered on ASSERTION_PLANES.media and reads plane-typed KMI media facts. make check-console: green, 28 test files and 331 tests passed."
     },
     {
       "id": "US-2",
