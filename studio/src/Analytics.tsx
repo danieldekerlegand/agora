@@ -1,0 +1,55 @@
+import { analyticsOf, type LatencyStats, type TrafficStats } from './analytics.ts';
+import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
+import type { Topology } from './topology.ts';
+
+export interface AnalyticsProps {
+  topology: Topology;
+  spans?: readonly ObservedSpan[] | null;
+}
+
+export function Analytics({ topology, spans = [] }: AnalyticsProps) {
+  const data = analyticsOf(spans, topology);
+  return (
+    <section className="studio-analytics" aria-label="analytics dashboards">
+      <h2>analytics</h2>
+      <div className="studio-analytics-grid">
+        <Dashboard title="traffic" traffic={data.traffic} />
+        <Dashboard title="latency" {...(data.latency ? { latency: data.latency } : {})} />
+      </div>
+      <h3>by connection</h3>
+      {data.edges.length === 0 ? (
+        <p className="studio-none">no telemetry for the observed connections</p>
+      ) : (
+        <ul className="studio-analytics-edges">
+          {data.edges.map(({ edge, traffic, latency }) => (
+            <li key={`${edge.from}-${edge.to}`}>
+              <strong>{edge.from} → {edge.to}</strong>
+              <Dashboard traffic={traffic} {...(latency ? { latency } : {})} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Dashboard({
+  title,
+  traffic,
+  latency,
+}: {
+  title?: string;
+  traffic?: TrafficStats;
+  latency?: LatencyStats;
+}) {
+  return (
+    <div className="studio-analytics-card">
+      {title ? <h3>{title}</h3> : null}
+      {traffic ? <p>{traffic.count} messages{traffic.ratePerSecond === undefined ? '' : ` · ${traffic.ratePerSecond.toFixed(2)}/s`}</p> : null}
+      {latency ? (
+        <p>{latency.count} timings · {latency.meanMs.toFixed(1)}ms mean · p50 {latency.p50Ms}ms · p95 {latency.p95Ms}ms</p>
+      ) : title === 'latency' ? <p>no latency telemetry</p> : null}
+    </div>
+  );
+}
+

@@ -11,6 +11,8 @@ import { SPEC_VERSIONS } from '@agora/schemas';
 import { STUDIO_CONFIG_FORMAT } from './config.ts';
 
 export { App, type AppProps } from './App.tsx';
+export { Analytics, type AnalyticsProps } from './Analytics.tsx';
+export { analyticsOf, type Analytics as AnalyticsData, type EdgeAnalytics, type LatencyStats, type TrafficStats } from './analytics.ts';
 export { Connections, type ConnectionsProps } from './Connections.tsx';
 export {
   MessageAnimator,

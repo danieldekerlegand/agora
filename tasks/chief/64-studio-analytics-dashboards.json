@@ -32,8 +32,8 @@
         "A test feeds a synthetic span set and asserts the aggregates are computed correctly (counts and latency stats), and that an empty telemetry set yields empty dashboards rather than fabricated numbers",
         "`make check` green (`npm run lint` + `npm run typecheck` + `vitest` for `studio/`)"
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "analyticsOf now computes network and topology-edge traffic counts/rates plus latency min/max/mean/p50/p95; synthetic and empty telemetry tests pass. make check-studio: lint, typecheck, and vitest green; 155 tests passed."
     },
     {
       "id": "US-2",

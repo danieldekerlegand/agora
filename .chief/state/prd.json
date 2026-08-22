@@ -2,8 +2,8 @@
   "name": null,
   "project": "agora",
   "category": "feature",
-  "branchName": "chief/63-studio-message-viewer-animated",
-  "description": "Add the animated on-the-wire message viewer to Agora Studio: messages flowing between services animated along the topology-graph edges (61) in real time, with payload inspection. It reads from the console's KCS telemetry reader (`console/src/kcs/spans.ts`) — the same span/telemetry surface the conformance console consumes — rather than inventing a new observability plane; it depends on `55-kcs-observability-rewrite` (Phase D) so it is built on the reader's ratified emitted-telemetry shape, never on the provisional `ObservedSpan` shape Phase D replaces; Studio remains an observer that never sees relayed traffic (it reads emitted telemetry/spans, ADR-0001). Scope: the `studio/` workspace only, reading `console/`'s span reader by reference. agora gates on `make check`.",
+  "branchName": "chief/64-studio-analytics-dashboards",
+  "description": "Add analytics & reporting dashboards to Agora Studio: traffic, latency, cost, and capability-usage across the user's network of AI apps/services. Traffic and latency are aggregated from the same KCS telemetry the message viewer reads (`console/src/kcs/spans.ts`) \u2014 depending on `55-kcs-observability-rewrite` (Phase D) so the aggregates are built on the ratified emitted-telemetry shape, never on the provisional `ObservedSpan` shape Phase D replaces; cost reuses the provider-router's existing cost-estimation semantics (the router's cost-estimation / budget-ceiling model \u2014 mirrored in the registry's cost ranking `registry/src/cost.ts`) rather than inventing a pricing model; capability-usage is aggregated over the KCB capabilities the discovered participants advertise. Studio remains an observer reading existing surfaces (ADR-0001). Scope: the `studio/` workspace only. agora gates on `make check`.",
   "parked": false,
   "dependsOn": [
     "60-studio-ui-backbone",
@@ -12,11 +12,11 @@
   "touches": [
     "studio"
   ],
-  "iters": 8,
+  "iters": 7,
   "warmup": [
-    "ls studio/src console/src/kcs",
-    "sed -n '1,60p' console/src/kcs/spans.ts",
-    "sed -n '1,25p' console/src/kcs/facts.ts; sed -n '1,20p' console/src/kcs/outcome.ts",
+    "ls studio/src console/src/kcs registry/src",
+    "sed -n '1,50p' console/src/kcs/spans.ts",
+    "sed -n '1,40p' registry/src/cost.ts",
     "sed -n '202,225p' ROADMAP.md"
   ],
   "verify": [
@@ -25,39 +25,27 @@
   "userStories": [
     {
       "id": "US-1",
-      "title": "Map telemetry spans onto graph edges",
-      "description": "Read messages from the console's KCS telemetry reader (`spans.ts`) and map each to the topology-graph edge it traversed, so the viewer is driven by real emitted telemetry.",
+      "title": "Traffic and latency dashboards from telemetry",
+      "description": "Aggregate the KCS span telemetry into traffic (message volume) and latency dashboards across the network and per connection.",
       "acceptanceCriteria": [
-        "The viewer sources messages from the console's KCS telemetry reader (`console/src/kcs/spans.ts`), reused by reference — Studio adds no second telemetry plane — and maps each span/message to the source→target edge of the 61 graph",
-        "A test feeds a synthetic span set and asserts each message resolves to the correct edge, and that a span between two undiscovered/unmapped participants is dropped or flagged rather than drawn on a nonexistent edge",
+        "Studio aggregates the KCS telemetry (`console/src/kcs/spans.ts`, reused by reference) into traffic (message counts/rates) and latency (e.g. distribution/percentiles) views, both network-wide and per connection/edge from the 61 graph",
+        "A test feeds a synthetic span set and asserts the aggregates are computed correctly (counts and latency stats), and that an empty telemetry set yields empty dashboards rather than fabricated numbers",
         "`make check` green (`npm run lint` + `npm run typecheck` + `vitest` for `studio/`)"
       ],
       "passes": true,
-      "notes": "Added console KCS span projection by reference with exact directional caller→provider edge matching and dropped-count reporting; make check green, studio suite 149 passed."
+      "notes": "analyticsOf now computes network and topology-edge traffic counts/rates plus latency min/max/mean/p50/p95; synthetic and empty telemetry tests pass. make check-studio: lint, typecheck, and vitest green; 155 tests passed."
     },
     {
       "id": "US-2",
-      "title": "Animate messages along edges in real time",
-      "description": "Animate each message travelling along its edge as it arrives, so the graph shows live on-the-wire flow.",
+      "title": "Cost and capability-usage dashboards",
+      "description": "Report cost using the router's existing cost-estimation semantics and capability-usage over the KCB capabilities participants advertise \u2014 reusing existing surfaces, not a new pricing model.",
       "acceptanceCriteria": [
-        "Messages animate along their mapped edges in real time as telemetry arrives (a message appears, travels source→target, and clears), keeping up with an incremental span stream rather than only a static batch",
-        "A test asserts the animation state is driven by the span stream (a new span produces an in-flight message on the right edge; edges with no traffic stay idle) using a deterministic clock/test double — no real network",
-        "`make check` green; the viewer remains observer-only (reads telemetry, relays nothing)"
+        "A cost dashboard reports spend/estimated cost using the provider-router's existing cost-estimation semantics (mirrored by the registry cost ranking `registry/src/cost.ts`), honoring `unpriced` \u2260 free (an unpriced call is shown as unpriced, never as zero), and a capability-usage view aggregates calls by the KCB capability the discovered participants advertise",
+        "A test asserts the cost aggregation reuses the router's cost semantics (including the `unpriced` case) and that capability-usage is grouped by advertised capability, not by a hard-wired participant name",
+        "`make check` green; Studio invents no new pricing model and relays no traffic (observer-only, ADR-0001)"
       ],
-      "passes": true,
-      "notes": "Added MessageAnimator and MessageViewer: incremental KCS spans start on exact mapped edges, advance by deterministic duration, and clear after 1000ms; make check green, Studio suite 152 passed."
-    },
-    {
-      "id": "US-3",
-      "title": "Payload inspection for a selected message",
-      "description": "Let a user select an animated (or recent) message and inspect its payload, so the flow view is also a debugging surface.",
-      "acceptanceCriteria": [
-        "Selecting a message opens a payload inspector showing its contents/metadata as read from the span (direction, transport MCP/A2A, timing, payload), with no payload fabricated beyond what telemetry carries",
-        "A rendering test (`*.test.tsx`) asserts selecting a message shows its payload and that the inspector is empty when nothing is selected / no telemetry is present (consistent with the 60 empty backbone)",
-        "`make check` green; Studio stays source-first"
-      ],
-      "passes": true,
-      "notes": "Added click-to-inspect payload, direction, transport, and timing details from each mapped span; empty telemetry shows no inspector. make check green; Studio suite 153 passed."
+      "passes": false,
+      "notes": ""
     }
   ]
 }
