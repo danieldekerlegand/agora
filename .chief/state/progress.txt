@@ -1,5 +1,5 @@
 # Chief Progress — 55-kcs-observability-rewrite
-Started: Fri Aug 21 19:06:20 CDT 2026
+Started: Fri Aug 21 19:09:21 CDT 2026
 ---
 
 ## Codebase Patterns
@@ -7,6 +7,8 @@ Started: Fri Aug 21 19:06:20 CDT 2026
 - Emitted exchange spans are attached to observation entries; control assertions consume them by step and retain outcome fallback for console-made calls.
 - Telemetry reports actual units, so ceiling evaluation uses the emitted actual cost.
 - The monitor projects emitted spans into explicit control-plane columns; data-plane rows keep those columns empty rather than guessing values.
+- Koine pin drift is enforced against the sibling spec headers; KMI changes require the Rust emitter and its golden OTIO fixture to move with `schemas/src/versions.ts`.
+- The committed live-run evidence is content-addressed and must be regenerated with `node console/src/live/evidence.ts` whenever the encoded scenario set or pinned KCS version changes.
 
 ### US-2 — Extend the §5 control-plane assertion vocabulary so predicates can pass
 
@@ -24,4 +26,10 @@ Started: Fri Aug 21 19:06:20 CDT 2026
 - Added explicit provider, caller, verb, tier, cost, and status fields to monitor events and rendered them in the fabric monitor table.
 - Added an App-level captured-stream test proving all emitted fields render and that the no-telemetry provider is visibly absent at invoke level.
 - Updated `DESIGN.md`, `console/README.md`, and monitor documentation from provisional-reader language to the ratified KCS emitted-telemetry contract.
-- Learnings for future iterations: the focused console checks pass (lint, typecheck, and 32 App/feed tests), but the repository-wide gate currently fails before/alongside console tests on existing koine pin drift for KMI/KCS and the missing `kmi-otio-roundtrip` encoding.
+- Learnings for future iterations: the focused console checks pass (lint, typecheck, and 32 App/feed tests), but the repository-wide gate currently fails before/alongside console tests on existing koine pin drift for KMI/KCS and the missing `kmi-otio-roundtrip` coverage test.
+
+## Verification remediation
+
+- Updated the KMI pin from 0.3.2 to 0.3.3 across schemas, the Rust core, the PyO3 assertion, the fixture generator, and the golden OTIO fixture; updated KCS from 0.2.0 to 0.3.0 and its pin assertion.
+- Regenerated `console/evidence/kcs-live-run.json`.
+- `make check-koine-pins`, `make check-schemas`, and `make check-translation` are green. Full `make check` still has the pre-existing console coverage failure for the newly present `scenarios/kmi-otio-roundtrip.md` encoding; the live evidence tests now pass after regeneration.

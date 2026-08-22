@@ -101,9 +101,9 @@ export const SPEC_VERSIONS = {
   /** Grounding packs — `koine/specs/grounding-pack.md` (Candidate; governs the relation registry) */
   kgp: '0.5.2',
   /** Media interchange — `koine/specs/media-interchange.md` (Candidate; governs `translation/`, the OTIO engine) */
-  kmi: '0.3.2',
+  kmi: '0.3.3',
   /** Fine-tuning — `koine/specs/fine-tuning.md` (Candidate; governs the finetune-job manifest) */
   kft: '0.5.0',
   /** Conformance-scenario format — `koine/specs/conformance-scenario.md` (Ratified) */
-  kcs: '0.2.0',
+  kcs: '0.3.0',
 } as const;
