@@ -402,6 +402,42 @@ describe('the media plane (KMI §2/§5)', () => {
     expect(verdict.ok).toBe(false);
     expect(verdict.detail).toMatch(/curator:world:baseline/);
   });
+
+  it('passes when every projected asset resolves to a path', () => {
+    const projection = {
+      id: 'processor:asset:blake3-projection',
+      media_map: {
+        'producer:asset:blake3-a1b2c3': '/media/source.mp4',
+        'processor:asset:blake3-c0de99': '/media/render.mp4',
+      },
+    };
+    const verdict = evaluateAssertion(
+      'media_map_complete',
+      [projection.id],
+      observing({ assets: [projection] }),
+    );
+    expect(verdict.ok).toBe(true);
+    expect(verdict.detail).toMatch(/resolves every projected asset/);
+    expect(verdict.support).toHaveLength(1);
+  });
+
+  it('fails with a standard verdict when a projected asset has no path', () => {
+    const projection = {
+      id: 'processor:asset:blake3-dangling-map',
+      media_map: {
+        'producer:asset:blake3-a1b2c3': '/media/source.mp4',
+        'processor:asset:blake3-missing': null,
+      },
+    };
+    const verdict = evaluateAssertion(
+      'media_map_complete',
+      [projection.id],
+      observing({ assets: [projection] }),
+    );
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toMatch(/processor:asset:blake3-missing has no path/);
+    expect(verdict.support).toHaveLength(1);
+  });
 });
 
 describe('dangling_ref_tolerated', () => {

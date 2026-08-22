@@ -41,8 +41,8 @@
         "A test asserts `media_map_complete` returns a passing verdict for a complete media map and a failing verdict for a projection with a dangling asset id (an id with no path), and reports through the standard `AssertionVerdict` path.",
         "`make check-console` green; no other \u00a75 predicate's behaviour changes."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added complete and dangling canonical media-map cases with standard AssertionVerdict detail/support assertions; make check-console: green, 28 test files and 333 tests passed."
     }
   ]
 }

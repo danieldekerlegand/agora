@@ -37,3 +37,17 @@ facts tests passed. The full console gate is expected to include the base scenar
 
 - Runtime PRD state can be overwritten by rebasing task-state commits; restore it from the active
   tasklist before recording the story result.
+
+## Iteration — US-2
+
+Added focused tests in `console/src/kcs/assertions.test.ts` for `media_map_complete`: a canonical
+asset-id-keyed projection map passes when every value is a non-empty path, while a null path produces
+a failing `AssertionVerdict` with the dangling asset in its detail and observation support.
+
+Verification: `make check-console` is green — 28 test files and 333 tests passed.
+
+### Learnings for future iterations
+
+- Canonical KMI delta-I media maps are easiest to test through `observing({ assets: [...] })`, which
+  exercises both the wire-shaped fact reader and the production evaluator without bypassing the
+  plane-typed observation boundary.
