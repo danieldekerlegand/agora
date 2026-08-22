@@ -1,57 +1,23 @@
-# Chief Progress — 63-studio-message-viewer-animated
-Started: Fri Aug 21 19:24:18 CDT 2026
+# Chief Progress — 64-studio-analytics-dashboards
+Started: Fri Aug 21 19:36:26 CDT 2026
 ---
 
 ## Codebase Patterns
 
-- Studio can reuse the console's KCS reader with a relative source import; keep telemetry projection
-  separate from topology assembly and let the current graph remain the sole authority for drawable
-  edges.
+- Studio analytics should consume host-supplied `ObservedSpan` records and topology edges through pure aggregation functions; it must not open transports or infer missing telemetry.
 
-## Iteration — US-1
+## US-1 — Traffic and latency dashboards from telemetry
 
-Added `studio/src/messages.ts`, which projects `ObservedSpan` values imported from
-`console/src/kcs/spans.ts` onto exact directed caller-to-provider topology edges. Spans with missing
-or undiscovered endpoints are omitted and counted in the projection result. Exported the projection
-surface from Studio's source-first index and added synthetic mapping, unknown-participant, and
-reverse-direction tests in `studio/src/messages.test.ts`.
+Implemented `studio/src/analytics.ts` and `Analytics.tsx` to project KCS exchange spans into network-wide and per-connection traffic counts/rates and latency statistics (min, max, mean, p50, p95). Empty telemetry remains empty. Mounted the observer-only dashboard in `Stage`, exported the public surface, and added styling and synthetic/empty aggregate tests.
 
-Verification: `make check` green; Studio lint, typecheck, and 14 test files / 149 tests passed.
+Verification: `make check-studio` passed: lint, TypeScript typecheck, and Vitest green with 155 tests passed.
 
-### Learnings for future iterations
+Learnings for future iterations: exact optional property types require conditionally assigning optional aggregate fields rather than assigning `undefined`; topology edge direction is the join key for per-connection telemetry.
 
-- KCS `ObservedSpan` currently carries endpoint identities as `caller` and `provider`; the viewer
-  must not infer edges from telemetry entities or create edges outside the supplied topology.
+## US-2 — Cost and capability-usage dashboards
 
-## Iteration — US-2
+Extended `studio/src/analytics.ts` with cost aggregation and capability usage. Cost joins spans to the provider node's advertised KCB manifest, settles from `actual_units` when present or falls back to the advertised `est_units`, and treats absent or explicitly unpriced costs as unpriced rather than free. The UI now renders cost and capability-usage cards; tests cover priced estimates, advertised capability grouping, explicit unpriced calls, and empty telemetry. Exported the new analytics types from the Studio entry point.
 
-Added `studio/src/MessageViewer.tsx` with an incremental `MessageAnimator` driven by the console
-KCS `ObservedSpan` reader. New mapped spans enter at progress zero, advance along their exact
-caller-to-provider edge using a configurable deterministic duration, and are removed at completion.
-The `MessageViewer` renders the in-flight packets and receives telemetry as a prop, so Studio remains
-an observer and never relays traffic. Wired the viewer through `App`, `Stage`, and the public Studio
-index, with focused deterministic animator and rendering tests plus packet styling.
+Verification: `make check` green: Studio 156 tests passed; full suite passed with router 409 passed/20 skipped, trainer 290 passed, TypeScript workspaces green, translation bindings 20 passed/1 skipped; Erlang gate skipped because `rebar3` is unavailable.
 
-Verification: `make check` green; Studio suite 152 tests passed (all project checks passed; Erlang
-gate skipped because rebar3 is unavailable).
-
-### Learnings for future iterations
-
-- Animation state should be owned by a small deterministic clock-driven model; React's interval only
-  schedules snapshots, which keeps incremental-stream behavior directly testable without a network.
-
-## Iteration — US-3
-
-Added selection to `studio/src/MessageViewer.tsx`: each in-flight mapped message is an accessible button,
-and selecting it opens a payload inspector with the mapped direction, edge transport, span timing, and
-payload when telemetry carries one. Missing payloads are explicitly reported as unavailable, and the
-selected message remains inspectable after animation state changes. Added rendering coverage for the
-payload/metadata view and the empty no-telemetry state; styled the control and inspector in `App.css`.
-
-Verification: `make check` green; Studio suite 153 tests passed. Erlang provider-router gate was skipped
-because `rebar3` is unavailable.
-
-### Learnings for future iterations
-
-- Keep selection sourced from `TopologyMessage`: edge metadata comes from the topology while payload
-  and timing remain the emitted span's own fields, preserving Studio's observer-only boundary.
+Learnings for future iterations: cost data is already expressed in KCB budget units by the router, so Studio should project `actual_units`/manifest `est_units` and never reinterpret them as currency. The manifest's `unpriced` flag and absent cost block must remain visible as unknown, including when an emitted span reports zero actual units.

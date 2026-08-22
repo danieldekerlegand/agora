@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+
+import { analyticsOf } from './analytics.ts';
+import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
+import type { Topology } from './topology.ts';
+
+const topology: Topology = {
+  nodes: [
+    { identity: 'app', address: { identity: 'app', endpoints: {} }, reachable: true, discovered: true },
+    {
+      identity: 'service',
+      address: { identity: 'service', endpoints: {} },
+      reachable: true,
+      discovered: true,
+      advertised: {
+        kcb_version: '0.3.0',
+        identity: 'service',
+        endpoints: {},
+        capabilities: [
+          { name: 'invoke', cost: { tier: 'paid', est_units: 12 } },
+          { name: 'unknown', cost: { tier: 'vendor', est_units: 0, unpriced: true } },
+        ],
+      },
+    },
+    { identity: 'other', address: { identity: 'other', endpoints: {} }, reachable: true, discovered: true },
+  ],
+  edges: [
+    { from: 'app', to: 'service', scope: 'internal', transport: 'a2a' },
+    { from: 'service', to: 'other', scope: 'internal', transport: 'mcp' },
+  ],
+};
+
+const span = (duration_ms: number, started_at: string, caller = 'app', provider = 'service'): ObservedSpan => ({
+  duration_ms,
+  started_at,
+  caller,
+  provider,
+  verb: 'invoke',
+  capability: 'invoke',
+  entities: [],
+});
+
+describe('analyticsOf', () => {
+  it('computes network and per-edge message counts, rates, and latency percentiles', () => {
+    const data = analyticsOf(
+      [
+        span(10, '2026-01-01T00:00:00.000Z'),
+        span(30, '2026-01-01T00:00:01.000Z'),
+        span(20, '2026-01-01T00:00:02.000Z'),
+        span(80, '2026-01-01T00:00:02.000Z', 'service', 'other'),
+      ],
+      topology,
+    );
+
+    expect(data.traffic).toEqual({ count: 4, ratePerSecond: 2 });
+    expect(data.latency).toMatchObject({ count: 4, minMs: 10, maxMs: 80, meanMs: 35, p50Ms: 20, p95Ms: 80 });
+    expect(data.cost).toEqual({ count: 4, pricedCount: 3, unpricedCount: 1, units: 36, estimatedCount: 3 });
+    expect(data.capabilities).toEqual([{ capability: 'invoke', count: 3 }]);
+    expect(data.edges).toHaveLength(2);
+    expect(data.edges[0]).toMatchObject({ traffic: { count: 3 }, latency: { count: 3, meanMs: 20, p50Ms: 20, p95Ms: 30 } });
+    expect(data.edges[1]).toMatchObject({ traffic: { count: 1 }, latency: { count: 1, meanMs: 80, p50Ms: 80, p95Ms: 80 } });
+  });
+
+  it('keeps an explicitly unpriced capability out of spend totals', () => {
+    const data = analyticsOf([{ ...span(5, '2026-01-01T00:00:00.000Z'), capability: 'unknown', actual_units: 0 }], topology);
+    expect(data.cost).toEqual({ count: 1, pricedCount: 0, unpricedCount: 1, units: 0, estimatedCount: 0 });
+    expect(data.capabilities).toEqual([{ capability: 'unknown', count: 1 }]);
+  });
+
+  it('does not fabricate dashboards when telemetry is empty', () => {
+    expect(analyticsOf([], topology)).toEqual({ traffic: { count: 0 }, cost: { count: 0, pricedCount: 0, unpricedCount: 0, units: 0, estimatedCount: 0 }, capabilities: [], edges: [] });
+  });
+});

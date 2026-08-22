@@ -284,6 +284,64 @@
   font-size: 0.8rem;
 }
 
+.studio-analytics {
+  margin-top: 1.25rem;
+  border-top: 1px solid #e6e6e6;
+  padding-top: 0.75rem;
+}
+
+.studio-analytics h2,
+.studio-analytics h3 {
+  margin: 0 0 0.35rem;
+  color: #555;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.studio-analytics h3 {
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+}
+
+.studio-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.5rem;
+}
+
+.studio-analytics-card {
+  border: 1px solid #d8d8d8;
+  padding: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.studio-analytics-card h3 {
+  margin-top: 0;
+}
+
+.studio-analytics-card p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-analytics-edges {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.studio-analytics-edges li {
+  margin-bottom: 0.5rem;
+}
+
+.studio-analytics-edges strong {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.8rem;
+}
+
 /* The connection panel. A health readout, not a control surface: there is no retry button
    here and there is not going to be one — Studio watches these links, it is not on them. */
 .studio-health {

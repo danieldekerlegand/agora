@@ -21,6 +21,7 @@
  * driving it (ADR-0001 decision 7).
  */
 import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
+import { Analytics } from './Analytics.tsx';
 import { Connections } from './Connections.tsx';
 import { MessageViewer } from './MessageViewer.tsx';
 import { SpecViewer } from './SpecViewer.tsx';
@@ -73,6 +74,7 @@ export function Stage({ backbone, topology, connections, cards = {}, spans = [] 
     <>
       <TopologyGraph topology={graph} />
       <MessageViewer topology={graph} spans={spans} />
+      <Analytics topology={graph} spans={spans} />
       <Connections connections={watched(graph, connections)} />
       <SpecViewer topology={graph} cards={cards} />
     </>
