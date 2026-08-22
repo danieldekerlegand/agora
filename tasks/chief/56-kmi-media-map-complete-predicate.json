@@ -30,8 +30,8 @@
         "`media_map_complete` is added to `ASSERTION_PLANES.media` (and thereby `ASSERTION_NAMES`) with an evaluator reading the KMI delta-I asset-id<->path media map; it is evaluated over the plane-typed media observation, never generated text (\u00a77 Q2).",
         "The predicate is registered on the media plane so a scenario naming it is not a silently-ignored assertion; `make check-console` green."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Rebased onto main; media_map_complete is registered on ASSERTION_PLANES.media and reads plane-typed KMI media facts. make check-console: green, 28 test files and 331 tests passed."
     },
     {
       "id": "US-2",
@@ -41,8 +41,8 @@
         "A test asserts `media_map_complete` returns a passing verdict for a complete media map and a failing verdict for a projection with a dangling asset id (an id with no path), and reports through the standard `AssertionVerdict` path.",
         "`make check-console` green; no other \u00a75 predicate's behaviour changes."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added complete and dangling canonical media-map cases with standard AssertionVerdict detail/support assertions; make check-console: green, 28 test files and 333 tests passed."
     }
   ]
 }

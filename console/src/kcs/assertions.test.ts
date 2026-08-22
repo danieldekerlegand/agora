@@ -87,7 +87,8 @@ describe('the KCS §5 vocabulary', () => {
     expect(ASSERTION_PLANES.knowledge).toContain('claims_converge');
     expect(ASSERTION_PLANES.media).toContain('source_world_is');
     expect(ASSERTION_PLANES.control).toContain('dangling_ref_tolerated');
-    expect(ASSERTION_NAMES).toHaveLength(17);
+    expect(ASSERTION_NAMES).toHaveLength(18);
+    expect(ASSERTION_PLANES.media).toContain('media_map_complete');
   });
 
   it('keeps the console extensions out of it', () => {
@@ -136,6 +137,7 @@ describe('the KCS §5 vocabulary', () => {
       ['asset_attaches_to', ['producer:asset:blake3-ffff', ITEM]],
       ['source_world_is', ['producer:asset:blake3-ffff', null]],
       ['analysis_attributed_to_constituent', ['processor:asset:blake3-ffff']],
+      ['media_map_complete', ['processor:asset:blake3-ffff']],
       ['dangling_ref_tolerated', ['producer:asset:blake3-ffff']],
       ['firewall_holds', ['query', 'curator:world:baseline']],
     ] as [string, Json[]][]) {
@@ -399,6 +401,42 @@ describe('the media plane (KMI §2/§5)', () => {
     const verdict = evaluateAssertion('analysis_attributed_to_constituent', [render.id], ctx);
     expect(verdict.ok).toBe(false);
     expect(verdict.detail).toMatch(/curator:world:baseline/);
+  });
+
+  it('passes when every projected asset resolves to a path', () => {
+    const projection = {
+      id: 'processor:asset:blake3-projection',
+      media_map: {
+        'producer:asset:blake3-a1b2c3': '/media/source.mp4',
+        'processor:asset:blake3-c0de99': '/media/render.mp4',
+      },
+    };
+    const verdict = evaluateAssertion(
+      'media_map_complete',
+      [projection.id],
+      observing({ assets: [projection] }),
+    );
+    expect(verdict.ok).toBe(true);
+    expect(verdict.detail).toMatch(/resolves every projected asset/);
+    expect(verdict.support).toHaveLength(1);
+  });
+
+  it('fails with a standard verdict when a projected asset has no path', () => {
+    const projection = {
+      id: 'processor:asset:blake3-dangling-map',
+      media_map: {
+        'producer:asset:blake3-a1b2c3': '/media/source.mp4',
+        'processor:asset:blake3-missing': null,
+      },
+    };
+    const verdict = evaluateAssertion(
+      'media_map_complete',
+      [projection.id],
+      observing({ assets: [projection] }),
+    );
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toMatch(/processor:asset:blake3-missing has no path/);
+    expect(verdict.support).toHaveLength(1);
   });
 });
 
