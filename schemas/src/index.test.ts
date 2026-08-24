@@ -11,10 +11,10 @@ import {
 
 describe('@agora/schemas', () => {
   it('pins the koine spec versions the commons implements', () => {
-    expect(SPEC_VERSIONS.kcb).toBe('0.4.5');
-    expect(SPEC_VERSIONS.kinp).toBe('0.2.1');
+    expect(SPEC_VERSIONS.kcb).toBe('0.4.6');
+    expect(SPEC_VERSIONS.kinp).toBe('0.3.0');
     expect(SPEC_VERSIONS.kgp).toBe('0.5.2');
-    expect(SPEC_VERSIONS.kmi).toBe('0.3.3');
+    expect(SPEC_VERSIONS.kmi).toBe('0.3.4');
     expect(SPEC_VERSIONS.kft).toBe('0.5.0');
     expect(SPEC_VERSIONS.kcs).toBe('0.3.0');
   });

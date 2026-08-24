@@ -1,7 +1,7 @@
 {
   "identity": "refkb:agent:resolver",
   "manifest": {
-    "kcb_version": "0.4.5",
+    "kcb_version": "0.4.6",
     "identity": "refkb:agent:resolver",
     "endpoints": {},
     "capabilities": [

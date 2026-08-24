@@ -52,6 +52,7 @@ import {
   FINETUNE_TRAINER,
   FORMAT_STRESS_MEDIASTORE,
   MEDIA_TRANSFORM_MEDIASTORE,
+  MULTI_AUTHORITY_REFKB,
   MULTIMODAL_SPECIALIST,
   MUTATION_MEDIASTORE,
   WORLDS_TO_FABRIC_REFKB,
@@ -590,6 +591,70 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
         };
       },
       detectedBy: 'the-unauthorized-fetch-was-refused',
+    },
+  },
+
+  {
+    scenario: byId('kcs:multi-authority'),
+    source: 'scenarios/e2e-multi-authority.md',
+    coverage: {
+      'identity-firewall': {
+        assertions: ['domain-a-recorded-the-firewall-as-based-on'],
+        prose: 'based_on',
+        why:
+          'The half of §4.5 that held. Cross-world lineage is recorded as based_on by the ' +
+          'authority that HAS both operands — which is domain A, the deployment ' +
+          'e2e-worlds-to-fabric.md already proved, re-run under federation as a regression ' +
+          'guard. The other half is MA-1/MA-2 and is deliberately unasserted: §4.5 has no ' +
+          'fail-closed branch for a missing operand and §4.1 scopes no closure to an ' +
+          'authority, so a firewall assertion over the merged view would be asserting a fold ' +
+          'koine has not made. See the encoding’s module note.',
+      },
+      'cost-accounting': {
+        silent:
+          'MA-6 is an AUTHORIZATION break, not a spend one: no clause says whose token a ' +
+          'provider honors across a domain edge, and the prose is explicit that §5 does not ' +
+          'say whether `budget_units` denominates the same quantity in two governance ' +
+          'domains. A ceiling assertion here would be asserting a cross-domain unit koine ' +
+          'states is undefined — so the refusal is carried by the egress row below, where ' +
+          'the fail-closed property actually lives.',
+      },
+      'world-scoping': {
+        assertions: ['the-replicated-asset-still-declares-its-world'],
+        spec: 'KMI §2 / §7.1(a)(d)',
+        why:
+          'A regression guard, not a finding of this pass: replication is the operation most ' +
+          'likely to lose an envelope field, and an asset that changed the world it depicts ' +
+          'would break the identity firewall from the media side. The pass’s own world break ' +
+          'is MA-4 — two authorities means two default consensus realities, and §4.2’s ' +
+          'equivalence layer ranges over entities only — which no predicate can express.',
+      },
+      'egress-license-gating': {
+        assertions: [
+          'the-local-only-asset-never-left-domain-a',
+          'the-cross-domain-grant-was-not-honoured',
+          'the-corrupted-replication-was-refused-outright',
+        ],
+        prose: 'egress',
+        why:
+          'The three refusals that held at a domain edge: §7.1(e)’s OUTBOUND leg (store A ' +
+          'evaluates its own domain’s policy and fails closed), §5’s grant boundary (a token ' +
+          'from another governance domain is not honoured), and §7.1(c)’s verify-and-reject. ' +
+          'MA-5 — that the policy does not TRAVEL with the bytes, because the §2 envelope has ' +
+          'no license or egress field and §7.1(d) forbids synthesizing one — is unasserted.',
+      },
+    },
+    mutation: {
+      family: 'identity-firewall',
+      breaks:
+        'the authority that has both operands promotes the cross-world lineage edge to ' +
+        'same_as — the firewall failing open on the ONE domain that could still see it, ' +
+        'which is what makes MA-2’s absence on the second authority survivable today',
+      fixture: MULTI_AUTHORITY_REFKB,
+      injure: (document) => {
+        at(document, 'invoke', 'resolve.reconcile', 'body', 'links', 0).relation = 'same_as';
+      },
+      detectedBy: 'domain-a-recorded-the-firewall-as-based-on',
     },
   },
 ];

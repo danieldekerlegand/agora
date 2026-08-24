@@ -1,0 +1,44 @@
+{
+  "identity": "refkb:agent:resolver",
+  "invoke": {
+    "resolve.reconcile": {
+      "body": {
+        "candidates": 1,
+        "links": [
+          {
+            "world": "worldsim:world:alderforest",
+            "subject": "worldsim:world:alderforest:ent:npc-renaud",
+            "relation": "based_on",
+            "object": "refkb:ent:napoleon-i",
+            "confidence": 0.83,
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "refkb:src:reconcile-7c1",
+              "asserted": "2026-08-24T05:00:00Z"
+            }
+          }
+        ]
+      }
+    },
+    "claim.reexpress": {
+      "body": {
+        "world": "refkb:world:consensus-reality",
+        "assertions": [
+          {
+            "id": "refkb:claim:blake3-7c1dbe",
+            "world": "refkb:world:consensus-reality",
+            "subject": "refkb:ent:napoleon-i",
+            "relation": "commands",
+            "object": "refkb:ent:grande-armee",
+            "confidence": 0.95,
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "refkb:src:normalize-3b2",
+              "asserted": "2026-08-24T05:05:00Z"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

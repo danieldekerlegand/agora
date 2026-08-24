@@ -13,7 +13,7 @@ import { noFacts, readFacts } from './facts.ts';
 import { ObservationLog } from './log.ts';
 import type { StepOutcome } from './outcome.ts';
 import { readSpan } from './spans.ts';
-import { EXTENSION_NAMES } from './versioning.ts';
+import { EXTENSION_NAMES } from './extensions.ts';
 
 const SCENARIO: ScenarioDocument = {
   kcs_version: '0.2.0',
@@ -94,7 +94,7 @@ describe('the KCS §5 vocabulary', () => {
   it('keeps the console extensions out of it', () => {
     // KCS 0.2.0 is Ratified and ADR-0001 puts the contract in koine: the §5 list above is a
     // citation, not a place to add to. The escape hatch KCS §7 open question 1 leans toward
-    // lives in `versioning.ts` under its own name, and a name appearing in both would make
+    // lives in `extensions.ts` under its own names, and a name appearing in both would make
     // the report's "this is §5" claim false for one of them.
     expect(ASSERTION_NAMES.filter((name) => EXTENSION_NAMES.includes(name))).toEqual([]);
     expect(EXTENSION_NAMES.length).toBeGreaterThan(0);

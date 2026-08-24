@@ -1,0 +1,63 @@
+{
+  "identity": "analyzer:agent:pipeline",
+  "invoke": {
+    "mint.local": {
+      "body": {
+        "world": "worldsim:world:alderforest",
+        "assertions": [
+          {
+            "id": "analyzer:claim:blake3-4c81ea",
+            "world": "worldsim:world:alderforest",
+            "subject": "analyzer:local:ent:e-8842",
+            "relation": "commands",
+            "object": "analyzer:local:ent:e-8842-army",
+            "confidence": 0.88,
+            "prov": {
+              "agent": "analyzer:agent:pipeline",
+              "activity": "analyzer:src:run-1a2b",
+              "asserted": "2026-08-24T04:00:00Z"
+            }
+          }
+        ]
+      }
+    },
+    "closure.merged": {
+      "body": {
+        "note": "MA-1 — the query-time view (KINP §4.1) over the UNION of both authorities' link sets. No authority asserted this closure and no review gate saw it; it is recorded here so a reader can see the exposure, and nothing below asserts it is sound.",
+        "world": "refkb:world:consensus-reality",
+        "closure": [
+          "refkb:ent:napoleon-i",
+          "archivekb:ent:bonaparte-napoleon",
+          "archivekb:local:ent:e-2210",
+          "analyzer:local:ent:e-8842"
+        ],
+        "weakest_link": {
+          "confidence": 0.72,
+          "issuer": "archivekb:agent:resolver",
+          "threshold_at_issuer": 0.7,
+          "threshold_at_consumer": 0.9
+        }
+      }
+    },
+    "claim.reexpress": {
+      "body": {
+        "world": "refkb:world:consensus-reality",
+        "assertions": [
+          {
+            "id": "refkb:claim:blake3-7c1dbe",
+            "world": "refkb:world:consensus-reality",
+            "subject": "refkb:ent:napoleon-i",
+            "relation": "commands",
+            "object": "refkb:ent:grande-armee",
+            "confidence": 0.95,
+            "prov": {
+              "agent": "analyzer:agent:pipeline",
+              "activity": "analyzer:src:run-1a2b",
+              "asserted": "2026-08-24T05:10:00Z"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

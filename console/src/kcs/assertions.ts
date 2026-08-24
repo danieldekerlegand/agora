@@ -30,7 +30,7 @@ import {
 } from './facts.ts';
 import type { Observation, ObservationLog, Sighting } from './log.ts';
 import type { StepOutcome } from './outcome.ts';
-import { EXTENSION_EVALUATORS, EXTENSION_NAMES } from './versioning.ts';
+import { EXTENSION_EVALUATORS, EXTENSION_NAMES } from './extensions.ts';
 
 export interface AssertionContext {
   scenario: ScenarioDocument;
@@ -590,7 +590,7 @@ const EVALUATORS: Record<string, Evaluator> = {
  * Three tiers, in this order and no other:
  *
  * 1. **KCS §5 vocabulary** — the closed seventeen above, cited to the ratified spec.
- * 2. **Console extensions** (`./versioning.ts`) — the escape hatch KCS §7 open question 1
+ * 2. **Console extensions** (`./extensions.ts`) — the escape hatch KCS §7 open question 1
  *    leans toward, holding only what §5 provably cannot say (finding V-8 of
  *    `koine/scenarios/e2e-live-schema-mutation.md`). §5 is consulted first so an extension
  *    can never shadow a ratified name, and the shadowing case is a *failing gate* rather

@@ -1,0 +1,47 @@
+{
+  "identity": "archivekb:agent:resolver",
+  "invoke": {
+    "resolve.reconcile": {
+      "body": {
+        "note": "MA-2 — archivekb runs KINP §4.5's relation-choice rule with the world operand UNRESOLVABLE: worldsim's inheritance metadata is published in domain A and no KCB verb returns it. §4.5's third branch covers low confidence, not a missing operand, so a 0.93 match falls through to same_as. Recorded so the exposure is visible; nothing below asserts the firewall held on this authority.",
+        "candidates": 1,
+        "operand_unresolvable": "worldsim:world:alderforest",
+        "links": [
+          {
+            "world": "archivekb:world:consensus-reality",
+            "subject": "archivekb:local:ent:e-2210",
+            "relation": "same_as",
+            "object": "archivekb:ent:bonaparte-napoleon",
+            "confidence": 0.72,
+            "prov": {
+              "agent": "archivekb:agent:resolver",
+              "activity": "archivekb:src:reconcile-3f9",
+              "asserted": "2026-08-24T05:02:00Z"
+            }
+          }
+        ]
+      }
+    },
+    "claim.reexpress": {
+      "body": {
+        "note": "MA-3 + MA-4 — the same fact, normalized faithfully, against domain B's canonical entity and domain B's default real world. Two authorities means two of each, so one fact mints two claim ids. Recorded; unasserted, because the contract has no cross-domain convergence target.",
+        "world": "archivekb:world:consensus-reality",
+        "assertions": [
+          {
+            "id": "archivekb:claim:blake3-e93a04",
+            "world": "archivekb:world:consensus-reality",
+            "subject": "archivekb:ent:bonaparte-napoleon",
+            "relation": "commands",
+            "object": "archivekb:ent:grande-armee",
+            "confidence": 0.95,
+            "prov": {
+              "agent": "archivekb:agent:resolver",
+              "activity": "archivekb:src:normalize-9d1",
+              "asserted": "2026-08-24T05:06:00Z"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

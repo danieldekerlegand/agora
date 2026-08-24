@@ -1,0 +1,63 @@
+{
+  "identity": "orchestrator:agent:host",
+  "manifest": {
+    "kcb_version": "0.4.6",
+    "identity": "orchestrator:agent:host",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "compose",
+        "inputs": [
+          { "plane": "knowledge", "shape": "mood-descriptor", "dialect": "grounding-only" }
+        ],
+        "outputs": [{ "plane": "media", "media_types": ["audio/wav"], "world_pattern": "*" }],
+        "cost": {
+          "est_units": 1200,
+          "tier": "paid-model",
+          "unit": "budget_units",
+          "basis": "one 30-second orchestral score"
+        }
+      }
+    ]
+  },
+  "invoke": {
+    "find.peered": {
+      "body": {
+        "note": "KCB §3.1(b)(d) — registry A forwarded the QUERY to registry B and merged the ENTRIES. What comes back is addresses; no registry names itself as a capability's address, and the two authorities' entries are both returned, ranked by §3's rules, never collapsed.",
+        "query": { "port": "knowledge:mood-descriptor", "to": "media:audio/wav" },
+        "capabilities": [
+          {
+            "name": "compose",
+            "version": "2.1.0",
+            "rank": 0,
+            "deprecated": false,
+            "served_by": "orchestrator:agent:host",
+            "address": "mediastore:agent:store",
+            "inputs": [{ "plane": "knowledge", "schema_id": "blake3-b41c07" }],
+            "outputs": [{ "plane": "media", "schema_id": "blake3-2d9f88" }],
+            "cost": { "est_units": 1200 }
+          },
+          {
+            "name": "compose",
+            "version": "1.4.0",
+            "rank": 1,
+            "deprecated": false,
+            "served_by": "coordinator:agent:host",
+            "address": "assetstore:agent:store",
+            "inputs": [{ "plane": "knowledge", "schema_id": "blake3-b41c07" }],
+            "outputs": [{ "plane": "media", "schema_id": "blake3-51ac30" }],
+            "cost": { "est_units": 900 }
+          }
+        ]
+      }
+    },
+    "grant.describe": {
+      "body": {
+        "grant": "invoke:compose",
+        "issued_by": "orchestrator:agent:host",
+        "authority_domain": "orchestrator",
+        "budget_units": 2000
+      }
+    }
+  }
+}

@@ -1,9 +1,10 @@
 """The KFT §9 handoff, end to end: a job **lugh refuses** followed through to this trainer.
 
 D9 of the ecosystem register makes agora the destination lugh's graded refusals name — its
-``unsupported-modality`` / ``unsupported-method`` / ``unsupported-compute-class`` reports all end
-"route this to agora (the general `finetune` trainer, KFT §9)". Until this file existed nobody had
-followed one across the boundary, which is how the general trainer came to answer `invoke` with a
+``unsupported-dataset-plane`` / ``unsupported-method`` / ``unsupported-compute-class`` reports
+all end "route this to agora (the general `finetune` trainer, KFT §9)". Until this file existed
+nobody had followed one across the boundary, which is how the general trainer came to answer
+`invoke` with a
 recorded run while a second repo documented it as somewhere to send real work (agora ADR-0001).
 
 Two halves, and the split is the point:
@@ -67,7 +68,11 @@ class TestLughNamedThisProvider:
     """The captured half: each refusal is graded, and it points here. Otherwise there is no loop."""
 
     def test_the_corpus_covers_every_refusal_that_routes_here(self) -> None:
-        assert CASES == ["unsupported-modality", "unsupported-method", "unsupported-compute-class"]
+        assert CASES == [
+            "unsupported-dataset-plane",
+            "unsupported-method",
+            "unsupported-compute-class",
+        ]
 
     @pytest.mark.parametrize("case", CASES)
     def test_the_refusal_is_graded_and_names_the_general_trainer(self, case: str) -> None:

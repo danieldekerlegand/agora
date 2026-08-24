@@ -3,7 +3,7 @@
  *
  * ## Why this list is the artifact
  *
- * `koine/scenarios/` holds seven hand-written pressure tests. Each is a story a person
+ * `koine/scenarios/` holds nine hand-written pressure tests. Each is a story a person
  * walked, marking what *held* and what *broke*, and each break became a numbered delta that
  * had to be folded into a spec before that spec could be promoted. They are the gate — but
  * until now they were **prose**: nothing replayed them, so nothing caught the day one
@@ -24,10 +24,14 @@
  *    `@agora/schemas`'s `parseScenario`, the observation model from `../runner.ts`, and the
  *    assertion vocabulary from `../assertions.ts` — which is a citation of §5, closed at
  *    seventeen names.
- * 3. **Extension where a scenario needs what §5 cannot say, never replacement.** Exactly one
- *    scenario needed it — `kcs:live-schema-mutation`, whose own finding V-8 is the record
- *    that KCS §5's control-plane group predates KCB §7 — and the five predicates it uses
- *    live in `../versioning.ts`, declared as console extensions and reported as such.
+ * 3. **Extension where a scenario needs what §5 cannot say, never replacement.** Two
+ *    scenarios needed it — `kcs:live-schema-mutation`, whose own finding V-8 is the record
+ *    that KCS §5's control-plane group predates KCB §7, and `kcs:multi-authority`, whose
+ *    MA-11 is the record that every §5 predicate was written for a fabric with one holder of
+ *    each authority role. The five predicates the first uses
+ *    live in `../versioning.ts`, and the four an *authority boundary* needs — MA-11, the
+ *    same finding one spec later — in `../authority.ts`. Both are declared as console
+ *    extensions and reported as such; `../extensions.ts` is what merges them into one list.
  * 4. **A summary is not an encoding.** Where a pass's load-bearing property is a *refusal* —
  *    an egress gate, a spend ceiling, a grant boundary — it is encoded as an `expect:
  *    reject` step with a `refused` assertion, because a gate that has never refused anything
@@ -41,6 +45,7 @@ import { FORMAT_STRESS } from './format-stress.ts';
 import { LIVE_SCHEMA_MUTATION } from './live-schema-mutation.ts';
 import { KMI_OTIO_ROUNDTRIP } from './kmi-otio-roundtrip.ts';
 import { MEDIA_TRANSFORM } from './media-transform.ts';
+import { MULTI_AUTHORITY } from './multi-authority.ts';
 import { PRODUCER_EXHAUST_FINETUNE } from './producer-exhaust-finetune.ts';
 import { WORLDS_TO_FABRIC } from './worlds-to-fabric.ts';
 
@@ -117,6 +122,14 @@ export const KOINE_SCENARIOS: readonly EncodedScenario[] = [
       'the successor is served beside its predecessor, and the v1 grant never reaches v2.',
   },
   {
+    source: 'scenarios/e2e-multi-authority.md',
+    scenario: MULTI_AUTHORITY,
+    gates: 'KINP §11.1 + KCB §3.1 + KMI §7.1 (ADR-0012)',
+    summary:
+      'Two independent authority domains compose into one fabric: offline-first minting ' +
+      'survives both authorities going dark, and asset identity is byte-stable across stores.',
+  },
+  {
     source: 'scenarios/kcs-format-stress.md',
     scenario: FORMAT_STRESS,
     gates: 'KCS',
@@ -138,6 +151,7 @@ export {
   KMI_OTIO_ROUNDTRIP,
   LIVE_SCHEMA_MUTATION,
   MEDIA_TRANSFORM,
+  MULTI_AUTHORITY,
   PRODUCER_EXHAUST_FINETUNE,
   WORLDS_TO_FABRIC,
 };
