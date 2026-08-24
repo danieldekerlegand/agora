@@ -21,7 +21,8 @@
  * ## The policy — TRACK-CURRENT, ratified or candidate alike
  *
  * Every row below names the version in koine's spec header **today**, whatever that spec's status
- * is. Four of the six are **Candidate**; they are pinned exactly as the two **Ratified** ones are.
+ * is. Five of the six are **Candidate** (KINP joined them at 0.3.0); they are pinned exactly as the
+ * one **Ratified** row is.
  * The rule is uniform on purpose — a mixed table (one row current, another held at its last
  * ratified version) states no rule at all, so nobody can tell a decision from an oversight.
  *
@@ -51,7 +52,8 @@
  *   implements that text*. When a revision requires a shape change agora has not made, the row
  *   advances only if the spec's own transition clause keeps the old shape conformant meanwhile;
  *   otherwise the row holds and records the reason + the condition that moves it (see the register
- *   below — that is what a deliberate lag looks like, and there is currently one).
+ *   below — that is what a deliberate lag looks like; there is currently none, the last one having
+ *   ended with the KCB extension-URI move).
  * - **It is not auto-following a MAJOR.** A major is breaking by definition, so it lands as its own
  *   change alongside the shape work, never as an edit to this table.
  *
@@ -82,10 +84,10 @@
  *
  * | Row | koine status | Tracks koine's current version | Note |
  * |---|---|---|---|
- * | **KCB** | Candidate | yes | One deliberate implementation lag, recorded so it is not mistaken for an oversight: agora still emits the *legacy* manifest-extension namespace root (`koine.dev/kcb/manifest/0.3`) where KCB §2.3b requires the `w3id.org` root of a producer. The *pin* is not what lags — the emitted string is, and moving it means re-emitting a byte-for-byte conformance corpus, not editing it. Condition that ends it: `chief/72-kcb-extension-uri-migration` lands (itself waiting on `koine:75`). Deadline: **KCB 0.6.0** removes the legacy form (§2.3e), after which this row could not honestly stay current. |
- * | **KINP** | Ratified | yes | Nothing outstanding. |
+ * | **KCB** | Candidate | yes | Nothing outstanding. The one deliberate implementation lag this row used to record — agora emitting the *legacy* manifest-extension namespace root where KCB §2.3b requires the `w3id.org` root of a producer — ended when `chief/72-kcb-extension-uri-migration` moved the emitted string and re-emitted the byte-for-byte conformance corpus. agora is inside §2.3's dual-accept window: it emits the `w3id.org` root and still *accepts* the legacy one, which §2.3a requires of a consumer until **KCB 0.6.0** (§2.3e) — that is a conformance obligation, not a lag. The acceptance is `isKcbManifestExtensionUri` (`agent-card.ts`), and it EXPIRES: `agent-card.test.ts` fails the moment this row reaches `0.6.0`, so the bump that closes the window is also the bump that forces the tolerance to be deleted. 0.4.6 then adds **§3.1**, registry federation (peering registries) applying ADR-0012. Additive and classified a patch by koine: no manifest field added, no verb changed, and a deployment running exactly one registry (§3) is conformant unchanged — which is `registry/`'s shape, so the row advances. §3.1b restates ADR-0001's route-by-lookup-not-proxy rule rather than reinterpreting it, so the invariant `registry/` already enforces is the one §3.1 relies on. |
+ * | **KINP** | Candidate | yes | Nothing outstanding. 0.3.0 moved this row's status Ratified -> Candidate: it applies ADR-0012 to §11 decision 1, so the canonical identity-authority role MAY be held by federated, independently operated authorities. Additive by its own changelog — a deployment that designates ONE authority is conformant unchanged, and §6's offline-first local minting still reaches no authority — which is exactly what `resolver/` does, so the row advances rather than lags. Candidate on one count: the cross-authority break test, encoded here as `console/src/kcs/scenarios/e2e-multi-authority.ts`. |
  * | **KGP** | Candidate | yes | The majors-only ingest above means this row's advance was never load-bearing for admission — it is load-bearing for what `knowledge/` emits. |
- * | **KMI** | Candidate | yes | Watch KMI **0.4.0**: it *removes* `application/vnd.koine.edl+json` (§4.4), so that bump is a deletion rather than an addition — `translation/` drops the EDL path in the same change or the row must hold with the reason recorded here. |
+ * | **KMI** | Candidate | yes | 0.3.4 adds **§7.1**, CAS federation (per-project stores replicating on reference) applying ADR-0012. Additive and classified a patch by koine: no envelope field, no lineage relation, no verb or grant changed, and a single-shared-store deployment conformant at 0.3.3 is conformant unchanged — which is `translation/`'s shape, so the row advances. §7.1a's load-bearing property is one this build already has: the `asset` id IS the hash of the bytes, so it is byte-stable across stores. Watch KMI **0.4.0**: it *removes* `application/vnd.koine.edl+json` (§4.4), so that bump is a deletion rather than an addition — `translation/` drops the EDL path in the same change or the row must hold with the reason recorded here. |
  * | **KFT** | Candidate | yes | KFT's own header pins the five planes it composes track-current too, so this row moving is normally downstream of the others moving. |
  * | **KCS** | Ratified | yes | Strict minor rule above: the scenario library moves with it. |
  *
@@ -95,13 +97,13 @@
  */
 export const SPEC_VERSIONS = {
   /** Capability bus — `koine/specs/capability-bus.md` (Candidate) */
-  kcb: '0.4.5',
-  /** Identity / naming — `koine/specs/identity.md` (Ratified) */
-  kinp: '0.2.1',
+  kcb: '0.4.6',
+  /** Identity / naming — `koine/specs/identity.md` (Candidate) */
+  kinp: '0.3.0',
   /** Grounding packs — `koine/specs/grounding-pack.md` (Candidate; governs the relation registry) */
   kgp: '0.5.2',
   /** Media interchange — `koine/specs/media-interchange.md` (Candidate; governs `translation/`, the OTIO engine) */
-  kmi: '0.3.3',
+  kmi: '0.3.4',
   /** Fine-tuning — `koine/specs/fine-tuning.md` (Candidate; governs the finetune-job manifest) */
   kft: '0.5.0',
   /** Conformance-scenario format — `koine/specs/conformance-scenario.md` (Ratified) */

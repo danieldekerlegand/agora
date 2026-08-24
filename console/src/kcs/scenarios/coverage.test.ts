@@ -6,7 +6,7 @@
  * same reason: a hand-maintained mirror of koine data needs something that fails when the
  * mirror rots.
  *
- * 1. **The list is internally sound** — seven entries, unique ids, unique sources, every
+ * 1. **The list is internally sound** — nine entries, unique ids, unique sources, every
  *    document parses at the pinned KCS version. Holds in ANY checkout, koine or not.
  * 2. **The list covers koine** — the set of `koine/scenarios/*.md` (minus its README) is
  *    exactly the set of `source`s in `KOINE_SCENARIOS`. This is the one that catches a
@@ -38,9 +38,9 @@ describe('every koine pressure test is encoded', () => {
     // Guards the koine comparison below against passing vacuously: if the list ever read
     // empty, "every source koine has is in this list" would still be false, but "every entry
     // parses" would be trivially true — so the shape is pinned here first.
-    expect(KOINE_SCENARIOS.length).toBe(8);
-    expect(new Set(KOINE_SCENARIOS.map((entry) => entry.scenario.id)).size).toBe(8);
-    expect(new Set(KOINE_SCENARIOS.map((entry) => entry.source)).size).toBe(8);
+    expect(KOINE_SCENARIOS.length).toBe(9);
+    expect(new Set(KOINE_SCENARIOS.map((entry) => entry.scenario.id)).size).toBe(9);
+    expect(new Set(KOINE_SCENARIOS.map((entry) => entry.source)).size).toBe(9);
     for (const entry of KOINE_SCENARIOS) {
       expect(entry.source.startsWith('scenarios/')).toBe(true);
       expect(entry.summary.length).toBeGreaterThan(0);

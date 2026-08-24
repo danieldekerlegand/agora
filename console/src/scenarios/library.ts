@@ -8,7 +8,7 @@
  * red gate rather than a menu item that fails when somebody clicks it.
  *
  * Order is the order the console offers them: the cheapest real round-trip first, then the
- * multi-participant sample, then the seven encoded koine pressure tests
+ * multi-participant sample, then the nine encoded koine pressure tests
  * (`../kcs/scenarios/`) in the order koine's own index lists them.
  *
  * Every entry is **neutral**. The first two are the commons' own sample cast — a runtime
@@ -45,7 +45,7 @@ export const SCENARIO_LIBRARY: readonly LibraryEntry[] = [
     summary:
       'A scoped world stays out of the baseline across the media→knowledge bridge — the identity firewall.',
   },
-  // The seven koine pressure tests, encoded (`../kcs/scenarios/`). Spread rather than
+  // The nine koine pressure tests, encoded (`../kcs/scenarios/`). Spread rather than
   // restated: the encodings' own list is what the coverage gate compares against koine, and a
   // second hand-written copy here is how the menu and the gate drift apart.
   ...KOINE_SCENARIOS.map((entry) => ({

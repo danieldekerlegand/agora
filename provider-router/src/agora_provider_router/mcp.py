@@ -57,9 +57,12 @@ MCP_PATH = "/mcp"
 PROTOCOL_VERSIONS: tuple[str, ...] = ("2024-11-05", "2025-03-26", "2025-06-18")
 LATEST_PROTOCOL_VERSION: str = PROTOCOL_VERSIONS[-1]
 
-#: The ``_meta`` key the routing report rides under. Prefixed with a domain because MCP
-#: reserves unprefixed ``_meta`` names for the protocol itself.
-META_ROUTING_KEY = "koine.dev/agora"
+#: The ``_meta`` key the routing report rides under. Prefixed with a name because MCP reserves
+#: unprefixed ``_meta`` names for the protocol itself. That prefix rides under koine's reserved
+#: ``w3id.org/koine/`` namespace rather than the unregistered private host it used to name — a
+#: squattable hostname is no better as a ``_meta`` prefix than as an extension URI
+#: (capability-bus.md §2.3, ADR-0007's 2026-08-13 amendment).
+META_ROUTING_KEY = "w3id.org/koine/agora"
 
 #: What a client is told this server is, and what it will not do.
 INSTRUCTIONS = (

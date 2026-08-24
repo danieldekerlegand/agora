@@ -90,6 +90,16 @@ well-known document.
   (throws `ManifestError`); `parseManifestBody(value)` for a bare payload,
   `isCapabilityManifest(value)` for a non-throwing check.
 - `isCompatibleKcbVersion(version)`, `KCB_MANIFEST_EXTENSION_URI`, `SPEC_VERSIONS`.
+- `isKcbManifestExtensionUri(uri)`, `KCB_MANIFEST_EXTENSION_URI_LEGACY`,
+  `KCB_LEGACY_EXTENSION_URI_REMOVED_IN` — **the transition window, and it ends.** The extension
+  URI's namespace root moved to a `w3id.org` permanent identifier at KCB 0.4.1, because the old
+  host was verified unregistered (2026-08-11) and an identifying URI nobody owns is squattable.
+  Until KCB **0.6.0** (§2.3) both roots name the same extension: `parseManifest` and
+  `isCapabilityManifest` accept either, so a peer that has not migrated is still readable, and
+  `embedManifest` replaces a legacy entry rather than leaving it beside the new one. You still
+  **emit the current root only** — `toAgentCardExtension` never writes the legacy URI (§2.3b).
+  Match on `isKcbManifestExtensionUri` rather than comparing to `KCB_MANIFEST_EXTENSION_URI` if
+  you do your own matching; at 0.6.0 these three exports go away with the window.
 - Types: `AgentCard`, `AgentCapabilities`, `AgentExtension`, `CapabilityManifest`, `Capability`,
   `CapabilityCost`, `KnowledgePort` / `MediaPort` / `EntityPort` / `Port`, `ManifestAuth`,
   `ManifestSigning`, `Plane`.

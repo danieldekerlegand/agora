@@ -85,7 +85,10 @@ def _handoff_jobs(canonical: dict[str, Any]) -> list[dict[str, Any]]:
 
     Each case is a *structural* boundary of lugh's envelope, not an accident of its fixtures:
 
-    * ``unsupported-modality`` — the media plane. lugh is a text-generation provider.
+    * ``unsupported-dataset-plane`` — the media plane. lugh trains on the knowledge plane only
+      (KGP packs); a job naming media assets is a multimodal job and routes here. lugh named
+      this boundary ``unsupported-modality`` until 2026-08-22 and renamed it to say what it
+      actually checks — the dataset's PLANE, not the job's modality.
     * ``unsupported-method`` — ``dpo``. A valid KFT §3.1 method lugh's SLM pipeline does not
       implement, and one this general provider's own table does serve.
     * ``unsupported-compute-class`` — a placement off the local machine. lugh owns **no**
@@ -98,8 +101,8 @@ def _handoff_jobs(canonical: dict[str, Any]) -> list[dict[str, Any]]:
 
     return [
         {
-            "case": "unsupported-modality",
-            "why": "the media plane — lugh trains text-generation only (KFT §3.1)",
+            "case": "unsupported-dataset-plane",
+            "why": "the media plane — lugh trains on the knowledge plane only (KFT §3.1)",
             "job": derive(
                 job="orchestrator:activity:ft-run/handoff-modality",
                 modality="text-to-image",

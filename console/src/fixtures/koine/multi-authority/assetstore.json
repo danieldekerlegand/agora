@@ -1,0 +1,76 @@
+{
+  "identity": "assetstore:agent:store",
+  "manifest": {
+    "kcb_version": "0.4.6",
+    "identity": "assetstore:agent:store",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "fetch.asset",
+        "inputs": [{ "plane": "entity", "types": ["asset"] }],
+        "outputs": [{ "plane": "media", "media_types": ["audio/wav"], "world_pattern": "*" }],
+        "cost": {
+          "est_units": 1,
+          "tier": "local-only",
+          "unit": "budget_units",
+          "basis": "one CAS read"
+        }
+      }
+    ]
+  },
+  "invoke": {
+    "compose": {
+      "status": 403,
+      "reason": "grant refused: invoke:compose was issued by orchestrator:agent:host, an issuer in another authority domain; this participant answers to coordinator:agent:host and honors no cross-domain issuer (KCB §5)"
+    },
+    "lineage.after-replication": {
+      "body": {
+        "note": "KMI §7.1(d) — the replicated copy is recorded as HELD, not as derived. No §3 lineage edge and no synthesized envelope or prov: a copy is the same asset.",
+        "held": ["mediastore:asset:blake3-a1b2c3"],
+        "links": []
+      }
+    },
+    "timeline.describe": {
+      "body": {
+        "note": "KMI §7.1(f) — store A is gone and the timeline that references its asset is untouched: the id, the envelope and the reference all survive as a pending fetch.",
+        "assets": [
+          {
+            "kmi_version": "0.3.4",
+            "id": "mediastore:asset:blake3-a1b2c3",
+            "media_type": "audio/wav",
+            "bytes": 5292000,
+            "source_world": "worldsim:world:alderforest",
+            "attaches_to": ["worldsim:world:alderforest:ent:npc-renaud"],
+            "produced_by": "mediastore:src:capture-4b71"
+          }
+        ]
+      }
+    }
+  },
+  "fetch": {
+    "mediastore:asset:blake3-a1b2c3": {
+      "body": {
+        "note": "KMI §7.1(a)(c) — replicated on reference from store A, verified against the id, retained. The id is byte-identical: the holder is not part of the identifier.",
+        "assets": [
+          {
+            "kmi_version": "0.3.4",
+            "id": "mediastore:asset:blake3-a1b2c3",
+            "media_type": "audio/wav",
+            "bytes": 5292000,
+            "source_world": "worldsim:world:alderforest",
+            "attaches_to": ["worldsim:world:alderforest:ent:npc-renaud"],
+            "produced_by": "mediastore:src:capture-4b71"
+          }
+        ]
+      }
+    },
+    "mediastore:asset:blake3-5e8d10": {
+      "status": 409,
+      "reason": "verification failed: the bytes received from the peer store hash to blake3-31ff02, not to mediastore:asset:blake3-5e8d10 — rejected, and no id minted for them (KMI §7.1c)"
+    },
+    "mediastore:asset:blake3-77d0aa": {
+      "status": 404,
+      "reason": "not held by this store, and store A is unreachable: the reference is a pending fetch, never a broken identifier (KMI §7.1f)"
+    }
+  }
+}

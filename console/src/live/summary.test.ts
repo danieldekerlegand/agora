@@ -95,10 +95,11 @@ describe('a suite with part of the cast listening', () => {
       'kcs:finetune-multimodal': '1/3',
       'kcs:producer-exhaust-finetune': '1/3',
       'kcs:live-schema-mutation': '2/4',
+      'kcs:multi-authority': '3/6',
       'kcs:format-stress': '1/2',
     });
-    expect(summary.coverage).toEqual({ live: 16, standin: 10, total: 26, ratio: 16 / 26 });
-    expect(percent(summary.coverage)).toBe('62%');
+    expect(summary.coverage).toEqual({ live: 19, standin: 13, total: 32, ratio: 19 / 32 });
+    expect(percent(summary.coverage)).toBe('59%');
     // Partly real is its own verdict: it is not a live pass, and it is not nothing either.
     expect(summary.verdict).toBe('partial-live');
     expect(summary.livePass).toBe(false);
@@ -125,7 +126,7 @@ describe('a suite with part of the cast listening', () => {
       summary.participants.map((entry) => [entry.identity, `${entry.live} live / ${entry.standin} standin`]),
     );
 
-    expect(tally['analyzer:agent:pipeline']).toBe('7 live / 0 standin');
+    expect(tally['analyzer:agent:pipeline']).toBe('8 live / 0 standin');
     expect(tally['provider:agent:trainer']).toBe('0 live / 3 standin');
     // Two of the same platform's agents, one of them up and one of them not: the tally is per
     // identity, so a cast that half-adopted cannot round itself up to "mediastore is live".
@@ -137,7 +138,7 @@ describe('a suite with part of the cast listening', () => {
     const text = formatLiveSummary(await runLiveSuite({ scenarios: SUITE, cast: CAST }));
 
     expect(text.split('\n')[0]).toBe('KCS over live links — PARTIAL LIVE');
-    expect(text).toContain('62% of participant slots live (16 live, 10 stand-in, 26 total)');
+    expect(text).toContain('59% of participant slots live (19 live, 13 stand-in, 32 total)');
     expect(text).toContain('stand-in: mediastore:agent:composer ← fixtures/koine/format-stress/mediastore.json');
   }, 60_000);
 });

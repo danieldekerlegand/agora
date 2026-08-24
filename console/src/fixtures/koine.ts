@@ -42,6 +42,12 @@ import mutationAnalyzer from './koine/live-schema-mutation/analyzer.json' with {
 import mutationOrchestrator from './koine/live-schema-mutation/orchestrator.json' with { type: 'json' };
 import mutationTrainer from './koine/live-schema-mutation/trainer.json' with { type: 'json' };
 import stressAnalyzer from './koine/format-stress/analyzer.json' with { type: 'json' };
+import multiAuthorityAnalyzer from './koine/multi-authority/analyzer.json' with { type: 'json' };
+import multiAuthorityRefkb from './koine/multi-authority/refkb.json' with { type: 'json' };
+import multiAuthorityArchivekb from './koine/multi-authority/archivekb.json' with { type: 'json' };
+import multiAuthorityOrchestrator from './koine/multi-authority/orchestrator.json' with { type: 'json' };
+import multiAuthorityMediastore from './koine/multi-authority/mediastore.json' with { type: 'json' };
+import multiAuthorityAssetstore from './koine/multi-authority/assetstore.json' with { type: 'json' };
 import stressMediastore from './koine/format-stress/mediastore.json' with { type: 'json' };
 
 /** `kcs:worlds-to-fabric` — `koine/scenarios/e2e-worlds-to-fabric.md`. */
@@ -81,6 +87,24 @@ export const MUTATION_TRAINER = 'fixtures/koine/live-schema-mutation/trainer.jso
 export const FORMAT_STRESS_ANALYZER = 'fixtures/koine/format-stress/analyzer.json';
 export const FORMAT_STRESS_MEDIASTORE = 'fixtures/koine/format-stress/mediastore.json';
 
+/**
+ * `kcs:multi-authority` — `koine/scenarios/e2e-multi-authority.md`.
+ *
+ * The one cast that spans **two** authority domains, so it mints the three placeholder
+ * namespaces KINP §3.4's table does not carry — `archivekb` (a second identity authority),
+ * `coordinator` (a second control-plane host, seen only as an issuer inside other peers'
+ * answers) and `assetstore` (a second media producer). §3.4 says its rows are "examples of
+ * what a registration looks like, not a reserved set", and the prose's own §Setup mints them
+ * the same way: the existing set contains exactly one of each authority role, which is the
+ * first small sign of what that pass goes on to find.
+ */
+export const MULTI_AUTHORITY_ANALYZER = 'fixtures/koine/multi-authority/analyzer.json';
+export const MULTI_AUTHORITY_REFKB = 'fixtures/koine/multi-authority/refkb.json';
+export const MULTI_AUTHORITY_ARCHIVEKB = 'fixtures/koine/multi-authority/archivekb.json';
+export const MULTI_AUTHORITY_ORCHESTRATOR = 'fixtures/koine/multi-authority/orchestrator.json';
+export const MULTI_AUTHORITY_MEDIASTORE = 'fixtures/koine/multi-authority/mediastore.json';
+export const MULTI_AUTHORITY_ASSETSTORE = 'fixtures/koine/multi-authority/assetstore.json';
+
 /** Every koine-derived fixture, by the path its scenario names it at. */
 export const KOINE_FIXTURES: Record<string, unknown> = {
   [WORLDS_TO_FABRIC_WORLDSIM]: worldsToFabricWorldsim,
@@ -105,4 +129,10 @@ export const KOINE_FIXTURES: Record<string, unknown> = {
   [MUTATION_TRAINER]: mutationTrainer,
   [FORMAT_STRESS_ANALYZER]: stressAnalyzer,
   [FORMAT_STRESS_MEDIASTORE]: stressMediastore,
+  [MULTI_AUTHORITY_ANALYZER]: multiAuthorityAnalyzer,
+  [MULTI_AUTHORITY_REFKB]: multiAuthorityRefkb,
+  [MULTI_AUTHORITY_ARCHIVEKB]: multiAuthorityArchivekb,
+  [MULTI_AUTHORITY_ORCHESTRATOR]: multiAuthorityOrchestrator,
+  [MULTI_AUTHORITY_MEDIASTORE]: multiAuthorityMediastore,
+  [MULTI_AUTHORITY_ASSETSTORE]: multiAuthorityAssetstore,
 };

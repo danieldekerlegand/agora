@@ -19,7 +19,7 @@ trainer, and each marks a *structural* edge of its envelope rather than a gap so
 
 | lugh's code | Why it routes out | What agora does with it |
 |---|---|---|
-| `unsupported-modality` | the media plane — lugh trains `text-generation` only | admitted; **trains** once an engine is wired |
+| `unsupported-dataset-plane` | the media plane — lugh trains on the knowledge plane only (KGP packs) | admitted; **trains** once an engine is wired |
 | `unsupported-method` | `dpo` — a valid KFT §3.1 method its SLM pipeline does not implement | admitted; **refused `no-engine`** — see below |
 | `unsupported-compute-class` | a placement off the machine holding the data; lugh owns no cross-boundary compute | admitted; **trains** once an engine is wired |
 

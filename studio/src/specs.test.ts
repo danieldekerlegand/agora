@@ -8,7 +8,15 @@
  * this file — the `.example` hostnames say so — and no name in them is known to `studio/src`.
  */
 import { createRegistry } from '@agora/registry';
-import { embedManifest, SPEC_VERSIONS, type CapabilityManifest } from '@agora/schemas';
+import {
+  embedManifest,
+  KCB_MANIFEST_EXTENSION_URI,
+  KCB_MANIFEST_EXTENSION_URI_LEGACY,
+  SPEC_VERSIONS,
+  type AgentCard,
+  type AgentExtension,
+  type CapabilityManifest,
+} from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import { advertisementOf, isEmptyView, pinnedVersion, specViewOf } from './specs.ts';
@@ -51,6 +59,14 @@ async function discovered(...manifests: CapabilityManifest[]): Promise<TopologyN
   const registry = createRegistry();
   for (const manifest of manifests) registry.register(manifest);
   return discoverNodes(registry);
+}
+
+/** The same served card with its KCB extension entry spelled under a different namespace root. */
+function reRooted(card: AgentCard, uri: string): AgentCard {
+  const extensions = (card.capabilities?.extensions ?? []).map((extension) =>
+    extension.uri === KCB_MANIFEST_EXTENSION_URI ? { ...extension, uri } : extension,
+  );
+  return { ...card, capabilities: { ...card.capabilities, extensions } };
 }
 
 /** The node discovery answered with for one manifest. */
@@ -134,6 +150,46 @@ describe('the documents an advertisement is read out of', () => {
     const kcb = view.contracts.find((contract) => contract.spec === 'kcb');
     expect(kcb?.evidence).toContain('agent_card.capabilities.extensions[0].uri');
     expect(kcb?.evidence).toContain('agent_card.capabilities.extensions[0].params.kcb_version');
+  });
+
+  it("reads the KCB claim off a peer still serving the LEGACY extension root (KCB §2.3a)", async () => {
+    // A peer that has not migrated off the pre-0.4.1 namespace root is still advertising KCB.
+    // Missing it would report a silence the peer never kept — and §2.3a makes a consumer that
+    // matches only one of the two roots non-conformant until the window closes.
+    const card = embedManifest({ name: PLAIN.identity, url: 'https://plain.example/a2a' }, PLAIN);
+    const legacyCard = reRooted(card, KCB_MANIFEST_EXTENSION_URI_LEGACY);
+    const node = await nodeFor(PLAIN);
+
+    const legacy = specViewOf(advertisementOf(node, legacyCard));
+    const current = specViewOf(advertisementOf(node, card));
+
+    const kcb = legacy.contracts.find((contract) => contract.spec === 'kcb');
+    expect(kcb?.evidence).toContain('agent_card.capabilities.extensions[0].uri');
+    expect(kcb?.evidence).toContain('agent_card.capabilities.extensions[0].params.kcb_version');
+    // Same reading either way: the root a peer spells the extension with changes nothing it says.
+    expect(legacy.contracts).toEqual(current.contracts);
+    expect(legacy.artifacts.map((artifact) => `${artifact.kind}:${artifact.at}`)).toEqual(
+      current.artifacts.map((artifact) => `${artifact.kind}:${artifact.at}`),
+    );
+  });
+
+  it('prefers the current root where a peer serves both, whatever order it lists them in', async () => {
+    // §2.3c: the current-root entry is authoritative and the legacy one is its mirror, not a
+    // second manifest. The evidence path must cite the entry actually read.
+    const card = embedManifest({ name: PLAIN.identity, url: 'https://plain.example/a2a' }, PLAIN);
+    const [current] = card.capabilities?.extensions ?? [];
+    if (!current) throw new Error('embedManifest served no KCB extension');
+    const mirror: AgentExtension = { ...current, uri: KCB_MANIFEST_EXTENSION_URI_LEGACY };
+    const node = await nodeFor(PLAIN);
+
+    for (const [index, extensions] of [
+      [1, [mirror, current]],
+      [0, [current, mirror]],
+    ] as [number, AgentExtension[]][]) {
+      const both: AgentCard = { ...card, capabilities: { extensions } };
+      const kcb = specViewOf(advertisementOf(node, both)).contracts.find((c) => c.spec === 'kcb');
+      expect(kcb?.evidence).toContain(`agent_card.capabilities.extensions[${index}].uri`);
+    }
   });
 
   it('still lists a document it could not read a single claim out of', async () => {

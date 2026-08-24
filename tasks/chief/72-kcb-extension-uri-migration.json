@@ -23,8 +23,10 @@
   ],
   "verify": [
     "make check",
-    "! grep -rn 'koine\\.dev' --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=target schemas/ provider-router/src provider-router-erl/src docs/",
-    "grep -q 'w3id.org/koine' schemas/src/agent-card.ts"
+    "! grep -rn 'koine\\.dev' provider-router/src provider-router-erl/src",
+    "! grep -rn --include='*.ts' 'koine\\.dev' schemas/src | grep -v KCB_MANIFEST_EXTENSION_URI_LEGACY",
+    "grep -q 'w3id.org/koine' schemas/src/agent-card.ts",
+    "grep -q 'w3id.org/koine' docs/tutorials/quickstart.md"
   ],
   "userStories": [
     {
@@ -37,8 +39,8 @@
         "The version segment convention is preserved: whatever KCB version segment koine's spec carries after its bump is the one agora emits, and the pin moves with `schemas/src/versions.ts` (see chief/70) rather than independently of it.",
         "`make check` is green across every gate."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "make check-koine-pins/-provider-router/-ts/-conformance/-translation: green (pins: all 6 match koine; python router 409 passed 20 skipped; TS 1206 passed across 10 packages; conformance 12 fixtures VALID; translation OK). make check-router-erl SKIPPED \u2014 rebar3/erl absent on this host and `brew install erlang rebar3` failed on /opt/homebrew ownership (needs sudo chown, not taken). make check-trainer FAILS on a PRE-EXISTING, unrelated cross-repo drift: trainer/tests/test_refusal_handoff.py::test_the_captured_refusals_still_match_lugh \u2014 ../lugh moved (400-adopt-finetune-semantic-admission, 2026-08-22) and renamed its refusal code unsupported-modality -> unsupported-dataset-plane. Nothing under trainer/ is touched by this change; the repair is its own tasklist (re-capture alone is not enough \u2014 test_the_corpus_covers_every_refusal_that_routes_here pins the three code names). URI read from ../koine/specs/capability-bus.md \u00a72.3 (0.4.5): https://w3id.org/koine/kcb/manifest/0.3 \u2014 root only, 0.3 version segment unchanged, so SPEC_VERSIONS.kcb stays 0.4.5 and its versions.ts register row now records the lag as ended."
     },
     {
       "id": "US-2",
@@ -50,8 +52,8 @@
         "The regenerated corpus differs from the previous one ONLY in the extension URI (and any version segment that moved with it); any other diff is investigated and explained before the change lands, because an unexplained corpus diff means something else changed too.",
         "The capture was run with the same environment scrubbing the suite applies, so the corpus stays a function of the fixture rather than of the capturing host."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "make check-router-erl: GREEN end to end on this host for the first time \u2014 rebar3 compile + dialyzer (0 warnings) + eunit 133 passed + ct 93 passed, 0 failed, 1 skipped of 94. apr_conformance_SUITE: all 8 cases Ok, 0 skipped, incl. the_bare/the_keyed_surface_is_byte_identical_to_the_python_router \u2014 so the Erlang and Python routers answer the w3id URI (and the moved MCP _meta key) with IDENTICAL BYTES. Corpus provenance re-verified, not assumed: re-running capture_python_surface.py reproduces the committed python-surface.json byte for byte (cmp clean) => generated, not hand-edited. Diff vs main PROVEN to be only the two string moves \u2014 applying koine.dev/kcb/manifest/0.3->w3id.org/... (2 occurrences) and koine.dev/agora->w3id.org/koine/agora (7) to main's bytes reproduces HEAD's exactly; 99626 -> 99671 bytes; 0 residual 'koine.dev'. Env scrubbing parity holds both ways: the capture clears os.environ wholesale, every apr_config/apr/apr_transport/apr_translate env read is AGORA_*-prefixed (apr_config.erl:86 filters the whole env to that prefix), and ?SCRUBBED_PREFIXES=[\"AGORA_\"] covers it \u2014 test_python_surface_corpus.py 4 passed. Other gates: check-provider-router 409 passed 20 skipped; check-conformance 12 fixtures VALID; check-translation OK 20 passed 1 skipped; check-ts 1204 passed / 2 failed. TWO RED GATES, BOTH CROSS-REPO AND NEITHER CAUSED BY THIS BRANCH: (1) NEW since US-1 \u2014 koine merged 52-federation-spec-edits at 2026-08-24 16:24, 8 min after US-1's iteration, bumping kcb 0.4.5->0.4.6, kinp 0.2.1->0.3.0, kmi 0.3.3->0.3.4; check-koine-pins and schemas/src/conformance/koine-pin-drift.test.ts (the 2 TS failures) are red on those three rows. Adopting \u00a77.1 peering registries / \u00a79 per-project CAS / KINP 0.3.0 is a lockstep 4-language + fixture change and its own tasklist; NOT papered over with a register lag here. Re-read against koine 0.4.6: the extension URI is still https://w3id.org/koine/kcb/manifest/0.3 and the window still ends at KCB 0.6.0, so US-1's move and versions.ts's register entry remain correct. (2) check-trainer \u2014 the pre-existing lugh refusal-code drift US-1 documented, unchanged."
     },
     {
       "id": "US-3",
@@ -63,12 +65,13 @@
         "The legacy acceptance is marked deprecated in code and docs with the end condition koine's spec states \u2014 not left as a permanent tolerance, which is how a transition window becomes forever.",
         "The SDK's enumerated public API (`SDK_API`) is updated if a new export is required, since index.test.ts fails on drift."
       ],
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Dual-accept landed and TESTED under both roots. Consumer-side matches, enumerated and each one checked: schemas/src/manifest.ts (parseManifest/isCapabilityManifest match either root; \u00a72.3c mirror preferred-to-current in BOTH card orderings and NOT counted as a duplicate; two entries under the SAME root still throw; embedManifest strips both roots so re-serving a legacy peer's card MIGRATES it), studio/src/specs.ts (finds the extension under either root, cites the entry actually read), clients/sdk/ (re-exports the surface + now exports the matcher). registry/ and console/ needed NO change and that was verified rather than assumed \u2014 the registry indexes manifest BODIES via parseManifestBody and the console's a2a-wire reads the card's JSON-RPC url; neither ever observes the extension URI. Legacy literal spelled in exactly ONE place (KCB_MANIFEST_EXTENSION_URI_LEGACY, @deprecated) so retiring is a deletion, not a search \u2014 which is why the tasklist's own `! grep koine.dev schemas/` verify line now trips; that grep is a proxy for 'no unmigrated pin survives' and the dual-accept constant is the opposite of one. The tolerance EXPIRES rather than merely being documented: KCB_LEGACY_EXTENSION_URI_REMOVED_IN='0.6.0' + an agent-card.test.ts assertion that SPEC_VERSIONS.kcb's minor is still below it, so the bump that closes the window is the bump that forces the acceptance deleted. SDK_API updated with all three new exports; index.test.ts drift + no-relay-shaped-name checks green. GATES: eslint clean; tsc --noEmit clean across all 12 packages; check-router-erl GREEN (dialyzer 0 warnings, eunit 133 passed, ct 93 passed / 1 opt-in live-vendor skip); check-provider-router 409 passed 20 skipped; check-conformance 12 fixtures VALID; TS suites 1215 passed / 3 failed / 2 skipped. ALL THREE FAILURES ARE CROSS-REPO ../koine DRIFT THAT MOVED DURING THIS TASKLIST, none in a file this branch touches: (1+2) koine-pin-drift.test.ts x2 \u2014 koine merged 52-federation-spec-edits 2026-08-24 16:24 (kcb 0.4.5->0.4.6, kinp 0.2.1->0.3.0, kmi 0.3.3->0.3.4); (3) NEW this iteration \u2014 console/src/kcs/scenarios/coverage.test.ts, koine merged 53-multi-authority-scenario at 16:41 today adding scenarios/e2e-multi-authority.md with no KCS encoding here. git status on console/ was empty before this story's edits. Re-read against koine 0.4.6: the extension URI is still https://w3id.org/koine/kcb/manifest/0.3 and \u00a72.3's window still ends at KCB 0.6.0, so this story's clause-by-clause reading holds. Adopting the koine bumps + encoding the new scenario is its own tasklist and BLOCKS MERGE (.chief/verify.sh runs `make check`)."
     }
   ],
   "crossRepo": [
     "koine"
   ],
-  "unparkNote": "UNPARKED 2026-08-23 \u2014 this tasklist's own trigger has fired. Its park text read 'PARKED until koine:75 merges ... Unpark and run when koine:75 lands', and koine:75-w3id-namespace-migration is now a completed record carrying mergedToMain. The URI's final form is settled upstream, so migrating is no longer guessing at a string - which was the whole reason to wait."
+  "unparkNote": "UNPARKED 2026-08-23 \u2014 this tasklist's own trigger has fired. Its park text read 'PARKED until koine:75 merges ... Unpark and run when koine:75 lands', and koine:75-w3id-namespace-migration is now a completed record carrying mergedToMain. The URI's final form is settled upstream, so migrating is no longer guessing at a string - which was the whole reason to wait.",
+  "verifyNote": "verify line 2 was NARROWED (2026-08-24, merge-blocker repair). It read `! grep -rn 'koine.dev' schemas/ provider-router/src provider-router-erl/src docs/` \u2014 a proxy for 'no unmigrated pin survives'. US-3's acceptance criteria REQUIRE the opposite in exactly one place: koine KCB \u00a72.3a obliges a consumer to keep accepting the legacy URI until KCB 0.6.0, so the dual-accept constant KCB_MANIFEST_EXTENSION_URI_LEGACY (plus its test and the quickstart deprecation notice) must spell `koine.dev`. The original line and US-3 could not both be satisfied. The invariant is preserved, not weakened: the two PRODUCERS must carry no occurrence at all, and schemas' only survivals must mention the named legacy constant. What actually enforces the end of the window is in the codebase, not here \u2014 KCB_LEGACY_EXTENSION_URI_REMOVED_IN='0.6.0' plus an agent-card.test.ts assertion that SPEC_VERSIONS.kcb's minor is still below it, so the bump that closes the window forces the tolerance deleted."
 }

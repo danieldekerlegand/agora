@@ -37,10 +37,11 @@
 
 -type modality() :: atom().
 
-%% The stable URI of the KCB capability-manifest extension on an AgentCard (§2, 0.3.0).
+%% The stable URI of the KCB capability-manifest extension on an AgentCard (§2, 0.3.0; the
+%% namespace root moved to a `w3id.org' permanent identifier at 0.4.1, §2.3).
 %% Mirrors `KCB_MANIFEST_EXTENSION_URI' in `schemas/src/agent-card.ts' — the same literal
 %% across the polyglot split, exactly as `KCB_VERSION' is.
--define(EXTENSION_URI, <<"https://koine.dev/kcb/manifest/0.3">>).
+-define(EXTENSION_URI, <<"https://w3id.org/koine/kcb/manifest/0.3">>).
 
 %% Where the AgentCard (carrying the KCB extension) is served, and how a crawler finds it.
 -define(MANIFEST_PATH, <<"/.well-known/agent-card.json">>).

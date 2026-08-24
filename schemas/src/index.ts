@@ -104,7 +104,10 @@ export {
   type KinpKind,
 } from './identity.ts';
 export {
+  isKcbManifestExtensionUri,
+  KCB_LEGACY_EXTENSION_URI_REMOVED_IN,
   KCB_MANIFEST_EXTENSION_URI,
+  KCB_MANIFEST_EXTENSION_URI_LEGACY,
   type AgentCapabilities,
   type AgentCard,
   type AgentExtension,

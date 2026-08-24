@@ -3,7 +3,7 @@
  *
  * A conformance document that has never gone red is a demo. Every check in this tree so far
  * runs the encodings against fixtures built to satisfy them, which proves the encoding is
- * executable and proves nothing at all about whether it would *notice*. So each of the seven
+ * executable and proves nothing at all about whether it would *notice*. So each of the nine
  * carries one surgical edit to one loaded fixture — a `based_on` flipped to `same_as`, a
  * refusal turned into a 200, a cost pushed past its ceiling — and the run has to go red **at
  * a named assertion**, not merely somewhere.

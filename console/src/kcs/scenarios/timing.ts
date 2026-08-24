@@ -3,7 +3,7 @@
  *
  * KCS §4.4 makes a report an artifact; nothing in the spec says how long producing one may
  * take. That is a runtime concern, and it is this repo's to answer, because it decides
- * whether the seven pressure tests sit in the default gate or behind a flag. A suite behind
+ * whether the nine pressure tests sit in the default gate or behind a flag. A suite behind
  * a flag is prose again with extra steps: it runs when somebody remembers, which is the
  * failure mode the whole tasklist exists to end.
  *
@@ -19,7 +19,7 @@
  * that went quadratic over the log).
  *
  * Observed on the authoring machine (Apple silicon, Node 22, one sequential pass over all
- * seven): **~10 ms total** warm, ~90 ms on a cold or loaded process, no single scenario above
+ * nine): **~10 ms total** warm, ~90 ms on a cold or loaded process, no single scenario above
  * ~5 ms. The whole suite costs less than the time vitest spends starting up. The budget is
  * 2 s — ~20x the worst run observed, which is the slack a shared CI runner deserves before
  * anybody is tempted to treat this number as a cost worth cutting.

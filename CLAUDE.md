@@ -51,6 +51,28 @@ more than one. Zero errors, exit 0. `make help` lists everything.
 
 Dependencies install themselves (`make install`, or implicitly via any `check-*` target).
 
+**Except Erlang**, which `make install` does not provide. Do NOT fight Homebrew (`brew install
+erlang` fails on `/opt/homebrew` ownership and wants a `sudo chown -R`). Use the prebuilt OTP
+tarball instead — seconds, no compile, no `sudo`, nothing outside the user's own tool manager:
+
+```sh
+mise install erlang@27      # ~/.local/bin/mise; rebar3 is already at ~/.local/bin/rebar3
+```
+
+It is deliberately **not** activated in any mise config, so `escript` stays off the ambient PATH.
+`make check-router-erl` handles that itself: when `escript` is missing it asks `mise where erlang`
+and prepends that bin dir **for the recipe only**, printing which OTP it used. Nothing is
+activated, and no other shell is affected. Only running `rebar3` by hand needs the export:
+
+```sh
+export PATH="$(mise where erlang)/bin:$PATH"
+```
+
+The gate skips (exit 0, loudly) only when *neither* half of the toolchain is reachable — it needs
+`rebar3` **and** `escript`, since rebar3 is itself an escript and a rebar3-without-OTP host used
+to die `env: escript: No such file or directory` instead of skipping. A run that skipped this gate
+has not checked the canonical router — say so rather than reporting the suite green.
+
 ## Stack
 
 Polyglot by decision, per ADR-0001 (language is internal — everything is shared over the wire,
@@ -134,6 +156,26 @@ every module reachable from one must avoid **parameter properties** (write the f
 in the body) and must spell JSON imports `import x from './x.json' with { type: 'json' }`. Both are
 no-ops for the bundler and the typecheck, so the fix is to the source rather than to the command;
 a script that needs a build step to run is a result nobody can reproduce from the README.
+
+**Adding a KCS encoding of a koine scenario touches more than `console/src/kcs/scenarios/`.**
+`coverage.test.ts` is a *count gate* over koine's own `scenarios/` directory, so a scenario koine
+adds turns the console gate red until it is encoded — and the encoding must also reach:
+`scenarios/index.ts` (entry + re-export), `coverage.test.ts`'s count, `scenarios/invariants.ts`
+(coverage for all four invariant families **plus** one mutation that must turn the replay red at a
+named assertion), `console/src/fixtures/koine.ts`, `scenarios/library.test.ts` (the shipped id list
+**and** `KOINE_PLACEHOLDER_AUTHORITIES`, which is an allow-list — a new placebo namespace is
+rejected until it is added), the committed live-run evidence (`node console/src/live/evidence.ts`),
+and the hard-coded coverage tallies in `live/summary.test.ts` + `live/evidence.test.ts`.
+
+Where a koine pass did **not** come out clean, encode every step — including the ones that broke —
+and assert only what held, naming each unasserted finding and the clause that makes it
+unassertable (`scenarios/live-schema-mutation.ts` V-2/V-7 is the pattern). Asserting a property
+koine has not folded is agora re-specifying koine, which ADR-0001 forbids. Where §5's seventeen
+predicates cannot say what a pass needs, add a **console extension** under its own chapter
+(`kcs/versioning.ts`, `kcs/authority.ts`, merged by `kcs/extensions.ts`) — never a name in
+`ASSERTION_PLANES`. Extensions are held to the same rule as §5: a predicate that returns `ok` on an
+empty log is a lie, and `assertions.test.ts` calls every declared extension against an empty
+context and requires it to fail.
 
 `examples/local-inference/` is the same promise at cast scale: four **sample** thin participants
 (an app and three services, `example:agent:*`, each barely more than a local inference call) sharing

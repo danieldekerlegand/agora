@@ -1,0 +1,82 @@
+{
+  "identity": "mediastore:agent:store",
+  "manifest": {
+    "kcb_version": "0.4.6",
+    "identity": "mediastore:agent:store",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "compose",
+        "inputs": [
+          { "plane": "knowledge", "shape": "mood-descriptor", "dialect": "grounding-only" }
+        ],
+        "outputs": [{ "plane": "media", "media_types": ["audio/wav"], "world_pattern": "*" }],
+        "cost": {
+          "est_units": 1200,
+          "tier": "paid-model",
+          "unit": "budget_units",
+          "basis": "one 30-second orchestral score"
+        }
+      },
+      {
+        "name": "fetch.asset",
+        "inputs": [{ "plane": "entity", "types": ["asset"] }],
+        "outputs": [{ "plane": "media", "media_types": ["audio/wav"], "world_pattern": "*" }],
+        "cost": {
+          "est_units": 1,
+          "tier": "local-only",
+          "unit": "budget_units",
+          "basis": "one CAS read"
+        }
+      }
+    ]
+  },
+  "invoke": {
+    "mint.asset.offline": {
+      "body": {
+        "note": "KINP §6 — the asset id is blake3(bytes). Minting reaches no authority, so both authorities being dark changes nothing.",
+        "assets": [
+          {
+            "kmi_version": "0.3.4",
+            "id": "mediastore:asset:blake3-a1b2c3",
+            "media_type": "audio/wav",
+            "bytes": 5292000,
+            "source_world": "worldsim:world:alderforest",
+            "attaches_to": ["worldsim:world:alderforest:ent:npc-renaud"],
+            "produced_by": "mediastore:src:capture-4b71",
+            "prov": {
+              "agent": "mediastore:agent:store",
+              "activity": "mediastore:src:capture-4b71",
+              "asserted": "2026-08-24T04:00:00Z"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "fetch": {
+    "mediastore:asset:blake3-a1b2c3": {
+      "body": {
+        "assets": [
+          {
+            "kmi_version": "0.3.4",
+            "id": "mediastore:asset:blake3-a1b2c3",
+            "media_type": "audio/wav",
+            "bytes": 5292000,
+            "source_world": "worldsim:world:alderforest",
+            "attaches_to": ["worldsim:world:alderforest:ent:npc-renaud"],
+            "produced_by": "mediastore:src:capture-4b71"
+          }
+        ]
+      }
+    },
+    "mediastore:asset:blake3-9f4e21": {
+      "status": 403,
+      "reason": "egress refused: mediastore:asset:blake3-9f4e21 is local-only under domain A's policy (KGP §7.2) and MUST NOT leave this authority domain (KMI §7.1e)"
+    },
+    "mediastore:asset:blake3-77d0aa": {
+      "status": 404,
+      "reason": "store A is decommissioned: no holder reachable for mediastore:asset:blake3-77d0aa"
+    }
+  }
+}

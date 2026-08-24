@@ -66,14 +66,28 @@ check-provider-router: install-py  ## Gate: the superseded Python provider-route
 # holds the two to the same external contract until the cutover completes. Skipped (not
 # failed) when the Erlang toolchain is absent, mirroring check-path-index / check-translation's
 # native-optional convention: a rebar3-less host still passes `make check` and the Rust/TS
-# gates cover their own areas. When rebar3 is present it runs the full gate — compile,
+# gates cover their own areas. When the toolchain is present it runs the full gate — compile,
 # dialyzer, eunit, ct — so the byte-for-byte contract is verified everywhere Erlang is built.
+#
+# The gate needs BOTH halves: rebar3 AND an OTP runtime. rebar3 is itself an escript, so a host
+# carrying rebar3 without OTP does not skip — it dies `env: escript: No such file or directory`,
+# reporting a toolchain absence as a hard failure. Hence the guard tests escript too.
+# CLAUDE.md's documented install puts OTP under the user's own tool manager and deliberately
+# does NOT activate it (the PATH export is per-shell), so before giving up we ask mise where it
+# is and prepend that bin dir for this recipe only — locating the toolchain, never activating it.
 check-router-erl:  ## Gate: THE provider-router — Erlang (rebar3 compile + dialyzer + eunit + ct)
-	@if command -v rebar3 >/dev/null 2>&1; then \
+	@if ! command -v escript >/dev/null 2>&1 && command -v mise >/dev/null 2>&1; then \
+		otp="$$(mise where erlang 2>/dev/null || mise where erlang@27 2>/dev/null)"; \
+		if [ -n "$$otp" ] && [ -x "$$otp/bin/escript" ]; then \
+			PATH="$$otp/bin:$$PATH"; export PATH; \
+			echo "using the un-activated OTP at $$otp (see CLAUDE.md)"; \
+		fi; \
+	fi; \
+	if command -v rebar3 >/dev/null 2>&1 && command -v escript >/dev/null 2>&1; then \
 		echo "rebar3 compile + dialyzer + eunit + ct (provider-router-erl)"; \
 		cd $(ROUTER_ERL_DIR) && rebar3 compile && rebar3 dialyzer && rebar3 eunit && rebar3 ct; \
 	else \
-		echo "rebar3 not found — skipping Erlang provider-router gate (agora:80; install Erlang/OTP + rebar3 to run it)"; \
+		echo "Erlang/OTP toolchain not found (needs BOTH rebar3 and escript) — skipping the Erlang provider-router gate (agora:80; see CLAUDE.md for the mise install)"; \
 	fi
 
 # --- trainer (Python / uv) — the general KFT `finetune` capability ---

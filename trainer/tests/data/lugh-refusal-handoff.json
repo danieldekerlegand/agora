@@ -7,8 +7,8 @@
   },
   "handoffs": [
     {
-      "case": "unsupported-modality",
-      "why": "the media plane — lugh trains text-generation only (KFT §3.1)",
+      "case": "unsupported-dataset-plane",
+      "why": "the media plane — lugh trains on the knowledge plane only (KFT §3.1)",
       "job": {
         "kft_version": "0.3.0",
         "job": "orchestrator:activity:ft-run/handoff-modality",
@@ -56,13 +56,14 @@
       },
       "refusal": {
         "rejected": true,
-        "code": "unsupported-modality",
-        "message": "lugh is a specialized text-generation provider and does not run 'text-to-image' jobs; route this to agora (the general `finetune` trainer, KFT §9)",
+        "code": "unsupported-dataset-plane",
+        "message": "lugh trains on the knowledge plane only (KGP packs); this job names 1 media asset(s), which is a multimodal job — route it to agora (the general `finetune` trainer, KFT §9)",
         "provider": "lugh:agent:finetune",
         "kftVersion": "0.4.0",
         "detail": {
-          "modality": "text-to-image",
-          "supportedModality": "text-generation"
+          "media": [
+            "pinakes:asset:blake3-aa"
+          ]
         }
       }
     },

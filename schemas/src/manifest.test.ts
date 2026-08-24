@@ -5,6 +5,7 @@ import {
   isCapabilityManifest,
   isCompatibleKcbVersion,
   KCB_MANIFEST_EXTENSION_URI,
+  KCB_MANIFEST_EXTENSION_URI_LEGACY,
   ManifestError,
   parseManifest,
   parseManifestBody,
@@ -264,5 +265,76 @@ describe('isCompatibleKcbVersion', () => {
 
   it('refuses a manifest on an unreadable spec version', () => {
     expect(() => parseManifest(manifest({ kcb_version: '0.2.0' }))).toThrow(/not readable/);
+  });
+});
+
+describe("reading a card through KCB §2.3's dual-accept window", () => {
+  /** The same card, with its KCB extension entry re-rooted onto whichever URI is given. */
+  function cardWithUri(uri: string): AgentCard {
+    return manifest({}, {
+      capabilities: {
+        extensions: [
+          { uri, description: 'Koine capability-bus manifest', required: false, params: manifestBody() },
+        ],
+      },
+    });
+  }
+
+  it('reads the SAME manifest off a legacy-rooted card and a current-rooted one (§2.3a)', () => {
+    // The clause this covers: a consumer that matches only one of the two roots is
+    // non-conformant for the duration of the window. A peer that has not migrated yet is still
+    // discoverable, and its `params` are read identically.
+    const current = parseManifest(cardWithUri(KCB_MANIFEST_EXTENSION_URI));
+    const legacy = parseManifest(cardWithUri(KCB_MANIFEST_EXTENSION_URI_LEGACY));
+    expect(legacy.identity).toBe('orchestrator:agent:composer');
+    expect(legacy).toEqual(current);
+    expect(isCapabilityManifest(cardWithUri(KCB_MANIFEST_EXTENSION_URI_LEGACY))).toBe(true);
+  });
+
+  it('does not count a legacy mirror as a second manifest, and the current root wins (§2.3c)', () => {
+    // A producer MAY additionally serve the legacy entry so that a pre-window consumer finds it.
+    // Both orderings, because a card lists its extensions in whatever order it likes and the
+    // authoritative entry is chosen by ROOT, never by position.
+    const mirrored = (order: 'current-first' | 'legacy-first'): AgentCard => {
+      const currentEntry = { uri: KCB_MANIFEST_EXTENSION_URI, params: manifestBody() };
+      const legacyEntry = {
+        uri: KCB_MANIFEST_EXTENSION_URI_LEGACY,
+        params: manifestBody({ identity: 'orchestrator:agent:stale' }),
+      };
+      return manifest({}, {
+        capabilities: {
+          extensions: order === 'current-first' ? [currentEntry, legacyEntry] : [legacyEntry, currentEntry],
+        },
+      });
+    };
+    expect(parseManifest(mirrored('current-first')).identity).toBe('orchestrator:agent:composer');
+    expect(parseManifest(mirrored('legacy-first')).identity).toBe('orchestrator:agent:composer');
+  });
+
+  it('still rejects two entries under the SAME root — the duplicate rule is unweakened', () => {
+    const twiceLegacy = manifest({}, {
+      capabilities: {
+        extensions: [
+          { uri: KCB_MANIFEST_EXTENSION_URI_LEGACY, params: manifestBody() },
+          { uri: KCB_MANIFEST_EXTENSION_URI_LEGACY, params: manifestBody() },
+        ],
+      },
+    });
+    expect(() => parseManifest(twiceLegacy)).toThrow(ManifestError);
+    expect(() => parseManifest(twiceLegacy)).toThrow(/expected exactly one/);
+  });
+
+  it('emits the current root only — the producer never publishes a legacy entry (§2.3b)', () => {
+    const body = parseManifestBody(manifestBody());
+    expect(toAgentCardExtension(body).uri).toBe(KCB_MANIFEST_EXTENSION_URI);
+  });
+
+  it('embedManifest MIGRATES a legacy card rather than leaving a stale mirror beside it', () => {
+    const legacyCard = cardWithUri(KCB_MANIFEST_EXTENSION_URI_LEGACY);
+    const moved = parseManifestBody(manifestBody({ identity: 'orchestrator:agent:remix' }));
+    const migrated = embedManifest(legacyCard, moved);
+    const uris = migrated.capabilities?.extensions?.map((e) => e.uri);
+    expect(uris).toEqual([KCB_MANIFEST_EXTENSION_URI]);
+    expect(parseManifest(migrated).identity).toBe('orchestrator:agent:remix');
   });
 });
