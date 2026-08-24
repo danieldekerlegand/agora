@@ -74,6 +74,26 @@ describe('@agora/sdk — discovering a capability yields an address to dial', ()
     expect(sdk.transportOf(address, parsed.capabilities?.[0])).toBe('a2a');
   });
 
+  it("reads a peer that has not migrated off the legacy extension root (KCB \u00a72.3a)", () => {
+    // The window's whole point, from out-of-tree: a consumer that matched only the current root
+    // would stop discovering every unmigrated peer on the fabric until KCB 0.6.0.
+    const card = sdk.embedManifest({ name: manifest.identity, url: a2a }, manifest);
+    const entry = card.capabilities?.extensions?.[0];
+    const legacyCard: sdk.AgentCard = {
+      ...card,
+      capabilities: { extensions: [{ ...entry, uri: sdk.KCB_MANIFEST_EXTENSION_URI_LEGACY }] },
+    };
+
+    expect(sdk.parseManifest(legacyCard)).toEqual(sdk.parseManifest(card));
+    expect(sdk.addressOf(sdk.parseManifest(legacyCard)).identity).toBe(manifest.identity);
+    // And re-serving that peer's card through the SDK migrates it: current root, nothing beside it.
+    expect(
+      sdk.embedManifest(legacyCard, manifest).capabilities?.extensions?.map((e) => e.uri),
+    ).toEqual([sdk.KCB_MANIFEST_EXTENSION_URI]);
+    expect(sdk.isKcbManifestExtensionUri(sdk.KCB_MANIFEST_EXTENSION_URI_LEGACY)).toBe(true);
+    expect(sdk.KCB_LEGACY_EXTENSION_URI_REMOVED_IN).toBe('0.6.0');
+  });
+
   it('returns no address rather than inventing one when the provider published none', () => {
     const address = sdk.addressOf({ ...manifest, endpoints: {} });
     expect(sdk.isDialable(address)).toBe(false);

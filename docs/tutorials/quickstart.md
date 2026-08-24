@@ -111,7 +111,16 @@ curl localhost:8790/.well-known/agent-card.json
 ```
 
 That is the entire contract of being a participant: an A2A AgentCard whose single extension is
-your KCB manifest — who you are, where to dial you, and what you consume and produce. The starter
+your KCB manifest — who you are, where to dial you, and what you consume and produce.
+
+> **If you meet a peer whose `uri` reads `https://koine.dev/kcb/manifest/0.3`** — that is the
+> *legacy* namespace root, deprecated at KCB 0.4.1 and removed at **KCB 0.6.0** (capability-bus.md
+> §2.3). Emit the `w3id.org` form shown above and nothing else; `parseManifest` accepts either, so
+> a peer that has not migrated yet is still readable until the window closes. The root moved
+> because `koine.dev` was verified unregistered on 2026-08-11, and an identifying URI on an
+> unregistered host is squattable.
+
+The starter
 also serves the same manifest as a bare body at `/.well-known/kcb-manifest.json`, which is what a
 registry crawl pulls.
 

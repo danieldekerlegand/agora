@@ -10,7 +10,8 @@
  *
  * 1. **Nothing is specified here.** The contracts live in koine and their shapes live in
  *    `@agora/schemas` — the plane→contract typing is `PLANE_SPECS` (KCB §2.1), the extension
- *    URI is `KCB_MANIFEST_EXTENSION_URI`, an identity is a KINP id because `parseKinpId` says
+ *    URI is `KCB_MANIFEST_EXTENSION_URI` (and what else names the same extension during KCB
+ *    §2.3's window is `isKcbManifestExtensionUri`), an identity is a KINP id because `parseKinpId` says
  *    so, and the versions this build speaks are `SPEC_VERSIONS`. Not one of those facts is
  *    restated in this file; every one of them is imported. A contract copy in here would be a
  *    second opinion on koine, which is exactly what this tree exists not to hold.
@@ -28,6 +29,7 @@
  * the participant declared with the one this build pins, and leaves them side by side.
  */
 import {
+  isKcbManifestExtensionUri,
   isPlane,
   KCB_MANIFEST_EXTENSION_URI,
   PLANE_SPECS,
@@ -258,17 +260,29 @@ function declaredVersions(
   }
 }
 
-/** The single KCB manifest extension on a card, if it carries one — located by its URI. */
+/**
+ * The single KCB manifest extension on a card, if it carries one — located by its URI.
+ *
+ * Both namespace roots identify it (KCB §2.3a): a peer that has not migrated off the legacy root
+ * is still advertising KCB, and a reading that missed it would report a *silence* the peer never
+ * kept. Where a card serves both, the current root is authoritative and the legacy entry is its
+ * mirror rather than a second manifest (§2.3c) — so the current root is preferred whatever order
+ * the card lists them in, and the evidence path cites the entry actually read.
+ */
 function kcbExtension(card: Record<string, unknown>): { index: number; params: unknown } | undefined {
   const capabilities = record(card.capabilities);
   const extensions = capabilities && Array.isArray(capabilities.extensions)
     ? capabilities.extensions
     : [];
+  let legacy: { index: number; params: unknown } | undefined;
   for (const [index, entry] of extensions.entries()) {
     const extension = record(entry);
     if (extension?.uri === KCB_MANIFEST_EXTENSION_URI) return { index, params: extension.params };
+    if (legacy === undefined && isKcbManifestExtensionUri(extension?.uri)) {
+      legacy = { index, params: extension?.params };
+    }
   }
-  return undefined;
+  return legacy;
 }
 
 /** A document as an object, or nothing — the guard every structural read starts with. */

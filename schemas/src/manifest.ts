@@ -10,13 +10,20 @@
  * Post-0.3.0 the manifest is no longer a standalone document: it rides as the `params` of a
  * single {@link KCB_MANIFEST_EXTENSION_URI} extension on the provider's A2A AgentCard (§2,
  * see `agent-card.ts`). {@link parseManifest} takes the whole card and narrows that extension
- * out of it; {@link parseManifestBody} narrows a bare `params` body on its own.
+ * out of it — matching either namespace root, because §2.3a makes both name the same extension
+ * until KCB `KCB_LEGACY_EXTENSION_URI_REMOVED_IN` (`agent-card.ts`); {@link parseManifestBody}
+ * narrows a bare `params` body on its own.
  *
  * Both validate and *narrow* — they do not rebuild. A provider's manifest is authoritative
  * (§3); anything this version does not model — inside the `params` body or on the surrounding
  * card — must survive being read.
  */
-import { KCB_MANIFEST_EXTENSION_URI, type AgentCard, type AgentExtension } from './agent-card.ts';
+import {
+  isKcbManifestExtensionUri,
+  KCB_MANIFEST_EXTENSION_URI,
+  type AgentCard,
+  type AgentExtension,
+} from './agent-card.ts';
 import { parseKinpId } from './identity.ts';
 import { isPlane } from './planes.ts';
 import { SPEC_VERSIONS } from './versions.ts';
@@ -139,12 +146,16 @@ export function isCompatibleKcbVersion(version: string): boolean {
 /**
  * Validate an A2A AgentCard and narrow the KCB manifest out of its extension in place.
  *
- * Locates the single `capabilities.extensions[]` entry whose `uri` is
- * {@link KCB_MANIFEST_EXTENSION_URI} and validates its `params` as a {@link CapabilityManifest}
- * via {@link parseManifestBody}. The card itself is never rebuilt, so fields this version does
- * not model — on the card or inside the extension `params` — survive (§3). Throws
- * {@link ManifestError} naming the offending path if the extension is missing, duplicated, or
- * carries params that fail validation.
+ * Locates the single `capabilities.extensions[]` entry whose `uri` names the KCB manifest
+ * extension — either namespace root, per §2.3a — and validates its `params` as a
+ * {@link CapabilityManifest} via {@link parseManifestBody}. The card itself is never rebuilt, so
+ * fields this version does not model — on the card or inside the extension `params` — survive
+ * (§3). Throws {@link ManifestError} naming the offending path if the extension is missing,
+ * duplicated, or carries params that fail validation.
+ *
+ * Where a card carries **both** roots the current-root entry is authoritative and the legacy
+ * mirror is not a second, distinct manifest (§2.3c) — so a producer serving the compatibility
+ * mirror parses as the one manifest it is, not as a duplicate.
  */
 export function parseManifest(value: unknown): CapabilityManifest {
   return parseManifestBody(kcbExtensionParams(value));
@@ -159,7 +170,10 @@ function kcbExtensionParams(value: unknown): Record<string, unknown> {
       ? (capabilities as Record<string, unknown>).extensions
       : undefined;
   const list = Array.isArray(extensions) ? extensions : [];
-  const matches = list.filter(isKcbExtension);
+  const current = list.filter((entry) => extensionUri(entry) === KCB_MANIFEST_EXTENSION_URI);
+  // §2.3c: the current root wins where both are served, and the legacy mirror is NOT counted as a
+  // second manifest — so `expected exactly one` still means two entries under the SAME root.
+  const matches = current.length > 0 ? current : list.filter(isKcbExtension);
   if (matches.length === 0) {
     throw new ManifestError(
       `agent_card.capabilities.extensions must carry the KCB manifest extension ` +
@@ -169,7 +183,7 @@ function kcbExtensionParams(value: unknown): Record<string, unknown> {
   if (matches.length > 1) {
     throw new ManifestError(
       `agent_card.capabilities.extensions carries ${matches.length} KCB manifest extensions ` +
-        `(uri ${KCB_MANIFEST_EXTENSION_URI}), expected exactly one`,
+        `(uri ${String(extensionUri(matches[0]))}), expected exactly one`,
     );
   }
   const index = list.indexOf(matches[0]);
@@ -177,13 +191,15 @@ function kcbExtensionParams(value: unknown): Record<string, unknown> {
   return object(extension.params, `agent_card.capabilities.extensions[${index}].params`);
 }
 
+/** An extension entry's `uri`, or nothing where the entry is not an object that carries one. */
+function extensionUri(entry: unknown): unknown {
+  if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return undefined;
+  return (entry as Record<string, unknown>).uri;
+}
+
+/** True for an extension entry under EITHER namespace root — the consumer rule (§2.3a). */
 function isKcbExtension(entry: unknown): boolean {
-  return (
-    typeof entry === 'object' &&
-    entry !== null &&
-    !Array.isArray(entry) &&
-    (entry as Record<string, unknown>).uri === KCB_MANIFEST_EXTENSION_URI
-  );
+  return isKcbManifestExtensionUri(extensionUri(entry));
 }
 
 /**
@@ -247,11 +263,16 @@ export function toAgentCardExtension(manifest: CapabilityManifest): AgentExtensi
  * Attach `manifest` to `card` as its KCB extension, returning a new card (§2/§6). Any existing
  * KCB extension is replaced — a card carries exactly one, and {@link parseManifest} rejects more
  * — while every other extension and every card field is preserved.
+ *
+ * "Any existing" means under **either** namespace root: a legacy-root entry left in place would
+ * be a stale mirror of a manifest that has since moved on, and §2.3c only permits a mirror whose
+ * `params` are byte-identical. Replacing both is how it stays that way, and it is what makes this
+ * the migration path for a card read off a peer that had not migrated.
  */
 export function embedManifest(card: AgentCard, manifest: CapabilityManifest): AgentCard {
   const capabilities = card.capabilities ?? {};
   const others = (capabilities.extensions ?? []).filter(
-    (extension) => extension.uri !== KCB_MANIFEST_EXTENSION_URI,
+    (extension) => !isKcbManifestExtensionUri(extension.uri),
   );
   return {
     ...card,
