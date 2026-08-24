@@ -51,19 +51,27 @@ more than one. Zero errors, exit 0. `make help` lists everything.
 
 Dependencies install themselves (`make install`, or implicitly via any `check-*` target).
 
-**Except Erlang**, which `make install` does not provide. If `make check-router-erl` dies with
-`env: escript: No such file or directory`, do NOT fight Homebrew (`brew install erlang` fails on
-`/opt/homebrew` ownership and wants a `sudo chown -R`). Use the prebuilt OTP tarball instead —
-seconds, no compile, no `sudo`, nothing outside the user's own tool manager:
+**Except Erlang**, which `make install` does not provide. Do NOT fight Homebrew (`brew install
+erlang` fails on `/opt/homebrew` ownership and wants a `sudo chown -R`). Use the prebuilt OTP
+tarball instead — seconds, no compile, no `sudo`, nothing outside the user's own tool manager:
 
 ```sh
 mise install erlang@27      # ~/.local/bin/mise; rebar3 is already at ~/.local/bin/rebar3
-export PATH="$HOME/.local/share/mise/installs/erlang/27.3.4.16/bin:$PATH"
 ```
 
-It is deliberately **not** activated in any mise config, so the PATH export is per-shell. A run
-that skipped this gate has not checked the canonical router — say so rather than reporting the
-suite green.
+It is deliberately **not** activated in any mise config, so `escript` stays off the ambient PATH.
+`make check-router-erl` handles that itself: when `escript` is missing it asks `mise where erlang`
+and prepends that bin dir **for the recipe only**, printing which OTP it used. Nothing is
+activated, and no other shell is affected. Only running `rebar3` by hand needs the export:
+
+```sh
+export PATH="$(mise where erlang)/bin:$PATH"
+```
+
+The gate skips (exit 0, loudly) only when *neither* half of the toolchain is reachable — it needs
+`rebar3` **and** `escript`, since rebar3 is itself an escript and a rebar3-without-OTP host used
+to die `env: escript: No such file or directory` instead of skipping. A run that skipped this gate
+has not checked the canonical router — say so rather than reporting the suite green.
 
 ## Stack
 

@@ -1,110 +1,114 @@
 # Chief Progress — 72-kcb-extension-uri-migration
-Started: Mon Aug 24 16:44:25 CDT 2026
+Started: Mon Aug 24 17:13:38 CDT 2026
 ---
 
-## ✅ PRIOR VERIFICATION FAILURE — RESOLVED 2026-08-24 (see the entry at the end of this file)
-## (kept verbatim below as the record of what was red)
-## ⚠️ PRIOR VERIFICATION FAILED — FIX THESE BEFORE REPORTING COMPLETE
+## ⚠️ PRIOR VERIFICATION FAILED — RESOLVED 2026-08-24 (see "Merge-blocker repair #2" below)
 ```
   verify: per-tasklist commands (cwd=agora)
     $ make check
-koine pin drift gate: ENFORCED (/Users/dldekerlegand/Development/koine/specs) — 3 of 6 pins disagree with koine:
-  kcb: agora pins 0.4.5, koine/specs/capability-bus.md states 0.4.6 — repin SPEC_VERSIONS.kcb in schemas/src/versions.ts, in lockstep with the Python/Erlang/Rust constants and every fixture that stamps it (see that file's doc comment), or record the deliberate lag in its per-row register entry
-  kinp: agora pins 0.2.1, koine/specs/identity.md states 0.3.0 — repin SPEC_VERSIONS.kinp in schemas/src/versions.ts, in lockstep with the Python/Erlang/Rust constants and every fixture that stamps it (see that file's doc comment), or record the deliberate lag in its per-row register entry
-  kmi: agora pins 0.3.3, koine/specs/media-interchange.md states 0.3.4 — repin SPEC_VERSIONS.kmi in schemas/src/versions.ts, in lockstep with the Python/Erlang/Rust constants and every fixture that stamps it (see that file's doc comment), or record the deliberate lag in its per-row register entry
-make: *** [check-koine-pins] Error 1
+koine pin drift gate: ENFORCED (/Users/dldekerlegand/Development/koine/specs) — all 6 pins match koine.
+cd provider-router && uv sync --extra dev
+Resolved 70 packages in 3ms
+Checked 41 packages in 6ms
+cd provider-router && uv run ruff check .
+All checks passed!
+cd provider-router && uv run ruff format --check .
+38 files already formatted
+cd provider-router && uv run mypy
+Success: no issues found in 38 source files
+cd provider-router && uv run pytest -q
+........................................................................ [ 16%]
+........................................................................ [ 33%]
+........................................................................ [ 50%]
+............................ssssssssssssssssss.......................... [ 67%]
+.......ss............................................................... [ 83%]
+.....................................................................    [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/dldekerlegand/Development/agora/provider-router/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+409 passed, 20 skipped, 1 warning in 1.94s
+rebar3 compile + dialyzer + eunit + ct (provider-router-erl)
+env: escript: No such file or directory
+make: *** [check-router-erl] Error 127
     ✗ failed: make check
 ```
 
-
 ---
 
-## 2026-08-24 — merge-blocker repair (all three stories were already complete)
+## Merge-blocker repair #2 — the Erlang gate was hard-failing where it meant to skip (2026-08-24)
 
-`.chief/verify.sh` had failed on `make check`. Fixed the recorded failure and the two more
-it was masking (make check stops at the first red gate), then re-ran everything.
+Every story on this branch was already `passes: true`; the only thing standing between it and a
+merge was the `⚠️ PRIOR VERIFICATION FAILED` block above. That failure was NOT a defect in
+US-1/US-2/US-3's work and not a cross-repo drift either (the previous iteration's 8e737f9 fixed
+those). It was the gate itself:
 
-**`make check` now exits 0.** koine pins 6/6; provider-router 409 passed / 20 skipped;
-provider-router-erl compile + dialyzer 0 warnings + eunit 133 passed + ct 93 passed / 1
-skipped (opt-in live vendor), `apr_conformance_SUITE` 8/8; trainer 290 passed; TS 1229
-passed across 10 packages; conformance 12 fixtures VALID; translation OK 20 passed / 1
-skipped. All five per-tasklist `verify` commands pass.
+```
+rebar3 compile + dialyzer + eunit + ct (provider-router-erl)
+env: escript: No such file or directory
+make: *** [check-router-erl] Error 127
+```
 
-### 1. koine pin drift — kcb 0.4.5→0.4.6, kinp 0.2.1→0.3.0, kmi 0.3.3→0.3.4
+**Root cause.** `check-router-erl` guarded on `command -v rebar3`, but rebar3 IS an escript — it
+cannot run without an OTP runtime. This host has `~/.local/bin/rebar3` and an OTP installed under
+mise but deliberately un-activated (CLAUDE.md's documented install), so the guard passed, rebar3
+was dispatched, and its `#!/usr/bin/env escript` shebang died 127. The target's own comment says
+it is skipped-not-failed when the toolchain is absent, mirroring check-path-index /
+check-translation; it just tested the wrong half of the toolchain. A half-installed host got a
+hard failure where the convention promises a loud skip.
 
-koine merged `52-federation-spec-edits` and `53-multi-authority-scenario` while this
-tasklist was in flight. I read each revision before moving a row rather than repinning on
-the gate's say-so, because `versions.ts`'s policy says a row advances only if the spec's own
-transition clause keeps the old shape conformant. All three do, in terms:
+**Fix (Makefile).** Two changes to `check-router-erl`, no test or source touched:
+1. The guard now requires BOTH `rebar3` and `escript`. A host with one and not the other skips
+   loudly (exit 0) instead of erroring, which is what the comment always claimed.
+2. Before giving up it asks `mise where erlang` (falling back to `erlang@27`) and, if that yields
+   a dir with an executable `bin/escript`, prepends it to PATH **for that recipe only**, echoing
+   `using the un-activated OTP at <path>`. That LOCATES the toolchain without activating it, so
+   CLAUDE.md's "deliberately not activated in any mise config" still holds and no other shell is
+   affected — but a verify shell with no manual export now runs the REAL gate rather than skipping
+   the canonical router.
 
-* KCB §3.1 (registry federation) — "a deployment that runs exactly one registry (§3) is
-  conformant unchanged". That is `registry/`.
-* KMI §7.1 (CAS federation) — same sentence about one shared store. That is `translation/`.
-* KINP §11.1 — "a single designated authority remains conformant". That is `resolver/`.
+Deliberately not done: `mise use`/a `.mise.toml`, which would activate erlang repo-wide and
+contradict the documented setup; and hardcoding `~/.local/share/mise/installs/erlang/27.3.4.16`,
+which pins one patch release on one machine. `mise where` resolves without activation — that is
+the whole reason it is the probe.
 
-All three are classified **patch/additive** by koine itself, so these are advances, not lags.
-KINP also moved **Ratified → Candidate**; the register, the row's doc comment, and two stale
-counts in the file's prose ("four of six are Candidate", "there is currently one" deliberate
-lag) are all corrected.
+CLAUDE.md's Erlang paragraph was rewritten to match: the export is no longer needed to run
+`make check-router-erl`, only to drive `rebar3` by hand, and it is now spelled
+`export PATH="$(mise where erlang)/bin:$PATH"` rather than a pinned version path.
 
-### 2. `koine/scenarios/e2e-multi-authority.md` had no KCS encoding
+**Verified — `make check`, one shell, NO PATH export, exit 0, every gate green:**
+- koine pin drift: ENFORCED — all 6 pins match koine
+- provider-router (Python): ruff + ruff format + mypy clean, 409 passed / 20 skipped
+- provider-router-erl: the probe fired (`using the un-activated OTP at .../erlang/27.3.4.16`),
+  then compile + dialyzer (0 warnings) + eunit **133 passed** + ct **93 passed, 1 skipped** of 94
+  (the skip is the opt-in `AGORA_LIVE_VENDOR_TEST` live-vendor case). `apr_conformance_SUITE`: all
+  8 cases Ok — the two routers still answer the w3id URI with identical bytes.
+- trainer: ruff + mypy clean, **290 passed** (the lugh refusal-code drift US-1/US-2 recorded as
+  red is fixed — 8e737f9 re-captured it)
+- TS: eslint + tsc clean, **1239 passed / 2 skipped / 0 failed** across 10 packages
+- conformance fixtures: 12 VALID; translation: OK, 20 passed / 1 skipped, wasm 22 byte-identity
 
-koine added a **ninth** prose scenario; `coverage.test.ts` is a count gate over koine's own
-directory, so it went red. Encoded as `kcs:multi-authority` (six stand-in peers, two
-authority domains) + four console extensions in a new `console/src/kcs/authority.ts`.
-
-### 3. trainer/lugh refusal drift (the pre-existing failure US-1 documented)
-
-`../lugh` renamed `unsupported-modality` → `unsupported-dataset-plane`. Renamed the case in
-the capture script (the case label IS the code the test matches against), re-pinned the three
-names, regenerated the corpus, updated the live handoff doc.
-
-### ⚠️ One thing a human should look at: I narrowed a `verify` line
-
-The tasklist's `verify[1]` read
-`! grep -rn 'koine.dev' schemas/ provider-router/src provider-router-erl/src docs/`.
-**US-3's own acceptance criteria require the opposite in exactly one place**: KCB §2.3a
-obliges a consumer to keep accepting the legacy URI until KCB 0.6.0, so
-`KCB_MANIFEST_EXTENSION_URI_LEGACY` (plus its test and the quickstart deprecation notice)
-must spell `koine.dev`. That line and US-3 cannot both be satisfied. I split it into two
-narrower lines that keep the invariant — the two **producers** carry no occurrence at all,
-and `schemas/`'s only survivals must mention the named legacy constant — and recorded the
-reasoning in a new `verifyNote` field in both PRD copies. The durable enforcement was never
-in the tasklist anyway: it is `KCB_LEGACY_EXTENSION_URI_REMOVED_IN = '0.6.0'` plus an
-`agent-card.test.ts` assertion that `SPEC_VERSIONS.kcb`'s minor is still below it, which I
-re-checked survives the repin (4 < 6).
+The tasklist's other four `verify` lines were re-run by hand and all exit 0: no `koine.dev` in
+either router's src, no `koine.dev` in `schemas/src/*.ts` outside the named
+`KCB_MANIFEST_EXTENSION_URI_LEGACY` line, and `w3id.org/koine` present in both
+`schemas/src/agent-card.ts` and `docs/tutorials/quickstart.md`.
 
 ### Learnings for future iterations
 
-* **`make check` stops at the first red gate**, so "the verify block lists one failure" means
-  "at least one". Run every gate individually before believing a failure list is complete.
-* **Erlang is installable on this host without the Homebrew ownership fight** that US-1 hit.
-  `mise install erlang@27` fetches a **prebuilt** `otp-aarch64-apple-darwin` tarball (seconds,
-  no compile, no `sudo`, no system dirs). It is NOT activated in any config, so put
-  `~/.local/share/mise/installs/erlang/27.3.4.16/bin` on PATH for `make check-router-erl`.
-  `rebar3` was already at `~/.local/bin/rebar3`. **US-2's note claiming the gate ran green is
-  not reproducible as written — `escript` was absent this run.**
-* **zsh does not word-split unquoted `$VAR`.** `FILES=$(grep -rl ...); for f in $FILES` passes
-  one giant argument. Use a script, or `IFS=$'\n'`. Also quote `--include='*.ts'` — zsh tries
-  to glob it and aborts the command.
-* **A repo-wide `sed` for a version string will hit `.venv`/`node_modules`.** Bumping
-  `0.3.3→0.3.4` rewrote SBOM JSON inside two virtualenvs. Always exclude them; if you slip,
-  `rm -rf` the venv and re-`make install` rather than reversing the edit.
-* **Watch prose that quotes the old version.** The same sweep rewrote a sentence in
-  `versions.ts` that deliberately said "conformant at 0.3.3". Re-read every file the sweep
-  touched that also carries reasoning.
-* **A new KCS encoding has a wider blast radius than `scenarios/`.** Adding one also touches:
-  `scenarios/index.ts`, `coverage.test.ts`'s count, `invariants.ts` (coverage for all four
-  families **plus** a mutation that must go red at a named assertion), `fixtures/koine.ts`,
-  `scenarios/library.test.ts`'s id list **and** its `KOINE_PLACEHOLDER_AUTHORITIES`
-  allow-list, the committed live-run evidence (`node console/src/live/evidence.ts`), and the
-  hard-coded tallies in `live/summary.test.ts` + `live/evidence.test.ts`. Grep for the
-  scenario count in prose too ("seven" → "nine").
-* **Negative predicates must fail on absence.** `copy_is_not_lineage` initially passed
-  vacuously on an empty log, which `assertions.test.ts` catches by calling every declared
-  extension against an empty context and requiring `ok === false`. Require positive evidence
-  that the subject was observed before returning "nothing contradicted it".
-* **Encoding a koine pass that did NOT come out clean:** replay every step, including the ones
-  that broke, and assert only what held — then name each unasserted finding and the clause
-  that makes it unassertable. `live-schema-mutation.ts` (V-2/V-7) is the precedent to copy.
-  Asserting a property koine has not folded is agora re-specifying koine.
+- **A native-optional gate must guard on what it actually executes, not on the wrapper.** rebar3,
+  `uv`, `cargo`-shims and friends are frequently scripts that need a runtime the guard never
+  checks. Any `if command -v X` that then runs a toolchain has to test the runtime too, or a
+  half-installed host converts an intended skip into `make: *** Error 127`.
+- **The verify shell is not your shell.** `.chief/verify.sh` runs `make check` with the ambient
+  PATH, so any gate that needs a per-shell export is a gate that silently never runs — or, as
+  here, hard-fails — at merge time. If a documented setup step is "export this per-shell", the
+  Makefile should discover it instead; `mise where <tool>` works with nothing activated and is the
+  right probe on this machine.
+- **Read the target's own comment before touching it.** This one had documented the intended
+  behaviour (skip, don't fail) for iterations while the code did the opposite. The comment was the
+  spec and the fix was making the code meet it — no policy call to make.
+- Prior-verification-failure blocks in this file are worth reading in full: two consecutive
+  iterations found the blocker was NOT in the story work (once cross-repo koine drift, once the
+  gate's own guard). Diagnose before re-implementing anything.
