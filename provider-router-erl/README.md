@@ -228,3 +228,26 @@ an A2A message addressed to one is refused, never forwarded (ADR-0001 decisions 
 native-optional convention (`check-path-index`, `check-translation`), the gate **skips
 cleanly** on a host without the Erlang toolchain (`rebar3` not on `PATH`) so a Rust/TS-only
 checkout still passes `make check`; install Erlang/OTP (≥26) + rebar3 to run it for real.
+
+A clean skip is the convenient failure mode, so say plainly what it costs: while the gate is
+skipping, **nothing** is checking the byte-for-byte equality from the Erlang side — a change
+to a constant this router shares with the Python one (agora:72 moved the KCB manifest
+extension URI in both) compiles, passes every other gate, and is unverified until some host
+with rebar3 runs `ct`. Do not take the skip as a pass. No package manager is needed to end it:
+Erlang builds unprivileged from source into a user prefix in ~10 minutes, and rebar3 is a
+single self-contained escript.
+
+```sh
+curl -fsSLO https://github.com/erlang/otp/releases/download/OTP-27.2/otp_src_27.2.tar.gz
+tar xzf otp_src_27.2.tar.gz && cd otp_src_27.2
+./configure --prefix="$HOME/.local/otp" --with-ssl=/opt/homebrew/opt/openssl@3 \
+  --without-javac --without-wx --without-odbc --without-debugger --without-observer
+make -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" && make install
+curl -fsSL -o "$HOME/.local/bin/rebar3" \
+  https://github.com/erlang/rebar3/releases/download/3.24.0/rebar3 && chmod +x "$HOME/.local/bin/rebar3"
+export PATH="$HOME/.local/otp/bin:$HOME/.local/bin:$PATH"
+```
+
+`--with-ssl` points at whatever OpenSSL the host has (`crypto` needs it, and so does rebar3);
+drop the flag where the system one is already discoverable. The rest of the `--without-*` list
+just skips build inputs this app never loads.

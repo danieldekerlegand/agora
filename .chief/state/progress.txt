@@ -2,6 +2,28 @@
 Started: Mon Aug 24 16:16:39 CDT 2026
 ---
 
+## Codebase Patterns
+
+- **A skipping gate is not a passing gate.** `check-router-erl` (and `check-path-index`,
+  `check-translation`) skip cleanly when their native toolchain is absent, so `make check` can exit
+  0 with a whole area unverified. When a story touches a constant or a contract that area shares
+  with another, install the toolchain rather than record the skip. Erlang/OTP builds unprivileged
+  from source into `~/.local/otp` in ~10 minutes with no package manager and no sudo — the recipe
+  is in `provider-router-erl/README.md` § Gate, and `--with-ssl=/opt/homebrew/opt/openssl@3` works
+  even where `/opt/homebrew` belongs to another user, because it only needs to be readable.
+- **The sibling repos are LIVE, and gates read them.** `check-koine-pins` reads `../koine`'s working
+  tree and `trainer/tests/test_refusal_handoff.py` reads `../lugh`'s; either can move while a
+  tasklist is mid-flight and turn a gate red with nothing in agora changed. When a cross-repo gate
+  fails, `git log -3 --date=iso` in the sibling FIRST and compare its timestamp to this run. If it
+  moved: report it, re-read the spec section your story actually depends on to confirm your work
+  still holds, and leave the adoption to its own tasklist — do not absorb an unrelated spec bump as
+  a side effect, and do not silence the gate with a "deliberate lag" register entry you cannot give
+  a reason and an ending condition for.
+- **Prove a generated file's diff by substitution, not by reading it.** For an "only X changed"
+  claim about a generated corpus or config, apply the intended replacement to the OLD bytes in
+  Python and assert equality with the NEW bytes. It is cheap, it is checkable by a reviewer, and it
+  catches the second change you did not notice.
+
 ## US-1 — Move the emitted extension URI in all three languages at once (2026-08-24)
 
 **What moved.** `https://koine.dev/kcb/manifest/0.3` → `https://w3id.org/koine/kcb/manifest/0.3`,
@@ -92,3 +114,81 @@ restate D9. That is its own tasklist. **It will block `.chief/verify.sh` at merg
   apply the substitution to the OLD bytes in Python and assert equality with the NEW bytes.
 - **`make check` on this host is partial.** `check-router-erl` self-skips without rebar3, so the
   Erlang half of any polyglot constant move is unverified locally — it is CI that closes it.
+
+---
+
+## US-2 — Regenerate the byte-for-byte conformance corpus (2026-08-24)
+
+US-1 performed the regeneration (it had to: `test_python_surface_corpus.py` re-runs the capture
+and byte-diffs, so the Python gate reds the moment the router's bytes move). This story is the
+VERIFICATION half, and its headline is that **`make check-router-erl` is no longer skipping** —
+the Erlang gate ran end to end on this host for the first time.
+
+**The Erlang half is closed.** `rebar3 compile` + `dialyzer` (0 warnings) + `eunit` (133 passed)
++ `ct` (93 passed, 0 failed, 1 skipped of 94 — the skip is `apr_transport_SUITE`'s opt-in live
+vendor dial). `apr_conformance_SUITE`: **all 8 cases Ok, 0 skipped**, including both
+`the_bare_/the_keyed_surface_is_byte_identical_to_the_python_router`. The Erlang and Python
+routers answer the w3id extension URI *and* the moved MCP `_meta` routing key with identical
+bytes. None of the three cross-area cases skipped either, so `apr_testpaths:repo_file` really
+found `schemas/` and `console/` — a skip there would have been a case that passed by doing
+nothing.
+
+**AC-by-AC, what was checked rather than assumed:**
+
+- *Generated, not hand-edited.* Re-ran the capture into a temp file; `cmp` against the committed
+  `python-surface.json` is clean. `test_python_surface_corpus.py`: 4 passed.
+- *Diff is only the URI.* Proven by substitution, not by reading: applying
+  `koine.dev/kcb/manifest/0.3 -> w3id.org/koine/kcb/manifest/0.3` (2 occurrences) and
+  `koine.dev/agora -> w3id.org/koine/agora` (7) to `main`'s bytes reproduces HEAD's file exactly.
+  99626 -> 99671 bytes, 0 residual `koine.dev`. No version segment moved: koine's URI still
+  carries `/0.3`.
+- *Env scrubbing parity.* Checked in BOTH directions this time. The capture clears `os.environ`
+  wholesale; the suite's `?SCRUBBED_PREFIXES` is `["AGORA_"]`. That is sufficient because every
+  environment read on the Erlang side is `AGORA_`-prefixed — `apr_config.erl:86` filters the whole
+  process env to that prefix, and `apr:identity_env_var/0`, `AGORA_PROVIDER_PORT`,
+  `AGORA_HTTP_*_TIMEOUT_MS`, `AGORA_TRANSLATOR*` are the only direct `os:getenv` calls. So no
+  unprefixed ambient variable (an `OPENAI_API_KEY`, say) can move the Erlang surface off the
+  corpus. `test_every_captured_variable_is_one_the_suite_scrubs` covers the other direction.
+
+**Landed change:** `provider-router-erl/README.md` — the Gate section now states what the clean
+skip *costs* (while it skips, nothing checks the byte-for-byte equality from the Erlang side, and
+agora:72's constant move is exactly that case) and carries the unprivileged build recipe below.
+
+### ⚠️ Merge blockers — two red gates, both cross-repo, neither caused by this branch
+
+1. **NEW since US-1: `check-koine-pins` + `koine-pin-drift.test.ts` (the 2 TS failures).** koine
+   merged `52-federation-spec-edits` at **2026-08-24 16:24**, eight minutes after US-1's iteration
+   ran green. It bumped **kcb 0.4.5 -> 0.4.6**, **kinp 0.2.1 -> 0.3.0**, **kmi 0.3.3 -> 0.3.4**
+   (§7.1 peering registries, §9 per-project CAS, KINP 0.3.0). Adoption is a lockstep bump across
+   TS/Python/Erlang/Rust plus every fixture that stamps a version — its own tasklist. Deliberately
+   NOT papered over with a "deliberate lag" register entry in `versions.ts`: the register wants a
+   reason and an ending condition, and "koine moved this afternoon and nobody has read it yet" is
+   the gate working, not a decision.
+   **Re-read against koine 0.4.6 to be sure US-1 still holds:** the extension URI is still
+   `https://w3id.org/koine/kcb/manifest/0.3` and the dual-accept window still ends at **KCB
+   0.6.0**. US-1's move and the register text it wrote are unaffected. US-3 can proceed.
+2. **`check-trainer`** — the pre-existing `../lugh` refusal-code drift US-1 documented, unchanged
+   (`test_the_captured_refusals_still_match_lugh`, 1 failed / 289 passed).
+
+Everything else: `check-provider-router` 409 passed 20 skipped, `check-router-erl` green (above),
+`check-ts` 1204 passed / 2 failed (only the drift test), `check-conformance` 12 fixtures VALID,
+`check-translation` OK 20 passed 1 skipped.
+
+### Learnings for future iterations
+
+- **`make check-router-erl` skipping is NOT a pass, and it is fixable without a package manager.**
+  US-1 recorded "it is CI that closes it" after `brew install erlang` failed on `/opt/homebrew`
+  ownership. It does not have to be: Erlang/OTP builds unprivileged from source into `~/.local/otp`
+  in about ten minutes on this machine, and rebar3 is one self-contained escript. The recipe now
+  lives in `provider-router-erl/README.md` § Gate. `--with-ssl=/opt/homebrew/opt/openssl@3` is the
+  only host-specific flag (crypto needs it, and so does rebar3 itself) — that prefix is READABLE
+  here even though it is not WRITABLE, which is why the source build works where `brew` does not.
+  Any story touching a constant both routers share should run this rather than record a skip.
+- **A koine sibling can move mid-tasklist.** `check-koine-pins` reads the live `../koine` working
+  tree, so a gate that was green one story ago can be red the next with nothing in agora changed.
+  Before blaming your own change for a pin-drift failure, run `git log -3 --date=iso` in `../koine`
+  and compare the timestamp to this run. If it moved, say so and re-read the spec section your
+  story depends on — do not adopt the bump as a side effect of an unrelated story.
+- **Proving a generated-file diff by substitution beats reading it**, and it survives review: apply
+  the intended replacements to the OLD bytes and assert equality with the NEW ones. Restated from
+  US-1 because it is the cheapest way to satisfy an "only X changed" criterion.
