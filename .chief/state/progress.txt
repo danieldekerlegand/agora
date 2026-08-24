@@ -192,3 +192,94 @@ Everything else: `check-provider-router` 409 passed 20 skipped, `check-router-er
 - **Proving a generated-file diff by substitution beats reading it**, and it survives review: apply
   the intended replacements to the OLD bytes and assert equality with the NEW ones. Restated from
   US-1 because it is the cheapest way to satisfy an "only X changed" criterion.
+
+---
+
+## US-3 — Accept both URIs for the transition window (2026-08-24)
+
+The other half of KCB §2.3. US-1 made agora a conformant *producer* (emit the w3id root); this
+makes it a conformant *consumer* (§2.3a: an implementation that matches only one of the two roots
+is **non-conformant** for the duration of the window, because a peer that has not migrated yet
+would silently stop being discoverable).
+
+**The consumer-side matches, enumerated — and the two that needed nothing, proven rather than
+assumed.** The whole tree matches the extension URI in exactly three places:
+
+- `schemas/src/manifest.ts` — `parseManifest` / `isCapabilityManifest`. Now matches either root.
+  Two clauses beyond "or the legacy string too":
+  - **§2.3c.** A producer MAY serve a byte-identical legacy mirror. The old code threw
+    `expected exactly one` on any second match, so naive dual-accept would have *rejected* a card
+    that follows the spec. The current root is now preferred whatever order the card lists them
+    in, and `expected exactly one` means two entries under the **same** root.
+  - `embedManifest` strips **both** roots, so re-serving a legacy peer's card migrates it instead
+    of leaving a stale mirror whose `params` no longer match — which is what §2.3c actually
+    permits (byte-identical, or not at all).
+- `studio/src/specs.ts` — the spec *reading*. Finds the extension under either root and cites the
+  entry it actually read, so the evidence path stays checkable.
+- `clients/sdk/` — inherits both through its re-export of the schemas surface; now also exports
+  `isKcbManifestExtensionUri` so an out-of-tree consumer doing its own matching gets it right.
+
+`registry/` and `console/` are named in the story's AC but needed **no change**, and that was
+checked rather than assumed: the registry indexes manifest *bodies* (`parseManifestBody` —
+`registry.ts:133`), and the console's A2A wire reads the card's JSON-RPC `url`, not its
+extensions. Neither ever observes the extension URI. Worth recording because "the AC named it"
+is not evidence that a file matches on something.
+
+**The tolerance EXPIRES.** `KCB_LEGACY_EXTENSION_URI_REMOVED_IN = '0.6.0'` plus an
+`agent-card.test.ts` assertion that `SPEC_VERSIONS.kcb`'s minor is still **below** it. The bump
+that closes the window is therefore the bump that turns a test red and forces the acceptance to be
+deleted — a transition window with only a comment for an end condition is how it becomes forever.
+The legacy literal is spelled in exactly ONE place (`KCB_MANIFEST_EXTENSION_URI_LEGACY`, marked
+`@deprecated`), so retiring it is a deletion rather than a search.
+
+**Known: the tasklist's own `verify` grep now trips**, exactly as US-1 predicted —
+`! grep -rn 'koine\.dev' … schemas/ …` forbids the literal that §2.3a requires. That grep is a
+proxy for "no unmigrated pin survives"; the dual-accept constant is the opposite of one. Noted,
+not worked around.
+
+**Gates.** eslint clean; `tsc --noEmit` clean across all 12 packages; `make check-router-erl`
+GREEN (dialyzer 0 warnings, eunit 133 passed, ct 93 passed / 1 opt-in live-vendor skip);
+`make check-provider-router` 409 passed 20 skipped; `make check-conformance` 12 fixtures VALID;
+TS suites **1215 passed / 3 failed / 2 skipped**.
+
+### ⚠️ MERGE BLOCKER — three red gates, all cross-repo, none in a file this branch touches
+
+`make check` halts at `check-koine-pins` before reaching anything else. `../koine` moved **twice
+more** during this tasklist:
+
+1. **`check-koine-pins` + `koine-pin-drift.test.ts` (2 failures)** — koine `52-federation-spec-edits`,
+   2026-08-24 **16:24**: kcb 0.4.5→0.4.6, kinp 0.2.1→0.3.0, kmi 0.3.3→0.3.4.
+2. **`console/src/kcs/scenarios/coverage.test.ts` (1 failure, NEW this iteration)** — koine
+   `53-multi-authority-scenario`, 2026-08-24 **16:41**, *during* this story's run: it added
+   `scenarios/e2e-multi-authority.md`, which has no KCS encoding under `console/src/kcs/scenarios/`.
+3. (`check-trainer`'s `../lugh` refusal-code drift from US-1 is unchanged and also still red.)
+
+None of these are papered over. The pin gate has **no register-entry escape hatch in code** — the
+"or record the deliberate lag" in its message is advice to a human, not something the gate reads —
+so the only way to green it is to actually repin, and repinning is a claim that this build
+implements koine's new §7.1/§9 text. Manufacturing that claim is precisely the failure the gate
+exists to catch. Adoption + encoding the new scenario is its own tasklist. **It blocks
+`.chief/verify.sh` at merge.**
+
+Re-read against koine 0.4.6 to confirm this story still holds: the extension URI is still
+`https://w3id.org/koine/kcb/manifest/0.3` and §2.3's window still ends at **KCB 0.6.0**.
+
+### Learnings for future iterations
+
+- **Dual-accept is not "or the old string too".** Read the whole transition clause. §2.3c permits
+  a producer to serve BOTH entries, which means a `matches.length > 1 → throw` duplicate rule
+  turns naive dual-accept into a *rejection* of the spec-following card. Adding a second accepted
+  value to a matcher that also enforces uniqueness always needs the uniqueness rule restated —
+  here, "exactly one **per root**, current wins".
+- **An AC that names an area is a hypothesis, not a finding.** This story's AC named `registry/`
+  and `console/`; neither matches on the URI at all. Grep for the actual constant and follow the
+  parse path before editing — and record the negative result, so the next reader does not re-derive
+  it.
+- **Give a deprecation an executable end condition.** A `@deprecated` comment and a removal
+  version in prose both survive indefinitely. An assertion that the pinned spec version is still
+  *below* the removal version makes the closing bump fail loudly and name its own remedy. Cheap,
+  and it is the difference between a window and a permanent tolerance.
+- **`../koine` moved twice in one afternoon, once mid-iteration.** Timestamp-check the sibling
+  before attributing any cross-repo gate failure to your own change — and re-check it at the END
+  of the iteration too, not just the start. The console coverage failure did not exist when this
+  story began.
