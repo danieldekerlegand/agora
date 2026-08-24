@@ -85,7 +85,7 @@ curl localhost:8790/.well-known/agent-card.json
   "capabilities": {
     "extensions": [
       {
-        "uri": "https://koine.dev/kcb/manifest/0.3",
+        "uri": "https://w3id.org/koine/kcb/manifest/0.3",
         "description": "Koine capability-bus manifest",
         "required": false,
         "params": {                                   // ← the KCB manifest rides here

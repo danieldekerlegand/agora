@@ -34,9 +34,12 @@
 %% Where the MCP surface is served — the address the manifest advertises as `endpoints.mcp'.
 -define(MCP_PATH, <<"/mcp">>).
 
-%% The `_meta' key the routing report rides under. Prefixed with a domain because MCP reserves
-%% unprefixed `_meta' names for the protocol itself.
--define(META_ROUTING_KEY, <<"koine.dev/agora">>).
+%% The `_meta' key the routing report rides under. Prefixed with a name because MCP reserves
+%% unprefixed `_meta' names for the protocol itself. That prefix rides under koine's reserved
+%% `w3id.org/koine/' namespace rather than the unregistered private host it used to name — a
+%% squattable hostname is no better as a `_meta' prefix than as an extension URI
+%% (capability-bus.md §2.3, ADR-0007's 2026-08-13 amendment).
+-define(META_ROUTING_KEY, <<"w3id.org/koine/agora">>).
 
 %% @doc Where this surface is served.
 -spec path() -> binary().

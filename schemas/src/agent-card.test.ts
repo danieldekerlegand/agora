@@ -7,8 +7,8 @@ import {
 } from './index.ts';
 
 describe('AgentCard surface', () => {
-  it('exports the ratified KCB manifest extension URI (capability-bus.md §2)', () => {
-    expect(KCB_MANIFEST_EXTENSION_URI).toBe('https://koine.dev/kcb/manifest/0.3');
+  it('exports the ratified KCB manifest extension URI (capability-bus.md §2, §2.3)', () => {
+    expect(KCB_MANIFEST_EXTENSION_URI).toBe('https://w3id.org/koine/kcb/manifest/0.3');
   });
 
   it('models a card whose KCB payload rides under capabilities.extensions[].params', () => {

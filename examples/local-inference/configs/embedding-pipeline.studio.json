@@ -48,7 +48,7 @@
         "capabilities": {
           "extensions": [
             {
-              "uri": "https://koine.dev/kcb/manifest/0.3",
+              "uri": "https://w3id.org/koine/kcb/manifest/0.3",
               "description": "Koine capability-bus manifest",
               "required": false,
               "params": {
@@ -129,7 +129,7 @@
         "capabilities": {
           "extensions": [
             {
-              "uri": "https://koine.dev/kcb/manifest/0.3",
+              "uri": "https://w3id.org/koine/kcb/manifest/0.3",
               "description": "Koine capability-bus manifest",
               "required": false,
               "params": {
@@ -212,7 +212,7 @@
         "capabilities": {
           "extensions": [
             {
-              "uri": "https://koine.dev/kcb/manifest/0.3",
+              "uri": "https://w3id.org/koine/kcb/manifest/0.3",
               "description": "Koine capability-bus manifest",
               "required": false,
               "params": {

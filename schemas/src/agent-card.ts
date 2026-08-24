@@ -46,8 +46,13 @@ export interface AgentCard {
 }
 
 /**
- * The stable URI identifying the KCB capability-manifest extension on an AgentCard, ratified in
- * `capability-bus.md` §2 (0.3.0). This is the single source of the literal — no other file
- * hardcodes it; parsing and emitting both key off this constant.
+ * The stable URI identifying the KCB capability-manifest extension on an AgentCard —
+ * `capability-bus.md` §2 (0.3.0), namespace root moved to a `w3id.org` permanent identifier at
+ * 0.4.1 (§2.3). This is the single source of the literal — no other file hardcodes it; parsing
+ * and emitting both key off this constant.
+ *
+ * Only the namespace *root* moved. The `kcb/manifest/<version>` path and its `0.3` version
+ * segment are byte-unchanged, so this URI and the legacy-root one name the same
+ * manifest-payload family and the same payload shape (§2.3, "What moved").
  */
-export const KCB_MANIFEST_EXTENSION_URI = 'https://koine.dev/kcb/manifest/0.3';
+export const KCB_MANIFEST_EXTENSION_URI = 'https://w3id.org/koine/kcb/manifest/0.3';

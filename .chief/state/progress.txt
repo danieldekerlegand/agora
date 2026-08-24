@@ -1,23 +1,94 @@
-# Chief Progress — 64-studio-analytics-dashboards
-Started: Fri Aug 21 19:36:26 CDT 2026
+# Chief Progress — 72-kcb-extension-uri-migration
+Started: Mon Aug 24 16:16:39 CDT 2026
 ---
 
-## Codebase Patterns
+## US-1 — Move the emitted extension URI in all three languages at once (2026-08-24)
 
-- Studio analytics should consume host-supplied `ObservedSpan` records and topology edges through pure aggregation functions; it must not open transports or infer missing telemetry.
+**What moved.** `https://koine.dev/kcb/manifest/0.3` → `https://w3id.org/koine/kcb/manifest/0.3`,
+read off `../koine/specs/capability-bus.md` §2.3 (KCB 0.4.5) — never guessed. Only the namespace
+ROOT moves; the `kcb/manifest/<version>` path and its `0.3` segment are byte-unchanged, so
+`SPEC_VERSIONS.kcb` stays `0.4.5` and no fixture's `kcb_version` moved.
 
-## US-1 — Traffic and latency dashboards from telemetry
+Files:
+- `schemas/src/agent-card.ts` — `KCB_MANIFEST_EXTENSION_URI` (the single source of the literal)
+- `schemas/src/agent-card.test.ts` — asserts the new value
+- `provider-router/src/agora_provider_router/manifest.py` — `KCB_MANIFEST_EXTENSION_URI`
+- `provider-router-erl/src/apr_manifest.erl` — `?EXTENSION_URI`
+- `docs/tutorials/quickstart.md` — the example card
+- `schemas/src/versions.ts` — the KCB register row's recorded lag ENDS here; it now records that
+  agora is inside §2.3's dual-accept window (emits w3id, still accepts legacy until KCB 0.6.0),
+  which is a conformance obligation rather than a lag.
+- `provider-router-erl/test/apr_conformance_SUITE_data/python-surface.json` — REGENERATED
+- `examples/local-inference/configs/*.studio.json` — REGENERATED
 
-Implemented `studio/src/analytics.ts` and `Analytics.tsx` to project KCS exchange spans into network-wide and per-connection traffic counts/rates and latency statistics (min, max, mean, p50, p95). Empty telemetry remains empty. Mounted the observer-only dashboard in `Stage`, exported the public surface, and added styling and synthetic/empty aggregate tests.
+**A SEVENTH pin the tasklist description did not count: the MCP `_meta` routing key.**
+`META_ROUTING_KEY` was `koine.dev/agora` in BOTH routers (`mcp.py`, `apr_mcp.erl`) — the same
+unregistered, squattable hostname, used as a `_meta` prefix rather than as an extension URI. It is
+agora's own key (koine specifies nothing about it), so agora chose the replacement:
+`w3id.org/koine/agora`, under the `/koine/` w3id namespace whose `.htaccess` carries a catch-all
+(ADR-0007's 2026-08-13 amendment). Moved here rather than later because it is wire-visible in the
+SAME conformance corpus — deferring it would have forced a second corpus regeneration and muddied
+US-2's "the diff is only the extension URI" criterion. The tasklist's own `verify` grep
+(`! grep -rn 'koine\.dev' … provider-router/src provider-router-erl/src …`) demands it too.
 
-Verification: `make check-studio` passed: lint, TypeScript typecheck, and Vitest green with 155 tests passed.
+**Why the corpus had to be regenerated in THIS story, not US-2's.** `make check` cannot be green
+otherwise: `provider-router/tests/test_python_surface_corpus.py` re-runs `capture_python_surface.py`
+and byte-diffs, so any change to the Python router's emitted bytes reds the Python gate immediately
+— quite apart from `apr_conformance_SUITE`. US-2's iteration therefore VERIFIES the regeneration
+(diff provenance, env scrubbing, the Erlang half) rather than performing it.
 
-Learnings for future iterations: exact optional property types require conditionally assigning optional aggregate fields rather than assigning `undefined`; topology edge direction is the join key for per-connection telemetry.
+Regenerated from the repo root with the command in the script's own docstring:
 
-## US-2 — Cost and capability-usage dashboards
+    uv --project provider-router run python \
+      provider-router-erl/test/apr_conformance_SUITE_data/capture_python_surface.py \
+      > provider-router-erl/test/apr_conformance_SUITE_data/python-surface.json
 
-Extended `studio/src/analytics.ts` with cost aggregation and capability usage. Cost joins spans to the provider node's advertised KCB manifest, settles from `actual_units` when present or falls back to the advertised `est_units`, and treats absent or explicitly unpriced costs as unpriced rather than free. The UI now renders cost and capability-usage cards; tests cover priced estimates, advertised capability grouping, explicit unpriced calls, and empty telemetry. Exported the new analytics types from the Studio entry point.
+**The corpus diff is provably nothing but the two string moves.** Not eyeballed — proven: applying
+the two substitutions to the pre-change file yields the regenerated file byte for byte
+(99626 → 99671 bytes, 18 changed lines, 9 hunks). The corpus records no `content-length`, so no
+length field needed to follow.
 
-Verification: `make check` green: Studio 156 tests passed; full suite passed with router 409 passed/20 skipped, trainer 290 passed, TypeScript workspaces green, translation bindings 20 passed/1 skipped; Erlang gate skipped because `rebar3` is unavailable.
+**Gate results.**
+- `make check-koine-pins` — ENFORCED against `/Users/dldekerlegand/Development/koine/specs`, all 6 pins match
+- `make check-provider-router` — 409 passed, 20 skipped
+- `make check-ts` — 1206 passed across 10 packages (schemas 174+2 skipped, sdk 52, registry 141,
+  resolver 85, knowledge 67, grants 128, console 333, studio 156, local-inference 46, starter 24)
+- `make check-conformance` — 12 fixtures VALID (both validators)
+- `make check-translation` — OK, 20 passed 1 skipped
+- `make check-router-erl` — **SKIPPED**: no rebar3/erl on this host. `brew install erlang rebar3`
+  exited 0 but installed nothing, failing on `/opt/homebrew` ownership (it wants
+  `sudo chown -R dldekerlegand /opt/homebrew …`, which was not taken).
+- `make check-trainer` — **FAILS, PRE-EXISTING AND UNRELATED.** See below.
 
-Learnings for future iterations: cost data is already expressed in KCB budget units by the router, so Studio should project `actual_units`/manifest `est_units` and never reinterpret them as currency. The manifest's `unpriced` flag and absent cost block must remain visible as unknown, including when an emitted span reports zero actual units.
+### ⚠️ Pre-existing red gate this tasklist did not cause and did not fix
+
+`trainer/tests/test_refusal_handoff.py::test_the_captured_refusals_still_match_lugh` fails against
+the live `../lugh` sibling. `lugh` advanced on 2026-08-22
+(`chief/400-adopt-finetune-semantic-admission`) and renamed a refusal code:
+`unsupported-modality` → `unsupported-dataset-plane`, with a new message about the knowledge plane.
+Nothing under `trainer/` is touched by this branch (`git status --porcelain trainer/` is empty), so
+the failure reproduces identically on `main`.
+
+It is deliberately NOT repaired here: it is a different area, a different spec (KFT §8.1), and it
+is **not** a mechanical re-capture — `TestLughNamedThisProvider::test_the_corpus_covers_every_refusal_that_routes_here`
+pins `CASES == ["unsupported-modality", "unsupported-method", "unsupported-compute-class"]`, so a
+re-capture alone turns a second test red. Someone has to re-read what lugh's loop now does and
+restate D9. That is its own tasklist. **It will block `.chief/verify.sh` at merge** (verify.sh runs
+`make check`), so it needs handling before this branch merges.
+
+### Learnings for future iterations
+
+- **The tasklist `verify` block and US-3 are in direct tension.** US-3 requires accepting the legacy
+  URI, which means the literal `koine.dev` MUST live somewhere in the tree; the verify block's
+  `! grep -rn 'koine\.dev' … schemas/ …` forbids it there. Keep the legacy literal to exactly ONE
+  definition and expect that grep to trip on it — the grep is a proxy for "no unmigrated pin
+  survives", not a rule about the dual-accept constant. Note it rather than contorting the code.
+- **`node <script>.ts` in `examples/` needs `npm install` first.** `examples/local-inference/src/topologies.ts`
+  imports `@agora/sdk`, resolved by the workspace symlink. Running it in a fresh worktree without
+  `npm install` dies with `ERR_MODULE_NOT_FOUND` — and if you redirected stdout into the config you
+  meant to regenerate, you have just truncated it. Regenerate into a temp file, then copy:
+  `node src/topologies.ts <name> --print > /tmp/x.json && cp /tmp/x.json configs/<name>.studio.json`.
+- **Proving a generated corpus diff is "only X"** is cheap and much stronger than reading the diff:
+  apply the substitution to the OLD bytes in Python and assert equality with the NEW bytes.
+- **`make check` on this host is partial.** `check-router-erl` self-skips without rebar3, so the
+  Erlang half of any polyglot constant move is unverified locally — it is CI that closes it.
