@@ -1,0 +1,46 @@
+{
+  "project": "agora",
+  "category": "fix",
+  "branchName": "chief/83-the-egress-report-loses-the-id",
+  "description": "**A violation report you cannot trace to a record, in the path that enforces licence containment.** `ROADMAP.md:368`, verbatim:\n\n> *\"**Ids in the §7.2 egress report** — `inspectPackEgress` reports a violating entity record **without an id**, because `EgressBearing` reads `record.id` while a KGP §2 entity record is keyed by `csid`\"*\n\nThe cause is diagnosed and the site is named. It has been sitting in the Loose wishlist — *\"not big enough to anchor a phase\"* — and an 18-repo audit on 2026-08-25 found no tasklist covering it.\n\n**It is small in code and load-bearing in consequence.** Egress inspection is how a pack is stopped from carrying knowledge it has no right to carry. A report that names a violation but not the record leaves an operator knowing something is wrong and unable to find it — the enforcement fires and the remediation cannot begin.\n\n**The stakes are concrete and cross-company.** pinakes' corpus feeds BOTH lugh's training data (Ontolo Labs) and insimul's worlds (Overpowered Inc.), and its upstreams carry real obligations — Wiktionary-derived data is CC-BY-SA, Seshat is CC-BY-NC-SA. pinakes enforces licence tiering at ingest and its `contracts/egress-policy.json` sets `\"onViolation\": \"reject-with-report\"`. A report is half of that contract, and `chief/140` currently measures 2,543 records in the published corpus resolving to `unknown` — 13% fail-closed. Those are exactly the rows an operator would need to identify by id.\n\n**Check for the same mistake elsewhere before fixing this instance.** `record.id` versus `csid` is a shape confusion, not a typo. If one call site made it, others plausibly did.",
+  "crossRepo": [
+    "koine"
+  ],
+  "touches": [
+    "knowledge",
+    "schemas",
+    "docs"
+  ],
+  "iters": 5,
+  "warmup": [
+    "grep -rn 'inspectPackEgress' --include='*.ts' . | grep -v node_modules | head -6",
+    "grep -rn 'EgressBearing' --include='*.ts' . | grep -v node_modules | head -8",
+    "grep -rn 'csid' --include='*.ts' knowledge/ schemas/ | head -10",
+    "sed -n '/## 2/,/## 3/p' ../koine/specs/knowledge-graph-protocol.md | grep -n 'csid\\|id' | head -8",
+    "grep -n 'egress' ROADMAP.md | head -5"
+  ],
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "The report identifies the record it is reporting",
+      "acceptanceCriteria": [
+        "`inspectPackEgress` reports a violating entity record with the identifier KGP §2 actually keys it by. Read the spec rather than inferring from the code — the whole defect is that the code assumed a shape the contract does not use.",
+        "A test drives a violating pack and asserts the id is present and correct, failing on the pre-fix code. Counterfactual required.",
+        "Identifier handling stays correct for record kinds that legitimately differ. The fix is to read the right key per kind, not to rename one field and move the confusion.",
+        "The reported id is sufficient to locate the record in the source. An id that is correct and unresolvable has not closed the operator's loop."
+      ],
+      "notes": null
+    },
+    {
+      "id": "US-2",
+      "title": "The same confusion is looked for everywhere else",
+      "acceptanceCriteria": [
+        "Every site reading `record.id` on a KGP-shaped record is checked. `record.id` versus `csid` is a shape confusion; one occurrence in an enforcement path suggests others.",
+        "Findings are fixed or recorded with a reason, so a reader knows the sweep happened and what it decided.",
+        "Where the confusion is possible because the type permits it, tighten the type so the next instance fails to compile rather than failing in a report. A guard that makes the class impossible beats fixing instances.",
+        "If the sweep shows the contract itself is ambiguous about which key identifies an entity record, that is a koine finding — report it there rather than patching around it here. koine specifies, agora implements."
+      ],
+      "notes": null
+    }
+  ]
+}

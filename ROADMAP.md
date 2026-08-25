@@ -365,7 +365,7 @@ the always-completes ladder's correctness, so it re-proves the §2.3 guards on e
 
 Smaller open threads noted across the docs, each with a known site, none big enough to anchor a phase:
 
-- **Ids in the §7.2 egress report** — `inspectPackEgress` reports a violating entity record *without* an id, because `EgressBearing` reads `record.id` while a KGP §2 entity record is keyed by `csid`; section + index still locate it, so it was left alone in `schemas/` (`progress.txt` US-1).
+- **Ids in the §7.2 egress report** — `inspectPackEgress` reports a violating entity record *without* an id, because `EgressBearing` reads `record.id` while a KGP §2 entity record is keyed by `csid`; section + index still locate it, so it was left alone in `schemas/` (`progress.txt` US-1). *(promoted to a tasklist 2026-08-25: `chief/83-the-egress-report-loses-the-id` — a diagnosed defect in the containment-enforcement path is not a thread too small to anchor a phase)*
 - ✅ **Harden the Ollama localhost default** — *promoted to a tasklist*: now Phase H's `chief/68-local-backend-hardening` (the default must be overridden, not inherited, plus auth/bind posture and ladder failure modes; `docs/explanation/spike-litellm-leaf.md` N2/N3).
 - **Re-prove the guards on any new dispatch path** — `resolve_all` never raising and `unpriced` never passing a ceiling must be re-asserted whenever a Phase-B adapter adds a rung (`docs/archive/router-hand-built-behaviours.md` §2.3).
 
