@@ -1,0 +1,57 @@
+{
+  "project": "agora",
+  "category": "fix",
+  "branchName": "chief/81-the-trainer-has-no-engine",
+  "description": "**agora advertises a KFT training provider whose engine returns `engine-not-configured`.** `trainer/src/agora_trainer/engine.py:171` is the whole of it. The provider surface ships, the routes resolve, the schemas validate — and a finetune job that reaches the end of that path gets a refusal that is not about the job.\n\nThis is the single largest uncovered gap in the fabric, and it was uncovered in the literal sense: an 18-repo audit on 2026-08-25 found **no tasklist in any repo** covering it.\n\n**Why it matters more than an unimplemented function usually would.** koine's KFT contract names TWO providers with a division of labour: **lugh** is the narrow, local-only trainer — text-generation × sft/lora/qlora/full over containment-gated `synthetic`/`personal` knowledge — and it REFUSES anything outside that envelope *with a graded code that names agora as the general trainer*. So lugh's refusal path points at a capability that does not exist. A caller following the contract correctly is routed to a dead end, and the contract reads as though the fabric is complete when it is not.\n\n**The seam is already designed.** ADR-0001's `run_source` is where an engine plugs in. This tasklist does not get to invent a new one, and it does not get to widen lugh's envelope to avoid the work.\n\n**Scope honestly.** A general trainer is a large thing and this tasklist should not pretend to deliver all of it. What it must deliver is an engine that genuinely executes SOMETHING end to end behind `run_source`, plus a truthful account of what it does not yet cover — so the refusal an unsupported job receives is about that job's shape rather than about the provider being hollow.",
+  "crossRepo": [
+    "koine",
+    "lugh"
+  ],
+  "touches": [
+    "trainer",
+    "schemas",
+    "docs"
+  ],
+  "iters": 8,
+  "warmup": [
+    "sed -n '150,200p' trainer/src/agora_trainer/engine.py",
+    "grep -rn 'run_source' trainer/ docs/ | head -10",
+    "grep -rn 'engine-not-configured' trainer/ | head",
+    "sed -n '/## 9/,/## 10/p' ../koine/specs/fine-tuning.md | head -50",
+    "python3 -c \"import json,glob;f=glob.glob('../lugh/tasks/chief/completed/*kft*.json')+glob.glob('../lugh/tasks/chief/completed/30-*.json');print(f[:3])\""
+  ],
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "An engine executes a real job behind the run_source seam",
+      "acceptanceCriteria": [
+        "A finetune job of at least one declared shape runs end to end through `run_source` and produces a real artifact. `engine-not-configured` stops being the answer to every job.",
+        "The engine plugs into ADR-0001's existing `run_source` seam. Do not introduce a second extension point, and do not bypass the seam to get a result faster — the seam is the part other implementations depend on.",
+        "The chosen shape is the one that makes lugh's refusal path meaningful: something lugh REFUSES and routes here. An engine that only handles what lugh already handles closes nothing.",
+        "Offline-testable: a fixture job drives the engine without a GPU, a network call, or a paid provider. The portfolio's gates run on a laptop and this one must too."
+      ],
+      "notes": null
+    },
+    {
+      "id": "US-2",
+      "title": "What it cannot do is declared, not discovered",
+      "acceptanceCriteria": [
+        "The engine's supported envelope is advertised through the capability surface, so a caller can tell before dispatching whether a job will run.",
+        "An unsupported job is refused with a graded code that says WHY — the same discipline koine's KFT contract already requires of lugh, which refuses with a code naming agora. Symmetry here is the point: the contract describes two providers that each refuse legibly, and only one of them currently does.",
+        "A test asserts a job outside the envelope is refused with the right code and never silently degraded into a different job.",
+        "The gap between this engine and a full general trainer is written down in `docs/`, so 'general trainer' stops being a claim the fabric makes and nothing backs."
+      ],
+      "notes": null
+    },
+    {
+      "id": "US-3",
+      "title": "The two-provider split is demonstrated, not just described",
+      "acceptanceCriteria": [
+        "A test drives a job that lugh refuses and shows it succeeding here — the round trip koine's contract describes and nothing has ever exercised.",
+        "It runs without lugh present. agora must not gain a dependency on a sibling repo to prove its own provider works; a stub standing in for lugh's refusal is correct.",
+        "Whatever this reveals about the contract is reported as a koine finding rather than patched locally. `koine specifies, agora implements` — if the split does not survive contact with a real engine, that is an ADR, not a local workaround."
+      ],
+      "notes": null
+    }
+  ]
+}

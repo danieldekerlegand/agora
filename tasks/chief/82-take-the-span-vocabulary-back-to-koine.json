@@ -1,0 +1,57 @@
+{
+  "project": "agora",
+  "category": "fix",
+  "branchName": "chief/82-take-the-span-vocabulary-back-to-koine",
+  "description": "**`console/src/kcs/spans.ts` ships an observability vocabulary that its own tasklist said was gated on a koine extension which does not exist.** `55-kcs-observability-rewrite` (`9ec7350`) states verbatim that it is *\"gated on the ratified koine extension\"* — then shipped an `ObservedSpan` shape and a control-plane assertion vocabulary anyway. `grep -i 'observab\\|telemetry'` over `koine/specs/conformance-scenario.md` returns **nothing**.\n\nThat is a fork in all but name, and it is the sharpest instance of a pattern the portfolio already worries about: **behaviour with no contract**. The prior-art register flagged it in the abstract — *\"cuneiform already implements voting topologies and escalation gates — behaviour with no contract\"* — and this is the same failure inside the fabric itself, where it costs more, because agora is the reference implementation two organizations read to learn what the contracts mean.\n\n**It hardens with time.** Every consumer that reads a span shape from agora rather than from koine makes the divergence more expensive to reconcile. `console/evidence/kcs-live-run.json` is already cited BY koine's own gate, so koine is depending on a format agora invented and koine never specified.\n\n**This is not a request to delete the work.** The vocabulary is real, it is in use, and the rewrite that produced it was sound. What is missing is the contract half — the ADR and spec change that makes it koine's rather than agora's. `koine specifies, agora implements` is the rule, and the correct repair for an implementation that got ahead of its spec is to bring the spec up, not to tear the implementation down.\n\n**Other uncontracted surfaces exist and are NOT all the same.** `console/src/kcs/{versioning,authority}.ts` are self-declared extensions and well-governed; `studio/`'s `agora.studio.config/v1` is agora-local by design; the tier ladder and `X-Agora-Tier` are agora's own. Sort them rather than sweeping them — the finding is about the one that declared itself gated and shipped regardless.",
+  "crossRepo": [
+    "koine"
+  ],
+  "touches": [
+    "console",
+    "docs",
+    "schemas"
+  ],
+  "iters": 7,
+  "warmup": [
+    "sed -n '1,60p' console/src/kcs/spans.ts",
+    "grep -rn 'gated on the ratified koine extension' tasks/chief/completed/*.json | head -2",
+    "grep -in 'observab\\|telemetry\\|span' ../koine/specs/conformance-scenario.md | head",
+    "ls console/src/kcs/",
+    "grep -rn 'kcs-live-run' ../koine/ | head -3"
+  ],
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "The uncontracted surfaces are sorted, not swept",
+      "acceptanceCriteria": [
+        "Every agora behaviour that a koine clause does not cover is listed with one of three verdicts: BELONGS IN KOINE (cross-organizational, other implementations need it), AGORA-LOCAL BY DESIGN (a runtime detail, correctly not contracted), or SELF-DECLARED EXTENSION (already governed as such).",
+        "`spans.ts` is argued explicitly. It is the one that declared itself gated on a koine extension and shipped without it, which is a different situation from a surface nobody claimed was contracted.",
+        "The list distinguishes surfaces koine already DEPENDS on — `console/evidence/kcs-live-run.json`'s format is cited by koine's own gate — from those nothing external reads. The first kind is urgent; the second can wait.",
+        "Deliberately excluded from the sweep: `versioning.ts` and `authority.ts` (self-declared, well-governed) and `studio/`'s `agora.studio.config/v1` (agora-local). Say so rather than leaving a reader to wonder whether they were missed."
+      ],
+      "notes": null
+    },
+    {
+      "id": "US-2",
+      "title": "The span vocabulary is proposed to koine as an ADR",
+      "acceptanceCriteria": [
+        "An ADR is drafted FOR KOINE proposing the observability vocabulary as a KCS extension: the `ObservedSpan` shape and the control-plane assertion vocabulary as they are actually implemented, not an idealised version.",
+        "It is written as a proposal, not applied. koine is a separate repo and a cross-organizational contract; agora does not edit koine's specs from here. The deliverable is a reviewable document plus the koine-side tasklist it needs.",
+        "The proposal states what already depends on the shape, so koine can weigh it as a live contract change rather than a greenfield one.",
+        "Where the implementation diverges from what a clean contract would specify, say so and propose the reconciliation. An ADR that pretends the current shape is what anyone would have designed is worth less than one that admits the constraint."
+      ],
+      "notes": null
+    },
+    {
+      "id": "US-3",
+      "title": "A gated surface cannot ship un-gated again without saying so",
+      "acceptanceCriteria": [
+        "A check reports when agora ships a surface whose own tasklist declared it gated on a koine clause that does not exist. `55`'s text is the fixture — it named its gate and shipped anyway, and nothing noticed for weeks.",
+        "The check is offline and cheap. It reads koine's specs from the vendored/mirrored copy the drift gate already uses; it does not fetch anything.",
+        "Proven able to fail against `55` as it stood. A guard nobody has watched fail is indistinguishable from one that always passes.",
+        "This is REPORTING, not blocking. Shipping ahead of a contract is sometimes the right call under time pressure; doing it silently is not."
+      ],
+      "notes": null
+    }
+  ]
+}
