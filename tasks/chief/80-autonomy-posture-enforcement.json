@@ -49,5 +49,6 @@
       ],
       "notes": null
     }
-  ]
+  ],
+  "parkedReason": "dep-unmerged: waits on `koine:71-autonomy-posture-clause`, which was UNPARKED 2026-08-25 (its input, cuneiform/362, merged as 0d40fd21c) but has not run. Chief resolves a cross-repo dep against a completed record carrying `mergedToMain`, so this releases when 71 MERGES, not when it unparks. Nothing else blocks it. Drop this flag once koine/71 is in koine's completed/ with a merge sha."
 }
