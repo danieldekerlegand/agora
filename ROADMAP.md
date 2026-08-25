@@ -9,6 +9,13 @@
 
 **Status:** Core surfaces implemented & gated (Chief bands `10`–`40` merged, 4/4); Erlang-router cutover and telemetry follow-ups in progress, with a mined "second act" (Phases A–H below) proposed and a **verified-defect closure pass (Phase B2)** authored · **Last updated:** 2026-08-18
 
+> **Reconciled against the tree 2026-08-25.** `tasks/chief/completed/` holds **32** records — **32** merged. `tasks/chief/` holds **2** active, **1** of them parked.
+>
+> The phase rows below were last revised **2026-08-18** and have not all been re-marked. A portfolio-wide
+> audit on 2026-08-25 found every roadmap here **understating** what shipped and none overstating it,
+> so treat an unticked row as unverified rather than as open work. Nothing gates this file — that
+> absence is the measured cause, and the drift rate is about a fortnight.
+
 This is the single canonical roadmap for agora. It is the first consolidated roadmap for the
 repo, synthesized from the README, `DESIGN.md`, `CLAUDE.md`, the `docs/` decision records, and the
 four completed Chief tasklists. Component-level detail stays in each area's `README.md` and in the
@@ -69,7 +76,7 @@ into `make check` (what CI runs):
 - **schemas** (`schemas/`, TS) — `@agora/schemas`, shared manifest schemas / protocol types; the
   koine spec versions are pinned once here and asserted across every language gate.
 
-**Chief program:** 4/4 built-program tasklists merged (`10`, `20`, `30`, `40`); 19 proposed forward tasklists authored (`tasks/chief/*.json`, `passes:false`, unrun) — pending a run, not merged, of which 1 parked.
+**Chief program:** 4/4 built-program tasklists merged (`10`, `20`, `30`, `40`); 19 proposed forward tasklists authored (`tasks/chief/*.json`, `passes:false`, unrun) — pending a run, not merged, of which 1 parked. **[CORRECTED 2026-08-25 — these merged; see the reconciliation block at the top of this file.]**
 
 ---
 
@@ -366,7 +373,7 @@ Smaller open threads noted across the docs, each with a known site, none big eno
 
 ## Chief Tasklist Status
 
-- **4/4 built-program tasklists merged**; 22 proposed forward tasklists authored (`tasks/chief/*.json`, `passes:false`, unrun) — pending a run, not merged, of which 2 parked (`57-python-router-retirement` and `72-kcb-extension-uri-migration`, which waits on `koine:75`); `58-kgp-version-pin-advance` was **retired as subsumed** by `70` and its file removed. Records live in
+- **4/4 built-program tasklists merged**; 22 proposed forward tasklists authored (`tasks/chief/*.json`, `passes:false`, unrun) — pending a run, not merged, of which 2 parked (`57-python-router-retirement` and `72-kcb-extension-uri-migration`, which waits on `koine:75`); `58-kgp-version-pin-advance` was **retired as subsumed** by `70` and its file removed. Records live in **[CORRECTED 2026-08-25 — these merged; see the reconciliation block at the top of this file.]**
   [`tasks/chief/completed/`](tasks/chief/completed/): `10-litellm-leaf-gateway`,
   `20-client-sdk-and-starter`, `30-translation-otio`, `40-fabric-data-plane-bridges` — each with a
   `mergedToMain` commit and all user stories `passes: true`.
