@@ -2,7 +2,6 @@
   "project": "agora",
   "category": "feature",
   "branchName": "chief/80-autonomy-posture-enforcement",
-  "parked": true,
   "description": "PARKED — raised 2026-08-19 alongside koine/71, deliberately not scheduled. Recorded so the runtime half is not lost if the contract half moves.\n\nIf koine/71 decides autonomy posture IS a clause, agora is where it becomes enforceable: koine specifies, agora implements. Two pieces would land here.\n\n**Posture on the wire.** A dispatch carries the posture the caller selected, and a provider honours it or refuses with a graded code — the same shape as lugh's finetune envelope refusal, which names the general trainer rather than failing opaquely. Without this a posture is advisory, and an advisory posture across an ownership boundary guarantees nothing.\n\n**Spend as a first-class outcome.** cuneiform/361 gives a RUN a token ceiling and makes exhausting it a reported outcome rather than an error. The provider-router is the natural place for the same idea one layer down, since it already sees every paid call and is the only component that sees them across providers. A caller that declared a ceiling should be able to have it enforced at the router rather than trusting each consumer to meter itself.\n\nDo not start this before koine/71 is answered. If that ADR says posture is NOT a contract, retire this against it — the spend-ceiling half may still be worth its own tasklist, and if so it should be re-filed on its own merits rather than surviving as a remnant of a decision that went the other way.",
   "dependsOn": [
     "koine:71-autonomy-posture-clause"
@@ -49,6 +48,5 @@
       ],
       "notes": null
     }
-  ],
-  "parkedReason": "dep-unmerged: waits on `koine:71-autonomy-posture-clause`, which was UNPARKED 2026-08-25 (its input, cuneiform/362, merged as 0d40fd21c) but has not run. Chief resolves a cross-repo dep against a completed record carrying `mergedToMain`, so this releases when 71 MERGES, not when it unparks. Nothing else blocks it. Drop this flag once koine/71 is in koine's completed/ with a merge sha."
+  ]
 }
