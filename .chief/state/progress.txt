@@ -10,6 +10,8 @@ koine pin drift gate: ENFORCED (/Users/dldekerlegand/Development/koine/specs) �
   kmi: agora pins 0.3.4, koine/specs/media-interchange.md states 0.3.5
 make: *** [check-koine-pins] Error 1
 ```
+**Pass 24 CLOSED it — and answered a fold that landed after it.** The three rows the block names are resolved: KINP repinned 0.3.0 -> **0.4.0** with MA-1/MA-2/MA-3/MA-4 implemented (MA-7 inert), KMI 0.3.4 -> **0.3.5** (inert — agora serves no asset bytes), KCB 0.4.8 -> **0.4.9** with MA-6's issuer-named grant, accepted-issuer set and cross-domain unit rule. koine then landed `chief/86` (**KCB 0.5.0**) at 12:41 the same day; that row is **HELD by declaration** in the new `DECLARED_LAGS` register, which re-opens the gate the moment koine moves again. `make check` exit 0. See pass 24 below.
+
 **Pass 23 re-measured this and it is NOT the block pass 22 answered.** That one named kcb
 0.4.6->0.4.8 and kft 0.5.0->0.6.0 and is closed. This is koine's
 `chief/85-fold-the-federation-breaks`, merged at **11:54 today** — six minutes after this
@@ -200,3 +202,107 @@ pin *"is not a claim to a shape this build has not implemented."*
   mint an extension chapter for it. A chapter needs a koine finding that says §5 *cannot* express
   a family of properties (V-8, MA-11, BP-6, AP-7); KFT's findings make no such claim, which is
   why `resume-checkpoint` has no chapter of its own.
+
+---
+
+## Verification pass 24 — the federation fold lands; the KCB row is HELD, legibly
+
+Pass 23 left exactly one red target, `check-koine-pins`, on koine's `chief/85` federation fold
+(KINP 0.4.0, KMI 0.3.5, KCB 0.4.9) and deferred it because KINP is a **minor** whose MA-2 clause
+binds `resolver/src/policy.ts`. That work is now done. **koine then landed `chief/86` at 12:41
+today — KCB 0.5.0, the capability-versioning fold — while this pass was measuring.** Third fold
+under this branch in one session.
+
+### What was done
+
+**KINP 0.4.0 (minor) — advanced on the transition clause PLUS the work.**
+
+- **MA-2, §4.5's fourth branch.** Pass 23's diagnosis was exactly right and the hole was live:
+  `worldFor` substituted `policy.defaultWorld` for any id naming no world, so `archivekb:ent:x`
+  resolved into *our* `refkb:world:consensus-reality`, `inheritsIdentity(observed === candidate)`
+  returned true, and a 0.99 match auto-applied **`same_as`**. `resolveWorld` now resolves the
+  default only inside this authority's **own namespace** and flags every substitution;
+  `decideLink` refuses `same_as` on a missing operand irrespective of the score, emitting
+  `based_on` + review. The control test — the same id shape in our own namespace still
+  auto-applies — is what makes the refusal attributable to the operand and nothing else.
+- **MA-1, §4.1's weakest link.** `readLinks` now keeps §4.2's `src` and confidence (it dropped
+  both). `closureOver` carries the **weakest issuer and lowest confidence** on the **widest** path
+  it reached each id by, and §4.1's two permitted treatments are `MergePolicy.closureAcrossAuthorities`:
+  `cut` (default) reports every withheld link with its reason, `re-evaluate` judges an imported
+  link against **our** threshold and fails closed on one stating no confidence.
+- **MA-4** held by construction (worlds compare by full id; the walk crosses `same_as` only, so
+  `world_aligns_with` reaches nothing) and is now pinned by test rather than by luck.
+- **MA-3** binds `knowledge/`, where it changed no code and corrected a docstring promising more
+  than §6 now does — convergence is domain-scoped, two domains mint two claim ids, conformant.
+- **MA-7** is inert: the prefix-disjointness obligation fires before merging a result set
+  attributed **by namespace**, and `registry/` merges no such set.
+
+**KCB 0.4.9 — MA-6's work.** `IssuedGrant.issuer` (inside the signature, stamped in the one
+`mint` so `derive` cannot omit it either), `auth.accepted_issuers[]` on the §2 manifest, a 403
+fail-closed refusal for an issuer outside the stated set **and for a grant naming none**, and the
+cross-domain `budget_unit` rule (state it or be refused *for want of one*; never converted).
+MA-8/MA-9 emit only where a deployment federates — `registry/` replicates writes and never
+forwards a `find`.
+
+**KMI 0.3.5 — inert**, and for a stronger reason than koine's own single-store argument: agora
+hosts no CAS store and serves no asset bytes at all, so (d)/(e)'s serving participant and (f)'s
+answering store are roles nothing in this tree plays. What that owes is written into the register.
+
+**The declared-lag register — the defect pass 23 named, fixed before it was used.** The gate's
+failure message advertised "or record the deliberate lag in its per-row register entry" and
+`specPinDrift` failed on any mismatch, full stop. `DECLARED_LAGS` is that entry and it is
+deliberately strict: it names **both** versions (koine moving again re-opens the gate — a lag
+cannot widen by neglect), it is an error on a row that is **not** lagging, it requires a reason
+and an ending condition, and it prints on every run, red or green. `versions.test.ts` also gained
+the check its own comment had always described and never made: the register's `yes`/`no` column
+and `DECLARED_LAGS` must agree in both directions.
+
+**KCB is held at 0.4.9 under it.** Not because 0.5.0 is large — because a pre-1.0 **minor** is
+breaking by the convention the tolerance section states and `isCompatibleKcbVersion` enforces, so
+advancing the row makes every 0.4.x fixture and every peer still publishing 0.4.x **unreadable**.
+That is a change to what agora *accepts*, which is precisely the reader's obligation §7.2's table
+gained in that fold, and this build has not made it.
+
+### OBSERVED
+
+`make check` **exit 0**, whole suite. koine pin gate: **5 of 6 match, 1 held by declaration**.
+resolver **98** (was 85) · grants **137** (was 128) · schemas **192**/2 skipped · knowledge 70 ·
+console 417 · studio 158 · trainer 382 · provider-router 409/20 skipped · router-erl compile +
+dialyzer + eunit + ct **exit 0** (ran for real, not skipped) · translation OK (wasm 22 checks,
+PyO3 20/1 skipped). Doc-link ratchet: 2 dead vs 2 on main, exit 0.
+
+Every version-stamping fixture **regenerated from its own producer**, never hand-edited: the
+Erlang conformance corpus (`capture_python_surface.py`), both registry manifests, the
+finetune-selection capture, the three studio configs (`node src/topologies.ts <name> --print`),
+and the OTIO timeline fixture (`uv run --with opentimelineio …`, which is genuinely OTIO's own
+output). `console/src/fixtures/provider-router.session.json` is the one exception and has no
+generator — the README says it is "pinned separately"; the Erlang suite is what re-checks it.
+
+### Learnings for future iterations
+
+- **Fix the escape hatch before you need it, and make it strict enough to be worth having.** The
+  lag register was written *because* a row had to hold, which is the worst moment to design one —
+  the temptation is to build the loosest thing that goes green. The property that makes it
+  defensible is the one that costs the most: a declaration names the koine version it was made
+  against, so the next fold re-opens the gate and nobody's one-line entry covers a text nobody
+  read. Seven tests are about the mechanism saying **no**; that ratio is the point.
+- **A comment describing an obligation is not the obligation.** Two instances landed within an
+  hour of each other: the drift gate's "or record the deliberate lag" (no mechanism) and
+  `versions.test.ts`'s "a row that answers no owes a reason" (no check). Both read as enforcement
+  and neither was. When you write "but X owes Y" in a test, write the assertion in the same edit.
+- **`worldFor`-style defaulting is where firewalls die.** The MA-2 bug was not a missing rule; it
+  was a helper that answered a question it could not answer, in a way that happened to satisfy the
+  rule downstream. A substitution that is indistinguishable from a reading will eventually be read.
+  Return the value AND whether it was resolved — the caller two steps away is the one who needs it.
+- **koine can move three times in one session.** Re-measure the block against koine at the START of
+  the pass and again before reporting; the fold you answered may not be the fold that is now red.
+  `git log -1 --format=%ci` in the koine checkout costs nothing and dates the drift.
+- **Not every fixture at an old pin is stale.** The console's koine cast fixtures sit at 0.4.8 /
+  0.3.4 / 0.3.2 / 0.2.0 deliberately — they stand in for *other participants*, and a peer one patch
+  behind is a realistic conformant fabric. Only agora's own emission tracks the table. Check which
+  side of the wire a fixture is on before bumping it.
+- **`registry/src/fixtures/generate-golden.ts` is broken and has been for a while** (it feeds a
+  manifest *body* to `parseManifest`, which wants an AgentCard). `golden-paths.json` still declares
+  0.4.6 and its gate is green, because the version inside it is recorded *input*, not a pin — so
+  nothing forces the repair. Left alone this pass; worth a fix, since a regenerator nobody can run
+  is a capture nobody can refresh (the same shape as the `predicate-mapping.json` bug pass 22 hit).
