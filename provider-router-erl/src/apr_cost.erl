@@ -51,7 +51,7 @@
 
 -export([budget_key/0, budget_header/0, unit_anchor_usd/0, budget_units_per_usd/0,
          from_usd/1, unit_of/1, rates/1, free_providers/0, price_env_var/2, rate_for/3,
-         measure/2, project/4, settle/5, within/2, refusal/4,
+         measure/2, project/4, settle/5, within/2, refusal/4, refusal/5,
          take_ceiling/1, parse_ceiling/1, describe/1, units/1, fmt_g/1]).
 
 -type modality() :: atom().
@@ -249,15 +249,28 @@ within(#{units := Units}, Ceiling) -> Units =< Ceiling.
 
 %% @doc Why a rung was skipped — the reason recorded on the attempt, for the caller to read.
 -spec refusal(cost(), float(), modality(), binary()) -> binary().
-refusal(#{unpriced := true}, Ceiling, Modality, Provider) ->
+refusal(Cost, Ceiling, Modality, Provider) -> refusal(Cost, Ceiling, Modality, Provider, undefined).
+
+%% @doc As {@link refusal/4}, naming the running total the ceiling was measured against
+%% ({@link apr_budget}) — in which case `Ceiling' is what REMAINED of the budget rather than
+%% what the caller declared, so the sentence says "remaining" and names the budget. Otherwise
+%% an operator reads "the 0-unit ceiling" of a request that declared 1000. A request with no
+%% budget id produces the sentence it always produced, byte for byte.
+-spec refusal(cost(), float(), modality(), binary(), binary() | undefined) -> binary().
+refusal(#{unpriced := true}, Ceiling, Modality, Provider, BudgetId) ->
     unicode:characters_to_binary(
       ["no published ", atom_to_list(Modality), " rate for ", Provider, " ", [16#2014],
-       " cannot prove it fits the ", fmt_g(Ceiling), "-unit budget ceiling"]);
-refusal(Cost, Ceiling, _Modality, _Provider) ->
+       " cannot prove it fits ", limit_phrase(Ceiling, BudgetId, unpriced)]);
+refusal(Cost, Ceiling, _Modality, _Provider, BudgetId) ->
     #{units := Units, quantity := Quantity, unit := Unit, rate := Rate} = Cost,
     unicode:characters_to_binary(
       ["projected ", fmt_g(Units), " budget units (", fmt_g(Quantity), " ", Unit, " @ ",
-       fmt_g(Rate), ") exceeds the ", fmt_g(Ceiling), "-unit ceiling"]).
+       fmt_g(Rate), ") exceeds ", limit_phrase(Ceiling, BudgetId, priced)]).
+
+limit_phrase(Ceiling, undefined, unpriced) -> ["the ", fmt_g(Ceiling), "-unit budget ceiling"];
+limit_phrase(Ceiling, undefined, priced) -> ["the ", fmt_g(Ceiling), "-unit ceiling"];
+limit_phrase(Ceiling, BudgetId, _Kind) ->
+    ["the ", fmt_g(Ceiling), " units remaining of budget ", apr_json:python_repr(BudgetId)].
 
 %% @doc `Cost''s total, for a caller that only wants the scalar.
 -spec units(cost()) -> float().

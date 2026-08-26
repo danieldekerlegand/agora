@@ -49,6 +49,10 @@ from .admission import AdmissionPlan, admit
 from .egress import is_local_only
 from .grant import UNGATED, Grant
 from .licensing import DEFAULT_POLICY, LicensePolicy
+from .manifest import FINETUNE_EFFECT
+from .posture import POSTURE_HEADER, EffectClass, Posture, intersect
+from .posture import problem as posture_problem
+from .posture import refusal as posture_refusal
 from .records import FetchedRecords, verify_fetched
 from .resolve import Resolver, default_resolver
 from .validate import Problem, Report, Status
@@ -79,6 +83,11 @@ class ProviderOffer:
     cost_tier: str = ""
     #: The projected ``gpu-seconds`` of the capability that matched, when the registry priced it.
     est_units: float | None = None
+    #: The KCB §4.3a **effect class** the matched capability declared — what invoking it does that
+    #: this caller could not undo. ``None`` is not *harmless*: §4.3a reads an absent declaration as
+    #: `unknown`, and unknown is not admitted wherever a posture gates on class, so a provider that
+    #: declines to classify loses the traffic rather than winning it by silence.
+    effect: EffectClass | None = None
 
 
 @dataclass(frozen=True)
@@ -101,7 +110,13 @@ Directory = Callable[[dict[str, Any]], Selection]
 
 #: Dial an admitted job at the selected provider's address (KCB §4 `invoke`). Returns whatever
 #: the provider answered — the bridge does not interpret a provider's run, only its acceptance.
-Dispatch = Callable[[ProviderOffer, dict[str, Any], Grant], dict[str, Any]]
+#:
+#: The fourth argument is the KCB §4.3b **posture operand** this leg is dispatched under — the
+#: effective posture computed in :func:`submit`, never a wider one (§4.3e). It rides the seam
+#: rather than being reconstructed inside an implementation because §4.3e's chain rule is about
+#: what is *presented* on the leg: a re-dispatch that recomputed its own operand from local
+#: configuration would be free to widen it, which is the evaporation AP-5 recorded.
+Dispatch = Callable[[ProviderOffer, dict[str, Any], Grant, "Posture | None"], dict[str, Any]]
 
 #: Optionally fetch the referenced record files so their inline headers can be verified against
 #: the bytes (§4.1) and their declared counts re-checked (FT-P). Absent — the default — means
@@ -123,6 +138,13 @@ class Submission:
     reason: str | None = None
     #: The provider's answer to the `invoke`.
     accepted: dict[str, Any] = field(default_factory=dict)
+    #: The KFT §8.1 graded refusal body, where this submission was refused by a gate that grades
+    #: (today: the KCB §4.3 posture gate — §4.3h). Merged into :meth:`describe` so a caller reads
+    #: one document carrying both the structured problem and its grade.
+    refusal: dict[str, Any] = field(default_factory=dict)
+    #: The §4.3c effective posture this submission was decided under, when either side declared
+    #: one. Reported on the receipt so a producer can see the set its job was judged against.
+    posture: Posture | None = None
 
     @property
     def ok(self) -> bool:
@@ -149,7 +171,17 @@ class Submission:
                 "address": self.provider.address,
                 "in_tier": self.provider.in_tier,
                 "reason": self.reason,
+                # KCB §4.3a — what the selected provider declared it would do irreversibly.
+                # `null` is `unknown`, which is a class like any other and is not admitted.
+                "effect": None if self.provider.effect is None else self.provider.effect.describe(),
             }
+        if self.refusal:
+            # The graded refusal is the whole verdict — its `status`, `code`, `route_to` and its
+            # richer `posture` (the effective set AND the class that was not admitted) replace
+            # the bare report's, so a caller reads one story rather than two.
+            body.update(self.refusal)
+        elif self.posture is not None:
+            body["posture"] = self.posture.describe()
         if self.accepted:
             body["accepted"] = self.accepted
         return body
@@ -165,6 +197,8 @@ def submit(
     dispatch: Dispatch,
     fetch: RecordFetch | None = None,
     provider: str | None = None,
+    posture: Posture | None = None,
+    invoked_under: Posture | None = None,
 ) -> Submission:
     """Admit a producer's by-reference dataset, route it (FT-K), and dial the winner.
 
@@ -172,7 +206,24 @@ def submit(
     argument rather than a job field because the ratified `finetune-job.schema.json` has no such
     property and closes the manifest (``additionalProperties: false``) — putting it in the body
     would make every targeted job schema-invalid. Naming the target is the caller's routing
-    preference, not part of what it is asking to have trained.
+    preference, not part of what it is asking to have trained. The two posture arguments are call
+    arguments for the same reason, and for one more: KCB §4.3b makes a posture an operand on the
+    **verb**, not a field of what is being asked for.
+
+    ``posture`` is this bridge's own standing posture (KCB §4.3b) — what it will let proceed
+    without a person. ``invoked_under`` is the posture the *producer* dispatched to this bridge
+    under, when it declared one. Both default to declaring nothing, which restricts nothing, so a
+    deployment that has not opted in behaves exactly as it did at KCB 0.4.7.
+
+    Where either is declared, the §4.3c intersection is computed once, before any dial, and it
+    does two things — in this order, because the second is meaningless without the first:
+
+    1. **It can refuse before dispatch.** If the selected provider's declared effect class is not
+       admitted, the job is refused *here*, by the party that needs no peer to honour anything.
+       That is the whole reason §4.3c is an intersection rather than a negotiation.
+    2. **It travels on the leg.** What is presented to the provider is the intersection, never the
+       producer's own set and never this bridge's — §4.3e: *"A re-dispatch MUST NOT present a
+       posture wider than the effective posture it was invoked under. It MAY narrow further."*
     """
     admission = admit(job, grant=grant, resolver=resolver, licenses=licenses)
     if admission.plan is None:
@@ -198,12 +249,46 @@ def submit(
     if isinstance(routed, Problem):
         return Submission(report=Report(Status.INVALID, (routed,)), plan=plan)
 
+    # KCB §4.3c, evaluated at the call and before any effect (§4.3f). This is the caller's own
+    # half of the gate: nothing has been dialed yet, so refusing here needs no peer to honour
+    # anything — which is exactly what makes a posture a guarantee across an ownership boundary
+    # rather than the advisory hint AP-2 rejects.
+    effective = intersect(invoked_under, posture)
+    if effective is not None and not effective.admits_class(routed.effect):
+        where = f"refused before dispatch — provider {routed.identity!r} was never dialed"
+        return Submission(
+            report=Report(
+                Status.INVALID,
+                (
+                    posture_problem(
+                        effect=routed.effect,
+                        effective=effective,
+                        capability=CAPABILITY,
+                        path="/",
+                        where=where,
+                    ),
+                ),
+            ),
+            plan=plan,
+            provider=routed,
+            reason=selection.reason,
+            posture=effective,
+            refusal=posture_refusal(
+                effect=routed.effect,
+                effective=effective,
+                capability=CAPABILITY,
+                path="/",
+                where=where,
+            ),
+        )
+
     return Submission(
         report=admission.report,
         plan=plan,
         provider=routed,
         reason=selection.reason,
-        accepted=dispatch(routed, job, grant),
+        posture=effective,
+        accepted=dispatch(routed, job, grant, effective),
     )
 
 
@@ -270,7 +355,16 @@ def self_directory(identity: str, address: str) -> Directory:
     :func:`registry_directory` takes over, with the real multi-provider precedence.
     """
     offer = ProviderOffer(
-        identity=identity, address=address, in_tier=True, cost_tier="local", est_units=None
+        identity=identity,
+        address=address,
+        in_tier=True,
+        cost_tier="local",
+        est_units=None,
+        # The class this deployment publishes on its own card for the same capability (KCB §4.3a,
+        # `manifest.FINETUNE_EFFECT`). Read from the manifest module rather than restated, so the
+        # posture a caller is refused under here and the one a peer reads off the card are one
+        # declaration — a second copy is how a self-description starts lying about itself.
+        effect=FINETUNE_EFFECT,
     )
 
     def _select(_spec: dict[str, Any]) -> Selection:
@@ -340,7 +434,26 @@ def offer_from(match: Mapping[str, Any]) -> ProviderOffer:
         in_tier=cost_tier in IN_TIER_COST_TIERS,
         cost_tier=cost_tier,
         est_units=_units(est),
+        effect=_effect(matched.get("effect") if matched else None),
     )
+
+
+def _effect(value: Any) -> EffectClass | None:
+    """Read a KCB §4.3a ``effect`` object off a registry match — defensively, it crossed a wire.
+
+    Anything unreadable — absent, not an object, an axis value §4.3a's table does not define —
+    is ``None``, i.e. `unknown`. That is not leniency: unknown is not admitted where a posture
+    gates on class, so failing to read a declaration costs the **declarant** the traffic and
+    never costs the reader its guarantee (§4.3i).
+    """
+    if not isinstance(value, Mapping):
+        return None
+    effect = EffectClass(
+        reversibility=str(value.get("reversibility", "")),
+        visibility=str(value.get("visibility", "")),
+        note=str(value.get("note", "")),
+    )
+    return effect if effect.valid else None
 
 
 def http_dispatch(*, client: httpx.Client | None = None, timeout: float = 30.0) -> Dispatch:
@@ -348,15 +461,29 @@ def http_dispatch(*, client: httpx.Client | None = None, timeout: float = 30.0) 
 
     A direct dial, by construction: the address came from discovery and nothing proxies it. The
     §7 ceiling rides the same ``X-Agora-Budget-Units`` header the trainer's own ``/invoke``
-    reads, so a provider re-runs the spend gate against the grant rather than trusting ours.
+    reads, so a provider re-runs the spend gate against the grant rather than trusting ours — and
+    the KCB §4.3b posture operand rides ``X-Agora-Posture`` for exactly the same reason. Both are
+    headers rather than job fields because the ratified `finetune-job.schema.json` closes the
+    manifest, and because both are operands on the **verb**: what is being asked for is unchanged
+    by either one.
+
+    The posture presented is whatever :func:`submit` computed, verbatim. This function does not
+    widen it, does not substitute its own, and does not omit it — §4.3e's chain rule is a rule
+    about the leg, and a re-dispatch that quietly dropped the operand would present the widest
+    posture of all.
     """
 
-    def _dispatch(provider: ProviderOffer, job: dict[str, Any], grant: Grant) -> dict[str, Any]:
-        headers = (
-            {"X-Agora-Budget-Units": str(grant.budget_units)}
-            if grant.budget_units is not None
-            else {}
-        )
+    def _dispatch(
+        provider: ProviderOffer,
+        job: dict[str, Any],
+        grant: Grant,
+        posture: Posture | None,
+    ) -> dict[str, Any]:
+        headers: dict[str, str] = {}
+        if grant.budget_units is not None:
+            headers["X-Agora-Budget-Units"] = str(grant.budget_units)
+        if posture is not None:
+            headers[POSTURE_HEADER] = ", ".join(posture.tokens())
         poster = client.post if client is not None else httpx.post
         response = poster(provider.address, json=job, headers=headers, timeout=timeout)
         return {

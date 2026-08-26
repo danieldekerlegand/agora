@@ -34,14 +34,14 @@ init(Req0, State) ->
 
 post(Surface, Req0) ->
     {Body, Req} = read_body(Req0, <<>>),
-    case header_ceiling(Req) of
+    case header_budget(Req) of
         {error, Message} -> unprocessable(Message, Req);
-        {ok, Ceiling} -> parsed(Surface, Body, Ceiling, Req)
+        {ok, Budget} -> parsed(Surface, Body, Budget, Req)
     end.
 
-parsed(Surface, Body, Ceiling, Req) ->
+parsed(Surface, Body, Budget, Req) ->
     case decode(Body) of
-        {ok, Call} -> answer(handle(Surface, Call, Ceiling), Req);
+        {ok, Call} -> answer(handle(Surface, Call, Budget), Req);
         {error, Reason} -> parse_error(Reason, Req)
     end.
 
@@ -49,8 +49,8 @@ parsed(Surface, Body, Ceiling, Req) ->
 decode(<<>>) -> {ok, null};
 decode(Body) -> apr_json:decode(Body).
 
-handle(apr_mcp, Call, Ceiling) -> apr_mcp:handle(Call, Ceiling);
-handle(apr_a2a, Call, Ceiling) -> apr_a2a:handle(Call, Ceiling).
+handle(apr_mcp, Call, Budget) -> apr_mcp:handle(Call, Budget);
+handle(apr_a2a, Call, Budget) -> apr_a2a:handle(Call, Budget).
 
 answer(no_reply, Req) ->
     cowboy_req:reply(202, #{}, <<>>, Req);
@@ -92,16 +92,24 @@ reply(Status, Body, Req) ->
     cowboy_req:reply(Status, #{<<"content-type">> => <<"application/json">>},
                      apr_json:encode(Body), Req).
 
-%% The transport-borne ceiling (KCB §5). Junk in it is refused with the same 422 the generation
-%% routes answer with — an unreadable ceiling must never read as "no ceiling".
-header_ceiling(Req) ->
-    Name = string:lowercase(apr_cost:budget_header()),
-    case cowboy_req:header(Name, Req, undefined) of
-        undefined -> {ok, undefined};
-        Raw ->
-            try {ok, apr_cost:parse_ceiling(Raw)}
-            catch throw:{ceiling_error, Message} -> {error, Message}
-            end
+%% The transport-borne ceiling (KCB §5) and the budget it accumulates against
+%% ({@link apr_budget}). Junk in either is refused with the same 422 the generation routes
+%% answer with — an unreadable ceiling must never read as "no ceiling", and an unreadable
+%% budget id must never read as "a fresh ceiling".
+header_budget(Req) ->
+    try {ok, apr_budget:options(header_value(apr_cost:budget_header(), Req,
+                                             fun apr_cost:parse_ceiling/1),
+                                header_value(apr_budget:budget_id_header(), Req,
+                                             fun apr_budget:parse_budget_id/1))}
+    catch
+        throw:{ceiling_error, Message} -> {error, Message};
+        throw:{budget_id_error, Message} -> {error, Message}
+    end.
+
+header_value(Header, Req, Parse) ->
+    case cowboy_req:header(string:lowercase(Header), Req, undefined) of
+        undefined -> undefined;
+        Raw -> Parse(Raw)
     end.
 
 read_body(Req0, Acc) ->

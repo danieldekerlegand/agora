@@ -8,6 +8,11 @@
 %%%   crashing rung is just the next child rather than a failed request;
 %%% * the **capability bus** (US-4) — the asset store, the dynamic tree of consumer
 %%%   subscriptions, and the registry that indexes them (`capability-bus.md' §4);
+%%% * the **spend ledger** {@link apr_budget} — cumulative `budget_units' per declared budget
+%%%   id (KCB §5), so one ceiling bounds a chain of invocations rather than each call on its
+%%%   own. It holds arithmetic and nothing else, and a restart forgets running totals, which is
+%%%   fail-OPEN — so it sits above the ladder here and is `permanent' like everything else: a
+%%%   ledger that crashed and was not restarted would silently stop bounding anybody;
 %%% * the **translator** (US-5) under {@link apr_translate} — the supervised port program over
 %%%   the Rust translation library (agora:60), which is what makes a native-wire vendor
 %%%   dialable at all.
@@ -32,7 +37,7 @@ start_link() ->
 init([]) ->
     SupFlags = #{strategy => one_for_one, intensity => 5, period => 10},
     {ok, {SupFlags, [worker(apr_assets), supervisor(apr_subscriber_sup),
-                     worker(apr_bus), worker(apr_translate),
+                     worker(apr_bus), worker(apr_budget), worker(apr_translate),
                      supervisor(apr_ladder_sup)]}}.
 
 worker(Module) ->

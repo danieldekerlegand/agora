@@ -71,7 +71,8 @@ INSTRUCTIONS = (
     "This surface answers for this router alone — it never relays a call to another peer "
     "(ADR-0001 decision 3); peers are dialed directly at the address their own manifest "
     "advertises. A spend ceiling rides in the X-Agora-Budget-Units header or as a "
-    "budget_units argument (KCB §5)."
+    "budget_units argument (KCB §5), and a budget_id beside it makes that ceiling bound "
+    "the total of every call sharing the id rather than each call on its own."
 )
 
 
@@ -81,13 +82,17 @@ def tools() -> list[dict[str, Any]]:
 
 
 async def handle(
-    router: Router, request: Any, budget_units: float | None = None
+    router: Router,
+    request: Any,
+    budget_units: float | None = None,
+    budget_id: str | None = None,
 ) -> dict[str, Any] | None:
     """Answer one JSON-RPC request. ``None`` means it was a notification — say nothing back.
 
     ``budget_units`` is the ceiling the transport carried (the ``X-Agora-Budget-Units``
-    header); an argument of the same name overrides it, exactly as a body key beats the
-    header on the ``/v1`` routes.
+    header) and ``budget_id`` the running total it accumulates against
+    (``X-Agora-Budget-Id``); an argument of either name overrides it, exactly as a body key
+    beats the header on the ``/v1`` routes.
     """
     if not isinstance(request, Mapping):
         return error(None, INVALID_REQUEST, "a JSON-RPC request must be an object")
@@ -109,7 +114,7 @@ async def handle(
     if method == "tools/list":
         return result(call_id, {"tools": tools()})
     if method == "tools/call":
-        return await _call(router, call_id, params, budget_units)
+        return await _call(router, call_id, params, budget_units, budget_id)
     return error(call_id, METHOD_NOT_FOUND, f"this router serves no MCP method {method!r}")
 
 
@@ -125,7 +130,11 @@ def _initialize(params: Mapping[str, Any]) -> dict[str, Any]:
 
 
 async def _call(
-    router: Router, call_id: Any, params: Mapping[str, Any], budget_units: float | None
+    router: Router,
+    call_id: Any,
+    params: Mapping[str, Any],
+    budget_units: float | None,
+    budget_id: str | None = None,
 ) -> dict[str, Any]:
     name = params.get("name")
     if not isinstance(name, str):
@@ -139,7 +148,9 @@ async def _call(
     arguments = raw if isinstance(raw, Mapping) else {}
     payload = payload_for(modality, arguments)
     try:
-        completion = await router.complete(modality, payload, budget_units=budget_units)
+        completion = await router.complete(
+            modality, payload, budget_units=budget_units, budget_id=budget_id
+        )
     except ValueError as exc:
         return result(call_id, _tool_error(str(exc)))
     return result(call_id, _tool_result(modality, completion.response, completion.routing()))
@@ -182,6 +193,10 @@ def _tool(modality: str) -> dict[str, Any]:
         "prompt": {"type": "string", "description": f"what to generate ({modality})"},
         "model": {"type": "string", "description": "a model id, if the caller wants one"},
         "budget_units": {"type": "number", "description": "KCB §5 spend ceiling, in budget units"},
+        "budget_id": {
+            "type": "string",
+            "description": "a running total the ceiling accumulates against, across calls",
+        },
     }
     if key == "messages":
         properties["messages"] = {

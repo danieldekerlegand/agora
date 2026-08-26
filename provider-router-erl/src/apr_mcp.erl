@@ -65,31 +65,33 @@ instructions() ->
       "This surface answers for this router alone — it never relays a call to another peer "
       "(ADR-0001 decision 3); peers are dialed directly at the address their own manifest "
       "advertises. A spend ceiling rides in the X-Agora-Budget-Units header or as a "
-      "budget_units argument (KCB §5)."/utf8>>.
+      "budget_units argument (KCB §5), and a budget_id beside it makes that ceiling bound "
+      "the total of every call sharing the id rather than each call on its own."/utf8>>.
 
 %% @doc The `tools/list' catalogue: one entry per capability, in ladder-modality order.
 -spec tools() -> [apr_json:object()].
 tools() -> [tool(Modality) || Modality <- apr_ladder:modalities()].
 
 -spec handle(term()) -> {reply, apr_json:object()} | no_reply.
-handle(Request) -> handle(Request, undefined).
+handle(Request) -> handle(Request, #{}).
 
 %% @doc Answer one JSON-RPC request. `no_reply' means it was a notification — say nothing back.
 %%
-%% `Ceiling' is the spend ceiling the transport carried (the `X-Agora-Budget-Units' header); an
-%% argument of the same name overrides it, exactly as a body key beats the header on the `/v1'
-%% routes.
--spec handle(term(), float() | undefined) -> {reply, apr_json:object()} | no_reply.
-handle(Request, Ceiling) ->
+%% `Budget' is what the transport carried — the `X-Agora-Budget-Units' ceiling and the
+%% `X-Agora-Budget-Id' running total it accumulates against, as {@link apr_router:complete/3}
+%% options. An argument of either name overrides it, exactly as a body key beats the header on
+%% the `/v1' routes: both ride into the payload and are taken back out by the walk.
+-spec handle(term(), map()) -> {reply, apr_json:object()} | no_reply.
+handle(Request, Budget) ->
     case apr_invoke:is_object(Request) of
         false ->
             {reply, apr_invoke:rpc_error(null, apr_invoke:invalid_request(),
                                          <<"a JSON-RPC request must be an object">>)};
         true ->
-            requested(apr_json:get(<<"method">>, Request), Request, Ceiling)
+            requested(apr_json:get(<<"method">>, Request), Request, Budget)
     end.
 
-requested(Method, Request, Ceiling) when is_binary(Method) ->
+requested(Method, Request, Budget) when is_binary(Method) ->
     case apr_json:is_key(<<"id">>, Request) of
         false ->
             %% A notification (`notifications/initialized' is the one MCP mandates). Nothing is
@@ -97,7 +99,7 @@ requested(Method, Request, Ceiling) when is_binary(Method) ->
             %% nowhere to carry a refusal to.
             no_reply;
         true ->
-            {reply, method(Method, apr_json:get(<<"id">>, Request), params(Request), Ceiling)}
+            {reply, method(Method, apr_json:get(<<"id">>, Request), params(Request), Budget)}
     end;
 requested(_NotAMethod, Request, _Ceiling) ->
     {reply, apr_invoke:rpc_error(apr_json:get(<<"id">>, Request, null),
@@ -117,8 +119,8 @@ method(<<"ping">>, Id, _Params, _Ceiling) ->
     apr_invoke:rpc_result(Id, {obj, []});
 method(<<"tools/list">>, Id, _Params, _Ceiling) ->
     apr_invoke:rpc_result(Id, {obj, [{<<"tools">>, tools()}]});
-method(<<"tools/call">>, Id, Params, Ceiling) ->
-    call(Id, Params, Ceiling);
+method(<<"tools/call">>, Id, Params, Budget) ->
+    call(Id, Params, Budget);
 method(Method, Id, _Params, _Ceiling) ->
     apr_invoke:rpc_error(Id, apr_invoke:method_not_found(),
                          iolist_to_binary([<<"this router serves no MCP method ">>,
@@ -136,11 +138,11 @@ initialize(Params) ->
                                      {<<"version">>, apr:version()}]}},
            {<<"instructions">>, instructions()}]}.
 
-call(Id, Params, Ceiling) ->
+call(Id, Params, Budget) ->
     case apr_json:get(<<"name">>, Params) of
         Name when is_binary(Name) ->
             case apr_invoke:modality_for(Name) of
-                {ok, Modality} -> invoke(Id, Modality, arguments(Params), Ceiling);
+                {ok, Modality} -> invoke(Id, Modality, arguments(Params), Budget);
                 %% A protocol-level refusal, not a tool failure: there was no tool to fail.
                 {error, Reason} -> apr_invoke:rpc_error(Id, apr_invoke:invalid_params(), Reason)
             end;
@@ -156,18 +158,16 @@ arguments(Params) ->
         false -> {obj, []}
     end.
 
-invoke(Id, Modality, Arguments, Ceiling) ->
+invoke(Id, Modality, Arguments, Budget) ->
     Payload = apr_invoke:payload_for(Modality, Arguments),
-    try apr_router:complete(Modality, Payload, options(Ceiling)) of
+    try apr_router:complete(Modality, Payload, Budget) of
         Completion -> apr_invoke:rpc_result(Id, tool_result(Modality, Completion))
     catch
         %% The one thing the walk refuses: a ceiling it cannot read. A tool error rather than a
         %% JSON-RPC error, because the request WAS a request — the tool could not run.
-        throw:{ceiling_error, Reason} -> apr_invoke:rpc_result(Id, tool_error(Reason))
+        throw:{ceiling_error, Reason} -> apr_invoke:rpc_result(Id, tool_error(Reason));
+        throw:{budget_id_error, Reason} -> apr_invoke:rpc_result(Id, tool_error(Reason))
     end.
-
-options(undefined) -> #{};
-options(Ceiling) -> #{budget_units => Ceiling}.
 
 %% One completion as MCP content: text as text, media as digested resources.
 tool_result(Modality, Completion) ->
@@ -220,7 +220,11 @@ properties(Modality, Name) ->
                     {<<"description">>, <<"a model id, if the caller wants one">>}]}},
             {<<"budget_units">>,
              {obj, [{<<"type">>, <<"number">>},
-                    {<<"description">>, <<"KCB §5 spend ceiling, in budget units"/utf8>>}]}}],
+                    {<<"description">>, <<"KCB §5 spend ceiling, in budget units"/utf8>>}]}},
+            {<<"budget_id">>,
+             {obj, [{<<"type">>, <<"string">>},
+                    {<<"description">>,
+                     <<"a running total the ceiling accumulates against, across calls">>}]}}],
     case apr_invoke:prompt_key(Modality) of
         <<"messages">> ->
             Base ++ [{<<"messages">>,

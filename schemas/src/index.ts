@@ -123,6 +123,7 @@ export {
   type Capability,
   type CapabilityCost,
   type CapabilityManifest,
+  type EffectClass,
   type EntityPort,
   type KnowledgePort,
   type ManifestAuth,

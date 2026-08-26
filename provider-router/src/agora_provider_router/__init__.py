@@ -12,6 +12,7 @@ import it:
 * :mod:`~agora_provider_router.ladder` — the configurable per-modality tier order
 * :mod:`~agora_provider_router.backends` — tier → a dialable backend, or why not
 * :mod:`~agora_provider_router.cost` — pricing and the ``budget_units`` ceiling (KCB §5)
+* :mod:`~agora_provider_router.budget` — that ceiling accumulated across calls and providers
 * :mod:`~agora_provider_router.placeholder` — the deterministic terminal tier
 * :mod:`~agora_provider_router.router` — the walk, the budget gate, and always-completes
 * :mod:`~agora_provider_router.manifest` — the KCB capability manifest (KCB §2)

@@ -311,16 +311,27 @@ def within(cost: Cost, ceiling: float | None) -> bool:
     return cost.units <= ceiling
 
 
-def refusal(cost: Cost, ceiling: float, modality: str, provider: str) -> str:
-    """Why a rung was skipped — the reason recorded on the attempt, for the caller to read."""
+def refusal(
+    cost: Cost, ceiling: float, modality: str, provider: str, budget_id: str | None = None
+) -> str:
+    """Why a rung was skipped — the reason recorded on the attempt, for the caller to read.
+
+    ``budget_id`` names the running total the ceiling was measured against
+    (:mod:`agora_provider_router.budget`), in which case ``ceiling`` is what *remained* of
+    it rather than what the caller declared — so the sentence says "remaining" and names
+    the budget, or an operator reads "the 0-unit ceiling" of a request that declared 1000.
+    A request with no budget id produces the sentence it always produced, byte for byte.
+    """
+    if budget_id is None:
+        limit = f"the {ceiling:g}-unit ceiling"
+        unpriceable = f"the {ceiling:g}-unit budget ceiling"
+    else:
+        limit = unpriceable = f"the {ceiling:g} units remaining of budget {budget_id!r}"
     if cost.unpriced:
-        return (
-            f"no published {modality} rate for {provider} — cannot prove it fits the "
-            f"{ceiling:g}-unit budget ceiling"
-        )
+        return f"no published {modality} rate for {provider} — cannot prove it fits {unpriceable}"
     return (
         f"projected {cost.units:g} budget units ({cost.quantity:g} {cost.unit} @ {cost.rate:g}) "
-        f"exceeds the {ceiling:g}-unit ceiling"
+        f"exceeds {limit}"
     )
 
 

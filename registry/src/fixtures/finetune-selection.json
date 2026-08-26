@@ -152,7 +152,12 @@
             "endpoint": "http://127.0.0.1:8001/invoke",
             "estUnits": 1800000,
             "unpriced": false,
-            "tier": "local"
+            "tier": "local",
+            "effect": {
+              "reversibility": "irreversible",
+              "visibility": "external",
+              "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+            }
           }
         ],
         "estUnits": 1800000,
@@ -304,6 +309,11 @@
                   "full",
                   "dpo"
                 ],
+                "effect": {
+                  "reversibility": "irreversible",
+                  "visibility": "external",
+                  "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+                },
                 "state": "partial",
                 "envelope": [
                   {
@@ -410,6 +420,11 @@
                   "lora",
                   "qlora"
                 ],
+                "effect": {
+                  "reversibility": "irreversible",
+                  "visibility": "external",
+                  "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+                },
                 "state": "unavailable",
                 "envelope": [
                   {
@@ -501,6 +516,11 @@
                   "lora",
                   "qlora"
                 ],
+                "effect": {
+                  "reversibility": "irreversible",
+                  "visibility": "external",
+                  "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+                },
                 "state": "unavailable",
                 "envelope": [
                   {
@@ -592,6 +612,11 @@
                   "lora",
                   "full"
                 ],
+                "effect": {
+                  "reversibility": "irreversible",
+                  "visibility": "external",
+                  "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+                },
                 "state": "unavailable",
                 "envelope": [
                   {
@@ -677,6 +702,11 @@
                 "methods": [
                   "lora"
                 ],
+                "effect": {
+                  "reversibility": "irreversible",
+                  "visibility": "external",
+                  "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+                },
                 "state": "unavailable",
                 "envelope": [
                   {

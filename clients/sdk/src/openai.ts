@@ -21,7 +21,13 @@
  *   (KCB §5: a grant carries a `budget_units` ceiling). A ceiling asked for of a provider that
  *   declares no support for one is *not* silently sent under a guessed header —
  *   {@link OpenAiClientConfig.honorsBudgetUnits} reports that, so a caller learns the ceiling
- *   will not be honored before it spends rather than after.
+ *   will not be honored before it spends rather than after;
+ * - the **budget** that ceiling accumulates against — `auth.budget_units.accumulates` and the
+ *   `id_*` names beside it. A provider that declares it grants the ceiling *per request*; one
+ *   that accumulates bounds the running total of every call sharing the id, across providers.
+ *   {@link OpenAiClientConfig.accumulatesBudget} reports which, for the same reason: a caller
+ *   that thinks it declared a budget for a chain, and got one per call, learns it here rather
+ *   than from the bill.
  */
 import type { Capability, CapabilityManifest } from '@agora/schemas';
 
@@ -32,6 +38,13 @@ import { addressOf, transportOf } from './kcb.ts';
  * publishes an `auth.budget_units.header` names its own, and that one wins.
  */
 export const BUDGET_UNITS_HEADER = 'X-Agora-Budget-Units';
+
+/**
+ * The header agora's routers take the budget a ceiling accumulates against in. The default
+ * only, by the same rule as {@link BUDGET_UNITS_HEADER}: a provider publishing an
+ * `auth.budget_units.id_header` names its own.
+ */
+export const BUDGET_ID_HEADER = 'X-Agora-Budget-Id';
 
 /** What an OpenAI-compatible client is constructed with, projected from a published manifest. */
 export interface OpenAiClientConfig {
@@ -46,6 +59,11 @@ export interface OpenAiClientConfig {
   /** The request-body field the provider also takes a ceiling in, for a client that cannot set
    * headers. Present only when the provider named one. */
   budgetUnitsKey?: string;
+  /** Whether the provider declared it accumulates a ceiling across the calls sharing a budget
+   * id, rather than granting it afresh per request (`auth.budget_units.accumulates`). */
+  accumulatesBudget: boolean;
+  /** The request-body field the provider also takes a budget id in. Present only when named. */
+  budgetIdKey?: string;
 }
 
 export interface OpenAiConfigOptions {
@@ -53,6 +71,10 @@ export interface OpenAiConfigOptions {
   capability?: string;
   /** A spend ceiling in KCB budget units. Sent only if the provider declared it honors one. */
   budgetUnits?: number;
+  /** The running total the ceiling bounds. Sent only if the provider declared it accumulates —
+   * an id a provider does not accumulate against is a label it will ignore, so sending it
+   * would read as a chain-wide budget that is really a per-call one. */
+  budgetId?: string;
 }
 
 /**
@@ -90,6 +112,9 @@ export function openAiConfigFor(
   if (options.budgetUnits !== undefined && ceiling.honored) {
     headers[ceiling.header] = String(options.budgetUnits);
   }
+  if (options.budgetId !== undefined && ceiling.accumulates) {
+    headers[ceiling.idHeader] = options.budgetId;
+  }
 
   return {
     baseUrl,
@@ -97,6 +122,8 @@ export function openAiConfigFor(
     ...(capability?.model === undefined ? {} : { model: capability.model }),
     honorsBudgetUnits: ceiling.honored,
     ...(ceiling.requestKey === undefined ? {} : { budgetUnitsKey: ceiling.requestKey }),
+    accumulatesBudget: ceiling.accumulates,
+    ...(ceiling.idRequestKey === undefined ? {} : { budgetIdKey: ceiling.idRequestKey }),
   };
 }
 
@@ -105,15 +132,33 @@ function budgetUnitsBlock(manifest: CapabilityManifest): {
   honored: boolean;
   header: string;
   requestKey?: string;
+  accumulates: boolean;
+  idHeader: string;
+  idRequestKey?: string;
 } {
   const declared = manifest.auth?.budget_units;
   if (typeof declared !== 'object' || declared === null) {
-    return { honored: false, header: BUDGET_UNITS_HEADER };
+    return {
+      honored: false,
+      header: BUDGET_UNITS_HEADER,
+      accumulates: false,
+      idHeader: BUDGET_ID_HEADER,
+    };
   }
-  const block = declared as { supported?: unknown; header?: unknown; request_key?: unknown };
+  const block = declared as {
+    supported?: unknown;
+    header?: unknown;
+    request_key?: unknown;
+    accumulates?: unknown;
+    id_header?: unknown;
+    id_request_key?: unknown;
+  };
   return {
     honored: block.supported === true,
     header: typeof block.header === 'string' ? block.header : BUDGET_UNITS_HEADER,
     ...(typeof block.request_key === 'string' ? { requestKey: block.request_key } : {}),
+    accumulates: block.accumulates === true,
+    idHeader: typeof block.id_header === 'string' ? block.id_header : BUDGET_ID_HEADER,
+    ...(typeof block.id_request_key === 'string' ? { idRequestKey: block.id_request_key } : {}),
   };
 }

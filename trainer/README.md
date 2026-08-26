@@ -304,6 +304,46 @@ asserts the registry still produces them, `tests/test_registry_selection.py` tha
 reads them. Regenerate with
 `AGORA_CAPTURE=1 npx vite-node registry/src/fixtures/generate-finetune-selection.ts`.
 
+## Autonomy posture across an ownership boundary (`80:US-1`)
+
+KCB **0.4.8 §4.3**, applying koine [ADR-0013](../../koine/decisions/ADR-0013-autonomy-posture-boundary-clause.md).
+A posture gates two things — **spend** and **irreversibility**. Spend was expressed across an
+ownership boundary already (§5 grants, the ceiling, the §7 estimate); irreversibility was expressed
+**nowhere**, so a caller's posture at a cross-owner edge was not weak, it was *inapplicable*.
+§4.3 mints the missing operand and nothing else, and `src/agora_trainer/posture.py` is the whole of
+agora's reading of it. **The contract is koine's; nothing here re-specifies it.**
+
+- **What `finetune` declares (§4.3a).** Every `finetune` capability carries an `effect` —
+  `irreversible` (a run mints a model entity and weight assets with no inverse anywhere on this
+  bus) × `external` (the class covers the **leg**, and an all-`exportable` corpus MAY burst to
+  compute outside this authority domain). Published on this provider's own card, per ADR-0007;
+  `registry/` projects it onto a match so a caller reads it *before* dispatching, and never ranks
+  on it — §4.3b states no total order over classes.
+- **What a caller sends.** `X-Agora-Posture: none/internal, local/internal` — the §4.3b `admits`
+  set, as `reversibility/visibility` tokens. A header for the same two reasons the §7 ceiling is
+  one: the ratified job schema closes the manifest, and a posture is an operand on the **verb**.
+  There are no rung names on this wire and there will not be; a product's `plan-first` is a
+  *projection* onto these classes.
+- **What this provider does with it (§4.3c/§4.3f).** The effective posture is the **intersection**
+  of the caller's and this deployment's own standing posture (`AGORA_TRAINER_POSTURE`, unset by
+  default). A class the intersection does not admit is refused at the call, before any effect, with
+  §4.3h's graded body: `refused-policy` (KFT §8.1), the gate named, the class named, nothing behind
+  the class disclosed, and `route_to[]` **empty** — a route MUST NOT breach the gate it just
+  enforced.
+- **What the bridge does with it (§4.3c/§4.3e).** As a *caller*, `/datasets` refuses a selected
+  provider whose declared class the effective posture does not admit **before dialling it** — the
+  party that needs no peer to honour anything — and presents that same intersection on the leg it
+  does dial, never wider than the posture it was invoked under.
+- **Silence costs the declarant (§4.3a/§4.3i).** An absent `effect` reads `unknown`, never
+  harmless, and unknown is not admitted: a provider that declines to classify loses the traffic.
+  And this is **not a security control** — a declaration is an assertion by its declarant. What it
+  buys is that a misdeclaration is a breach of a stated term rather than a disappointed
+  expectation.
+
+Declaring nothing on both sides is the shipped default, and then this gate decides nothing: a
+dispatch carrying no operand is served exactly as it was at KCB 0.4.7. `tests/test_posture.py`
+walks all of it, including the cross-org case ADR-0013 was decided against.
+
 ## Run it
 
 Standalone — no repo-root Makefile, no sibling areas. Install the package and launch the console

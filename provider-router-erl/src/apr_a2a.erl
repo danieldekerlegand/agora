@@ -64,31 +64,36 @@ capability_keys() -> [<<"capability">>, <<"modality">>].
 default_modality() -> ?DEFAULT_MODALITY.
 
 -spec handle(term()) -> {reply, apr_json:object()} | no_reply.
-handle(Request) -> handle(Request, undefined).
+handle(Request) -> handle(Request, #{}).
 
 %% @doc Answer one JSON-RPC request. `no_reply' means a notification — say nothing back.
--spec handle(term(), float() | undefined) -> {reply, apr_json:object()} | no_reply.
-handle(Request, Ceiling) ->
+%%
+%% `Budget' is what the transport carried: the `X-Agora-Budget-Units' ceiling and the
+%% `X-Agora-Budget-Id' running total it accumulates against, as {@link apr_router:complete/3}
+%% options. A message's own metadata overrides either, exactly as a body key beats the header
+%% on the `/v1' routes.
+-spec handle(term(), map()) -> {reply, apr_json:object()} | no_reply.
+handle(Request, Budget) ->
     case apr_invoke:is_object(Request) of
         false ->
             {reply, apr_invoke:rpc_error(null, apr_invoke:invalid_request(),
                                          <<"a JSON-RPC request must be an object">>)};
         true ->
-            requested(apr_json:get(<<"method">>, Request), Request, Ceiling)
+            requested(apr_json:get(<<"method">>, Request), Request, Budget)
     end.
 
-requested(Method, Request, Ceiling) when is_binary(Method) ->
+requested(Method, Request, Budget) when is_binary(Method) ->
     case apr_json:is_key(<<"id">>, Request) of
         false -> no_reply;
-        true -> {reply, method(Method, apr_json:get(<<"id">>, Request), Request, Ceiling)}
+        true -> {reply, method(Method, apr_json:get(<<"id">>, Request), Request, Budget)}
     end;
 requested(_NotAMethod, Request, _Ceiling) ->
     {reply, apr_invoke:rpc_error(apr_json:get(<<"id">>, Request, null),
                                  apr_invoke:invalid_request(),
                                  <<"a JSON-RPC request must name a method">>)}.
 
-method(?SEND_METHOD, Id, Request, Ceiling) ->
-    send(Id, params(Request), Ceiling);
+method(?SEND_METHOD, Id, Request, Budget) ->
+    send(Id, params(Request), Budget);
 method(Method, Id, _Request, _Ceiling) ->
     apr_invoke:rpc_error(
       Id, apr_invoke:method_not_found(),
@@ -104,18 +109,18 @@ params(Request) ->
         false -> {obj, []}
     end.
 
-send(Id, Params, Ceiling) ->
+send(Id, Params, Budget) ->
     Message = apr_json:get(<<"message">>, Params),
     case apr_invoke:is_object(Message) of
         false ->
             apr_invoke:rpc_error(Id, apr_invoke:invalid_params(),
                                  <<?SEND_METHOD/binary, " must carry a message">>);
         true ->
-            addressed(Id, Message, Ceiling)
+            addressed(Id, Message, Budget)
     end.
 
 %% A message for somebody else is refused here, before anything is read out of it.
-addressed(Id, Message, Ceiling) ->
+addressed(Id, Message, Budget) ->
     Identity = apr:identity(),
     case apr_json:get(<<"toAgent">>, Message) of
         Addressee when is_binary(Addressee), Addressee =/= <<>>, Addressee =/= Identity ->
@@ -127,41 +132,41 @@ addressed(Id, Message, Ceiling) ->
                                   "advertises; this router relays nothing (ADR-0001 "
                                   "decision 3)"/utf8>>]));
         _Ours ->
-            dispatch(Id, Message, Ceiling)
+            dispatch(Id, Message, Budget)
     end.
 
-dispatch(Id, Message, HeaderCeiling) ->
+dispatch(Id, Message, Transported) ->
     Metadata = object_or_empty(apr_json:get(<<"metadata">>, Message)),
     {Arguments, Prompt} = read_parts(Message),
-    case selected(Metadata, Arguments, HeaderCeiling) of
+    case selected(Metadata, Arguments, Transported) of
         {error, Reason} ->
             apr_invoke:rpc_error(Id, apr_invoke:invalid_params(), Reason);
-        {ok, Modality, Rest, Ceiling} ->
+        {ok, Modality, Rest, Budget} ->
             complete(Id, Modality, apr_invoke:payload_for(Modality, Rest, Prompt),
-                     Ceiling, Message)
+                     Budget, Message)
     end.
 
-%% Which ladder this message walks, and under what ceiling — both refusable, both refused
-%% before the walk starts.
-selected(Metadata, Arguments, HeaderCeiling) ->
+%% Which ladder this message walks, under what ceiling, and against which running total — all
+%% three refusable, all three refused before the walk starts.
+selected(Metadata, Arguments, Transported) ->
     try
         {Modality, Rest} = take_modality(Metadata, Arguments),
-        {ok, Modality, Rest, ceiling(Metadata, HeaderCeiling)}
+        {ok, Modality, Rest, budget(Metadata, Transported)}
     catch
         throw:{invoke_error, Reason} -> {error, Reason};
-        throw:{ceiling_error, Reason} -> {error, Reason}
+        throw:{ceiling_error, Reason} -> {error, Reason};
+        throw:{budget_id_error, Reason} -> {error, Reason}
     end.
 
-complete(Id, Modality, Payload, Ceiling, Message) ->
-    try apr_router:complete(Modality, Payload, options(Ceiling)) of
+complete(Id, Modality, Payload, Budget, Message) ->
+    try apr_router:complete(Modality, Payload, Budget) of
         Completion -> apr_invoke:rpc_result(Id, task(Modality, Payload, Completion, Message))
     catch
         throw:{ceiling_error, Reason} ->
+            apr_invoke:rpc_error(Id, apr_invoke:invalid_params(), Reason);
+        throw:{budget_id_error, Reason} ->
             apr_invoke:rpc_error(Id, apr_invoke:invalid_params(), Reason)
     end.
-
-options(undefined) -> #{};
-options(Ceiling) -> #{budget_units => Ceiling}.
 
 %% One completion as a finished A2A Task.
 %%
@@ -284,20 +289,31 @@ capability(Named) ->
         {error, Reason} -> throw({invoke_error, Reason})
     end.
 
-%% The KCB §5 spend ceiling a message carried, header spelling or plain.
+%% The KCB §5 spend ceiling a message carried and the budget it accumulates against, each in
+%% the header spelling or the plain one.
 %%
 %% The console's A2A wire keys message metadata by the header name the manifest advertises (A2A
 %% has no headers of its own to put it in), so both spellings are read — and the match is
-%% case-insensitive, because a header name is.
-ceiling(Metadata, HeaderCeiling) ->
+%% case-insensitive, because a header name is. The id and the ceiling are read from the same
+%% place by the same rules, or the ceiling is a fresh grant every message.
+budget(Metadata, Transported) ->
     %% Reversed, so a metadata object that spelled the same key twice resolves to the last one
     %% — which is the entry a Python dict comprehension would have kept.
     Lowered = lists:reverse([{string:lowercase(Key), Value}
                              || {Key, Value} <- apr_json:kvs(Metadata)]),
-    Spellings = [string:lowercase(apr_cost:budget_header()), apr_cost:budget_key()],
+    Ceiling = stated_or(
+                [string:lowercase(apr_cost:budget_header()), apr_cost:budget_key()], Lowered,
+                fun apr_cost:parse_ceiling/1, maps:get(budget_units, Transported, undefined)),
+    BudgetId = stated_or(
+                 [string:lowercase(apr_budget:budget_id_header()), apr_budget:budget_id_key()],
+                 Lowered, fun apr_budget:parse_budget_id/1,
+                 maps:get(budget_id, Transported, undefined)),
+    apr_budget:options(Ceiling, BudgetId).
+
+stated_or(Spellings, Lowered, Parse, Fallback) ->
     case stated(Spellings, Lowered) of
-        {ok, Stated} -> apr_cost:parse_ceiling(Stated);
-        none -> HeaderCeiling
+        {ok, Stated} -> Parse(Stated);
+        none -> Fallback
     end.
 
 stated([], _Lowered) -> none;

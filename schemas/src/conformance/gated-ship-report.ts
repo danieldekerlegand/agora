@@ -181,6 +181,30 @@ export const GATE_DECLARATIONS: GateDeclaration[] = [
       'URI was normative text, then migrated the six pins to it.',
   },
   {
+    tasklist: '80-autonomy-posture-enforcement',
+    declared:
+      'PARKED, dependsOn koine:71-autonomy-posture-clause. "Do not start this before koine/71 is ' +
+      'answered. If that ADR says posture is NOT a contract, retire this against it."',
+    doc: 'specs/capability-bus.md',
+    clause: [
+      'Autonomy posture across an ownership boundary',
+      'monotone-restrictive',
+      'effect class',
+    ],
+    verdict: 'ratified',
+    note:
+      'The rule working a second time, after 72. koine:71 was answered — ADR-0013, *"autonomy ' +
+      'posture IS a koine clause, the boundary half only"* — and the clause was then WRITTEN, as ' +
+      'normative KCB 0.4.8 §4.3: §4.3a’s `effect` class on a capability (absent reading ' +
+      '`unknown`, never harmless), §4.3b’s posture as a set of admitted classes with no rung ' +
+      'names and no total order, §4.3c’s monotone-restrictive intersection, §4.3d’s ' +
+      'floor, §4.3e’s chain rule and §4.3h’s refusal shape over KFT §8.1. agora ' +
+      'implements that text by reference and re-specifies none of it: `trainer/`’s ' +
+      '`posture.py` is the §4.3 vocabulary, `manifest.py` declares the `finetune` class, and the ' +
+      'only coinage is a transport spelling for the operand (`X-Agora-Posture`), which KCB leaves ' +
+      'to the implementer exactly as it leaves the §7 ceiling’s.',
+  },
+  {
     tasklist: '82-take-the-span-vocabulary-back-to-koine',
     declared: 'Quotes 55: "gated on a koine clause that does not exist".',
     doc: null,

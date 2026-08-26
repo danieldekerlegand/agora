@@ -205,7 +205,10 @@
         "supported": true,
         "currency": "budget_units",
         "request_key": "budget_units",
-        "header": "X-Agora-Budget-Units"
+        "header": "X-Agora-Budget-Units",
+        "accumulates": true,
+        "id_request_key": "budget_id",
+        "id_header": "X-Agora-Budget-Id"
       }
     }
   },

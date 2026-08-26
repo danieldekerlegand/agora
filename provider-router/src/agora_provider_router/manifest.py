@@ -38,6 +38,7 @@ from typing import Any
 from . import KCB_VERSION, ROUTER_IDENTITY, __version__
 from .a2a import A2A_PATH, A2A_PROTOCOL_VERSION
 from .backends import ENDPOINTS
+from .budget import BUDGET_ID_HEADER, BUDGET_ID_KEY
 from .cost import BUDGET_HEADER, BUDGET_KEY, project
 from .ladder import MODALITIES
 from .mcp import MCP_PATH
@@ -170,6 +171,12 @@ def manifest_body(router: Router) -> dict[str, Any]:
                 "currency": "budget_units",
                 "request_key": BUDGET_KEY,
                 "header": BUDGET_HEADER,
+                # …and how to make one ceiling bound a whole chain rather than one call
+                # (`budget.py`). Declared beside the ceiling so a caller learns from the
+                # card that this provider accumulates, without having to try it.
+                "accumulates": True,
+                "id_request_key": BUDGET_ID_KEY,
+                "id_header": BUDGET_ID_HEADER,
             },
         },
     }

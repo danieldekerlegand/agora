@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from agora_trainer.app import BRIDGE_PATH, BUDGET_HEADER, PROVIDER_HEADER, app, get_directory
 from agora_trainer.bridge import Dispatch, ProviderOffer, Selection
 from agora_trainer.grant import Grant
+from agora_trainer.posture import Posture
 from conftest import exhaust_header, exhaust_job
 
 client = TestClient(app)
@@ -39,12 +40,19 @@ class Dialed:
     def __init__(self) -> None:
         self.identities: list[str] = []
         self.grants: list[Grant] = []
+        self.postures: list[Posture | None] = []
         self.specs: list[dict[str, Any]] = []
 
     def dispatch(self) -> Dispatch:
-        def _dispatch(provider: ProviderOffer, job: dict[str, Any], grant: Grant) -> dict[str, Any]:
+        def _dispatch(
+            provider: ProviderOffer,
+            job: dict[str, Any],
+            grant: Grant,
+            posture: Posture | None = None,
+        ) -> dict[str, Any]:
             self.identities.append(provider.identity)
             self.grants.append(grant)
+            self.postures.append(posture)
             return {"provider": provider.identity, "status": 202}
 
         return _dispatch

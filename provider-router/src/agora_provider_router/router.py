@@ -14,6 +14,15 @@ refused *without being contacted* and the walk falls through to a cheaper — ul
 zero-cost — rung. A ceiling of ``0`` therefore cannot spend at all, and no paid tier is ever
 so much as connected to.
 
+**The budget across calls.** That bounds one request. A request that *also* carries a
+``budget_id`` has its ceiling enforced against the running total of every dispatch sharing
+that id, whichever provider served them (:mod:`agora_provider_router.budget`) — which is
+what KCB §5's "a cross-participant chain … cannot exceed the caller's authorized spend"
+asks for, and what no single consumer can do for itself. Each rung is then priced against
+what is *left*, and once nothing is left the paid rungs are refused undialed and the walk
+completes on the free tier. Exhaustion is reported, not raised: the routing report carries
+a ``budget`` block naming what was spent and how many dispatches completed under it.
+
 Dispatch is one code path for all four tiers because every dialable backend speaks the
 OpenAI wire format (see :mod:`agora_provider_router.backends`). Transport is injected, so
 tests exercise fallthrough without a network and without patching internals — and so the
@@ -41,6 +50,7 @@ from .backends import (
     placeholder_backend,
     resolve_tier,
 )
+from .budget import BudgetOutcome, Ledger, take_budget_id
 from .config import RouterConfig
 from .cost import Cost, project, refusal, settle, take_ceiling, within
 from .ladder import MODALITIES, PLACEHOLDER, safe_resolve
@@ -102,6 +112,10 @@ class Completion:
     actual: Cost
     budget_units: float | None = None
     attempts: list[Attempt] = field(default_factory=list)
+    #: The running total this dispatch spent against, when the caller named one. ``None``
+    #: for a request that declared no ``budget_id`` — which is every request that predates
+    #: the ledger, so the report is unchanged for them.
+    budget: BudgetOutcome | None = None
 
     @property
     def tier(self) -> str:
@@ -109,7 +123,7 @@ class Completion:
 
     def routing(self) -> dict[str, object]:
         """The out-of-band routing report attached to every response."""
-        return {
+        report: dict[str, object] = {
             "modality": self.modality,
             "tier": self.backend.tier,
             "provider": self.backend.provider,
@@ -117,6 +131,9 @@ class Completion:
             "attempts": [a.describe() for a in self.attempts],
             "cost": self.cost(),
         }
+        if self.budget is not None:
+            report["budget"] = self.budget.describe()
+        return report
 
     def cost(self) -> dict[str, object]:
         """Projected vs actual spend, in KCB budget units (KCB §3: surface it to the caller)."""
@@ -167,9 +184,18 @@ def default_transport(config: RouterConfig) -> Transport:
 class Router:
     """Ladder resolution + dispatch over one configuration snapshot."""
 
-    def __init__(self, config: RouterConfig, transport: Transport | None = None) -> None:
+    def __init__(
+        self,
+        config: RouterConfig,
+        transport: Transport | None = None,
+        ledger: Ledger | None = None,
+    ) -> None:
         self.config = config
         self._transport = transport or default_transport(config)
+        #: Cumulative spend per declared ``budget_id``. Owned by the router because the
+        #: router is the only thing that sees every paid call across providers; injectable
+        #: so a test can start from an empty one rather than from the process's history.
+        self.ledger = ledger if ledger is not None else Ledger()
 
     # --- resolution -------------------------------------------------------------
 
@@ -216,14 +242,23 @@ class Router:
     # --- dispatch ---------------------------------------------------------------
 
     async def complete(
-        self, modality: str, payload: dict[str, Any], *, budget_units: float | None = None
+        self,
+        modality: str,
+        payload: dict[str, Any],
+        *,
+        budget_units: float | None = None,
+        budget_id: str | None = None,
     ) -> Completion:
         """Dispatch ``payload`` down ``modality``'s ladder, under an optional spend ceiling.
 
         The ceiling comes from the body's ``budget_units`` key (which is stripped before
         dispatch — it is an agora extension an upstream provider would reject) or, failing
         that, from ``budget_units``, which is how the ``X-Agora-Budget-Units`` header
-        reaches here for clients that cannot add body keys.
+        reaches here for clients that cannot add body keys. ``budget_id`` travels the same
+        two ways and says *which running total* the ceiling bounds
+        (:mod:`agora_provider_router.budget`): with one, rungs are priced against what is
+        left of the budget across every dispatch that has named it; without one, against
+        the ceiling this request declared, exactly as before.
 
         The ladder order is a *preference* and the ceiling is a *constraint*: rungs are
         tried in ladder order and one that is projected over budget is skipped without
@@ -231,12 +266,23 @@ class Router:
         the best one the caller can afford. Where the ladder expresses no preference — two
         usable paid vendors — the cheaper is chosen (KCB §3).
 
-        Does not raise on runtime state; ``ValueError`` means the *request* was malformed.
+        Does not raise on runtime state; ``ValueError`` means the *request* was malformed —
+        and an exhausted budget is emphatically not one. It is an outcome: the walk lands
+        on the free tier, answers 200, and reports what was spent.
         """
         if modality not in MODALITIES:
             raise ValueError(f"unknown modality {modality!r}")
         payload, body_ceiling = take_ceiling(payload)
-        ceiling = body_ceiling if body_ceiling is not None else budget_units
+        payload, body_budget_id = take_budget_id(payload)
+        declared = body_ceiling if body_ceiling is not None else budget_units
+        budget = body_budget_id if body_budget_id is not None else budget_id
+        if budget is None:
+            ceiling = declared
+        else:
+            # The tightest ceiling ever declared for this id binds, and what is left of it
+            # after the budget's own history is what this dispatch may spend.
+            self.ledger.declare(budget, declared)
+            ceiling = self.ledger.remaining(budget)
         env = self.config.env
 
         def rank(candidate: Backend) -> float:
@@ -260,7 +306,7 @@ class Router:
             projected = project(modality, backend.provider, payload, env, model=backend.model)
             if not within(projected, ceiling):
                 assert ceiling is not None  # noqa: S101 — `within` only refuses under one
-                reason = refusal(projected, ceiling, modality, backend.provider)
+                reason = refusal(projected, ceiling, modality, backend.provider, budget)
                 logger.info(
                     "tier %s (%s) refused for %s: %s",
                     backend.tier,
@@ -283,11 +329,16 @@ class Router:
                 response = placeholder_complete(modality, payload, backend.model)
                 attempts.append(Attempt(tier=backend.tier, provider=backend.provider, ok=True))
                 return self._completed(
-                    modality, backend, response, payload, projected, ceiling, attempts
+                    modality, backend, response, payload, projected, declared, attempts, budget
                 )
+            # Held for the duration of the dial, so a second dispatch under the same budget
+            # reads a remaining figure that already accounts for this outstanding call.
+            reserved = self.ledger.reserve(budget, projected.units) if budget else 0.0
             try:
                 response = await self._transport(backend, {"model": backend.model, **payload})
             except Exception as exc:  # noqa: BLE001 — any failure is just the next rung
+                if budget:
+                    self.ledger.charge(budget, reserved, projected.units)
                 reason = _reason(exc, backend)
                 # The backend, never the payload or the key: a request body can carry user
                 # content and a header can carry a secret.
@@ -310,6 +361,8 @@ class Router:
                 continue
             malformed = _malformed(response)
             if malformed is not None:
+                if budget:
+                    self.ledger.charge(budget, reserved, projected.units)
                 logger.warning(
                     "tier %s (%s) answered %s for %s",
                     backend.tier,
@@ -331,7 +384,15 @@ class Router:
                 Attempt(tier=backend.tier, provider=backend.provider, ok=True, projected=projected)
             )
             return self._completed(
-                modality, backend, response, payload, projected, ceiling, attempts
+                modality,
+                backend,
+                response,
+                payload,
+                projected,
+                declared,
+                attempts,
+                budget,
+                reserved,
             )
         # Unreachable: resolutions always ends with the ready placeholder, which is free and
         # therefore survives every ceiling (a negative one having clamped to zero).
@@ -344,25 +405,38 @@ class Router:
         response: dict[str, Any],
         payload: Mapping[str, Any],
         projected: Cost,
-        ceiling: float | None,
+        declared: float | None,
         attempts: list[Attempt],
+        budget: str | None = None,
+        reserved: float = 0.0,
     ) -> Completion:
-        """Settle the actual cost against the response and assemble the result."""
+        """Settle the actual cost against the response and assemble the result.
+
+        ``declared`` is the ceiling *this request* stated, which is what the ``cost`` block
+        has always reported; when a budget was named, what the ledger now binds and what is
+        left of it ride in the ``budget`` block instead.
+        """
+        actual = settle(
+            modality,
+            backend.provider,
+            payload,
+            response,
+            self.config.env,
+            model=backend.model,
+        )
+        outcome: BudgetOutcome | None = None
+        if budget:
+            self.ledger.settle(budget, reserved, actual.units)
+            outcome = self.ledger.outcome(budget)
         return Completion(
             modality=modality,
             backend=backend,
             response=response,
             projected=projected,
-            actual=settle(
-                modality,
-                backend.provider,
-                payload,
-                response,
-                self.config.env,
-                model=backend.model,
-            ),
-            budget_units=ceiling,
+            actual=actual,
+            budget_units=declared,
             attempts=attempts,
+            budget=outcome,
         )
 
 
