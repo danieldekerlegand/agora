@@ -21,8 +21,10 @@
  * matters: {@link filterPackForEgress} drops `local-only` at pack construction, and
  * {@link inspectPackEgress} / {@link assertPackEgress} let a consumer reject-and-report a
  * pack that still contains some — reporting, never silently dropping, because silence hides
- * the producer bug or tamper that put them there. Egress is not part of the claim hash
- * (§3.1), so neither direction can change what a claim *is*.
+ * the producer bug or tamper that put them there. A report has to *name* what it reports, and
+ * a pack does not identify its four sections alike ({@link PACK_ID_KEYS}): an entity record is
+ * keyed by `csid`, an assertion by its claim `id`. Egress is not part of the claim hash (§3.1),
+ * so neither direction can change what a claim *is*.
  */
 
 /* ── dialect (KGP §5) ────────────────────────────────────────────────────────────────── */
@@ -92,7 +94,15 @@ export function isTrustTier(value: unknown): value is TrustTier {
  * the registry marks. Anything else about the record is the caller's business.
  */
 export interface EgressBearing {
+  /**
+   * The identifier of an **assertion, link or provenance** record. *Not* an entity's — a §2
+   * entity record is keyed by {@link EgressBearing.csid}. Never read this field directly off a
+   * pack record: which key identifies a record is a property of the section it sits in, so ask
+   * {@link packRecordId}.
+   */
   readonly id?: string;
+  /** The identifier of an **entity** record (§2), the KINP entity CURIE. See {@link packRecordId}. */
+  readonly csid?: string;
   readonly relation?: string;
   /** The record's own egress class, when it carries one (§7.2: "on relations and on records"). */
   readonly egress?: string;
@@ -173,11 +183,54 @@ export type PackLike = {
   readonly [S in PackSection]?: readonly EgressBearing[];
 } & { readonly [key: string]: unknown };
 
+/**
+ * The key each §2 section identifies its records by. Read off koine's own
+ * `grounding-pack.schema.json` rather than inferred from a record — the whole point is that a
+ * pack does not use one identifier key:
+ *
+ * | Section | Key | What koine says |
+ * |---|---|---|
+ * | `entities` | `csid` | "each keyed by a `csid` — structurally the KINP entity CURIE (identity.md §7.1) — **never a producer-local ad-hoc id**". Required. |
+ * | `assertions` | `id` | the content-addressed claim id (§3), so identical claims dedup across producers. Required. |
+ * | `links` | `id` | links *are* assertions using KINP's reserved relations, so likewise a claim id. Required. |
+ * | `provenance` | `id` | **the contract is silent** — koine's schema models a provenance record as a bare `{"type":"object"}`. `id` is what agora's own producer (`@agora/knowledge`'s `PackAgent`) emits, and is the reading here until koine names one. |
+ *
+ * An entity record carrying an `id` and no `csid` is reported *without* an identifier rather
+ * than by that `id`: koine rules the producer-local key out by name, so honouring it here would
+ * hand an operator a key that does not resolve against a conformant store.
+ */
+export const PACK_ID_KEYS = {
+  entities: 'csid',
+  assertions: 'id',
+  links: 'id',
+  provenance: 'id',
+} as const satisfies Record<PackSection, keyof EgressBearing>;
+
+/** The identifier keys a pack uses — `csid` for entities, `id` for everything else. */
+export type PackIdKey = (typeof PACK_ID_KEYS)[PackSection];
+
+/**
+ * The identifier of one record, read by the key **its own section** keys records with
+ * ({@link PACK_ID_KEYS}). Undefined when the record does not carry that key — which means the
+ * pack is malformed against `grounding-pack.schema.json`, where every section's key is required.
+ */
+export function packRecordId(section: PackSection, record: EgressBearing): string | undefined {
+  const value = record[PACK_ID_KEYS[section]];
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
 /** Where a `local-only` record was found, and what marked it. */
 export interface EgressViolation {
   readonly section: PackSection;
   readonly index: number;
+  /** The record's identifier, read per {@link PACK_ID_KEYS} — a `csid` in `entities`, an `id` elsewhere. */
   readonly id?: string;
+  /**
+   * Which key {@link EgressViolation.id} came off, so the report resolves back to the record: an
+   * operator (or a remediation script) looks the violation up as `section[key === id]`, which is
+   * stable across a re-ordered pack in a way `index` alone is not.
+   */
+  readonly idKey?: PackIdKey;
   readonly relation?: string;
   readonly egress: EgressClass;
 }
@@ -200,10 +253,11 @@ export function inspectPackEgress(pack: PackLike, ofRelation?: RelationEgress): 
     records.forEach((record: EgressBearing, index) => {
       const egress = egressOf(record, ofRelation);
       if (egress === 'exportable') return;
+      const id = packRecordId(section, record);
       violations.push({
         section,
         index,
-        ...(record.id === undefined ? {} : { id: record.id }),
+        ...(id === undefined ? {} : { id, idKey: PACK_ID_KEYS[section] }),
         ...(record.relation === undefined ? {} : { relation: record.relation }),
         egress,
       });
@@ -232,7 +286,12 @@ export function assertPackEgress(pack: PackLike, ofRelation?: RelationEgress): v
   const report = inspectPackEgress(pack, ofRelation);
   if (report.ok) return;
   const where = report.violations
-    .map((v) => `${v.section}[${v.index}]${v.id === undefined ? '' : ` ${v.id}`}`)
+    .map((v) => {
+      const at = `${v.section}[${v.index}]`;
+      // The key rides along with the value: `entities[3] csid=refkb:ent:x` is a lookup an
+      // operator can run; a bare id leaves them guessing which column to search.
+      return v.id === undefined ? at : `${at} ${v.idKey ?? 'id'}=${v.id}`;
+    })
     .join(', ');
   throw new EgressError(
     `pack carries ${String(report.violations.length)} record(s) that must never have left ` +

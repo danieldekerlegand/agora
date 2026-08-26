@@ -67,7 +67,10 @@ workspace; `make build-sdk` emits its `dist/` and stages the publishable copy.
   `DIALECT_TIERS` (KGP §5), `EGRESS_CLASSES` (§7.2), `TRUST_TIERS`. Egress has teeth in both
   directions — `filterPackForEgress` drops `local-only` at pack construction (producer's duty),
   `assertPackEgress` lets a consumer reject a pack that still carries some (throws `EgressError`);
-  `egressOf` fails closed to `local-only`.
+  `egressOf` fails closed to `local-only`. A violation names the record it reports: `PACK_ID_KEYS`
+  /`packRecordId` read the identifier by the key **the record's own §2 section** uses — `csid` in
+  `entities`, the claim `id` in `assertions`/`links`/`provenance` — and the report carries the
+  `idKey` alongside the value, so a violation resolves back to a row without guessing the column.
 - **Protocol types** — `manifest.ts` (KCB §2 capability manifest: `parseManifest`, `Capability`,
   `Port`, `CapabilityManifest`), `agent-card.ts` (A2A AgentCard + the KCB extension),
   `scenario.ts` (KCS conformance-scenario document + `STEP_KINDS`), `identity.ts` (KINP §3.2

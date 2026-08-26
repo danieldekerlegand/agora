@@ -173,10 +173,18 @@ describe('ingesting a grounding pack — the §2 envelope', () => {
       const refusal = error as GroundingPackError;
       expect(refusal.code).toBe('local-only');
       // Reported, never silently dropped: a consumer that stripped the record and carried on
-      // would hide a producer bug or a tampered pack.
+      // would hide a producer bug or a tampered pack. And named — the report carries the `csid`
+      // KGP §2 keys an entity record by, so the operator can go find the row it came from.
       expect(refusal.violations).toEqual([
-        { section: 'entities', index: 0, egress: 'local-only' },
+        {
+          section: 'entities',
+          index: 0,
+          id: 'refkb:ent:napoleon-i',
+          idKey: 'csid',
+          egress: 'local-only',
+        },
       ]);
+      expect(refusal.message).toContain('entities[0] csid=refkb:ent:napoleon-i');
     }
     expect(resolver.entities.size).toBe(0);
   });
