@@ -309,3 +309,27 @@ Unchanged from US-2, re-verified: `trainer` schema-drift (KFT 0.5.0 → 0.6.0),
 `make check-koine-pins`, and `make check-console` (koine added a scenario nobody has encoded). All
 three are koine drift that landed mid-tasklist; adopting KFT 0.6.0 and encoding the new scenario are
 each their own tasklist.
+
+---
+
+## Final verification pass (no story implemented — all three already passed)
+
+All of US-1/US-2/US-3 read `passes: true` in both `.chief/state/prd.json` and
+`tasks/chief/81-the-trainer-has-no-engine.json`, and no `PRIOR VERIFICATION FAILED` block was
+present. Re-ran the gate to confirm the branch is where the notes say it is.
+
+OBSERVED: `make check-trainer` — **374 passed, 1 failed**. The one failure is
+`test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+(`At index 262 diff: '4' != '6'` — the KFT `0.5.0` -> `0.6.0` version string koine bumped
+mid-tasklist). `git diff main` is EMPTY for `trainer/src/agora_trainer/schemas/`,
+`schemas/src/koine-schemas/`, `schemas/src/versions.ts` and all of `console/`, so `main` fails it
+identically — this branch neither introduced nor can locally repair it.
+
+Still red for the same reason and still not this tasklist's to fix: `make check-koine-pins`
+(kft 0.5.0 vs 0.6.0) and `make check-console` (koine added a scenario nobody has encoded).
+**Adopting KFT 0.6.0 is its own tasklist** — it moves a pinned spec version across two languages
+plus the vendored JSON Schemas, and the console gate needs the new koine scenario encoded through
+the whole chain CLAUDE.md lists. Doing it here would be a cross-cutting change with no story
+behind it.
+
+Working tree clean; nothing uncommitted.
