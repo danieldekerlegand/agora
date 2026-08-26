@@ -1,0 +1,75 @@
+{
+  "project": "agora",
+  "category": "feature",
+  "branchName": "chief/80-autonomy-posture-enforcement",
+  "description": "PARKED — raised 2026-08-19 alongside koine/71, deliberately not scheduled. Recorded so the runtime half is not lost if the contract half moves.\n\nIf koine/71 decides autonomy posture IS a clause, agora is where it becomes enforceable: koine specifies, agora implements. Two pieces would land here.\n\n**Posture on the wire.** A dispatch carries the posture the caller selected, and a provider honours it or refuses with a graded code — the same shape as lugh's finetune envelope refusal, which names the general trainer rather than failing opaquely. Without this a posture is advisory, and an advisory posture across an ownership boundary guarantees nothing.\n\n**Spend as a first-class outcome.** cuneiform/361 gives a RUN a token ceiling and makes exhausting it a reported outcome rather than an error. The provider-router is the natural place for the same idea one layer down, since it already sees every paid call and is the only component that sees them across providers. A caller that declared a ceiling should be able to have it enforced at the router rather than trusting each consumer to meter itself.\n\nDo not start this before koine/71 is answered. If that ADR says posture is NOT a contract, retire this against it — the spend-ceiling half may still be worth its own tasklist, and if so it should be re-filed on its own merits rather than surviving as a remnant of a decision that went the other way.",
+  "dependsOn": [
+    "koine:71-autonomy-posture-clause"
+  ],
+  "crossRepo": [
+    "koine",
+    "cuneiform"
+  ],
+  "touches": [
+    "services/",
+    "schemas/",
+    "tests/"
+  ],
+  "iters": 6,
+  "warmup": [
+    "ls services/",
+    "grep -rn 'refus\\|graded\\|envelope' services/ --include=*.py | head",
+    "grep -rn 'usage\\|token\\|spend' services/ --include=*.py | head",
+    "ls ../koine/tasks/chief/ | grep 71"
+  ],
+  "verify": [
+    "make check"
+  ],
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "A dispatch carries its posture and a provider answers for it",
+      "acceptanceCriteria": [
+        "The posture koine declares travels with the request and is visible to the provider.",
+        "A provider that cannot honour the requested posture REFUSES with a graded code naming what it can offer, rather than proceeding at its own posture. Silent downgrade across an ownership boundary is the failure to prevent.",
+        "A scenario covers the cross-org case: a caller in one organization dispatching to a provider in another.",
+        "Implement against koine's clause by reference. Do not re-specify it here."
+      ],
+      "notes": "make check: green, exit 0 (full suite — TS, both Pythons, Erlang/OTP router, Rust). trainer 403 passed / ruff + mypy --strict clean; schemas 225 passed, 2 skipped; registry 144 passed. New tests/test_posture.py: 21 passed, covering the cross-org case (a caller under owner-a refused before dialling a provider under owner-b, nothing sent) and the provider half (403 `refused-policy`, route_to []). check-gated-ships: ENFORCED, 80 recorded RATIFIED against koine/specs/capability-bus.md §4.3.",
+      "passes": true,
+      "diffSize": {
+        "files": 18,
+        "lines": 1361,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": true
+      }
+    },
+    {
+      "id": "US-2",
+      "title": "The router can enforce a declared spend ceiling",
+      "acceptanceCriteria": [
+        "A caller may declare a ceiling on a dispatch and have the router enforce it across providers.",
+        "Exhaustion is a reported outcome carrying what was spent and what completed — the same distinction cuneiform/361 draws, so a consumer renders one case.",
+        "A test drives a caller past its ceiling and asserts no further paid call is made.",
+        "This is independent of US-1 and should be separable if koine/71 answers no."
+      ],
+      "notes": "make check: green, exit 0 (full suite — TS, both Pythons, Erlang/OTP router, Rust). provider-router 443 passed / 20 skipped, ruff + ruff format --check + mypy --strict clean; Erlang gate RAN (not skipped): compile + dialyzer 0 warnings, eunit 133 passed, ct 107 passed / 1 skipped (the live-vendor case). New tests/test_ledger.py: 34 passed; new apr_ledger_SUITE: 14 passed. The story's assertion — five dispatches under a ceiling that affords two put exactly [groq, groq] in the recording transport's call list and nothing after; the counterfactual without a budget_id dials all five. Cross-provider: a groq text call and an openai image call under one budget, the third refused undialed at spent == text+image. Exhaustion reports outcome=exhausted, spent_units, remaining_units 0 and completed=2, with the figures in the message. clients 56 passed, schemas 225 passed / 2 skipped, registry 144 passed. check-koine-pins ENFORCED, check-gated-ships ENFORCED (6 tasklists, all accounted for). Conformance corpus + both cross-language fixtures regenerated; apr_conformance_SUITE replays them byte-for-byte, green.",
+      "passes": true,
+      "diffSize": {
+        "files": 28,
+        "lines": 2199,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": true
+      }
+    }
+  ],
+  "mergedToMain": "05a837d"
+}
