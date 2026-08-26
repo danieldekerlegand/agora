@@ -123,6 +123,19 @@ The same vendor-with-drift-gate shape covers koine's JSON Schemas
 (`scripts/regen-koine-schemas.mjs --check`) — anything mirrored from koine gets a gate that fails
 when the mirror rots.
 
+**A tasklist that says it is gated on koine is a claim, and `check-gated-ships` re-checks it.**
+The pin gate catches a *version* that outran koine; `schemas/src/conformance/gated-ship-report.ts`
+catches a *clause that was never written* — agora:55 declared "gated on the ratified koine
+extension" and shipped `ObservedSpan` anyway, unnoticed for weeks. It reads every tasklist under
+`tasks/chief/` for a koine gate (a `koine:` `dependsOn`, or prose naming koine and a gate) and,
+for each one that **shipped**, requires a `GATE_DECLARATIONS` entry naming the koine document and
+the clause phrases that appear in it iff the clause landed. It **reports** a surface that shipped
+ahead — loudly, on every run, exit 0, because shipping ahead of a contract is sometimes right. It
+**fails** only on a disclosure defect: an undisclosed gated ship, or an entry koine's own text no
+longer supports. Same delete-on-close rule as `DECLARED_LAGS`: when koine folds the clause, the
+run goes red until the surface is rewritten against the ratified text and the entry is deleted.
+See `docs/reference/uncontracted-surfaces.md` for the surfaces themselves.
+
 ## The contracts live in ../koine
 
 Every story implements a koine spec (KINP/KGP/KCB/KMI/KCS) — read the referenced spec before

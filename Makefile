@@ -28,7 +28,7 @@ FIXTURES  := $(CURDIR)/schemas/src/conformance/fixtures
 
 .PHONY: help install install-py install-trainer install-ts check check-provider-router \
         check-router-erl check-trainer check-ts \
-        check-schemas check-koine-pins check-clients check-examples check-registry check-resolver check-console \
+        check-schemas check-koine-pins check-gated-ships check-clients check-examples check-registry check-resolver check-console \
         check-knowledge check-grants check-studio \
         check-conformance check-translation build fmt clean
 
@@ -49,7 +49,7 @@ install-trainer:  ## Install the trainer's Python deps
 install-ts:  ## Install the TypeScript workspace deps
 	npm install
 
-check: check-koine-pins check-provider-router check-router-erl check-trainer check-ts check-conformance check-translation  ## Run every area's gate (what CI runs)
+check: check-koine-pins check-gated-ships check-provider-router check-router-erl check-trainer check-ts check-conformance check-translation  ## Run every area's gate (what CI runs)
 
 # --- provider-router (Python / uv) ---
 # Superseded by provider-router-erl (see below), and kept green: it is the executable
@@ -123,7 +123,7 @@ check-conformance: install-ts install-py  ## Gate: CLI-smoke every artifact thro
 	done
 
 # Per-area gates, for a story that touches exactly one package.
-check-schemas: check-koine-pins  ## Gate: the shared schemas package only
+check-schemas: check-koine-pins check-gated-ships  ## Gate: the shared schemas package only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/schemas
 
 # The koine pin drift gate (agora:70): agora's SPEC_VERSIONS vs koine's own `**Spec version:**`
@@ -137,6 +137,18 @@ check-schemas: check-koine-pins  ## Gate: the shared schemas package only
 .PHONY: check-koine-pins
 check-koine-pins:  ## Gate: agora's koine spec pins vs koine's own spec headers
 	@node schemas/src/conformance/koine-pin-drift.ts
+
+# The gated-ship report (agora:82): what became of the koine gates agora's own tasklists declared.
+# The pin gate above catches a VERSION that outran koine; this catches a CLAUSE that was never
+# written — `55-kcs-observability-rewrite` said "gated on the ratified koine extension" and shipped
+# the vocabulary anyway, and nothing noticed for weeks. It REPORTS a surface that shipped ahead
+# (loudly, exit 0 — shipping ahead is sometimes right); it FAILS only on a disclosure defect: an
+# undisclosed gated ship, or a register entry koine's own text no longer supports. Node builtins
+# only, same koine lookup and same loud SKIPPED behaviour as check-koine-pins. The vitest beside
+# the module runs the same audit under check-ts.
+.PHONY: check-gated-ships
+check-gated-ships:  ## Gate: koine gates agora's tasklists declared, vs koine's own documents
+	@node schemas/src/conformance/gated-ship-report.ts
 
 check-clients:  ## Gate: the client SDK only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/sdk

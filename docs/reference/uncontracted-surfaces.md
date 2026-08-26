@@ -246,8 +246,12 @@ depends on it), then §1.1 (the one that declared a gate and shipped through it)
 
 It does **not** fix anything. §1.1's repair is
 [a draft ADR proposed to koine](koine-adr-kcs-emitted-telemetry.md) — a *proposal*, because agora
-does not edit koine's specs (ADR-0001). `US-3` builds the offline check that reports
-when a tasklist declares a koine gate and ships without it. §1.2, §1.3, §1.4 and §1.5 are recorded
+does not edit koine's specs (ADR-0001). The offline check that reports when a tasklist declares a
+koine gate and ships without it now exists: `schemas/src/conformance/gated-ship-report.ts`
+(`make check-gated-ships`), whose `GATE_DECLARATIONS` register carries `55` as **SHIPPED AHEAD**
+and re-checks the claim against `koine/specs/conformance-scenario.md` on every run — printing it
+red *or* green, and going red the day koine folds the clause so the disclosure cannot outlive its
+gap. §1.2, §1.3, §1.4 and §1.5 are recorded
 here and unowned; recording an unowned debt is the point of a register, and the alternative is the
 `55` pattern again.
 
