@@ -28,6 +28,7 @@ The map. Structured per the ecosystem
 - [Which modalities dial, and where — the live matrix](reference/live-modalities.md)
 - [What the reference engine does not do — the gap to a general trainer](reference/reference-dpo-engine-gap.md)
 - [What a real engine found in KFT's two-provider split — findings for koine](reference/kft-findings-for-koine.md)
+- [What agora ships that koine does not specify — the sorted register](reference/uncontracted-surfaces.md)
 
 ## Explanation
 
