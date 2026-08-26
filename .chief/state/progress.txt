@@ -4,12 +4,18 @@ Started: Wed Aug 26 11:48:28 CDT 2026
 
 ## ⚠️ PRIOR VERIFICATION FAILED — FIX THESE BEFORE REPORTING COMPLETE
 ```
-doc-links: 2 dead vs 2 on main
-koine pin drift gate: ENFORCED (/Users/dldekerlegand/Development/koine/specs) — 2 of 6 pins disagree with koine:
-  kcb: agora pins 0.4.6, koine/specs/capability-bus.md states 0.4.8 — repin SPEC_VERSIONS.kcb in schemas/src/versions.ts, in lockstep with the Python/Erlang/Rust constants and every fixture that stamps it (see that file's doc comment), or record the deliberate lag in its per-row register entry
-  kft: agora pins 0.5.0, koine/specs/fine-tuning.md states 0.6.0 — repin SPEC_VERSIONS.kft in schemas/src/versions.ts, in lockstep with the Python/Erlang/Rust constants and every fixture that stamps it (see that file's doc comment), or record the deliberate lag in its per-row register entry
+koine pin drift gate: ENFORCED (/Users/dldekerlegand/Development/koine/specs) — 3 of 6 pins disagree with koine:
+  kcb: agora pins 0.4.8, koine/specs/capability-bus.md states 0.4.9
+  kinp: agora pins 0.3.0, koine/specs/identity.md states 0.4.0
+  kmi: agora pins 0.3.4, koine/specs/media-interchange.md states 0.3.5
 make: *** [check-koine-pins] Error 1
 ```
+**Pass 23 re-measured this and it is NOT the block pass 22 answered.** That one named kcb
+0.4.6->0.4.8 and kft 0.5.0->0.6.0 and is closed. This is koine's
+`chief/85-fold-the-federation-breaks`, merged at **11:54 today** — six minutes after this
+session started and after pass 22 had already repinned. It is the MA-1…MA-10 federation fold:
+KINP 0.4.0 (minor), KMI 0.3.5, KCB 0.4.9. See pass 23 below for what it costs and why it was
+not taken in the same pass as the console gate.
 
 ---
 
@@ -100,3 +106,97 @@ that is agora re-specifying koine.
 - **Regenerate captures, never hand-edit them.** Six committed fixtures stamp a spec version and
   every one has a named command that rewrites it; `sed`-ing the version in place would have passed
   the version assertion and silently frozen everything else in the capture.
+
+---
+
+## Verification pass 23 — the console count gate is CLOSED (the last standing red target)
+
+Pass 22 left exactly one failure repo-wide and named it correctly: `coverage.test.ts`, the
+set-equality gate over `koine/scenarios/*.md`, three short of koine's twelve. It then deferred
+it — the same deferral its own learnings warn against — on the grounds that `console/` is not
+in this tasklist's `touches` and that the encodings are large. Both are true and neither
+unblocks a merge: `.chief/verify.sh` runs `make check` whole and unratcheted.
+
+### What was done
+
+Encoded all three, each as **the re-run koine says closes its gate** rather than as a replay of
+the peer the prose broke against:
+
+- **`kcs:resume-checkpoint`** (KFT §3.4). Steps 2–6 walk clean where FT-R…FT-V broke; Steps 1
+  and 7 stay held.
+- **`kcs:subscription-firehose`** (KCB §4.2). BP-1…BP-5's answers, and BP-5 is carried by the
+  **direction** of the control frame — `backpressure_answered` fails unless a frame went *to the
+  producer*, which is a brake only the subscriber can pull. `orchestrator` is deliberately not
+  in the cast: standing the host up to observe it do nothing would encode the parking assignment
+  rather than the fold.
+- **`kcs:cross-owner-posture`** (KCB §4.3). The irreversible capability declares itself, the
+  caller refuses it before dispatch on the intersection, and the delegated leg cannot widen
+  (AP-5).
+
+Two console-extension chapters on the existing terms — `kcs/flow.ts` (KCB §4.2; the record is
+**BP-6**, whose own fold note says §4.2d's control frame IS an interaction between participants
+and so is reachable where a stalled transport window is not) and `kcs/posture.ts` (KCB §4.3;
+AP-1/AP-7). Never a name in `ASSERTION_PLANES`. `facts.ts` gained the observation half: a port
+`volume` envelope, a capability `effect` class, §4.2d control frames, §4.3e delegated legs.
+
+Also refreshed the vendored relation vocabulary (`world_aligns_with`, koine's MA-4) with its
+committed regenerator — independent of the pins, since the registry is versioned by koine's
+registry data.
+
+### OBSERVED
+
+`make -k check`: **one** failing target repo-wide, `check-koine-pins`, on drift that landed
+mid-session. Everything else green: check-console **417 passed / 0 failed** (was 354/1) ·
+check-trainer 382 · check-provider-router 409/20 skipped · check-schemas 181 passed with the
+pin gate as the only failure · check-registry 141 · check-clients 53 · check-studio 158 ·
+check-router-erl exit 0 · translation ok. All twelve encodings replay green, all twelve run
+green over live links (26 live / 18 stand-in / 44 slots, 59%), and each of the twelve mutations
+still goes red at its named assertion.
+
+### What is LEFT, and why it was not taken here
+
+koine's `chief/85` federation fold: **KINP 0.4.0 (minor), KMI 0.3.5, KCB 0.4.9.** KCB and KMI
+are patches whose own classification argument ("every field optional on read and write, a
+single-registry / single-store deployment conformant unchanged") holds for agora's shape, so
+those two rows would advance cheaply. **KINP does not.** §4.5's fourth branch (MA-2) binds a
+*single*-authority resolver too — *"where the candidate's world, or that world's inheritance
+mode, cannot be resolved, the resolver MUST NOT emit `same_as`, irrespective of the match
+score"* — and `resolver/src/policy.ts` `decideLink` today falls exactly through that hole:
+`worldFor()` substitutes `policy.defaultWorld` for an id that names no world, and
+`inheritsIdentity(observed === candidate)` then returns true, so an unresolvable world defaulted
+to consensus-reality yields `same_as` at any confidence. That is the firewall being **absent**,
+which is the thing MA-2 exists to close. §4.1's weakest-link rule, §6's domain-scoped
+convergence and §3.4's prefix-collision rule are three more clauses in the same minor.
+
+Advancing the row without that work is the one thing `versions.ts` forbids in as many words: a
+pin *"is not a claim to a shape this build has not implemented."*
+
+### Learnings for future iterations
+
+- **The drift gate has no lag exemption, so its own advice is only half-available.** Its message
+  says "or record the deliberate lag in its per-row register entry", and `versions.ts` documents
+  the hold-with-a-reason branch — but `specPinDrift()` fails on any mismatch, full stop. So a row
+  that legitimately must hold *cannot* be made green by documenting it. Either the gate grows a
+  register it reads, or "the row holds" is not a reachable state. Worth fixing before the next
+  minor lands, because today the only green move is to advance the pin, which is pressure in
+  exactly the wrong direction.
+- **koine can move underneath a pass.** `chief/85` merged six minutes after this session began.
+  Re-measure the `PRIOR VERIFICATION FAILED` block against koine *now* rather than trusting the
+  block's text — pass 22's block and this one look alike and name different folds.
+- **A `subscribe` step on a branch nothing joins is a live-only flake.** Assertions are scheduled
+  by the same dependency graph as steps (`dependenciesOf`: `step.after ?? [previous.id]`), so an
+  `after:` that forks off the declared chain is never waited on by the asserts that read it. It
+  replays green (stand-ins are instant) and goes red over live sockets with *"no step X ran"*.
+  Chain the branch back into the declared order rather than adding `after` to the assertion.
+- **A live-promoted peer loses `body.agora`.** Only the openai wire extracts routing metadata, so
+  `cost_within_ceiling` over an *invoke* on any identity in `LIVE_CAST` fails the moment that peer
+  is promoted. Put the spend observation on emitted exchange telemetry (`kind: exchange` frames on
+  a subscribe), which survives both transports — that is what `evidence.ts`'s cast comment is
+  warning about, read from the other side.
+- **Encoding a scenario koine folded is not the same as encoding one it broke.** All three of
+  these had already been folded, so the encoding replays the *folded* text and koine's own "what
+  a clean pass would license" paragraph is the spec for what to assert. Where a folded property
+  still has no predicate, encode the step and leave it unasserted with the clause named — do not
+  mint an extension chapter for it. A chapter needs a koine finding that says §5 *cannot* express
+  a family of properties (V-8, MA-11, BP-6, AP-7); KFT's findings make no such claim, which is
+  why `resume-checkpoint` has no chapter of its own.
