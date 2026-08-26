@@ -38,6 +38,7 @@ continues	2	newer|older	false	grounding-only	core		Lifecycle: a resumed training
 located_in	2	entity|place	false	horn-safe	core	contains	Spatial containment: an entity is located in a place (positional, NOT mereological — cf. part_of)
 descended_from	2	descendant|ancestor	false	horn-safe	core	ancestor_of	Genealogical/lineal descent (person, culture, language); the ancestor closure is one Horn rule
 caused_by	2	effect|cause	false	horn-safe	core	causes	Event causality: the effect event happened because of the cause event
+world_aligns_with	2	a|b	true	grounding-only	core		Two WORLD ids denote the same context (KINP §4.2/§5); NOT inheritance-as-identity and never fact transfer — the §4.3 firewall is unaffected. Minted for federation (MA-4) rather than widening same_as, whose signature is immutable
 `;
 
 const CINEMATOGRAPHY_RELATIONS = `relation	arity	arg_roles	symmetric	tier	domain	inverse	description
