@@ -611,3 +611,31 @@ not another pass against it.
 - **After sizing a deferral, check whether anything is scheduled to pick it up.** Six passes refined
   the description of a blocker nobody had assigned. `ls tasks/chief/` + one grep is the difference
   between "deferred" and "dropped", and they are not the same state.
+
+---
+
+## Verification pass 11 (no story implemented — all three still pass; state unchanged since pass 10)
+
+US-1/US-2/US-3 read `passes: true` in both `.chief/state/prd.json` and
+`tasks/chief/81-the-trainer-has-no-engine.json`; no `PRIOR VERIFICATION FAILED` block present (the
+ten grep hits in this file are passes 1-10 saying so in prose); working tree clean; koine HEAD
+unmoved since pass 4 (`78a4096`, 2026-08-26).
+
+OBSERVED: `make check-trainer` — **374 passed, 1 failed**, identical to passes 1-10. Still
+`test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+(`At index 262 diff: b'4' != b'6'`). Baseline-red re-proven directly against main's own blob:
+
+    git show main:trainer/src/agora_trainer/schemas/finetune-job.schema.json \
+      | cmp - ../koine/schemas/finetune-job.schema.json
+    -> differ: char 263, line 5   (exit 1)
+
+and `git diff --stat main -- trainer/src/agora_trainer/schemas/ schemas/src/koine-schemas/
+schemas/src/versions.ts console/` is still EMPTY.
+
+Re-checked pass 10's one open item: `ls tasks/chief/` is unchanged (`57-`, `80-`, `81-`, `82-`,
+`83-`), so the KFT 0.6.0 / KCB 0.4.7 adoption is still UNQUEUED. That remains the only actionable
+thing here and it is a new tasklist's work, not this one's — no story in 81 reaches it.
+
+Nothing else added. Passes 4/6/7/9/10 between them sized the adoption, foreclosed the per-row
+deliberate-lag hatch, proved the red is main's, read the drift itself, and established it is
+unscheduled. This pass is a re-measurement only.
