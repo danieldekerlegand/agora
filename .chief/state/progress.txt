@@ -799,3 +799,38 @@ recorded as main's, and the trainer gate is byte-identical.
 - **"Inputs unchanged" is a claim to re-measure, not inherit.** Eleven consecutive passes saw a
   frozen koine HEAD; the twelfth did not. The cheap check (`git log -1`) is what distinguishes a
   quiet repo from an unread one.
+
+---
+
+## Verification pass 17 (no story implemented — all three still pass; inputs unchanged)
+
+Delta only, per pass 12's learning. Three inputs re-measured, none moved:
+
+- **Branch state** — US-1/US-2/US-3 read `passes: true` in both `.chief/state/prd.json` and
+  `tasks/chief/81-the-trainer-has-no-engine.json`; working tree clean; on
+  `chief/81-the-trainer-has-no-engine`. No `PRIOR VERIFICATION FAILED` block: the twelve grep hits
+  were printed and read one by one (lines 318, 342, 359, 377, 421, 439, 492, 529, 553, 584, 620,
+  648) and every one is a prior pass's own sentence saying the block is absent.
+- **koine HEAD** — `140e79f`, Wed Aug 26 11:41:57 2026 -0500. **Unmoved since pass 16.** Resolved as
+  `/Users/dldekerlegand/Development/koine` per pass 16's correction, not `../koine` (which does not
+  exist from a worktree).
+- **Gate** — OBSERVED: `make check-trainer` → **374 passed, 1 failed** in 2.14s, identical to passes
+  1-16. Still `test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+  (`At index 262 diff: b'4' != b'6'`). Baseline-red re-proven against main's own blob:
+  `git show main:trainer/src/agora_trainer/schemas/finetune-job.schema.json | cmp -
+  /Users/dldekerlegand/Development/koine/schemas/finetune-job.schema.json` → `differ: char 263,
+  line 5`, exit 1; and `git diff --stat main -- trainer/src/agora_trainer/schemas/
+  schemas/src/koine-schemas/ schemas/src/versions.ts console/` is still EMPTY.
+
+Pass 10's open item stands as pass 16 restated it: `ls tasks/chief/` is still `57-`, `80-`, `81-`,
+`82-`, `83-` (+ `completed/`), so the adoption tasklist (KFT 0.6.0 §3.4 `resume` + KCB 0.4.8 + the
+twelfth scenario to encode) remains sized, foreclosed, proven main's, and UNQUEUED. No story in 81
+reaches it; authoring that tasklist is not this one's edit.
+
+Delta over pass 16: none.
+
+### Learnings for future iterations
+
+- Pass 16's path correction held on first use: `/Users/dldekerlegand/Development/koine` resolved,
+  `../koine` still does not exist from the worktree. Future passes should keep using the absolute
+  path rather than the relative one that passes 1-15 wrote down.
