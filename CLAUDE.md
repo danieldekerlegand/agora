@@ -107,7 +107,19 @@ compare agora to itself, so the **drift gate** `schemas/src/conformance/koine-pi
 table to koine's own `**Spec version:**` headers and fails when a row lags — SKIPPING loudly, never
 silently passing, where no koine sibling is checked out. Read `versions.ts`'s doc comment before
 moving a row: it states the track-current policy and the per-row register a deliberate lag belongs
-in. The same vendor-with-drift-gate shape covers koine's JSON Schemas
+in.
+
+**A row that cannot honestly advance HOLDS — it does not advance anyway, and it does not silence
+the gate.** Advancing a pin is a claim that this build implements that text, so where a koine
+revision needs a shape agora has not built, add a `DECLARED_LAGS` entry beside `SPEC_VERSIONS`
+(the row's pin, **the koine version you read**, why, and what ends it) and set that row's register
+column to `no`. Both halves are checked: `versions.test.ts` fails if the prose and the declaration
+disagree, and the gate re-opens the moment koine moves past the version you declared against — so
+one entry can never cover a later fold nobody read. **Delete the entry in the change that closes
+the lag**; a declaration on a row that is no longer lagging is itself a gate failure. Nothing is
+suppressed either way: every held row is printed on every run, red or green.
+
+The same vendor-with-drift-gate shape covers koine's JSON Schemas
 (`scripts/regen-koine-schemas.mjs --check`) — anything mirrored from koine gets a gate that fails
 when the mirror rots.
 
