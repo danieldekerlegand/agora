@@ -872,3 +872,47 @@ Delta over pass 17: none.
 - The `PRIOR VERIFICATION FAILED` grep count is **self-inflating**: each pass that denies the block
   in prose adds a hit. A future pass should read the hits, not count them — a rising number here
   means more passes have run, never that a failure appeared.
+
+---
+
+## Verification pass 19 (no story implemented — all three still pass; inputs unchanged)
+
+Delta only, per pass 12's learning. Three inputs re-measured, none moved:
+
+- **Branch state** — US-1/US-2/US-3 read `passes: true` in both `.chief/state/prd.json` and
+  `tasks/chief/81-the-trainer-has-no-engine.json`; working tree clean; on
+  `chief/81-the-trainer-has-no-engine`. No `PRIOR VERIFICATION FAILED` block: read the hits rather
+  than counting them, per pass 18's learning — all fourteen (lines 318, 342, 359, 377, 421, 439,
+  492, 529, 553, 584, 620, 648, 811, 846) are a prior pass's own sentence saying the block is
+  absent, plus line 872, which is pass 18's learning *about* the self-inflating count.
+- **koine HEAD** — `140e79f`, Wed Aug 26 11:41:57 2026 -0500. **Unmoved since pass 16**, clean
+  working tree. Resolved as `/Users/dldekerlegand/Development/koine` per pass 16's correction.
+  `specs/fine-tuning.md` still **KFT 0.6.0**. Scenario count still **12**: `ls scenarios/ | wc -l`
+  returns 13, but the thirteenth entry is `README.md` — the twelve `.md` scenarios are
+  e2e-finetune, e2e-finetune-multimodal, e2e-live-schema-mutation, e2e-media-transform,
+  e2e-multi-authority, e2e-producer-exhaust-finetune, e2e-worlds-to-fabric,
+  kcb-cross-owner-posture, kcb-subscription-firehose, kcs-format-stress, kft-resume-checkpoint,
+  kmi-otio-roundtrip. Pass 16's "12" was right; a bare `wc -l` on that directory reads one high.
+- **Gate** — OBSERVED: `make check-trainer` → **374 passed, 1 failed** in 1.85s, identical to passes
+  1-18. Still `test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+  (`At index 262 diff: b'4' != b'6'`). Baseline-red re-proven against main's own blob:
+  `git show main:trainer/src/agora_trainer/schemas/finetune-job.schema.json | cmp -
+  /Users/dldekerlegand/Development/koine/schemas/finetune-job.schema.json` → `differ: char 263,
+  line 5`, exit 1; and `git diff --stat main -- trainer/src/agora_trainer/schemas/
+  schemas/src/koine-schemas/ schemas/src/versions.ts console/` is still EMPTY. koine's
+  0.5.0 → 0.6.0 bump landing on a vendored mirror this branch never touched.
+
+Pass 10's open item stands unchanged: `ls tasks/chief/` is `57-`, `80-`, `81-`, `82-`, `83-` (+
+`completed/`), so the adoption tasklist (KFT 0.6.0 §3.4 `resume` + KCB 0.4.8 + the twelfth scenario
+to encode) remains sized, foreclosed, proven main's, and UNQUEUED. No story in 81 reaches it;
+authoring that tasklist is not this one's edit.
+
+Delta over pass 18: none.
+
+### Learnings for future iterations
+
+- **`ls <dir> | wc -l` is not a file count** when the directory carries a README. koine's
+  `scenarios/` reads 13 that way and holds 12 scenarios; the console's count gate counts scenarios.
+  Filter to `*.md` minus README (or just print the names) before comparing against a prior pass's
+  number — an off-by-one here reads as "koine added a scenario" and sends a pass chasing drift that
+  did not happen.
