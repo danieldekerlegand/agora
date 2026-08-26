@@ -483,3 +483,40 @@ kft. That table is itself part of the adoption change, not a separate fix.
   Passes 1-3 restated a judgment, pass 4 measured it, pass 5 said a sixth restatement would be noise
   and was right. What was left was to rule out the one remaining cheap-looking exit; that is now
   ruled out, and the deferral has no untested alternative behind it.
+
+---
+
+## Verification pass 7 (no story implemented — all three still pass; the baseline-red is now PROVEN, not inferred)
+
+US-1/US-2/US-3 read `passes: true` in both `.chief/state/prd.json` and
+`tasks/chief/81-the-trainer-has-no-engine.json`; no `PRIOR VERIFICATION FAILED` block present (the
+six grep hits in this file are passes 1-6 saying so in prose); working tree clean; koine HEAD
+unmoved since pass 4 (`78a4096`).
+
+OBSERVED: `make check-trainer` — **374 passed, 1 failed**, identical to passes 1-6. The failure is
+still `test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+(`At index 262 diff: b'4' != b'6'`).
+
+**What this pass adds: main's failure is now demonstrated directly rather than inferred.** Passes
+1-6 argued it from an empty `git diff main` — sound, but indirect. Compared main's own blob to
+koine's canonical file:
+
+    git show main:trainer/src/agora_trainer/schemas/finetune-job.schema.json \
+      | cmp - ../koine/schemas/finetune-job.schema.json
+    -> differ: char 263, line 5
+
+So the test's exact assertion fails on `main` against the same inputs, at the same byte. Combined
+with the still-empty `git diff --stat main -- trainer/src/agora_trainer/schemas/
+schemas/src/koine-schemas/ schemas/src/versions.ts console/`, the red is a property of `main` and
+koine's HEAD, with zero contribution from this branch.
+
+Nothing else added: pass 4 sized the adoption (KFT §3.4 `resume` as a gating input, kcb 0.4.6 ->
+0.4.7 as a second lagging pin, two unencoded console scenarios) and pass 6 foreclosed the
+per-row deliberate-lag hatch. There is no remaining cheap exit and no story here that can reach it.
+
+### Learnings for future iterations
+
+- **Prefer the direct proof to the sound inference when it costs one command.** "The branch does not
+  touch these files, therefore main fails identically" is correct reasoning, but `git show
+  main:<path> | cmp - <canonical>` reproduces the assertion itself against main's bytes. Six passes
+  restated the inference; the proof was one line.
