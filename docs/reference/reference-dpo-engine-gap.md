@@ -87,15 +87,16 @@ side separately.
 
 ## 4. What this hands back to koine
 
-Contract questions the engine surfaced. They are recorded here and raised **in koine** — agora
-implements, it does not re-specify (ADR-0001).
+The gaps above are **agora's** debt — an engine's worth of work this repo owes. Running the engine
+also surfaced questions about the **contract**, which are a different list and not agora's to
+answer: they are recorded, with the observations that produced them and a proposed fold for each, in
+[findings for koine](kft-findings-for-koine.md), and raised **in koine**. agora implements, it does
+not re-specify (ADR-0001).
 
-- **DPO's β has no home in §3.1.** `hyperparams` is permissive, so this engine owns
-  `hyperparams.dpo.beta`; two providers will pick two keys. Relates to §11.6's open question about
-  `dpo` + LoRA being expressible only through the presence of a `hyperparams.lora` block.
-- **`hyperparams.lr` is engine-scale-dependent and the contract says nothing about it** (gap 4). A
-  job that is portable under §3.3 can train to nothing on a different engine. This engine honours a
-  stated `lr` verbatim rather than rescaling it, which is the honest choice and leaves the caller
-  with no way to know.
-- **§4.1 names "preference pairs" as `dataset.records[]` exhaust but fixes no row shape.** This
-  build reads `{prompt, chosen, rejected}`; nothing makes that interoperable.
+Three of them come from this page:
+
+- **K-5** — DPO's β has no home in §3.1.
+- **K-2** — `hyperparams.lr` is engine-scale-dependent (gap 4 above). No longer a prediction: the
+  two-provider round trip ran a handed-over job verbatim, it moved the objective by ~1e-6, and it
+  terminated successfully anyway — §6 has no vocabulary for *ran, converged to nothing*.
+- **K-6** — §4.1 names "preference pairs" and fixes no row shape.
