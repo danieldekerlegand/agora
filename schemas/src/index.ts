@@ -79,18 +79,23 @@ export {
   PACK_SECTIONS,
   packRecordId,
   TRUST_TIERS,
+  type CsidBearing,
   type DialectTier,
   type EgressBearing,
   type EgressClass,
   type EgressFilter,
+  type EgressMarking,
   type EgressReport,
   type EgressViolation,
+  type IdBearing,
   type PackIdKey,
   type PackLike,
+  type PackRecordShapes,
   type PackSection,
   type RelationEgress,
   type TrustTier,
   type Withheld,
+  type WithheldRecord,
 } from './axes.ts';
 export { canonicalJson, isJsonObject, type Json, type JsonObject } from './json.ts';
 export { isPlane, PLANE_SPECS, PLANES, type Plane, type PlaneSpec } from './planes.ts';

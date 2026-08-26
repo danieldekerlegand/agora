@@ -224,6 +224,28 @@ describe('ingesting a grounding pack — per-record admission', () => {
     });
   });
 
+  it('refuses an entity record keyed by a producer-local id instead of a csid', () => {
+    // The agora:83 sweep. `str(entry.csid) ?? str(entry.id)` used to sit on the ingest path, so a
+    // record koine's schema rejects outright was admitted and indexed under a key that resolves
+    // in no conformant store — and the refusal below could never fire for it. koine rules the
+    // producer-local key out by name, so the resolver reads `csid` and nothing else.
+    const resolver = createGroundingResolver();
+    const { csid, ...local } = entity('refkb:ent:napoleon-i', 'Napoleon I') as Record<
+      string,
+      unknown
+    >;
+    const report = resolver.ingest(pack({ entities: [{ ...local, id: csid }] }));
+    expect(report.entities).toBe(0);
+    expect(resolver.entities.size).toBe(0);
+    expect(report.rejected).toHaveLength(1);
+    expect(report.rejected[0]?.code).toBe('malformed-entity');
+    expect(report.rejected[0]?.reason).toMatch(/never a producer-local ad-hoc id/);
+    // Placed, even though it could not be named: section + index is all the report has when the
+    // one key that names a record is the one the pack left out.
+    expect(report.rejected[0]).toMatchObject({ section: 'entities', index: 0 });
+    expect(report.rejected[0]?.id).toBeUndefined();
+  });
+
   it('carries a reserved lifecycle relation without walking it as an equivalence edge', () => {
     const resolver = createGroundingResolver();
     const report = resolver.ingest(

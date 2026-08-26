@@ -38,6 +38,7 @@ import {
   EgressError,
   isDialectTier,
   isJsonObject,
+  packRecordId,
   SPEC_VERSIONS,
   worldOf,
   type DialectTier,
@@ -283,12 +284,18 @@ export function createGroundingResolver(options: GroundingOptions = {}): Groundi
       if (!isJsonObject(entry)) {
         return refuse('malformed-entity', 'an entity record is not a JSON object (KGP §2)');
       }
-      const id = str(entry.csid) ?? str(entry.id);
+      // `csid` and nothing else. The fallback that used to sit here (`?? str(entry.id)`) was the
+      // §7.2 report's confusion pointing the other way (agora:83): koine's `grounding-pack`
+      // schema rules a producer-local `id` out *by name*, so honouring one indexed the entity
+      // under a key that resolves in no conformant store — and the refusal below, which says
+      // the record carries no csid, could never fire for the packs that most needed it.
+      const id = packRecordId('entities', entry);
       if (id === undefined) {
         return refuse(
           'malformed-entity',
           'an entity record carries no csid — the KGP §2 entity envelope is keyed by one, ' +
-            'structurally the KINP entity CURIE (identity.md §7.1)',
+            'structurally the KINP entity CURIE (identity.md §7.1), never a producer-local ' +
+            'ad-hoc id',
         );
       }
       const license = licenseVerdict(entry, allowlist, options.classifyLicense);

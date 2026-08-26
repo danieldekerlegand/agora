@@ -71,6 +71,11 @@ workspace; `make build-sdk` emits its `dist/` and stages the publishable copy.
   /`packRecordId` read the identifier by the key **the record's own §2 section** uses — `csid` in
   `entities`, the claim `id` in `assertions`/`links`/`provenance` — and the report carries the
   `idKey` alongside the value, so a violation resolves back to a row without guessing the column.
+  **Both** reports name and place their records — `EgressViolation` on the consumer side,
+  `WithheldRecord` on the producer side. And the record types are split by identifier key
+  (`CsidBearing` for `entities`, `IdBearing` for the rest), so `pack.entities[0].id` — the
+  original defect — is a compile error rather than an empty field in a report. See
+  [the sweep](../docs/reference/pack-record-identifier-sweep.md) for every site that was checked.
 - **Protocol types** — `manifest.ts` (KCB §2 capability manifest: `parseManifest`, `Capability`,
   `Port`, `CapabilityManifest`), `agent-card.ts` (A2A AgentCard + the KCB extension),
   `scenario.ts` (KCS conformance-scenario document + `STEP_KINDS`), `identity.ts` (KINP §3.2
