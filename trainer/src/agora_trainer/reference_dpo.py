@@ -33,7 +33,7 @@ it. The gradient is analytic:
 none to read offline), and its `hyperparams.lr` lives on this model's parameter scale rather than a
 3B model's. It trains a real policy on real preference data with a real objective, and that is the
 whole of the claim. What a full general trainer would additionally do is written down in
-``docs/reference-dpo-engine-gap.md``.
+``docs/reference/reference-dpo-engine-gap.md``.
 """
 
 from __future__ import annotations

@@ -21,7 +21,7 @@ against the engine's own constants, so the indirection cannot rot into a wrong n
 **What a real launcher adds on top of this one**, and this one does not pretend to have: placement
 onto the compute :mod:`agora_trainer.placement` selected (this runs the engine on the host that
 admitted the job), a container image, credentials, retry/resume from a checkpoint, and cancellation.
-See ``docs/reference-dpo-engine-gap.md``.
+See ``docs/reference/reference-dpo-engine-gap.md``.
 """
 
 from __future__ import annotations

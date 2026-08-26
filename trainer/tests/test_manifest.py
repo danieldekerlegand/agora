@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from agora_trainer import KCB_VERSION, TRAINER_IDENTITY
+from agora_trainer.app import get_ladder
 from agora_trainer.config import BASE_URL_ENV
 from agora_trainer.manifest import (
     AGENT_CARD_PATH,
@@ -17,18 +18,28 @@ from agora_trainer.manifest import (
     INVOKE_PATH,
     MANIFEST_PATH,
     NO_ENGINE_REASON,
+    PARTIAL_REASON,
     STATE_AVAILABLE,
+    STATE_PARTIAL,
     STATE_UNAVAILABLE,
     WEIGHTS_MEDIA_TYPES,
     capability_manifest,
 )
 from agora_trainer.modality import MODALITIES
+from agora_trainer.preference import PreferenceAdapter
 from agora_trainer.records import RECORDS_MEDIA_TYPE, RECORDS_SHAPE
-from conftest import config_for, recorded_ladder
+from agora_trainer.runner import LADDER
+from conftest import config_for, recorded_ladder, shipped_ladder
 
 
 def manifest_for(**env: str) -> dict[str, Any]:
     return capability_manifest(config_for(**env))
+
+
+def methods_that_run(manifest: dict[str, Any], modality: str) -> list[str]:
+    """The methods the published envelope says a job would actually be run for."""
+    entry = caps_for_modality(manifest, modality)
+    return [row["method"] for row in entry["envelope"] if row["runs"]]
 
 
 def caps_for_modality(manifest: dict[str, Any], modality: str) -> dict[str, Any]:
@@ -151,20 +162,103 @@ class TestEngineState:
     """agora ADR-0001: an advertised capability that always refuses is a routing lie."""
 
     def test_with_no_engine_every_modality_is_advertised_unavailable(self) -> None:
-        for entry in manifest_for()["capabilities"]:
+        """A deployment carrying the rungs with nothing wired behind them (agora ADR-0001)."""
+        for entry in capability_manifest(config_for(), LADDER)["capabilities"]:
             assert entry["state"] == STATE_UNAVAILABLE, entry["modality"]
-            assert entry["unavailable"]["reason"] == NO_ENGINE_REASON
             # The KFT §8.1 grade `invoke` will answer with — discoverable before dispatching.
             assert entry["unavailable"]["code"] == "out-of-envelope"
             assert "engine" not in entry
+            assert not any(row["runs"] for row in entry["envelope"])
+            served = [row for row in entry["envelope"] if row.get("engine")]
+            assert served and all(row["reason"] == NO_ENGINE_REASON for row in served)
+
+    def test_with_no_ladder_at_all_nothing_is_even_claimed(self) -> None:
+        """The under-promising default: a caller that forgets the ladder advertises no runs."""
+        for entry in manifest_for()["capabilities"]:
+            assert entry["state"] == STATE_UNAVAILABLE, entry["modality"]
+            assert entry["unavailable"]["reason"] == "unsupported-modality"
+            assert not any(row["runs"] for row in entry["envelope"])
 
     def test_a_wired_engine_makes_its_modalities_available_and_names_itself(self) -> None:
         manifest = capability_manifest(config_for(), recorded_ladder())
         states = {c["modality"]: (c["state"], c.get("engine")) for c in manifest["capabilities"]}
-        assert states["text-generation"] == (STATE_AVAILABLE, "llama-factory")
         assert states["image-text-to-text"] == (STATE_AVAILABLE, "llama-factory")
         assert states["text-to-image"] == (STATE_AVAILABLE, "diffusers")
-        assert all(c["state"] == STATE_AVAILABLE for c in manifest["capabilities"])
+        # `text-generation` advertises five methods and this ladder runs three of them, so the
+        # honest state is `partial` — the per-method envelope says which three.
+        assert states["text-generation"] == (STATE_PARTIAL, "llama-factory")
+        assert methods_that_run(manifest, "text-generation") == ["sft", "lora", "qlora"]
+
+
+class TestThePerMethodEnvelope:
+    """AC: a caller can tell *before dispatching* whether ITS job runs — not whether some job does.
+
+    The over-promise this closes: with `state` alone, a ladder that trains three of a modality's
+    five methods advertises `available`, and the two it refuses look like runs until one is sent.
+    """
+
+    def test_every_advertised_method_has_a_row(self) -> None:
+        for entry in manifest_for()["capabilities"]:
+            assert [row["method"] for row in entry["envelope"]] == entry["methods"]
+
+    def test_a_refused_method_carries_the_code_invoke_will_answer_with(self) -> None:
+        """One fact stated twice: the manifest's `reason` IS the refusal's problem code."""
+        manifest = capability_manifest(config_for(), shipped_ladder())
+        text = caps_for_modality(manifest, "text-generation")
+        reasons = {row["method"]: row.get("reason") for row in text["envelope"]}
+        assert reasons == {
+            # a rung serves these and has no engine wired behind it — wire one
+            "sft": "engine-not-configured",
+            "lora": "engine-not-configured",
+            "qlora": "engine-not-configured",
+            # no rung serves `full` at all — this provider will not run it however it is wired
+            "full": "unsupported-method",
+            # the one agora ships an engine for
+            "dpo": None,
+        }
+        refused = [row for row in text["envelope"] if row.get("reason")]
+        assert all(row["code"] == "out-of-envelope" for row in refused)
+
+    def test_the_shipped_ladder_advertises_itself_as_partial_and_names_the_engine(self) -> None:
+        """agora's own default: `dpo` runs, the other four refuse. `available` would be a lie."""
+        manifest = capability_manifest(config_for(), shipped_ladder())
+        text = caps_for_modality(manifest, "text-generation")
+        assert text["state"] == STATE_PARTIAL
+        assert methods_that_run(manifest, "text-generation") == ["dpo"]
+        assert next(r for r in text["envelope"] if r["method"] == "dpo")["engine"] == (
+            "agora-reference-dpo"
+        )
+        assert text["unavailable"]["reason"] == PARTIAL_REASON
+        assert text["unavailable"]["methods"] == ["sft", "lora", "qlora", "full"]
+
+    def test_a_modality_no_rung_serves_says_so_per_method(self) -> None:
+        """`unsupported-modality` — a different repair from "wire an engine" (KFT §8.1).
+
+        A deployment carrying only the preference rung: `text-to-video` has no rung at all there,
+        so no wiring would ever make it run and the caller is told to take the job elsewhere,
+        rather than told to configure something.
+        """
+        manifest = capability_manifest(config_for(), (PreferenceAdapter(),))
+        video = caps_for_modality(manifest, "text-to-video")
+        assert video["state"] == STATE_UNAVAILABLE
+        assert [row["reason"] for row in video["envelope"]] == ["unsupported-modality"]
+        assert all("engine" not in row for row in video["envelope"])
+
+    def test_a_method_no_rung_serves_is_distinct_from_one_with_no_engine_wired(self) -> None:
+        """Both refuse; only one of them is repaired by wiring an engine (agora ADR-0001)."""
+        text = caps_for_modality(
+            capability_manifest(config_for(), (PreferenceAdapter(),)), "text-generation"
+        )
+        reasons = {row["method"]: row["reason"] for row in text["envelope"] if row.get("reason")}
+        # One modality, one ladder, two different repairs: the rung serves `dpo` and has nothing
+        # behind it (wire an engine), and serves none of the other four however it is wired.
+        assert reasons == {
+            "dpo": "engine-not-configured",
+            "sft": "unsupported-method",
+            "lora": "unsupported-method",
+            "qlora": "unsupported-method",
+            "full": "unsupported-method",
+        }
 
     def test_the_ports_and_cost_are_published_either_way(self) -> None:
         """What the capability is *for* does not change with the engine — a caller repairs on it."""
@@ -217,10 +311,11 @@ class TestSeparateFromProviderRouter:
 class TestTheRegistryFixture:
     """The TypeScript registry (US-1) indexes a captured copy of this manifest.
 
-    ``registry/src/fixtures/trainer.manifest.json`` is the default manifest, byte-for-byte, so
-    the registry's tests exercise the provider they will actually meet rather than a hand-written
-    idea of it. This asserts the capture is still current — the same cross-language pin as the KCB
-    version. If it fails, regenerate the fixture rather than editing it.
+    ``registry/src/fixtures/trainer.manifest.json`` is the manifest a **stock deployment serves**,
+    byte-for-byte — built from ``app.get_ladder()``, the same ladder that answers `invoke` — so the
+    registry's tests exercise the provider they will actually meet rather than a hand-written idea
+    of it, envelope included. This asserts the capture is still current — the same cross-language
+    pin as the KCB version. If it fails, regenerate the fixture rather than editing it.
     """
 
     FIXTURE = (
@@ -237,11 +332,13 @@ class TestTheRegistryFixture:
     )
     def test_the_captured_fixture_still_matches_what_the_trainer_publishes(self) -> None:
         captured = json.loads(self.FIXTURE.read_text(encoding="utf-8"))
-        assert captured == manifest_for(), (
+        assert captured == capability_manifest(config_for(), get_ladder()), (
             f"{self.FIXTURE} is stale; regenerate it with:\n"
             "  cd trainer && uv run python -c 'import json;"
+            "from agora_trainer.app import get_ladder;"
             "from agora_trainer.config import TrainerConfig;"
             "from agora_trainer.manifest import capability_manifest;"
-            "print(json.dumps(capability_manifest(TrainerConfig.from_env({})), indent=2))'"
+            "print(json.dumps(capability_manifest(TrainerConfig.from_env({}), get_ladder()),"
+            " indent=2))'"
             f" > {self.FIXTURE}"
         )

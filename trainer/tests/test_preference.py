@@ -232,11 +232,11 @@ class TestOverTheServedSurface:
     """The same run over HTTP — `invoke` streams §6 NDJSON, not a 501 (KCB §4, KFT §6).
 
     Wired through ``app.dependency_overrides[get_ladder]``, which is the seam a deployment
-    configures. The **shipped** default ladder is still unwired on purpose: what a served build
-    advertises has to agree with what it will run, and teaching the manifest to state this engine's
-    envelope per method is US-2's subject. Until then a deployment opts in with
-    :func:`~agora_trainer.runner.reference_ladder`, and this test is the proof the served path is
-    the same path — nothing about the run is test-only except which ladder was handed to it.
+    configures. The **shipped** default ladder now wires this engine too
+    (:func:`~agora_trainer.runner.reference_ladder`) — what it does not have is a deployment's
+    `fetch:asset` path, so the served build refuses a `dpo` job over its *data* rather than over
+    the provider being hollow. This test overrides only to point the fetch at the offline corpus;
+    nothing about the run is test-only except which records the fetch could reach.
     """
 
     def test_invoke_streams_a_real_preference_run(self, tmp_path: Path) -> None:
@@ -254,10 +254,19 @@ class TestOverTheServedSurface:
         losses = [e["metrics"]["train_loss"] for e in events if not e.get("terminal")]
         assert losses == sorted(losses, reverse=True)
 
-    def test_the_shipped_default_still_refuses_and_says_which_thing_is_missing(self) -> None:
-        """agora ADR-0001's served default, unchanged: an unwired rung refuses, legibly."""
+    def test_the_shipped_default_refuses_over_the_data_not_over_the_provider(self) -> None:
+        """The served default has the engine and not the corpus — and says exactly that.
+
+        The distinction this whole tasklist is about: ``engine-not-configured`` is a statement
+        about the *provider* (there is nothing here that trains), ``preference-pairs-unavailable``
+        is a statement about the *job* (nothing behind its `dataset.records[]` resolved). A stock
+        deployment now gives the second, which is a refusal a producer can act on.
+        """
         client = TestClient(app)
         app.dependency_overrides.pop(get_ladder, None)
         response = client.post(INVOKE_PATH, json=preference_job())
         assert response.status_code == 501
-        assert response.json()["problems"][0]["code"] == "engine-not-configured"
+        problem = response.json()["problems"][0]
+        assert problem["code"] == "preference-pairs-unavailable"
+        assert problem["path"] == "/dataset/records"
+        assert PREFERENCE_ASSET in problem["message"]  # which ref was read, and came back empty

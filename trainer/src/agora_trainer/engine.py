@@ -34,9 +34,18 @@ deployment trains `text-generation` × `dpo` for real, and every rung with nothi
 refuses.
 
 Adapter *selection* is by ``modality`` + ``method`` (§9): :func:`select_adapter` walks the
-registered ladder and returns the first rung that serves the pair, or raises
-:class:`UnsupportedJob`. US-2 registers the LLaMA-Factory rung (text-generation); US-4 appends
-the diffusers rung (text-to-image / -video) to the same ladder.
+registered ladder and returns the first rung that serves the pair, or refuses with the graded
+code that says which half of the pair is outside the envelope — :class:`UnsupportedMethod` (this
+ladder trains the modality, but not this way) or :class:`UnsupportedModality` (it does not train
+this at all).
+
+**The envelope is declared, not discovered.** :func:`envelope` answers the same question ahead of
+a dispatch, one :class:`MethodEnvelope` row per method, and it is what
+:func:`agora_trainer.manifest.availability` publishes on the capability. Both read the same
+ladder, so what the manifest advertises and what `invoke` does cannot disagree; a method that
+refuses carries, in the manifest, the very problem code the refusal would repeat. What the one
+engine agora ships does *not* cover is written down in
+``docs/reference/reference-dpo-engine-gap.md`` rather than left to be found by dispatching.
 """
 
 from __future__ import annotations
@@ -45,6 +54,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
+from .modality import BY_NAME, METHODS
 from .pairing import PairedSample, PreferencePair
 from .telemetry import TelemetryEvent
 
@@ -165,7 +175,32 @@ class EngineRefusal(Exception):
 
 
 class UnsupportedJob(EngineRefusal):
-    """No registered engine serves this ``modality`` × ``method`` (KFT §9)."""
+    """No registered engine serves this ``modality`` × ``method`` (KFT §9).
+
+    Raised as one of its two subclasses, which say *which* half of the pair is outside the
+    envelope. The base code stays for a caller that grades only to "no rung serves this".
+    """
+
+
+class UnsupportedModality(UnsupportedJob):
+    """No rung of the ladder serves this ``modality`` at all — nothing here trains it (KFT §9)."""
+
+    problem_code = "unsupported-modality"
+    problem_path = "/modality"
+
+
+class UnsupportedMethod(UnsupportedJob):
+    """The ladder trains this ``modality``, but not with this ``method`` (KFT §3.1/§9).
+
+    The refusal the ecosystem's specialized trainer already gives — it answers a `dpo` job with
+    ``unsupported-method`` and routes it to the general trainer — said from the other side. A
+    provider that answers every out-of-envelope job with one undifferentiated code makes a caller
+    guess whether to repair the job or re-route it; naming the field that is outside the envelope,
+    and the values that are inside it, is what makes the refusal actionable (KFT §8.1).
+    """
+
+    problem_code = "unsupported-method"
+    problem_path = "/method"
 
 
 @runtime_checkable
@@ -225,20 +260,109 @@ class EngineNotConfigured(EngineRefusal):
         )
 
 
+def served_methods(modality: str, ladder: Iterable[EngineAdapter]) -> tuple[str, ...]:
+    """Every KFT §3.1 method some rung of ``ladder`` serves for ``modality``, wired or not.
+
+    The ladder's *shape*, asked through the one thing the adapter protocol exposes
+    (:meth:`EngineAdapter.supports`) rather than through a per-rung table this module would have
+    to be kept in step with. Wiring is a separate question — see :func:`envelope`.
+    """
+    rungs = tuple(ladder)
+    return tuple(m for m in METHODS if any(adapter.supports(modality, m) for adapter in rungs))
+
+
+def served_modalities(ladder: Iterable[EngineAdapter]) -> tuple[str, ...]:
+    """Every KFT §3.1 modality some rung of ``ladder`` serves, in vocabulary order."""
+    rungs = tuple(ladder)
+    return tuple(name for name in BY_NAME if served_methods(name, rungs))
+
+
 def select_adapter(modality: str, method: str, ladder: Iterable[EngineAdapter]) -> EngineAdapter:
     """The first engine on ``ladder`` that serves ``modality`` × ``method`` (KFT §9).
 
-    Raises :class:`UnsupportedJob` when no rung serves the pair — the caller has already run
-    the FT-F compatibility gate (:mod:`agora_trainer.validate`), so reaching here with no rung
-    means a *compatible* modality whose engine is not yet wired (e.g. a diffusers modality
-    before US-4), which is a distinct, honest failure from an incompatible pair.
+    Raises :class:`UnsupportedModality` or :class:`UnsupportedMethod` when no rung serves the
+    pair — the caller has already run the FT-F compatibility gate
+    (:mod:`agora_trainer.validate`), so reaching here means a *coherent* job that this ladder
+    does not cover, which is a distinct, honest failure from an incompatible pair. Which of the
+    two it is decides what a caller does next: repair the `method` against the ones this provider
+    does run, or take the whole job elsewhere. Both name the values that ARE in the envelope, and
+    the same envelope is published in the manifest, so neither answer is news at dispatch time.
     """
-    for adapter in ladder:
+    rungs = tuple(ladder)
+    for adapter in rungs:
         if adapter.supports(modality, method):
             return adapter
-    raise UnsupportedJob(
-        f"no engine adapter serves modality {modality!r} with method {method!r} (KFT §9)"
+    also = served_methods(modality, rungs)
+    if also:
+        raise UnsupportedMethod(
+            f"the §9 engine ladder serves modality {modality!r} with "
+            f"{_names(also)} — not with method {method!r} (KFT §3.1/§9); this provider publishes "
+            "its per-method envelope in its KCB manifest, so the same answer is available before "
+            "a job is dispatched"
+        )
+    raise UnsupportedModality(
+        f"no engine adapter on the §9 ladder serves modality {modality!r} at all; this "
+        f"deployment trains {_names(served_modalities(rungs)) or 'nothing'} (KFT §9)"
     )
+
+
+def _names(values: Iterable[str]) -> str:
+    """``'a', 'b' and 'c'`` — a refusal message a human reads and a caller can act on."""
+    quoted = [repr(value) for value in values]
+    if len(quoted) < 2:
+        return "".join(quoted)
+    return f"{', '.join(quoted[:-1])} and {quoted[-1]}"
+
+
+@dataclass(frozen=True)
+class MethodEnvelope:
+    """What this deployment does with ONE ``modality × method`` pair — before a job is sent.
+
+    The unit the capability surface advertises its envelope in (KFT §2/§8.1). Per **method**,
+    not per modality: a ladder that trains `text-generation` × `dpo` and nothing else on that
+    modality is not a `text-generation` trainer, and saying so at modality granularity is the
+    over-promise the manifest ↔ admission cross-gate exists to prevent.
+    """
+
+    #: The KFT §3.1 method this row is about.
+    method: str
+    #: The rung that serves the pair, wired or not — ``None`` when no rung serves it at all.
+    engine: str | None
+    #: Whether that rung has an engine behind it (agora ADR-0001), i.e. whether a job would run.
+    runs: bool
+    #: The §8.1 problem code `invoke` refuses this pair with, or ``None`` when it runs. The
+    #: manifest publishes it and the refusal repeats it — one fact, stated in both places.
+    reason: str | None
+
+
+def envelope(
+    modality: str, methods: Iterable[str], ladder: Iterable[EngineAdapter]
+) -> tuple[MethodEnvelope, ...]:
+    """This ladder's answer for each of ``methods`` on ``modality`` — the published envelope.
+
+    Computed from the same ladder ``invoke`` runs on, and each row's ``reason`` is the problem
+    code that call would refuse with (:class:`EngineNotConfigured`, :class:`UnsupportedMethod`,
+    :class:`UnsupportedModality`), so the manifest cannot promise what admission would decline.
+    """
+    rungs = tuple(ladder)
+    modality_served = bool(served_methods(modality, rungs))
+    rows: list[MethodEnvelope] = []
+    for method in methods:
+        serving = next((a for a in rungs if a.supports(modality, method)), None)
+        if serving is None:
+            reason = (
+                UnsupportedMethod.problem_code
+                if modality_served
+                else UnsupportedModality.problem_code
+            )
+            rows.append(MethodEnvelope(method, None, False, reason))
+        elif not serving.configured:
+            rows.append(
+                MethodEnvelope(method, serving.name, False, EngineNotConfigured.problem_code)
+            )
+        else:
+            rows.append(MethodEnvelope(method, serving.name, True, None))
+    return tuple(rows)
 
 
 def engine_for(
@@ -246,13 +370,8 @@ def engine_for(
 ) -> str | None:
     """The name of the **configured** engine serving ``modality``, or ``None`` when none is.
 
-    What the manifest asks before advertising a modality as available (KFT §2, agora ADR-0001):
-    an unconfigured rung is a rung that refuses, and advertising it unqualified would be the
-    routing lie the manifest ↔ admission cross-gate exists to prevent.
+    The coarse question — *is there anything behind this modality at all* — kept for the
+    callers that only need a yes/no. What a caller gates a dispatch on is :func:`envelope`,
+    because a `True` here can still mean four of the five advertised methods refuse.
     """
-    rungs = tuple(ladder)
-    for method in methods:
-        for adapter in rungs:
-            if adapter.configured and adapter.supports(modality, method):
-                return adapter.name
-    return None
+    return next((row.engine for row in envelope(modality, methods, ladder) if row.runs), None)

@@ -20,7 +20,7 @@ trainer, and each marks a *structural* edge of its envelope rather than a gap so
 | lugh's code | Why it routes out | What agora does with it |
 |---|---|---|
 | `unsupported-dataset-plane` | the media plane — lugh trains on the knowledge plane only (KGP packs) | admitted; **trains** once an engine is wired |
-| `unsupported-method` | `dpo` — a valid KFT §3.1 method its SLM pipeline does not implement | admitted; **refused `no-engine`** — see below |
+| `unsupported-method` | `dpo` — a valid KFT §3.1 method its SLM pipeline does not implement | admitted; the shipped ladder **runs** it — see below |
 | `unsupported-compute-class` | a placement off the machine holding the data; lugh owns no cross-boundary compute | admitted; **trains** once an engine is wired |
 
 ## What the loop actually shows
@@ -30,20 +30,27 @@ gate, the §4.1 dataset plane, the NORMATIVE §4.2 egress gate, FT-J placement a
 None draws a 422. So the boundary between the two providers is the *engine*, not the contract: what
 lugh hands over is a job this provider can read.
 
-**The outcome is actionable either way.** With no engine configured — the shipped default, per
-ADR-0001 — each job draws a KFT §8.1 graded refusal (`out-of-envelope`, problem
-`engine-not-configured`, empty `route_to`), never a recorded run dressed as a result. With an engine
-wired, the modality and compute-class handoffs train through to a terminal §6 event with a minted
-model id and its weight assets.
+**The outcome is actionable either way.** On a deployment with no engine configured, each job draws
+a KFT §8.1 graded refusal (`out-of-envelope`, problem `engine-not-configured`, empty `route_to`),
+never a recorded run dressed as a result. With an engine wired, the modality and compute-class
+handoffs train through to a terminal §6 event with a minted model id and its weight assets.
 
-**One handoff no wiring repairs.** `dpo` is on this provider's advertised §3.1 surface
-(`modality.MODALITIES`) but no rung of the §9 ladder implements it — `llama_factory.SERVES` says so
-in as many words, and `full` is in the same position. A `dpo` job reaches a fully wired ladder and is
-still refused, with `no-engine` rather than `engine-not-configured`. The two codes staying distinct
-is the whole reason both exist: one says *wire an engine*, the other says *this provider does not run
-this*. It is recorded here rather than repaired because ladder coverage is engine work, and because a
-caller acting on `no-engine` is not being misled — but it is the sharpest open edge of D9, and the
-place to start if the register wants the third code honoured too.
+**The `dpo` handoff is closed.** It was the sharpest open edge of D9: `dpo` was on this provider's
+advertised §3.1 surface and no rung of the §9 ladder implemented it, so the job reached a fully
+wired ladder and was still refused. agora now ships an engine for exactly that pair
+(`agora_trainer.preference` + `agora_trainer.reference_dpo`, behind `run_source`), and the served
+ladder wires it — so the route lugh names ends in a run rather than in a refusal about the
+destination. What a stock deployment still lacks is the *fabric*, not the engine: with no
+`fetch:asset` path configured, that job is refused `preference-pairs-unavailable`, which is a
+statement about the job's data rather than about the provider being hollow. What that engine does **not** cover is written down in
+[the engine gap](../reference/reference-dpo-engine-gap.md) rather than left to be discovered.
+
+**What is still refused is refused legibly, per method.** `full` is in the position `dpo` used to
+be: on the advertised surface, on no rung of the ladder. A job for it draws `unsupported-method` —
+the same code, naming the same field, that lugh refused the `dpo` job with, which is the symmetry
+KFT §8.1 asks of both halves of a two-provider split. And it is not news at dispatch time: each
+capability publishes its envelope **per method**, so a caller reads which methods run, and the
+problem code each refused one is answered with, before sending anything.
 
 ## How it is kept honest
 

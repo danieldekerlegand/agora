@@ -1,0 +1,101 @@
+# What the reference engine does not do — the gap to a general trainer
+
+> **Status:** Current · **Updated:** 2026-08-26 · **Owner:** agora
+
+**Status:** the standing answer to *"agora advertises a **general** `finetune` trainer — how much
+of one is actually there?"*, so a caller can **check rather than assume**.
+**Applies to:** `trainer/` — the KFT §9 engine ladder and the one engine agora ships behind it
+(`agora_trainer.reference_dpo`, driven by `agora_trainer.launcher`).
+
+**Reads with:** [agora ADR-0001](../decisions/adr-0001-trainer-engine-out-of-process.md) — why the
+engine is a separate process behind `run_source` and why an unwired rung refuses; and
+[the refusal handoff](../explanation/refusal-handoff-lugh-to-agora.md) — the two-provider split
+this engine exists to make real.
+
+Before this engine, every job that reached the ladder was answered `engine-not-configured`: the
+provider surface shipped, the routes resolved, the schemas validated, and nothing trained. That
+is closed for exactly **one** `modality × method` pair. This page is the other half of closing it
+— *"general trainer"* should stop being a claim the fabric makes and nothing backs, and the way to
+stop it is to write down what is missing rather than to stop saying it.
+
+---
+
+## 1. What runs today
+
+| | |
+|---|---|
+| **Pair** | `text-generation` × `dpo` — the KFT §3.1 table's one **preference** objective |
+| **Engine** | `agora-reference-dpo`, a real DPO optimization (Rafailov et al. 2023) over a unigram log-linear policy, standard library only |
+| **Where** | a separate process (`python -m agora_trainer.reference_dpo`), reached through the ladder's one seam, `engine.RunSource` |
+| **Data** | `dataset.records[]` preference rows, pulled by reference through the rung's `fetch:asset` seam (KFT §4.1, FT-M) |
+| **Out** | a real `.safetensors` file, a §6 telemetry stream, a §5.1 model entity + §5.3 export matrix + §5.4 inheritance |
+
+Why that pair and not an easier one: it is the pair the ecosystem's **specialized** local trainer
+structurally refuses — it answers a `dpo` job `unsupported-method` and routes it here by name (KFT
+§9, FT-K). An engine covering what that provider already covers would have closed nothing.
+
+## 2. What a full general trainer would additionally do
+
+Each row is a **known** gap, not a discovered one: the capability surface declares it (§3 below)
+and `invoke` refuses it in a code that says which of these it is.
+
+| # | Gap | Where it bites | What closing it needs |
+|---|---|---|---|
+| 1 | **The supervised methods.** `sft` / `lora` / `qlora` / `full` on `text-generation` | the four other rows of the §3.1 table for the modality agora trains | a real training framework behind the LLaMA-Factory rung's `run_source` — a training image and a launcher that places it (ADR-0001), not code in this repo |
+| 2 | **Every other modality.** `image-text-to-text`, `video-text-to-text`, `text-to-image`, `text-to-video` | four of the five §3.1 modalities the manifest advertises ports for | the diffusers rung's `run_source`, plus the KMI `fetch:asset` path for media training sets |
+| 3 | **It is not a transformer, and it does not read `base_model`.** The policy is one logit per vocabulary token | the minted model entity names a `base_model` whose weights were never loaded — the run is a real optimization of a *different, tiny* policy | a real engine (gap 1); nothing about the contract |
+| 4 | **`hyperparams.lr` is on this engine's parameter scale.** A job authored for a 3B transformer (`2e-4`) trains here and barely moves | a portable job (KFT §3.3) is portable in shape but not in effect | either an engine at that scale, or a contract clause — see [§4](#4-what-this-hands-back-to-koine) |
+| 5 | **No placement.** The launcher runs the engine on the host that admitted the job | KFT §4.2 / FT-J compute placement is *decided* (`agora_trainer.placement`) and then not acted on | a cloud launcher: image, credentials, the placed accelerator |
+| 6 | **No resume, retry or cancel.** A run is one process, start to finish | KFT §3.4's continuation leg (added at KFT 0.6.0) has nothing to continue | checkpoint publication + a resume path through the same seam |
+| 7 | **No eval.** `eval[]` rides the job and nothing reads it | a caller cannot gate on the KCS scenarios it named | an eval harness after the terminal event |
+| 8 | **`spent_units` is `None`.** The §7 estimate is enforced at admission; nothing meters the run | FT-E's ceiling is checked against a projection, never reconciled | metering in the launcher, reported on the terminal event |
+
+**Gaps 1, 2 and 5 are deliberately not agora's code.** ADR-0001 puts the training runtime out of
+process precisely so that adopting LLaMA-Factory or diffusers is a *deployment* decision — a
+launcher and an image — rather than a dependency this commons takes on behalf of everyone who
+imports it. What agora owes is the seam, the admission gate, the telemetry and the §5 artifacts,
+and those are complete for any engine wired into them.
+
+## 3. How the gap is discoverable without reading this page
+
+The manifest declares the envelope **per method** (`manifest.availability`, KCB §2/KFT §2). Each
+`finetune` capability carries an `envelope[]`: one row per §3.1 method saying whether a job of that
+shape `runs`, which `engine` would run it, and otherwise the §8.1 grade (`out-of-envelope`) and the
+problem `reason` `invoke` refuses it with. A stock deployment publishes, for `text-generation`:
+
+```json
+{ "state": "partial",
+  "envelope": [
+    { "method": "sft",   "runs": false, "engine": "llama-factory", "code": "out-of-envelope", "reason": "engine-not-configured" },
+    { "method": "full",  "runs": false, "code": "out-of-envelope", "reason": "unsupported-method" },
+    { "method": "dpo",   "runs": true,  "engine": "agora-reference-dpo" }
+  ] }
+```
+
+The three refusal codes are three different repairs, and keeping them distinct is the point:
+
+| `reason` | What it says | What repairs it |
+|---|---|---|
+| `engine-not-configured` | a rung serves this pair and has nothing wired behind it | wire a `run_source` (gaps 1, 2) |
+| `unsupported-method` | this ladder trains the modality, but not this way | repair `method`, or take the job to another provider |
+| `unsupported-modality` | no rung here trains this at all | take the job elsewhere |
+| `preference-pairs-unavailable` | the engine is wired and the *job's data* resolved to no complete pairs | fix `dataset.records[]` — this one is about the job, not the provider |
+
+The rows are computed from the same §9 ladder that answers `invoke`, so the manifest cannot promise
+what admission would decline; `trainer/tests/test_envelope.py` asserts the pairing rather than each
+side separately.
+
+## 4. What this hands back to koine
+
+Contract questions the engine surfaced. They are recorded here and raised **in koine** — agora
+implements, it does not re-specify (ADR-0001).
+
+- **DPO's β has no home in §3.1.** `hyperparams` is permissive, so this engine owns
+  `hyperparams.dpo.beta`; two providers will pick two keys. Relates to §11.6's open question about
+  `dpo` + LoRA being expressible only through the presence of a `hyperparams.lora` block.
+- **`hyperparams.lr` is engine-scale-dependent and the contract says nothing about it** (gap 4). A
+  job that is portable under §3.3 can train to nothing on a different engine. This engine honours a
+  stated `lr` verbatim rather than rescaling it, which is the honest choice and leaves the caller
+  with no way to know.
+- **§4.1 names "preference pairs" as `dataset.records[]` exhaust but fixes no row shape.** This
+  build reads `{prompt, chosen, rejected}`; nothing makes that interoperable.

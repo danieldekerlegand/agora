@@ -26,6 +26,7 @@ The map. Structured per the ecosystem
 
 - [The local backend posture — bind, auth, and the default that is never inherited](reference/local-backend-posture.md)
 - [Which modalities dial, and where — the live matrix](reference/live-modalities.md)
+- [What the reference engine does not do — the gap to a general trainer](reference/reference-dpo-engine-gap.md)
 
 ## Explanation
 

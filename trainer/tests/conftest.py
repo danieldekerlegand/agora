@@ -4,12 +4,16 @@ Every test states its whole configuration inline, so a developer's real environm
 silently change what the manifest advertises. The job builders return fresh dicts so a test
 that mutates one cannot leak into another.
 
-**Engines are wired explicitly.** agora ships no training engine (agora ADR-0001): the served
-default refuses every job and advertises every modality as unavailable. So a test that needs a
-run injects the recorded runs the way a deployment injects its launcher — through
-:func:`recorded_ladder` — and a test that wants the honest default asks for the
-``unwired_engines`` fixture. Nothing falls back to a recording on its own; that is the defect
-this arrangement exists to keep out.
+**Engines are wired explicitly.** A test that needs a run injects the recorded runs the way a
+deployment injects its launcher — through :func:`recorded_ladder` — and nothing falls back to a
+recording on its own; that is the defect this arrangement exists to keep out. Three ladders, each
+a real posture rather than a convenience:
+
+* :func:`recorded_ladder` (autouse) — the LLaMA-Factory + diffusers rungs replaying captured runs.
+* :func:`unwired_engines` — a deployment with **no** engine wired at all, which is what the
+  ADR-0001 "it refuses rather than replaying" assertions are about.
+* :func:`served_default` / :func:`shipped_ladder` — the ladder a stock deployment actually serves:
+  the reference `dpo` engine wired, every other rung not (agora ADR-0001).
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from agora_trainer.diffusers import DiffusersAdapter, recorded_image_run
 from agora_trainer.engine import EngineAdapter
 from agora_trainer.llama_factory import LlamaFactoryAdapter, recorded_text_run
 from agora_trainer.preference import RecordsFetch
+from agora_trainer.runner import LADDER, reference_ladder
 
 #: The offline preference corpus the `dpo` rung trains on — a real JSONL record file (a
 #: ``dataset-jsonl-header`` first line, then eight preference rows), read the way a live
@@ -62,9 +67,34 @@ def wired_engines() -> Iterator[None]:
 
 @pytest.fixture
 def unwired_engines() -> Iterator[None]:
-    """The served default: no engine configured, so `invoke` refuses (agora ADR-0001)."""
+    """A deployment with **no** engine wired: every job is refused (agora ADR-0001).
+
+    Injected explicitly rather than by dropping the override, because the served default is no
+    longer this — it is :func:`~agora_trainer.runner.reference_ladder`, the one engine agora
+    ships. This posture is still real (any deployment that wires nothing has it) and it is what
+    the ADR-0001 refusal assertions are about, so it gets a name instead of being whatever the
+    default happens to be.
+    """
+    app.dependency_overrides[get_ladder] = lambda: LADDER
+    yield
+    app.dependency_overrides.pop(get_ladder, None)
+
+
+@pytest.fixture
+def served_default() -> Iterator[None]:
+    """The ladder a stock ``python -m agora_trainer`` actually serves — no overrides at all."""
     app.dependency_overrides.pop(get_ladder, None)
     yield
+
+
+def shipped_ladder() -> tuple[EngineAdapter, ...]:
+    """The served default with a records fetch behind it — a deployment that can reach its data.
+
+    The reference engine is wired either way; what this adds is the `fetch:asset` path a live
+    deployment supplies, so a `dpo` job resolves to real preference rows and trains instead of
+    being refused ``preference-pairs-unavailable``.
+    """
+    return reference_ladder(records_fetch=records_fetch())
 
 
 def config_for(**env: str) -> TrainerConfig:

@@ -144,18 +144,32 @@ class TestNoEngineConfigured:
             assert response.json()["problems"][0]["code"] == "engine-not-configured", modality
 
     def test_the_manifest_said_so_before_the_caller_dispatched(self, unwired_engines: None) -> None:
-        """The manifest ↔ admission cross-gate: what refuses is not advertised as available."""
+        """The manifest ↔ admission cross-gate: what refuses is not advertised as available.
+
+        Per method, and per method it is the *same string*: the envelope row for the job below
+        carries `engine-not-configured`, and that is what `invoke` answers with.
+        """
         manifest = client.get(MANIFEST_PATH).json()
         for entry in manifest["capabilities"]:
             assert entry["state"] == STATE_UNAVAILABLE, entry["modality"]
-            assert entry["unavailable"]["reason"] == "engine-not-configured"
+            assert not any(row["runs"] for row in entry["envelope"]), entry["modality"]
         job = valid_text_job()
-        assert client.post("/invoke", json=job).status_code == 501
+        text = next(c for c in manifest["capabilities"] if c["modality"] == job["modality"])
+        advertised = next(r for r in text["envelope"] if r["method"] == job["method"])["reason"]
+        response = client.post("/invoke", json=job)
+        assert response.status_code == 501
+        assert advertised == response.json()["problems"][0]["code"] == "engine-not-configured"
 
     def test_a_wired_engine_is_advertised_as_available_and_runs(self) -> None:
-        """The other half of the cross-gate — `wired_engines` is autouse, so this one streams."""
+        """The other half of the cross-gate — `wired_engines` is autouse, so this one streams.
+
+        The recorded ladder runs three of `text-generation`'s five methods, so the modality is
+        `partial` and the envelope names the three; the job below is one of them, and it streams.
+        """
         manifest = client.get(MANIFEST_PATH).json()
         text = next(c for c in manifest["capabilities"] if c["modality"] == "text-generation")
-        assert text["state"] == "available"
+        assert text["state"] == "partial"
         assert text["engine"] == "llama-factory"
+        qlora = next(row for row in text["envelope"] if row["method"] == "qlora")
+        assert qlora == {"method": "qlora", "runs": True, "engine": "llama-factory"}
         assert client.post("/invoke", json=valid_text_job()).status_code == 200

@@ -20,7 +20,7 @@ only that it yields step records, exactly as the LLaMA-Factory rung holds one it
 Unwired, it refuses like every other rung (agora ADR-0001).
 
 What this engine does **not** do — and what a full general trainer would — is written down in
-``docs/reference-dpo-engine-gap.md`` rather than left for a caller to discover.
+``docs/reference/reference-dpo-engine-gap.md`` rather than left for a caller to discover.
 """
 
 from __future__ import annotations
@@ -109,8 +109,9 @@ class PreferenceAdapter:
         records_fetch: RecordsFetch = no_records,
     ) -> None:
         #: The engine behind this rung (agora ADR-0001) — a launcher that runs the preference
-        #: engine out of process, or the step records of one run. ``None`` — the served default —
-        #: means no engine is wired and every job this rung serves is refused.
+        #: engine out of process, or the step records of one run. ``None`` means no engine is
+        #: wired and every job this rung serves is refused; the served ladder
+        #: (:func:`agora_trainer.runner.reference_ladder`) wires the launcher here.
         self._run_source = run_source
         #: agora ADR-0001: a rung is configured only when an engine was actually wired to it.
         self.configured = run_source is not None

@@ -19,10 +19,12 @@ Two halves, and the split is the point:
 What the loop shows, and what the D9 entry now says: the handoff is **coherent** — every job lugh
 refuses clears this provider's own admission (§3.1/§4.1/§4.2/§7), so the boundary between the two
 providers really is the engine and not the contract — and the outcome is **actionable either way**.
-With no engine configured (the shipped default) each one draws a KFT §8.1 graded refusal; with an
-engine wired, two of the three train to a terminal event. The third, ``dpo``, is refused even wired:
-no rung of the §9 ladder serves it (``llama_factory.SERVES``), which is a *distinct* code from "no
-engine is configured" and the reason both codes exist.
+With no engine configured each one draws a KFT §8.1 graded refusal; with the recorded ladder wired,
+two of the three train to a terminal event. The third, ``dpo``, finds no rung on *that* ladder and
+is refused ``unsupported-method`` — the same code, naming the same field, that lugh refused it with,
+which is the symmetry KFT §8.1 asks of both halves of the split. agora's **shipped** ladder does
+serve that pair (``runner.reference_ladder``); following the handoff through to a run there is
+US-3's subject.
 """
 
 from __future__ import annotations
@@ -48,9 +50,12 @@ CORPUS: dict[str, Any] = json.loads(CORPUS_PATH.read_text(encoding="utf-8"))
 HANDOFFS: list[dict[str, Any]] = CORPUS["handoffs"]
 CASES = [entry["case"] for entry in HANDOFFS]
 
-#: The §8.1 problems the engine ladder can answer a handoff with — both actionable, and different
-#: facts: nothing is wired behind the rung that serves this pair, versus no rung serves it at all.
-ENGINE_PROBLEMS = frozenset({"engine-not-configured", "no-engine"})
+#: The §8.1 problems the engine ladder can answer a handoff with — each actionable, and each a
+#: different fact: nothing is wired behind the rung that serves this pair, versus no rung serves
+#: this method, versus no rung serves this modality at all.
+ENGINE_PROBLEMS = frozenset(
+    {"engine-not-configured", "unsupported-method", "unsupported-modality", "no-engine"}
+)
 
 #: The one handoff the **recorded** ladder cannot run: ``dpo`` is on this provider's advertised
 #: §3.1 surface (``modality.MODALITIES``) and neither recorded rung implements it
@@ -102,13 +107,13 @@ class TestTheHandoffIsCoherent:
     def test_admission_never_rejects_it_unconfigured_either(
         self, case: str, unwired_engines: None
     ) -> None:
-        """Same job against the shipped default: still admitted, then refused at the ladder."""
+        """Same job against a deployment with no engine: still admitted, refused at the ladder."""
         response = client.post("/invoke", json=handoff(case)["job"])
         assert response.status_code == 501, response.text
 
 
 class TestUnconfiguredTheLoopEndsInARefusal:
-    """The shipped default (agora ADR-0001): the destination refuses, in the KFT vocabulary."""
+    """A deployment with no engine (agora ADR-0001): it refuses, in the KFT vocabulary."""
 
     @pytest.mark.parametrize("case", CASES)
     def test_the_refusal_is_graded_and_actionable(self, case: str, unwired_engines: None) -> None:
@@ -142,16 +147,28 @@ class TestConfiguredTheLoopEndsInARun:
         assert events[-1]["weights"]
 
     @pytest.mark.parametrize("case", sorted(UNSERVED_BY_ANY_RUNG))
-    def test_the_one_handoff_no_rung_serves_is_refused_distinctly(self, case: str) -> None:
-        """`dpo` reaches a wired ladder and still finds no rung — ``no-engine``, not a bad request.
+    def test_the_one_handoff_this_fixtures_ladder_lacks_answers_in_lughs_own_vocabulary(
+        self, case: str
+    ) -> None:
+        """`dpo` reaches THIS fixture's ladder and finds no rung — and the code is the symmetry.
 
-        Recorded rather than repaired: the §9 ladder's coverage is engine work (agora ADR-0001),
-        and the two codes staying distinct is what lets a caller tell "wire an engine" apart from
-        "this provider will never run this".
+        lugh refuses this same job ``unsupported-method``. So does agora, when its ladder has no
+        preference rung: the same field is named, from the other side, and the message says which
+        methods *are* in the envelope. A provider that answered every out-of-envelope job with one
+        undifferentiated code would leave a caller unable to tell "repair the method" from "take
+        the whole job elsewhere" — which is the discipline KFT §8.1 asks of both halves of the
+        split, and until now only one half kept.
+
+        The shipped ladder does serve this pair (``runner.reference_ladder``); this fixture's does
+        not, which is what makes it the right place to pin the refusal's shape.
         """
         response = client.post("/invoke", json=handoff(case)["job"])
         assert response.status_code == 501, response.text
-        assert [p["code"] for p in response.json()["problems"]] == ["no-engine"]
+        problem = response.json()["problems"][0]
+        assert problem["code"] == handoff(case)["refusal"]["code"] == "unsupported-method"
+        assert problem["path"] == "/method"  # the field to repair, named (KFT §8.1)
+        # What IS in the envelope, so the refusal is repairable rather than merely correct.
+        assert "'sft'" in problem["message"] and "'qlora'" in problem["message"]
 
 
 LUGH_SRC = lugh_src_dir()
