@@ -62,8 +62,13 @@ What shipped:
   `spans.ts:54`), *and* names a `verb` or a `capability`.
 - **Three of KCS §5's five control-plane predicates evaluated off it.** `tier_resolved`,
   `cost_within_ceiling` and `refused` call `context.log.spansForStep(id)`
-  (`assertions.ts:112`, `:142`, `:183`). §5 is ratified text and its predicates are koine's; *the
-  only evidence agora will accept for three of them* is a frame in a shape koine never wrote.
+  (`assertions.ts:112`, `:142`, `:183`). §5 is ratified text and its predicates are koine's.
+  **Corrected 2026-08-26** (this entry first said the shape was the *only* evidence agora accepts —
+  it is not): each predicate falls back to the step's own outcome when no record is present, but
+  where a record **is** present it *dominates*, and a record missing the operand fails the assertion
+  outright. So the same scenario can be graded differently against two participants that differ only
+  in whether they emit — see [the draft ADR](koine-adr-kcs-emitted-telemetry.md) §3f, which proposes
+  making that precedence rule normative rather than downstream-invented.
 
 Three things make this the sharpest instance rather than one more item on a list:
 
@@ -84,7 +89,9 @@ Three things make this the sharpest instance rather than one more item on a list
    rather than from koine makes the reconciliation more expensive.
 
 **Verdict: BELONGS IN KOINE.** Not "delete it" — the vocabulary is real, in use, and the rewrite
-that produced it was sound work. What is missing is the contract half. `US-2` drafts the ADR.
+that produced it was sound work. What is missing is the contract half, and it is now drafted:
+[the emitted-exchange record, proposed to koine](koine-adr-kcs-emitted-telemetry.md), with
+[the koine-side tasklist](koine-tasklist-kcs-emitted-telemetry.json) it needs.
 
 *Not in scope of that ADR, and named here so it is not mistaken for part of it:* the console's
 `FeedPlane` value `'control'` (`console/src/monitor/feed.ts:26`) is a fourth bucket beside KCB
@@ -237,8 +244,9 @@ It commits to a verdict per surface, and to the urgency ordering: **§1.2 first*
 depends on it), then §1.1 (the one that declared a gate and shipped through it), then §1.3, §1.4,
 §1.5 at leisure.
 
-It does **not** fix anything. `US-2` of this tasklist drafts the koine ADR for §1.1 — a *proposal*,
-because agora does not edit koine's specs (ADR-0001). `US-3` builds the offline check that reports
+It does **not** fix anything. §1.1's repair is
+[a draft ADR proposed to koine](koine-adr-kcs-emitted-telemetry.md) — a *proposal*, because agora
+does not edit koine's specs (ADR-0001). `US-3` builds the offline check that reports
 when a tasklist declares a koine gate and ships without it. §1.2, §1.3, §1.4 and §1.5 are recorded
 here and unowned; recording an unowned debt is the point of a register, and the alternative is the
 `55` pattern again.
