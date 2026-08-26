@@ -746,3 +746,56 @@ KFT 0.6.0 §3.4 `resume` / KCB 0.4.7 adoption remains sized, foreclosed, proven 
 No story in 81 reaches it; authoring that tasklist is not this one's edit.
 
 Delta over pass 14: none.
+
+---
+
+## Verification pass 16 (no story implemented — all three still pass; koine HEAD MOVED, gate unchanged)
+
+Delta only, per pass 12's learning. Unlike passes 5-15, one input **did** move this time.
+
+- **Branch state** — unchanged. US-1/US-2/US-3 read `passes: true` in both `.chief/state/prd.json`
+  and `tasks/chief/81-the-trainer-has-no-engine.json`; working tree clean; no `PRIOR VERIFICATION
+  FAILED` block (the twelve grep hits are passes 1-15's own prose denials; the two `⚠️` hits are
+  pass 1's "Two external drifts" heading and pass 15's wrapped denial).
+- **koine HEAD — MOVED**: `78a4096` (11:32:36) → `140e79f` (Wed Aug 26 11:41:57 2026 -0500), seven
+  commits retiring koine's own `71-autonomy-posture-clause`. What it changed, and what that means
+  here:
+  - `specs/capability-bus.md` **KCB 0.4.7 → 0.4.8** (+328 lines) and a new ADR-0013 — so the
+    `check-koine-pins` row for kcb lags by one more patch than pass 10 sized it at. Still main's
+    red, still unqueued.
+  - a new `scenarios/kcb-cross-owner-posture.md`, taking koine's scenario count to **12** — one
+    more unencoded scenario for `console/src/kcs/scenarios/coverage.test.ts`'s count gate, which
+    pass 2 already recorded as red-and-not-ours.
+  - `specs/fine-tuning.md` untouched: still **KFT 0.6.0**, and `schemas/finetune-job.schema.json`
+    is byte-identical to what passes 1-15 measured. **81's own drift did not move.**
+- **Gate** — OBSERVED: `make check-trainer` → **374 passed, 1 failed**, identical to passes 1-15.
+  Still `test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+  (`At index 262 diff: b'4' != b'6'`). Baseline-red re-proven against main's own blob:
+  `git show main:.../finetune-job.schema.json | cmp - <koine>/schemas/finetune-job.schema.json`
+  → `differ: char 263, line 5` (exit 1); and `git diff --stat main -- trainer/src/agora_trainer/schemas/
+  schemas/src/koine-schemas/ schemas/src/versions.ts console/` is still EMPTY.
+
+**Correction to passes 1-15's wording.** They wrote the koine path as `../koine`. That does not
+resolve from inside a chief worktree (`ls -ld ../koine` → No such file or directory here); the
+sibling that `test_schema_drift.py` and the drift gates actually read is
+`/Users/dldekerlegand/Development/koine`, resolved from the project checkout rather than relative to
+the worktree. The measurements were right — only the path as written was — and a future pass that
+copy-pastes `git -C ../koine log` from those notes will get a silent empty answer and conclude koine
+is unreachable. Resolve it via the project checkout, or check the skip line the gate itself prints.
+
+Pass 10's open item stands and has grown slightly: `ls tasks/chief/` is still `57-`, `80-`, `81-`,
+`82-`, `83-`, so the adoption tasklist (now KFT 0.6.0 §3.4 `resume` + **KCB 0.4.8** + a twelfth
+scenario to encode) remains sized, foreclosed, proven main's, and UNQUEUED. No story in 81 reaches
+it; authoring that tasklist is not this one's edit.
+
+Delta over pass 15: koine HEAD advanced seven commits; every consequence lands on gates already
+recorded as main's, and the trainer gate is byte-identical.
+
+### Learnings for future iterations
+
+- **Do not copy a relative sibling path out of a prior note.** `../koine` is right from the project
+  checkout and wrong from a worktree, and `git -C ../koine …` fails *quietly* enough to read as
+  "unchanged" if you only skim the output. Re-derive the path each pass.
+- **"Inputs unchanged" is a claim to re-measure, not inherit.** Eleven consecutive passes saw a
+  frozen koine HEAD; the twelfth did not. The cheap check (`git log -1`) is what distinguishes a
+  quiet repo from an unread one.
