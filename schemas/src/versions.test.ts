@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { SPEC_VERSIONS } from './versions.ts';
+import { DECLARED_LAGS, SPEC_VERSIONS } from './versions.ts';
 
 const SOURCE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'versions.ts'), 'utf8');
 
@@ -37,6 +37,24 @@ describe('the per-row pin register', () => {
       expect(row, `${spec}: say whether the pin tracks koine's current version`).toMatch(
         /\|\s*(yes|no)\s*\|/,
       );
+    }
+  });
+
+  it('answers no only where a lag is actually declared, and yes only where none is', () => {
+    // The two halves of the register have to agree, in both directions. Prose that says `no`
+    // with no machine-readable declaration is a hold the gate would still fail; a declaration
+    // under a row whose prose says `yes` is a hold no reader of the table would ever find. This
+    // is the check the comment above has always described and never made.
+    for (const spec of Object.keys(SPEC_VERSIONS)) {
+      const row = registerRow(spec) ?? '';
+      const tracks = /\|\s*(yes|no)\s*\|/.exec(row)?.[1];
+      const declared = spec in DECLARED_LAGS;
+      expect(tracks === 'no', `${spec}: the register says "${String(tracks)}"`).toBe(declared);
+      if (declared) {
+        expect(row, `${spec}: a held row points a reader at the declaration`).toContain(
+          'DECLARED_LAGS',
+        );
+      }
     }
   });
 

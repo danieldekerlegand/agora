@@ -163,6 +163,8 @@ describe('the firewall holds through persistence (§4.3)', () => {
       confidence: 1,
       world: ALDERFOREST,
       sameAs: [ANALYZER],
+      closure: [{ id: ANALYZER, issuers: [], confidence: 1, hops: 1 }],
+      withheld: [],
       basedOn: [NAPOLEON],
       provenance: [],
       attachedAssets: [],

@@ -38,6 +38,7 @@ export {
   RESOLVER_IDENTITY,
   ResolverUnavailableError,
   type AuthorityResolver,
+  type ClosureLink,
   type EntityRef,
   type LinkProposal,
   type LinkRelation,
@@ -49,6 +50,7 @@ export {
   type ResolutionAuthority,
   type ResolvedIdentity,
   type Resolver,
+  type WithheldLink,
 } from './types.ts';
 export {
   DEFAULT_MERGE_POLICY,
@@ -56,6 +58,8 @@ export {
   inheritsIdentity,
   isForkOf,
   mergePolicy,
+  namespaceOf,
+  resolveWorld,
   thresholdFor,
   worldFor,
   type LinkDecision,
@@ -111,9 +115,12 @@ export {
   readCandidates,
   readResolution,
   type AuthorityFetch,
+  type AuthorityLink,
   type AuthorityOptions,
   type AuthorityRequestInit,
   type AuthorityResponse,
+  type ClosureOptions,
+  type ClosureResult,
 } from './authority.ts';
 
 /**
@@ -141,6 +148,8 @@ export function createLocalResolver(): Resolver {
         authority: 'local',
         confidence: 1,
         sameAs: [],
+        closure: [],
+        withheld: [],
         basedOn: [],
         provenance: [],
         attachedAssets: [],

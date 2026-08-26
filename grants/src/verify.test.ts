@@ -224,3 +224,165 @@ describe('the verifier a relying party runs', () => {
     expect(parseIssuedGrant(overTheWire(grant))).toEqual(grant);
   });
 });
+
+/**
+ * KCB 0.4.9's fold of MA-6 — the half of federation that was missing.
+ *
+ * §3.1 federated *discovery* at 0.4.6 and authorization stayed where it was: a peer registry
+ * makes another domain's provider discoverable and directly dialable, so peering was returning
+ * addresses that nobody could authorize a call to. §5's answer is a shape, not a protocol — a
+ * grant names its issuing host, a provider states whose grants it honours, and everything
+ * outside that stated set fails closed.
+ */
+describe('a grant names its issuing host, and an unrecognized issuer fails closed (§5, MA-6)', () => {
+  const HOME = 'orchestrator:agent:governance';
+  const PEER = 'coordinator:agent:governance';
+
+  function issuerAt(identity: string, budgetUnit?: string) {
+    const key = createSigningKey(`k-${identity}`);
+    return createGrantIssuer({
+      key,
+      identity,
+      ...(budgetUnit === undefined ? {} : { budgetUnit }),
+      now: () => START,
+    });
+  }
+
+  it('stamps the issuing host onto every grant it mints, including a derived one', () => {
+    const issuer = issuerAt(HOME);
+    const parent = issuer.issue({ grantee: GRANTEE, scope: 'invoke:finetune', budget_units: 100 });
+    expect(parent.issuer).toBe(HOME);
+
+    // A child is a grant in its own right, issued by THIS host whoever issued the parent.
+    const child = issuer.derive({ parent: overTheWire(parent), scope: 'invoke:finetune', budget_units: 10 });
+    expect(child.issuer).toBe(HOME);
+  });
+
+  it('refuses a grant from an issuer outside the stated set — 403, not 422', () => {
+    const peer = issuerAt(PEER);
+    const foreign = peer.issue({ grantee: GRANTEE, scope: 'invoke:finetune' });
+
+    // The door holds BOTH issuers' keys, so the signature verifies. What refuses it is §5's
+    // stated set and nothing else — which is the only way to test the rule rather than the
+    // key set that would otherwise mask it.
+    const verify = createGrantVerifier({
+      keys: [...issuerAt(HOME).publicKeys(), ...peer.publicKeys()],
+      acceptedIssuers: [HOME],
+      now: () => START,
+    });
+
+    const refusal = refusalOf(() => verify(overTheWire(foreign)));
+    expect(refusal.status).toBe(403);
+    expect(refusal.message).toMatch(/never an implicit one/);
+    expect(refusal.message).toContain(PEER);
+  });
+
+  it('accepts the same grant once the provider states that issuer', () => {
+    // The control: the refusal above is attributable to the stated set, not to the key, the
+    // scope, the clock or the signature.
+    const peer = issuerAt(PEER);
+    const foreign = peer.issue({ grantee: GRANTEE, scope: 'invoke:finetune' });
+    const verify = createGrantVerifier({
+      keys: peer.publicKeys(),
+      acceptedIssuers: [HOME, PEER],
+      now: () => START,
+    });
+
+    expect(verify(overTheWire(foreign)).issuer).toBe(PEER);
+  });
+
+  it('refuses a grant that names no issuer at all, rather than accepting it by default', () => {
+    // A pre-0.4.9 grant, re-signed so only the missing issuer distinguishes it. An issuer that
+    // cannot be checked is an issuer accepted by default, which is the implicit federation §5
+    // refuses — so this is 403 and never a pass-through.
+    const issuer = issuerAt(HOME);
+    const grant = issuer.issue({ grantee: GRANTEE, scope: 'invoke:finetune' });
+    const anonymous: Record<string, unknown> = { ...grant };
+    delete anonymous.issuer;
+
+    const verify = createGrantVerifier({
+      keys: issuer.publicKeys(),
+      acceptedIssuers: [HOME],
+      now: () => START,
+    });
+
+    const refusal = refusalOf(() => verify(overTheWire(anonymous)));
+    expect(refusal.status).toBe(403);
+    expect(refusal.message).toMatch(/names no issuing host/);
+  });
+
+  it('leaves a single-issuer door behaving exactly as it did at 0.4.8', () => {
+    // No `acceptedIssuers`: the key set IS the constraint, and it always was. A grant from
+    // another domain has no published key here and is refused two checks down — the same
+    // refusal, for the same reason, as before this fold.
+    const issuer = issuerAt(HOME);
+    const grant = issuer.issue({ grantee: GRANTEE, scope: 'invoke:finetune' });
+    const verify = createGrantVerifier({ keys: issuer.publicKeys(), now: () => START });
+
+    expect(verify(overTheWire(grant)).scope).toBe('finetune');
+    const foreign = issuerAt(PEER).issue({ grantee: GRANTEE, scope: 'invoke:finetune' });
+    expect(refusalOf(() => verify(overTheWire(foreign))).status).toBe(403);
+  });
+});
+
+/**
+ * KCB 0.4.9's fold of MA-6, second half — a spend ceiling denominates in a stated unit.
+ */
+describe('a cross-domain ceiling states its unit or the invoke is refused (§5, MA-6)', () => {
+  const HOME = 'orchestrator:agent:governance';
+  const PEER = 'coordinator:agent:governance';
+  const DOMAIN = { namespace: 'orchestrator', budgetUnits: ['usd-micros'] };
+
+  function verifierOver(issuers: readonly ReturnType<typeof createGrantIssuer>[]) {
+    return createGrantVerifier({
+      keys: issuers.flatMap((one) => [...one.publicKeys()]),
+      acceptedIssuers: [HOME, PEER],
+      domain: DOMAIN,
+      now: () => START,
+    });
+  }
+
+  function issuerAt(identity: string, budgetUnit?: string) {
+    return createGrantIssuer({
+      key: createSigningKey(`ku-${identity}-${budgetUnit ?? 'none'}`),
+      identity,
+      ...(budgetUnit === undefined ? {} : { budgetUnit }),
+      now: () => START,
+    });
+  }
+
+  it('refuses a foreign ceiling with no stated unit, for want of one', () => {
+    const peer = issuerAt(PEER);
+    const grant = peer.issue({ grantee: GRANTEE, scope: 'invoke:finetune', budget_units: 500 });
+
+    const refusal = refusalOf(() => verifierOver([peer])(overTheWire(grant)));
+    expect(refusal.status).toBe(403);
+    expect(refusal.message).toMatch(/for want of one/);
+  });
+
+  it('refuses a unit it cannot interpret rather than converting silently', () => {
+    const peer = issuerAt(PEER, 'coordinator-credits');
+    const grant = peer.issue({ grantee: GRANTEE, scope: 'invoke:finetune', budget_units: 500 });
+
+    const refusal = refusalOf(() => verifierOver([peer])(overTheWire(grant)));
+    expect(refusal.status).toBe(403);
+    expect(refusal.message).toMatch(/cannot interpret the unit/);
+    expect(refusal.message).toContain('coordinator-credits');
+  });
+
+  it('admits a foreign ceiling in a unit it does read', () => {
+    const peer = issuerAt(PEER, 'usd-micros');
+    const grant = peer.issue({ grantee: GRANTEE, scope: 'invoke:finetune', budget_units: 500 });
+
+    expect(verifierOver([peer])(overTheWire(grant)).budget_units).toBe(500);
+  });
+
+  it('says nothing about a ceiling that never leaves its own domain', () => {
+    // Inside one domain `budget_units` means what the host says it means, and always has. This
+    // is the clause NOT firing, which is what keeps 0.4.9 a patch for a single-host deployment.
+    const home = issuerAt(HOME);
+    const grant = home.issue({ grantee: GRANTEE, scope: 'invoke:finetune', budget_units: 500 });
+
+    expect(verifierOver([home])(overTheWire(grant)).budget_units).toBe(500);
+  });
+});

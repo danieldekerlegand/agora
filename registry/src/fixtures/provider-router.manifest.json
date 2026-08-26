@@ -1,5 +1,5 @@
 {
-  "kcb_version": "0.4.8",
+  "kcb_version": "0.4.9",
   "identity": "agora:agent:provider-router",
   "version": "0.1.0",
   "endpoints": {

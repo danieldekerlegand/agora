@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SPEC_VERSIONS } from '../versions.ts';
+import { DECLARED_LAGS, SPEC_VERSIONS, type DeclaredLag } from '../versions.ts';
 import {
   findKoineSpecsDir,
   KOINE_SPEC_FILES,
@@ -26,6 +26,7 @@ import {
   readKoineSpecVersions,
   SKIP_NOTICE,
   SPEC_KEYS,
+  acceptedLags,
   specPinDrift,
   type SpecKey,
 } from './koine-pin-drift.ts';
@@ -45,8 +46,22 @@ function fakeKoineSpecs(versions: Record<SpecKey, string>): string {
   return dir;
 }
 
-/** The pins as koine would state them if agora were exactly current. */
-const IN_SYNC: Record<SpecKey, string> = { ...SPEC_VERSIONS };
+/**
+ * koine's headers as they stand when agora is exactly as current as it CLAIMS to be — every pin
+ * matched, and every deliberately held row sitting at the koine version its declaration names.
+ *
+ * Derived from `DECLARED_LAGS` rather than hard-coded, because a declaration that this fixture
+ * did not track would make the whole suite fabricate a koine nobody is holding against.
+ */
+const IN_SYNC: Record<SpecKey, string> = {
+  ...SPEC_VERSIONS,
+  ...Object.fromEntries(
+    Object.entries(DECLARED_LAGS).map(([spec, lag]) => [spec, (lag as DeclaredLag).koine]),
+  ),
+};
+
+/** The same world with nothing held — every pin current, no declaration in force. */
+const NO_LAGS: Partial<Record<SpecKey, DeclaredLag>> = {};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -127,7 +142,14 @@ describe('the drift gate can actually go red', () => {
   it('passes when koine’s headers match the pins', () => {
     const { code, out } = runCli(['--specs', fakeKoineSpecs(IN_SYNC)]);
     expect(code).toBe(0);
-    expect(out).toContain(`all ${SPEC_KEYS.length} pins match koine`);
+    const declared = Object.keys(DECLARED_LAGS).length;
+    // The all-clear line reads differently depending on whether anything is held, and both
+    // readings are asserted here so neither can quietly become the other.
+    expect(out).toContain(
+      declared === 0
+        ? `all ${SPEC_KEYS.length} pins match koine`
+        : `${String(SPEC_KEYS.length - declared)} of ${SPEC_KEYS.length} pins match koine`,
+    );
   });
 
   it('fails when koine has moved past a pin, naming spec, both versions and the file to edit', () => {
@@ -185,5 +207,101 @@ describe('the CLI contract', () => {
     const { code, err } = runCli(['--specs', join(tmpdir(), 'agora-no-such-koine-specs')]);
     expect(code).toBe(2);
     expect(err).toContain('no such directory');
+  });
+});
+
+/**
+ * The declared-lag register — `versions.ts`'s second policy branch, and the one that used to be
+ * documentable and unreachable.
+ *
+ * An escape hatch is only worth having if it is harder to abuse than the thing it replaces. The
+ * thing it replaces is advancing a pin you have not implemented, so every one of these tests is
+ * about a declaration NOT being honoured: the whole value of the mechanism is in the four ways it
+ * says no. A lenient version of this would be strictly worse than having none, because it would
+ * turn "the gate is red" into "add a line".
+ */
+describe('a deliberate lag is declared, dated, and expires on its own (versions.ts)', () => {
+  const HELD: DeclaredLag = {
+    pinned: '1.0.0',
+    koine: '1.1.0',
+    reason: 'the fold adds a shape this build has not implemented',
+    until: 'the shape lands',
+  };
+  // A world of its own, built off the pin table rather than off IN_SYNC: these tests are about
+  // the mechanism, and one that only worked while the real register held a particular row would
+  // be testing today's register instead.
+  const PINS: Record<SpecKey, string> = { ...SPEC_VERSIONS, kgp: '1.0.0' };
+  const KOINE: Record<SpecKey, string> = { ...SPEC_VERSIONS, kgp: '1.1.0' };
+
+  it('accepts a declaration that names this pin and koine’s version today', () => {
+    expect(specPinDrift(KOINE, PINS, { kgp: HELD })).toEqual([]);
+
+    const [held, ...rest] = acceptedLags(KOINE, PINS, { kgp: HELD });
+    expect(rest).toEqual([]);
+    expect(held?.spec).toBe('kgp');
+    // Reported, never suppressed — and the report carries both halves a reader needs.
+    expect(held?.message).toContain('HELD at 1.0.0');
+    expect(held?.message).toContain('states 1.1.0');
+    expect(held?.message).toContain(HELD.reason);
+    expect(held?.message).toContain(HELD.until);
+  });
+
+  it('re-opens the moment koine moves AGAIN — a lag never widens by neglect', () => {
+    // The property the whole mechanism turns on. The declaration was made against 1.1.0; koine
+    // is now at 1.2.0, which nobody has read. Without this, one line of register text would
+    // cover every future fold of that spec forever.
+    const drift = specPinDrift({ ...KOINE, kgp: '1.2.0' }, PINS, { kgp: HELD });
+    expect(drift.map((one) => one.spec)).toEqual(['kgp']);
+    expect(drift[0]?.message).toContain('koine moved again');
+    expect(drift[0]?.message).toContain('recorded against koine 1.1.0');
+  });
+
+  it('refuses a declaration describing a hold that is not the one in force', () => {
+    const drift = specPinDrift(KOINE, { ...PINS, kgp: '1.0.5' }, { kgp: HELD });
+    expect(drift[0]?.message).toContain('holds this row at 1.0.0 but SPEC_VERSIONS pins 1.0.5');
+  });
+
+  it('refuses a hold with no reason, and one with no ending condition', () => {
+    for (const broken of [
+      { ...HELD, reason: '  ' },
+      { ...HELD, until: '' },
+    ]) {
+      const drift = specPinDrift(KOINE, PINS, { kgp: broken });
+      expect(drift[0]?.message).toContain('both a reason and the condition that ends it');
+    }
+  });
+
+  it('refuses a declaration on a row that is not lagging, so it cannot outlive its reason', () => {
+    // The row caught up. The declaration is now a claim about a hold nobody is holding, and the
+    // next `make check` after the catch-up is what says so.
+    const drift = specPinDrift(SPEC_VERSIONS, SPEC_VERSIONS, {
+      kgp: { ...HELD, pinned: SPEC_VERSIONS.kgp, koine: SPEC_VERSIONS.kgp },
+    });
+    expect(drift.map((one) => one.spec)).toEqual(['kgp']);
+    expect(drift[0]?.message).toContain('this row is not lagging');
+  });
+
+  it('refuses to hold against a koine header it cannot read', () => {
+    const drift = specPinDrift({ ...KOINE, kgp: null }, PINS, { kgp: HELD });
+    expect(drift[0]?.message).toContain('cannot be re-checked against anything');
+  });
+
+  it('still fails an UNdeclared lag, and points at the register', () => {
+    const drift = specPinDrift(KOINE, PINS, NO_LAGS);
+    expect(drift.map((one) => one.spec)).toEqual(['kgp']);
+    expect(drift[0]?.message).toContain('DECLARED_LAGS');
+    expect(drift[0]?.message).toContain('the condition that ends it');
+  });
+
+  it('every declaration actually in the register is one the gate would accept', () => {
+    // Not a tautology: it re-derives each entry's own claim rather than reading the live gate,
+    // so a hand-edited `pinned` that no longer matches this table is caught here.
+    for (const [spec, lag] of Object.entries(DECLARED_LAGS) as [SpecKey, DeclaredLag][]) {
+      expect(lag.pinned, `${spec}: the declared hold must be the pin in force`).toBe(
+        SPEC_VERSIONS[spec],
+      );
+      expect(lag.reason.trim().length, `${spec}: a hold states why`).toBeGreaterThan(0);
+      expect(lag.until.trim().length, `${spec}: a hold states what ends it`).toBeGreaterThan(0);
+    }
   });
 });

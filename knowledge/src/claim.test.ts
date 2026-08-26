@@ -189,3 +189,57 @@ describe('claimId (KGP §3.1, §3.3)', () => {
     expect(claimId(elsewhere, row('located_in'))).not.toBe(claimId(BASE, row('located_in')));
   });
 });
+
+/**
+ * KINP 0.4.0's fold of MA-3 — content-addressed convergence is **domain-scoped** (§6).
+ *
+ * §6 was written singular ("*the* canonical entity") for one holder of the identity-authority
+ * role. At 0.4.0 a federation has more than one, so the re-expression target is named — the
+ * re-expressing participant's **own** domain — and convergence therefore stops at the authority
+ * boundary. These tests pin that as the CONTRACT, so that a future reader who finds two ids for
+ * one fact reaches for the §4 equivalence view rather than "fixing" the hash.
+ */
+describe('claim-id convergence is domain-scoped (KINP §6, MA-3)', () => {
+  it('converges within one authority domain — the property §6 calls load-bearing', () => {
+    const mine: Claim = { ...BASE, prov: { source: 'analyzer', confidence: 0.4 } };
+    const theirs: Claim = { ...BASE, prov: { source: 'worldsim', confidence: 0.99 } };
+
+    // Same world, same relation, same re-expressed arguments: one id, both provenance records
+    // (§3.3). Nothing about federation changes this.
+    expect(claimId(mine, row('located_in'))).toBe(claimId(theirs, row('located_in')));
+  });
+
+  it('mints two ids for one fact across two domains, and that is conformant', () => {
+    // The same fact, anchored to the same external entity, stamped by two holders of the
+    // identity-authority role. Each re-expresses against its OWN canonical entity and asserts
+    // in its OWN `…:world:consensus-reality` (§5) — and `world` is inside the §3.1 hash.
+    const refkb: Claim = {
+      world: 'refkb:world:consensus-reality',
+      relation: 'located_in',
+      args: ['refkb:ent:napoleon-i', 'refkb:ent:paris'],
+      prov: { source: 'refkb', confidence: 1 },
+    };
+    const archivekb: Claim = {
+      world: 'archivekb:world:consensus-reality',
+      relation: 'located_in',
+      args: ['archivekb:ent:napoleon-i', 'archivekb:ent:paris'],
+      prov: { source: 'archivekb', confidence: 1 },
+    };
+
+    expect(claimId(refkb, row('located_in'))).not.toBe(claimId(archivekb, row('located_in')));
+    // And neither id moved to get there: each is exactly what its own domain always minted.
+    expect(canonicalClaim(refkb, row('located_in'))).toBe(
+      'refkb:world:consensus-reality|located_in(refkb:ent:napoleon-i,refkb:ent:paris)',
+    );
+  });
+
+  it('does not treat two authorities’ consensus realities as one world', () => {
+    // The local part is identical and the namespace is not. §5 (MA-4): two worlds until a
+    // `world_aligns_with` link says otherwise — and even then it is a query-time view, never a
+    // rewrite, because a rewrite would move every claim id under it (§6).
+    const a: Claim = { ...BASE, world: 'refkb:world:consensus-reality' };
+    const b: Claim = { ...BASE, world: 'archivekb:world:consensus-reality' };
+
+    expect(claimId(a, row('located_in'))).not.toBe(claimId(b, row('located_in')));
+  });
+});

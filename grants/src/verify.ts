@@ -49,6 +49,8 @@ export function canonicalGrantBytes(grant: {
   readonly verb: string;
   readonly scope: string;
   readonly budget_units?: number | undefined;
+  readonly budget_unit?: string | undefined;
+  readonly issuer?: string | undefined;
   readonly grantee: string;
   readonly expires_at: string;
   readonly derived_from?: string | undefined;
@@ -57,10 +59,15 @@ export function canonicalGrantBytes(grant: {
   return Buffer.from(
     canonicalJson({
       alg: grant.signature.alg,
+      budget_unit: grant.budget_unit,
       budget_units: grant.budget_units,
       derived_from: grant.derived_from,
       expires_at: grant.expires_at,
       grantee: grant.grantee,
+      // Inside the signature, not beside it (§5, MA-6). An issuer name a holder could edit
+      // would let a grant be re-attributed to whichever issuer a given provider happens to
+      // accept, which is the accepted-issuer check answering its own question.
+      issuer: grant.issuer,
       key_id: grant.signature.key_id,
       scope: grant.scope,
       verb: grant.verb,
@@ -117,13 +124,27 @@ export function parseIssuedGrant(input: unknown): IssuedGrant {
   if (derived_from !== undefined && (typeof derived_from !== 'string' || derived_from === '')) {
     throw new GrantError(422, 'an issued grant\'s "derived_from" is a fingerprint of its parent');
   }
+  // §5 (MA-6): a grant names its issuing host. Read leniently and graded 422 when malformed —
+  // an issuer that is the empty string is an unreadable grant, while an ABSENT one is a
+  // readable grant from before 0.4.9, which `createGrantVerifier` refuses on its own terms
+  // rather than here. Parsing and authorizing are different questions and stay so.
+  const issuer = record.issuer;
+  if (issuer !== undefined && (typeof issuer !== 'string' || issuer.trim() === '')) {
+    throw new GrantError(422, 'an issued grant\'s "issuer" is the KINP id of the issuing host');
+  }
+  const budget_unit = record.budget_unit;
+  if (budget_unit !== undefined && (typeof budget_unit !== 'string' || budget_unit === '')) {
+    throw new GrantError(422, 'an issued grant\'s "budget_unit" names the unit its ceiling is in');
+  }
   return {
     ...grant,
+    ...(issuer === undefined ? {} : { issuer: issuer as string }),
+    ...(budget_unit === undefined ? {} : { budget_unit: budget_unit as string }),
     grantee,
     expires_at,
     ...(derived_from === undefined ? {} : { derived_from }),
     signature: parseGrantSignature(record.signature),
-  };
+  } as IssuedGrant;
 }
 
 function parseGrantSignature(input: unknown): GrantSignature {
@@ -138,6 +159,23 @@ function parseGrantSignature(input: unknown): GrantSignature {
     }
   }
   return { key_id: key_id as string, alg: alg as string, value: value as string };
+}
+
+/**
+ * Whether a grant reaches this provider from **another** authority domain (KCB §5, MA-6).
+ *
+ * By KINP namespace (§3.4), which is what names a minting authority — the same operand §3.1(c)
+ * attributes a federated `find` entry by. A grant that names no issuer is not treated as
+ * crossing: the accepted-issuer check above is what has an opinion about a grant with no issuer,
+ * and two refusals for one defect would make the message about the wrong thing.
+ */
+function crossesDomain(
+  grant: IssuedGrant,
+  domain: { readonly namespace: string; readonly budgetUnits: readonly string[] },
+): boolean {
+  if (grant.issuer === undefined) return false;
+  const [namespace] = grant.issuer.split(':');
+  return namespace !== undefined && namespace !== domain.namespace;
 }
 
 /** Whether `grant` has aged out at `at`. The instant `expires_at` names is the first one the
@@ -155,6 +193,24 @@ export interface GrantVerifierOptions {
   /** Exactly what `GET /keys` served: `{key_id, alg, public_key, not_after?}` entries. */
   readonly keys: KeySource;
   readonly now?: Clock;
+  /**
+   * The grant issuers this relying party honours — its manifest's `auth.accepted_issuers[]`
+   * (KCB §2, §5, MA-6). Omit it and no issuer check runs, which is the **single-issuer** case
+   * and is already fail-closed by construction: the key set is one issuer's published keys, so
+   * a grant from anybody else has no key here to verify against and is refused two checks down.
+   *
+   * Set it wherever a door holds more than one issuer's keys. Then the set is the whole of the
+   * federation: a grant whose issuer is outside it — or which names none at all — is **not
+   * authorization**, and is refused exactly as a missing grant is.
+   */
+  readonly acceptedIssuers?: readonly string[];
+  /**
+   * This relying party's own authority domain, as a KINP namespace, and the budget units it can
+   * interpret (KCB §5, MA-6). Both are needed for one rule and neither is useful alone, so they
+   * travel together: a grant whose issuer is in **another** domain and whose ceiling denominates
+   * in a unit this provider cannot interpret is refused **for want of a unit**, never converted.
+   */
+  readonly domain?: { readonly namespace: string; readonly budgetUnits: readonly string[] };
 }
 
 /** Verify one presented grant, or refuse with a graded {@link GrantError}. */
@@ -168,9 +224,51 @@ export function createGrantVerifier(options: GrantVerifierOptions): GrantVerifie
   const now = options.now ?? (() => new Date().toISOString());
   const source = options.keys;
   const keysOf = typeof source === 'function' ? source : (): readonly PublishedKey[] => source;
+  const accepted = options.acceptedIssuers;
+  const domain = options.domain;
   return (presented: unknown): IssuedGrant => {
     const grant = parseIssuedGrant(presented);
     const at = now();
+    // §5 (MA-6), before anything else about the grant's claims: an issuer this door does not
+    // accept is not authorization, whatever it says it authorizes. 403 and not 422 — the grant
+    // is perfectly readable, it is just not one this provider's governance recognizes.
+    if (accepted !== undefined) {
+      if (grant.issuer === undefined) {
+        throw new GrantError(
+          403,
+          'this grant names no issuing host, so it cannot be checked against the issuers this ' +
+            `provider accepts (${accepted.join(', ')}) — capability-bus.md §5`,
+        );
+      }
+      if (!accepted.includes(grant.issuer)) {
+        throw new GrantError(
+          403,
+          `${JSON.stringify(grant.issuer)} is not an issuer this provider accepts ` +
+            `(${accepted.join(', ')}) — a federation is a stated set of issuers, never an ` +
+            'implicit one (capability-bus.md §5)',
+        );
+      }
+    }
+    // The unit rule, and it fires only where the grant actually crosses a boundary: inside one
+    // domain `budget_units` means what the host says it means and always has.
+    if (domain !== undefined && grant.budget_units !== undefined && crossesDomain(grant, domain)) {
+      if (grant.budget_unit === undefined) {
+        throw new GrantError(
+          403,
+          `this grant crosses an authority-domain boundary with a ${String(grant.budget_units)} ` +
+            'ceiling and no stated unit; refused for want of one rather than read as this ' +
+            "provider's own (capability-bus.md §5)",
+        );
+      }
+      if (!domain.budgetUnits.includes(grant.budget_unit)) {
+        throw new GrantError(
+          403,
+          `this provider cannot interpret the unit ${JSON.stringify(grant.budget_unit)} this ` +
+            `grant's ceiling denominates in (it reads ${domain.budgetUnits.join(', ')}); refused ` +
+            'rather than converted silently (capability-bus.md §5)',
+        );
+      }
+    }
     const material = keysOf().find((key) => key.key_id === grant.signature.key_id);
     if (material === undefined) {
       // Either it was never minted here, or its overlap window ended and it left the key set.

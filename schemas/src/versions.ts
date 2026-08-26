@@ -52,8 +52,8 @@
  *   implements that text*. When a revision requires a shape change agora has not made, the row
  *   advances only if the spec's own transition clause keeps the old shape conformant meanwhile;
  *   otherwise the row holds and records the reason + the condition that moves it (see the register
- *   below — that is what a deliberate lag looks like; there is currently none, the last one having
- *   ended with the KCB extension-URI move). KFT 0.6.0 is the worked example of the *other* branch:
+ *   below — that is what a deliberate lag looks like, and since KCB 0.5.0 there is one: the KCB
+ *   row, declared in `DECLARED_LAGS` and re-checked against koine's header on every run). KFT 0.6.0 is the worked example of the *other* branch:
  *   §3.4 says in its own text that an absent `resume` leaves every clause it folded inert, so the
  *   old shape stays conformant, and the rules that bind even a non-resuming provider are
  *   implemented — the row advances on the transition clause PLUS the work, never on the clause
@@ -88,10 +88,10 @@
  *
  * | Row | koine status | Tracks koine's current version | Note |
  * |---|---|---|---|
- * | **KCB** | Candidate | yes | Nothing outstanding. The one deliberate implementation lag this row used to record — agora emitting the *legacy* manifest-extension namespace root where KCB §2.3b requires the `w3id.org` root of a producer — ended when `chief/72-kcb-extension-uri-migration` moved the emitted string and re-emitted the byte-for-byte conformance corpus. agora is inside §2.3's dual-accept window: it emits the `w3id.org` root and still *accepts* the legacy one, which §2.3a requires of a consumer until **KCB 0.6.0** (§2.3e) — that is a conformance obligation, not a lag. The acceptance is `isKcbManifestExtensionUri` (`agent-card.ts`), and it EXPIRES: `agent-card.test.ts` fails the moment this row reaches `0.6.0`, so the bump that closes the window is also the bump that forces the tolerance to be deleted. 0.4.6 then adds **§3.1**, registry federation (peering registries) applying ADR-0012. Additive and classified a patch by koine: no manifest field added, no verb changed, and a deployment running exactly one registry (§3) is conformant unchanged — which is `registry/`'s shape, so the row advances. §3.1b restates ADR-0001's route-by-lookup-not-proxy rule rather than reinterpreting it, so the invariant `registry/` already enforces is the one §3.1 relies on. 0.4.7 (§4.2, subscription backpressure) and 0.4.8 (§4.3, autonomy posture across an ownership boundary) are both classified **patch** by koine on the same test, and both pass it here: every field they add is optional on read AND on write, so a subscription that declares no `volume`/`max_rate` and a dispatch that declares no `effect`/posture behave exactly as they did at 0.4.6, and neither adds a verb, plane, port kind or media type or disturbs §7.2's compatibility table. agora declares none of them, which is a conformant *silent* participant in both sections — and §4.3g is explicit that silence costs the declarant: an absent `effect` reads **unknown**, never harmless, so nothing here is being read as a permission it did not grant. Both are therefore an advance with no shape debt, not a lag. What they used to leave unbuilt is now built: `console/`'s KCS encodings of the two legs that gate them are `console/src/kcs/scenarios/subscription-firehose.ts` and `.../cross-owner-posture.ts`, each a re-run of its leg against the folded text, with the predicates §5 cannot say declared as console extensions (`kcs/flow.ts` for §4.2 per BP-6, `kcs/posture.ts` for §4.3 per AP-1/AP-7). That discharges koine's DR-12 and DR-13 downstream, which is the count gate those two sections lost. Declaring `volume` on `knowledge/`'s subscribe ports or an `effect` class on `trainer`'s `finetune` is the *optional* half and is still not owed by this pin. |
- * | **KINP** | Candidate | yes | Nothing outstanding. 0.3.0 moved this row's status Ratified -> Candidate: it applies ADR-0012 to §11 decision 1, so the canonical identity-authority role MAY be held by federated, independently operated authorities. Additive by its own changelog — a deployment that designates ONE authority is conformant unchanged, and §6's offline-first local minting still reaches no authority — which is exactly what `resolver/` does, so the row advances rather than lags. Candidate on one count: the cross-authority break test, encoded here as `console/src/kcs/scenarios/e2e-multi-authority.ts`. |
+ * | **KCB** | Candidate | no | **Held at 0.4.9** — the declaration is in `DECLARED_LAGS`, and this row is current through 0.4.9. The one deliberate implementation lag this row used to record — agora emitting the *legacy* manifest-extension namespace root where KCB §2.3b requires the `w3id.org` root of a producer — ended when `chief/72-kcb-extension-uri-migration` moved the emitted string and re-emitted the byte-for-byte conformance corpus. agora is inside §2.3's dual-accept window: it emits the `w3id.org` root and still *accepts* the legacy one, which §2.3a requires of a consumer until **KCB 0.6.0** (§2.3e) — that is a conformance obligation, not a lag. The acceptance is `isKcbManifestExtensionUri` (`agent-card.ts`), and it EXPIRES: `agent-card.test.ts` fails the moment this row reaches `0.6.0`, so the bump that closes the window is also the bump that forces the tolerance to be deleted. 0.4.6 then adds **§3.1**, registry federation (peering registries) applying ADR-0012. Additive and classified a patch by koine: no manifest field added, no verb changed, and a deployment running exactly one registry (§3) is conformant unchanged — which is `registry/`'s shape, so the row advances. §3.1b restates ADR-0001's route-by-lookup-not-proxy rule rather than reinterpreting it, so the invariant `registry/` already enforces is the one §3.1 relies on. 0.4.7 (§4.2, subscription backpressure) and 0.4.8 (§4.3, autonomy posture across an ownership boundary) are both classified **patch** by koine on the same test, and both pass it here: every field they add is optional on read AND on write, so a subscription that declares no `volume`/`max_rate` and a dispatch that declares no `effect`/posture behave exactly as they did at 0.4.6, and neither adds a verb, plane, port kind or media type or disturbs §7.2's compatibility table. agora declares none of them, which is a conformant *silent* participant in both sections — and §4.3g is explicit that silence costs the declarant: an absent `effect` reads **unknown**, never harmless, so nothing here is being read as a permission it did not grant. Both are therefore an advance with no shape debt, not a lag. What they used to leave unbuilt is now built: `console/`'s KCS encodings of the two legs that gate them are `console/src/kcs/scenarios/subscription-firehose.ts` and `.../cross-owner-posture.ts`, each a re-run of its leg against the folded text, with the predicates §5 cannot say declared as console extensions (`kcs/flow.ts` for §4.2 per BP-6, `kcs/posture.ts` for §4.3 per AP-1/AP-7). That discharges koine's DR-12 and DR-13 downstream, which is the count gate those two sections lost. Declaring `volume` on `knowledge/`'s subscribe ports or an `effect` class on `trainer`'s `finetune` is the *optional* half and is still not owed by this pin. 0.4.9 is the federation fold's control-plane half (MA-6/MA-8/MA-9) and advances with the work MA-6 binds: a grant now names its **issuing host** by KINP id — `IssuedGrant.issuer`, inside the signature, stamped in `createGrantIssuer`'s single `mint` so no path can omit it — a relying party refuses an issuer outside its stated `auth.accepted_issuers[]` (§2, added optional here in `manifest.ts`) with a 403, and a ceiling crossing an authority-domain boundary states its unit or the call is refused **for want of one** rather than read as the provider's own (`createGrantVerifier`'s `acceptedIssuers` / `domain`). MA-8's `find` response shape (`served_by`, `observed_at`, `incomplete[]`) and MA-9's forwarded-query horizon are emitted **only by a federating deployment**: `registry/` replicates registrations to peers (`replication.ts`) and never forwards a `find`, so no query leaves this node, no peer is asked, and there is nothing to attribute or to bound — the single-registry reading koine's own patch classification names. **0.5.0 is HELD — see `DECLARED_LAGS` above, the first entry this register has ever carried.** It is the capability-versioning fold, and the reason is not that it is large: it is that a pre-1.0 minor is breaking by the convention the tolerance section states and `isCompatibleKcbVersion` enforces, so advancing this row would make every 0.4.x fixture and every peer still publishing 0.4.x **unreadable** — a change to what agora accepts, which is exactly the reader's obligation §7.2's table gained in that fold, and which this build has not made. |
+ * | **KINP** | Candidate | yes | Nothing outstanding. 0.3.0 moved this row's status Ratified -> Candidate: it applies ADR-0012 to §11 decision 1, so the canonical identity-authority role MAY be held by federated, independently operated authorities. Additive by its own changelog — a deployment that designates ONE authority is conformant unchanged, and §6's offline-first local minting still reaches no authority — which is exactly what `resolver/` does, so the row advances rather than lags. Candidate on one count: the cross-authority break test, encoded here as `console/src/kcs/scenarios/e2e-multi-authority.ts`. 0.4.0 is the federation fold of that very test — a **minor**, five deltas — and it advances on the transition clause PLUS the work, never the clause alone. **MA-2** is why: §4.5's new fourth branch binds a *single*-authority resolver too, and `resolver/src/policy.ts` fell straight through the hole it names. `worldFor` substituted `defaultWorld` for any id naming no world, so a candidate one namespace over resolved into *our* consensus reality, `inheritsIdentity` then compared it equal, and a high-confidence match yielded **`same_as`** — the firewall absent rather than over-merged. `resolveWorld` now resolves the default only inside this authority's own namespace and flags every substitution; `decideLink` refuses `same_as` on a missing operand irrespective of the score, emitting `based_on` and queueing. **MA-1** is implemented in `authority.ts`: links carry their §4.2 `src` and confidence, the closure walk carries the **weakest issuer and lowest confidence** on the widest path it reached each id by (`ResolvedIdentity.closure`), and §4.1's two permitted treatments of an imported link are the `closureAcrossAuthorities` policy — `cut` (default) reports what it withheld rather than returning a silently short closure, `re-evaluate` judges the imported link against **our** threshold and fails closed on one that states no confidence. **MA-4** holds by construction and is now pinned by test: worlds compare by full id so two authorities' `…:world:consensus-reality` stay two worlds, and `world_aligns_with` reaches no entity — the walk crosses `same_as` only, which is §4.3's firewall surviving the new relation. **MA-3** binds `knowledge/`, where it changes no code and corrects a docstring that promised more than §6 now does: convergence is domain-scoped, so two domains minting one fact mint two claim ids and that is conformant, pinned by `claim.test.ts`. **MA-7** is inert here — the prefix-disjointness obligation fires before merging a result set attributed **by namespace**, and `registry/` merges no such set. |
  * | **KGP** | Candidate | yes | The majors-only ingest above means this row's advance was never load-bearing for admission — it is load-bearing for what `knowledge/` emits. |
- * | **KMI** | Candidate | yes | 0.3.4 adds **§7.1**, CAS federation (per-project stores replicating on reference) applying ADR-0012. Additive and classified a patch by koine: no envelope field, no lineage relation, no verb or grant changed, and a single-shared-store deployment conformant at 0.3.3 is conformant unchanged — which is `translation/`'s shape, so the row advances. §7.1a's load-bearing property is one this build already has: the `asset` id IS the hash of the bytes, so it is byte-stable across stores. Watch KMI **0.4.0**: it *removes* `application/vnd.koine.edl+json` (§4.4), so that bump is a deletion rather than an addition — `translation/` drops the EDL path in the same change or the row must hold with the reason recorded here. |
+ * | **KMI** | Candidate | yes | 0.3.4 adds **§7.1**, CAS federation (per-project stores replicating on reference) applying ADR-0012. Additive and classified a patch by koine: no envelope field, no lineage relation, no verb or grant changed, and a single-shared-store deployment conformant at 0.3.3 is conformant unchanged — which is `translation/`'s shape, so the row advances. §7.1a's load-bearing property is one this build already has: the `asset` id IS the hash of the bytes, so it is byte-stable across stores. 0.3.5 folds **MA-5** (§2's optional `license` / `egress` pair, excluded from the id, with (d)'s travels-with-the-bytes carve-out and (e)'s not-served-onward rule) and **MA-10** ((f)'s three-valued *not held, and not expected*). Both are **inert here, and inert for a stronger reason than the single-store argument koine's patch classification offers**: agora hosts no CAS store and serves no asset bytes at all. `translation/` models the §2 envelope only in the two parts the analysis→knowledge bridge reads (`AssetEnvelope`: the world the bytes depict and the entities they attach to) and stamps `kmi_version` onto emitted OTIO metadata; there is no `fetch:asset` provider, so (d)/(e)'s serving participant and (f)'s answering store are roles nothing in this tree plays. What that owes: the day agora serves bytes across a domain boundary, MA-5's pair and (e)'s fail-closed gate are owed **in the same change**, because a store that serves a copy without evaluating the asset's own policy is the failure MA-5 exists to close. Watch KMI **0.4.0**: it *removes* `application/vnd.koine.edl+json` (§4.4), so that bump is a deletion rather than an addition — `translation/` drops the EDL path in the same change or the row must hold with the reason recorded here. |
  * | **KFT** | Candidate | yes | KFT's own header pins the five planes it composes track-current too, so this row moving is normally downstream of the others moving. 0.6.0 is the exception — a **minor**, folded from its own pressure leg (`scenarios/kft-resume-checkpoint.md`), adding the optional top-level **`resume`** object (§3.4) as a first-class gating input plus the §4.2/§4.3/§5.2/§5.4/§6/§7 clauses that read it. Two reasons this row advances rather than lags. First, §3.4 states its own transition clause outright — absent `resume` ⇒ the job is a **cold** run and *every* clause it folded is inert, so every 0.5.0 manifest stays conformant and §4 admits and refuses a cold job on exactly the inputs it did before — which is the condition the rule above requires. Second, the half that is NOT inert for a silent implementation is implemented: `trainer/` refuses a resume ref smuggled through `hyperparams` **`invalid`** and a checkpoint also named as corpus **`invalid`** (§3.4's two universal slot rules, `agora_trainer.validate`), and refuses a job it cannot continue **`out-of-envelope`** with code `resumption-unsupported` rather than silently dropping the field and running it cold (`agora_trainer.engine.ResumptionUnsupported`). What agora does NOT do is *perform* a continuation leg, and that is declared rather than discovered: every `finetune` capability row that runs publishes `resumes: false`, so a caller reads it before dispatching. The remaining §5.2 `continues` edge, the §6 curve-join and §7's chain-cumulative netting are unreachable while no rung resumes, and each is listed in `docs/reference/reference-dpo-engine-gap.md`. koine's own DR-11 recorded that this version's gating leg had no KCS encoding downstream either; it now does — `console/src/kcs/scenarios/resume-checkpoint.ts` walks Steps 2-6 clean where FT-R…FT-V broke and leaves the `continues` edge, the §6 curve-join and §7's chain netting encoded-but-unasserted, each naming the clause that makes it unassertable. |
  * | **KCS** | Ratified | yes | Strict minor rule above: the scenario library moves with it. |
  *
@@ -99,15 +99,82 @@
  * in the same change that holds it — a lag with no entry here is a bug, and the drift gate reports
  * it as one.
  */
+/**
+ * One row's **deliberate lag** — declared, reasoned, and dated to the koine version it was
+ * declared against.
+ *
+ * The policy above has always had two branches, and until now only one of them was reachable.
+ * The prose said a row that cannot advance "holds and records the reason + the condition that
+ * moves it"; the drift gate's own failure message says "or record the deliberate lag in its
+ * per-row register entry" — and `specPinDrift` failed on any mismatch, full stop, so there was
+ * no entry it would read. A hold was therefore documentable and never green, which means the
+ * only move that ever cleared the gate was to advance the pin. That is pressure in exactly the
+ * wrong direction for a rule whose whole point is that a pin must not claim a shape this build
+ * has not implemented.
+ *
+ * This is that entry, and it is deliberately hard to leave lying around:
+ *
+ * - It names **both** versions. A declaration is made against one koine text, so koine moving
+ *   again invalidates it and the gate re-opens — a lag can never quietly widen to cover a fold
+ *   nobody read.
+ * - It names what ends it. A hold with no ending condition is an abandonment.
+ * - It is an error on a row that is **not** lagging, so a declaration outlives its lag by exactly
+ *   one `make check`.
+ * - It never silences anything: the gate prints every declared lag on every run, in the same
+ *   breath as the pins that match.
+ */
+export interface DeclaredLag {
+  /** The version agora pins while the lag stands — must equal this row's {@link SPEC_VERSIONS}. */
+  pinned: string;
+  /** The koine version this lag was declared against. koine past it ⇒ the declaration is stale. */
+  koine: string;
+  /** The shape this build has not implemented. Not "we did not get to it" — what is missing. */
+  reason: string;
+  /** The condition that ends the lag. */
+  until: string;
+}
+
+/**
+ * Every row currently held behind koine on purpose. **Empty is the normal state.**
+ *
+ * A row here is a debt with a name on it, not a settled arrangement — the register table above
+ * carries the long-form reasoning for each one, and the gate's output carries the short form on
+ * every run so it cannot become wallpaper.
+ */
+export const DECLARED_LAGS = {
+  kcb: {
+    pinned: '0.4.9',
+    koine: '0.5.0',
+    reason:
+      "KCB 0.5.0 is the capability-versioning fold — seven folds of new normative surface " +
+      "(V-1…V-7: §2.1's `payload_schema_id`, §2.4's transport `binding`, §4.4's `version` and " +
+      "`quoted_cost` operands with §5's granted major, §7.1's `kcb2` canonicalization rule id, " +
+      "§7.3c's per-axis dual-service floors and §7.3g's three in-band lifecycle frames) plus the " +
+      'due-dated **removal** of §2.2\'s standalone `/.well-known/kcb-manifest.json`. Every field ' +
+      'is optional, so silence stays conformant — but a pre-1.0 MINOR is breaking by the ' +
+      "convention this file's tolerance section states, and `isCompatibleKcbVersion` enforces it: " +
+      'advancing this row makes every fixture and peer manifest still declaring 0.4.x ' +
+      '**unreadable**, which changes what agora accepts from a conformant peer and is precisely ' +
+      "the reader's obligation §7.2's compatibility table gained in this fold. That is a shape " +
+      'change this build has not made, and the rule above is explicit that the row does not ' +
+      'advance on the transition clause alone.',
+    until:
+      'the seven folds are implemented or declared-absent where §7.1 lets them be, §2.2\'s ' +
+      'standalone manifest path is retired from `registry/src/crawl.ts` and every participant ' +
+      'that serves it, and the 0.4.x → 0.5.x fixture migration lands with the §7.2 reader ' +
+      'obligation `isCompatibleKcbVersion` implements — one change, or the gates go red halfway.',
+  },
+} as const satisfies Partial<Record<keyof typeof SPEC_VERSIONS, DeclaredLag>>;
+
 export const SPEC_VERSIONS = {
   /** Capability bus — `koine/specs/capability-bus.md` (Candidate) */
-  kcb: '0.4.8',
+  kcb: '0.4.9',
   /** Identity / naming — `koine/specs/identity.md` (Candidate) */
-  kinp: '0.3.0',
+  kinp: '0.4.0',
   /** Grounding packs — `koine/specs/grounding-pack.md` (Candidate; governs the relation registry) */
   kgp: '0.5.2',
   /** Media interchange — `koine/specs/media-interchange.md` (Candidate; governs `translation/`, the OTIO engine) */
-  kmi: '0.3.4',
+  kmi: '0.3.5',
   /** Fine-tuning — `koine/specs/fine-tuning.md` (Candidate; governs the finetune-job manifest) */
   kft: '0.6.0',
   /** Conformance-scenario format — `koine/specs/conformance-scenario.md` (Ratified) */

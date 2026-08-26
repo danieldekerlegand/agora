@@ -66,6 +66,7 @@ describe('a child never outlives its parent', () => {
   const parent: IssuedGrant = {
     verb: 'invoke',
     scope: 'finetune',
+    issuer: 'orchestrator:agent:governance',
     grantee: GRANTEE,
     expires_at: '2026-08-13T12:10:00.000Z',
     signature: { key_id: 'k', alg: 'ed25519', value: 'v' },

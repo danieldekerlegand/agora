@@ -89,6 +89,22 @@ export interface GrantIssuerOptions {
   readonly previousKeys?: readonly RetiringKey[];
   /** How long a minted grant counts for. Must be positive: there is no unexpiring grant. */
   readonly lifetimeMs?: number;
+  /**
+   * The **issuing host**'s KINP id, stamped onto every grant this issuer mints (KCB §5, MA-6).
+   *
+   * Defaults to {@link GRANT_ISSUER_IDENTITY}, this reference issuer's own id — a deployment
+   * that runs it under a host of its own passes that host's id instead. It is not optional on
+   * the grant: §5 requires every grant to name its issuer, and an issuer that could decline to
+   * would be minting credentials a federating relying party cannot check.
+   */
+  readonly identity?: string;
+  /**
+   * The unit this issuer's {@link IssuedGrant.budget_units} ceilings denominate in (KCB §5,
+   * MA-6). Stamped onto a minted grant when set. Unset means the ceilings are in this host's own
+   * unnamed governance units, which is conformant while the grant stays inside its own domain
+   * and is exactly what a relying party one domain over refuses to guess at.
+   */
+  readonly budgetUnit?: string;
   readonly now?: Clock;
 }
 
@@ -191,14 +207,23 @@ export function createGrantIssuer(options: GrantIssuerOptions): GrantIssuer {
   });
   const verifier: GrantVerifier = createGrantVerifier({ keys: () => keyring.published(), now });
   const ceilings = options.ceilings ?? UNCAPPED_POLICY;
+  const identity = options.identity ?? GRANT_ISSUER_IDENTITY;
+  const budgetUnit = options.budgetUnit;
 
   /** Sign one set of claims under the current key. The only place a grant is ever made. */
-  const mint = (claims: Omit<IssuedGrant, 'signature'>): IssuedGrant => {
+  const mint = (claims: Omit<IssuedGrant, 'signature' | 'issuer' | 'budget_unit'>): IssuedGrant => {
     const key = keyring.current;
     const unsigned = {
       verb: claims.verb,
       scope: claims.scope,
       ...(claims.budget_units === undefined ? {} : { budget_units: claims.budget_units }),
+      // §5 (MA-6). Stamped here, in the one place a grant is ever made, so no mint path can
+      // produce one without it — including `derive`, whose child is a grant in its own right
+      // and is issued by THIS host whoever issued the parent.
+      issuer: identity,
+      ...(budgetUnit === undefined || claims.budget_units === undefined
+        ? {}
+        : { budget_unit: budgetUnit }),
       grantee: claims.grantee,
       expires_at: claims.expires_at,
       ...(claims.derived_from === undefined ? {} : { derived_from: claims.derived_from }),

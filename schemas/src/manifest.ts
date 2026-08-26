@@ -97,6 +97,19 @@ export interface Capability {
 export interface ManifestAuth {
   scheme?: string;
   grants_required?: string[];
+  /**
+   * The grant **issuers** this provider honours, by KINP id (KCB §5, MA-6; added optional at
+   * 0.4.9). Optional on read and on write exactly like `version` and `schema_id`: a card that
+   * omits it is a conformant manifest, and in a single-host deployment it is simply the host
+   * that provisioned the registry.
+   *
+   * Its meaning is §5's, not §2's, and it is not a *widening*: a federation is a **stated** set
+   * of accepted issuers, never an implicit one, so a provider that states none honours only its
+   * own domain's issuer and a grant from an issuer it does not accept is not authorization at
+   * all — the provider fails closed and refuses, exactly as for a missing grant. Publishing a
+   * card that a peer registry indexes is not consent to another domain's governance.
+   */
+  accepted_issuers?: string[];
   [key: string]: unknown;
 }
 

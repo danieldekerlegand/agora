@@ -70,6 +70,11 @@ describe('resolve against the authority (§8)', () => {
       confidence: 1,
       world: ALDERFOREST,
       sameAs: ['analyzer:ent:e-8842'],
+      // One hop, unattributed — so no issuer to carry — at the link's own stated 0.9. §4.1
+      // (MA-1) carries what the view rests on; it reads that off the link rather than
+      // re-stating the resolution's own confidence.
+      closure: [{ id: 'analyzer:ent:e-8842', issuers: [], confidence: 0.9, hops: 1 }],
+      withheld: [],
       basedOn: ['refkb:ent:napoleon-i'],
       provenance: [
         {
@@ -301,5 +306,142 @@ describe('reading the reconciliation response', () => {
 
   it('ignores entries that name no id', () => {
     expect(readCandidates({ result: [{ name: 'Napoleon', score: 99 }] }, policy)).toEqual([]);
+  });
+});
+
+/**
+ * KINP 0.4.0's fold of MA-1 — §4.1's weakest-link rule over a multi-authority closure.
+ *
+ * The failure it prevents is quiet: each authority's threshold and review queue are scoped
+ * *inside* it (§11 decision 2), so a path assembled across two of them yields a merged identity
+ * that neither authority asserted and no review gate saw — with every link on it conformant
+ * where it was issued.
+ */
+describe('a closure that spans two authorities (§4.1, MA-1)', () => {
+  const HOME = 'refkb:agent:resolver';
+  const OTHER = 'archivekb:agent:resolver';
+  const NAPOLEON = 'refkb:ent:napoleon-i';
+  const IMPORTED = 'archivekb:ent:bonaparte';
+
+  /** One link ours at 0.92, one imported at the confidence under test. */
+  function twoDomains(importedConfidence?: number): unknown {
+    return {
+      entity: { id: NAPOLEON, kind: 'ent' },
+      links: [
+        { subject: NAPOLEON, relation: 'same_as', object: 'refkb:ent:napoleon-bonaparte', confidence: 0.92, src: HOME },
+        {
+          subject: 'refkb:ent:napoleon-bonaparte',
+          relation: 'same_as',
+          object: IMPORTED,
+          src: OTHER,
+          ...(importedConfidence === undefined ? {} : { confidence: importedConfidence }),
+        },
+      ],
+    };
+  }
+
+  async function resolveWith(
+    body: unknown,
+    across: 'cut' | 're-evaluate',
+  ): Promise<Awaited<ReturnType<ReturnType<typeof createAuthorityResolver>['resolve']>>> {
+    const { fetch } = authority({ '/resolve/': { body } });
+    return createAuthorityResolver({
+      endpoint: ENDPOINT,
+      fetch,
+      identity: HOME,
+      policy: { closureAcrossAuthorities: across },
+    }).resolve({ id: NAPOLEON });
+  }
+
+  it('cuts at the authority boundary by default, and says that it cut', async () => {
+    const resolved = await resolveWith(twoDomains(0.99), 'cut');
+
+    expect(resolved.sameAs).toEqual(['refkb:ent:napoleon-bonaparte']);
+    expect(resolved.sameAs).not.toContain(IMPORTED);
+    // Cut, not merely short: the link is still reported, attributed, with the reason.
+    expect(resolved.withheld).toHaveLength(1);
+    expect(resolved.withheld[0]?.to).toBe(IMPORTED);
+    expect(resolved.withheld[0]?.issuer).toBe(OTHER);
+    expect(resolved.withheld[0]?.why).toMatch(/cuts the closure at the authority boundary/);
+  });
+
+  it('re-evaluates an imported link against OUR threshold, and carries the weakest link', async () => {
+    const resolved = await resolveWith(twoDomains(0.99), 're-evaluate');
+
+    expect(resolved.sameAs).toContain(IMPORTED);
+    const row = resolved.closure.find((entry) => entry.id === IMPORTED);
+    // 0.92 then 0.99 — the view rests on 0.92, never on the last hop it happened to arrive by.
+    expect(row?.confidence).toBe(0.92);
+    expect(row?.hops).toBe(2);
+    // Both issuers on the path, so a consumer can see this is not one authority's assertion.
+    expect(row?.issuers).toEqual([HOME, OTHER]);
+    expect(resolved.withheld).toEqual([]);
+  });
+
+  it('queues an imported link below our own threshold rather than traversing it', async () => {
+    const resolved = await resolveWith(twoDomains(0.5), 're-evaluate');
+
+    expect(resolved.sameAs).not.toContain(IMPORTED);
+    expect(resolved.withheld[0]?.why).toMatch(/does not clear this consumer's own 0\.9/);
+  });
+
+  it('fails closed on an imported link that states no confidence at all', async () => {
+    // An unstated confidence is not a high one. There is nothing to re-evaluate against the
+    // threshold, and §4.1 offers no third treatment, so it is withheld.
+    const resolved = await resolveWith(twoDomains(), 're-evaluate');
+
+    expect(resolved.sameAs).not.toContain(IMPORTED);
+    expect(resolved.withheld[0]?.why).toMatch(/an unstated confidence/);
+  });
+
+  it('leaves a single-authority closure exactly as it was at 0.3.0', async () => {
+    const { fetch } = authority({ '/resolve/': { body: EQUIVALENCE_LAYER } });
+    const resolved = await createAuthorityResolver({ endpoint: ENDPOINT, fetch }).resolve({
+      id: RENAUD,
+    });
+
+    expect(resolved.sameAs).toEqual(['analyzer:ent:e-8842']);
+    expect(resolved.withheld).toEqual([]);
+  });
+});
+
+/**
+ * KINP 0.4.0's fold of MA-4 — `world_aligns_with`, and §4.3's firewall surviving it.
+ */
+describe('world_aligns_with is not inheritance-as-identity (§4.2, MA-4)', () => {
+  it('reaches no entity, however many worlds it aligns', async () => {
+    const { fetch } = authority({
+      '/resolve/': {
+        body: {
+          entity: { id: 'refkb:ent:napoleon-i', kind: 'ent' },
+          links: [
+            {
+              subject: 'refkb:world:consensus-reality',
+              relation: 'world_aligns_with',
+              object: 'archivekb:world:consensus-reality',
+              confidence: 1,
+              src: 'refkb:agent:resolver',
+            },
+            // An entity in the aligned world. Alignment says the two worlds are the same
+            // CONTEXT; it never says either world inherits identity from the other, so this
+            // entity is reached by nothing.
+            {
+              subject: 'archivekb:world:consensus-reality:ent:bonaparte',
+              relation: 'world_aligns_with',
+              object: 'refkb:ent:napoleon-i',
+              confidence: 1,
+            },
+          ],
+        },
+      },
+    });
+
+    const resolved = await createAuthorityResolver({ endpoint: ENDPOINT, fetch }).resolve({
+      id: 'refkb:ent:napoleon-i',
+    });
+
+    expect(resolved.sameAs).toEqual([]);
+    expect(resolved.basedOn).toEqual([]);
+    expect(resolved.closure).toEqual([]);
   });
 });

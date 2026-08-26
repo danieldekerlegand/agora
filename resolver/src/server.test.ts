@@ -46,6 +46,8 @@ describe('the resolver HTTP service (identity only, never a payload)', () => {
       authority: 'local',
       confidence: 1,
       sameAs: [],
+      closure: [],
+      withheld: [],
       basedOn: [],
       provenance: [],
       attachedAssets: [],
