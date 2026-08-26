@@ -639,3 +639,36 @@ thing here and it is a new tasklist's work, not this one's — no story in 81 re
 Nothing else added. Passes 4/6/7/9/10 between them sized the adoption, foreclosed the per-row
 deliberate-lag hatch, proved the red is main's, read the drift itself, and established it is
 unscheduled. This pass is a re-measurement only.
+
+---
+
+## Verification pass 12 (no story implemented — all three still pass; a re-measurement, nothing new)
+
+US-1/US-2/US-3 read `passes: true` in both `.chief/state/prd.json` and
+`tasks/chief/81-the-trainer-has-no-engine.json`; no `PRIOR VERIFICATION FAILED` block present (the
+eleven grep hits in this file are passes 1-11 saying so in prose); working tree clean; koine HEAD
+unmoved since pass 4 (`78a4096`, 2026-08-26 11:32:36 -0500).
+
+OBSERVED: `make check-trainer` — **374 passed, 1 failed**, identical to passes 1-11. Still
+`test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+(`At index 262 diff: b'4' != b'6'`). Baseline-red re-proven directly against main's own blob:
+
+    git show main:trainer/src/agora_trainer/schemas/finetune-job.schema.json \
+      | cmp - ../koine/schemas/finetune-job.schema.json
+    -> differ: char 263, line 5   (exit 1)
+
+and `git diff --stat main -- trainer/src/agora_trainer/schemas/ schemas/src/koine-schemas/
+schemas/src/versions.ts console/` is still EMPTY. `ls tasks/chief/` is unchanged (`57-`, `80-`,
+`81-`, `82-`, `83-`), so pass 10's one open item stands: the KFT 0.6.0 / KCB 0.4.7 adoption is
+sized, foreclosed, proven main's, and still UNQUEUED. No story in 81 reaches it, and authoring that
+tasklist is not this tasklist's edit to make.
+
+Nothing added over passes 4/6/7/9/10. This pass exists only to confirm none of the three inputs
+(branch, koine HEAD, gate result) moved.
+
+### Learnings for future iterations
+
+- **When every input is unchanged, the honest pass is the short one.** Passes 7-11 each re-derived
+  the same three facts at length. The measurement still has to run — inputs could have moved, and
+  koine's HEAD is outside this repo's control — but the write-up should shrink to the delta, which
+  here is "none".
