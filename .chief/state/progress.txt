@@ -1,114 +1,111 @@
-# Chief Progress — 72-kcb-extension-uri-migration
-Started: Mon Aug 24 17:13:38 CDT 2026
+# Chief Progress — 81-the-trainer-has-no-engine
+Started: Wed Aug 26 10:34:51 CDT 2026
 ---
 
-## ⚠️ PRIOR VERIFICATION FAILED — RESOLVED 2026-08-24 (see "Merge-blocker repair #2" below)
-```
-  verify: per-tasklist commands (cwd=agora)
-    $ make check
-koine pin drift gate: ENFORCED (/Users/dldekerlegand/Development/koine/specs) — all 6 pins match koine.
-cd provider-router && uv sync --extra dev
-Resolved 70 packages in 3ms
-Checked 41 packages in 6ms
-cd provider-router && uv run ruff check .
-All checks passed!
-cd provider-router && uv run ruff format --check .
-38 files already formatted
-cd provider-router && uv run mypy
-Success: no issues found in 38 source files
-cd provider-router && uv run pytest -q
-........................................................................ [ 16%]
-........................................................................ [ 33%]
-........................................................................ [ 50%]
-............................ssssssssssssssssss.......................... [ 67%]
-.......ss............................................................... [ 83%]
-.....................................................................    [100%]
-=============================== warnings summary ===============================
-.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
-  /Users/dldekerlegand/Development/agora/provider-router/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
-    from starlette.testclient import TestClient as TestClient  # noqa
+## Codebase Patterns
 
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-409 passed, 20 skipped, 1 warning in 1.94s
-rebar3 compile + dialyzer + eunit + ct (provider-router-erl)
-env: escript: No such file or directory
-make: *** [check-router-erl] Error 127
-    ✗ failed: make check
-```
+- **The §9 engine ladder has ONE seam: `engine.RunSource`.** It has two forms — a sequence of
+  `StepRecord`s (a test or offline demo injects one) or a `StepSource` callable `(job, prepared)
+  -> Iterator[StepRecord]` (a deployment's launcher). Every rung resolves it through
+  `engine.step_records(...)`. Adding engine coverage means adding a *rung*, never a second seam.
+- **An engine is a separate process, and the launcher must not import it.** `launcher.py` names
+  `agora_trainer.reference_dpo` as a **string** and runs it with `python -m`. `test_launcher.py`
+  pins that string against the engine's own constants and greps the module for the import that
+  must not appear. Copy this shape for any future engine (ADR-0001 rule 1).
+- **A rung's data seam is injected, and its offline stand-in returns NOTHING.** `pairing.default_fetch`
+  (media) and `preference.no_records` (record files) both refuse to invent data. A stand-in that
+  falls back to a bundled corpus would train a real run on data the job never referenced — the
+  recorded-run failure shape in new clothes.
+- **Refuse eagerly, in `prepare_data`, not mid-stream.** `runner.run()` admits + selects + prepares
+  before returning the generator, so any refusal a rung raises while preparing reaches the caller
+  at dispatch. A refusal discovered part-way through an NDJSON stream is one a caller has already
+  started treating as a run.
+- **`make check-trainer` runs `cd trainer && uv run …`** — run it from the repo root via make; the
+  Bash tool's cwd does NOT persist between calls the way you expect after a failed `cd`.
+- **ruff here is `line-length = 100` and it counts docstring lines too.** `uv run ruff check --fix .`
+  then `uv run ruff format .` before claiming a gate is green.
 
 ---
 
-## Merge-blocker repair #2 — the Erlang gate was hard-failing where it meant to skip (2026-08-24)
+## 2026-08-26 — US-1: An engine executes a real job behind the run_source seam
 
-Every story on this branch was already `passes: true`; the only thing standing between it and a
-merge was the `⚠️ PRIOR VERIFICATION FAILED` block above. That failure was NOT a defect in
-US-1/US-2/US-3's work and not a cross-repo drift either (the previous iteration's 8e737f9 fixed
-those). It was the gate itself:
+**What I did.** agora's KFT provider had no engine: every admitted job got
+`engine-not-configured`. Landed one that runs `text-generation` × `dpo` end to end — the pair
+lugh refuses with `unsupported-method` and whose refusal message names agora as the destination
+(verified against the captured corpus, not assumed).
 
-```
-rebar3 compile + dialyzer + eunit + ct (provider-router-erl)
-env: escript: No such file or directory
-make: *** [check-router-erl] Error 127
-```
+Files added: `trainer/src/agora_trainer/reference_dpo.py` (the engine), `…/launcher.py` (the
+out-of-process launcher), `…/preference.py` (the ladder rung),
+`trainer/tests/data/preference-pairs.jsonl` (the offline corpus, 8 rows + a
+`dataset-jsonl-header`), `trainer/tests/test_reference_dpo.py`, `…/test_launcher.py`,
+`…/test_preference.py`.
+Files changed: `engine.py` (RunSource/StepSource/step_records + `PreparedData.pairs` +
+`EngineRefusal.problem_path`), `pairing.py` (`PreferencePair` + `preference_pairs`),
+`llama_factory.py` / `diffusers.py` (take the widened seam), `runner.py` (the rung on LADDER +
+`reference_ladder()`), `__init__.py`, `conftest.py`, `test_refusal_handoff.py` (one stale claim
+restated — see below).
 
-**Root cause.** `check-router-erl` guarded on `command -v rebar3`, but rebar3 IS an escript — it
-cannot run without an OTP runtime. This host has `~/.local/bin/rebar3` and an OTP installed under
-mise but deliberately un-activated (CLAUDE.md's documented install), so the guard passed, rebar3
-was dispatched, and its `#!/usr/bin/env escript` shebang died 127. The target's own comment says
-it is skipped-not-failed when the toolchain is absent, mirroring check-path-index /
-check-translation; it just tested the wrong half of the toolchain. A half-installed host got a
-hard failure where the convention promises a loud skip.
+**The engine is real, not a fixture.** DPO's actual objective over a unigram log-linear LM:
+`L = -log σ(β[(logπ_θ(y_w) - logπ_ref(y_w)) - (logπ_θ(y_l) - logπ_ref(y_l))])`, π_ref frozen at
+the initial policy, analytic gradient `c_y(v) - |y|·softmax(θ)_v`. The test suite checks the
+gradient against a finite-difference one and pins the start at `-log σ(0) = ln 2`. It writes a
+real `.safetensors` file (8-byte LE header length + JSON header + F32 buffer), parsed back in
+the tests. Stdlib only — ADR-0001's dependency rule is untouched.
 
-**Fix (Makefile).** Two changes to `check-router-erl`, no test or source touched:
-1. The guard now requires BOTH `rebar3` and `escript`. A host with one and not the other skips
-   loudly (exit 0) instead of erroring, which is what the comment always claimed.
-2. Before giving up it asks `mise where erlang` (falling back to `erlang@27`) and, if that yields
-   a dir with an executable `bin/escript`, prepends it to PATH **for that recipe only**, echoing
-   `using the un-activated OTP at <path>`. That LOCATES the toolchain without activating it, so
-   CLAUDE.md's "deliberately not activated in any mise config" still holds and no other shell is
-   affected — but a verify shell with no manual export now runs the REAL gate rather than skipping
-   the canonical router.
+**Observed gate.** `make check-trainer`: ruff clean, `ruff format --check` clean, `mypy --strict`
+clean (60 files), pytest **345 passed, 1 failed**. Training numbers: loss 0.4788 → 0.1855 over
+12 steps (monotone), reward margin → 1.66, accuracy 1.0, vocab 116 tokens, artifact 1888 bytes.
+Whole suite 1.2s, CPU only.
 
-Deliberately not done: `mise use`/a `.mise.toml`, which would activate erlang repo-wide and
-contradict the documented setup; and hardcoding `~/.local/share/mise/installs/erlang/27.3.4.16`,
-which pins one patch release on one machine. `mise where` resolves without activation — that is
-the whole reason it is the probe.
+### ⚠️ Two external drifts hit this branch (neither is this story's doing)
 
-CLAUDE.md's Erlang paragraph was rewritten to match: the export is no longer needed to run
-`make check-router-erl`, only to drive `rebar3` by hand, and it is now spelled
-`export PATH="$(mise where erlang)/bin:$PATH"` rather than a pinned version path.
+1. **lugh moved** — `test_the_captured_refusals_still_match_lugh` was ALREADY red at branch head:
+   lugh's `unsupported-method` message now says "… for 'text-generation' only" and carries
+   `modality` in the detail. Code, provider and routing target unchanged. Re-captured with the
+   command the failure prints; committed separately as `43d3f07`.
+2. **koine moved MID-SESSION and is still red** — koine bumped **KFT 0.5.0 → 0.6.0** (koine commit
+   `49e63e6`, `schemas/` mtime 10:53 today, after this session's first green-ish baseline run).
+   That leaves TWO gates red, and neither is fixable inside this tasklist:
+   - `trainer`: `test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+   - repo-wide: `make check-koine-pins` → "kft: agora pins 0.5.0, koine states 0.6.0"
 
-**Verified — `make check`, one shell, NO PATH export, exit 0, every gate green:**
-- koine pin drift: ENFORCED — all 6 pins match koine
-- provider-router (Python): ruff + ruff format + mypy clean, 409 passed / 20 skipped
-- provider-router-erl: the probe fired (`using the un-activated OTP at .../erlang/27.3.4.16`),
-  then compile + dialyzer (0 warnings) + eunit **133 passed** + ct **93 passed, 1 skipped** of 94
-  (the skip is the opt-in `AGORA_LIVE_VENDOR_TEST` live-vendor case). `apr_conformance_SUITE`: all
-  8 cases Ok — the two routers still answer the w3id URI with identical bytes.
-- trainer: ruff + mypy clean, **290 passed** (the lugh refusal-code drift US-1/US-2 recorded as
-  red is fixed — 8e737f9 re-captured it)
-- TS: eslint + tsc clean, **1239 passed / 2 skipped / 0 failed** across 10 packages
-- conformance fixtures: 12 VALID; translation: OK, 20 passed / 1 skipped, wasm 22 byte-identity
+   **`main` fails both identically** — I confirmed `git diff main` is EMPTY for
+   `trainer/src/agora_trainer/schemas/`, `schemas/src/koine-schemas/` and `schemas/src/versions.ts`.
+   I tried the refresh (`cp` koine's schema in) and it cascades: the TS snapshot
+   (`schemas/src/koine-schemas/`) forks, then `versions.ts` must repin, then the Python
+   `KFT_VERSION`, the Erlang pin and every fixture that stamps it — versions.ts's own doc comment
+   says a pin advance "moves four things or the gates go red". Reverted. **Adopting KFT 0.6.0 is
+   its own tasklist**, and koine's run may still be in flight, so chasing it now is chasing a
+   moving target. Note `koine-pin-drift.ts` has NO allow-list despite its message suggesting one
+   ("record the deliberate lag in its per-row register entry") — the register in `versions.ts` is
+   prose the gate does not read. That is worth reporting to whoever owns that gate.
 
-The tasklist's other four `verify` lines were re-run by hand and all exit 0: no `koine.dev` in
-either router's src, no `koine.dev` in `schemas/src/*.ts` outside the named
-`KCB_MANIFEST_EXTENSION_URI_LEGACY` line, and `w3id.org/koine` present in both
-`schemas/src/agent-card.ts` and `docs/tutorials/quickstart.md`.
+### Notes for US-2 and US-3
 
-### Learnings for future iterations
-
-- **A native-optional gate must guard on what it actually executes, not on the wrapper.** rebar3,
-  `uv`, `cargo`-shims and friends are frequently scripts that need a runtime the guard never
-  checks. Any `if command -v X` that then runs a toolchain has to test the runtime too, or a
-  half-installed host converts an intended skip into `make: *** Error 127`.
-- **The verify shell is not your shell.** `.chief/verify.sh` runs `make check` with the ambient
-  PATH, so any gate that needs a per-shell export is a gate that silently never runs — or, as
-  here, hard-fails — at merge time. If a documented setup step is "export this per-shell", the
-  Makefile should discover it instead; `mise where <tool>` works with nothing activated and is the
-  right probe on this machine.
-- **Read the target's own comment before touching it.** This one had documented the intended
-  behaviour (skip, don't fail) for iterations while the code did the opposite. The comment was the
-  spec and the fix was making the code meet it — no policy call to make.
-- Prior-verification-failure blocks in this file are worth reading in full: two consecutive
-  iterations found the blocker was NOT in the story work (once cross-repo koine drift, once the
-  gate's own guard). Diagnose before re-implementing anything.
+- **The served default ladder is still unwired, on purpose.** `runner.reference_ladder()` wires the
+  preference rung; `app.get_ladder()` does not. Flipping it belongs in **US-2**, because
+  `manifest.availability()` is **per-modality** (`engine_for(modality, modality.methods, ladder)`
+  returns available if ANY method is configured) — so flipping the default today would advertise
+  `text-generation` as available when only `dpo` runs. US-2's per-method envelope and the default
+  flip should land together. `TestOverTheServedSurface` already proves the served `/invoke` path
+  works with the reference ladder injected, so only the wiring choice is deferred.
+- **`test_refusal_handoff.py::UNSERVED_BY_ANY_RUNG` was restated, not repaired.** Its comment
+  claimed no rung implements `dpo`; that is now false of the provider and true only of *conftest's
+  recorded ladder*. I narrowed the comment and pointed it at US-3. **US-3's round trip is: replay
+  the captured lugh `unsupported-method` refusal, then run that same job here on
+  `reference_ladder()`.** Watch out — the captured handoff job carries `dataset.knowledge[]` and no
+  `records[]`, so it will hit `preference-pairs-unavailable` unless US-3 supplies a records fetch
+  (which is correct and honest: it is a *data* refusal, not a hollow-provider one, and saying so is
+  half the point of the story).
+- **Candidate koine findings for US-3** (do not patch locally):
+  1. KFT §3.1 has no place for DPO's **β**. `hyperparams` is `additionalProperties: true`, so the
+     engine owns it (`hyperparams.dpo.beta`) — but two providers will pick different keys. Relates
+     to §11.6's already-recorded open question about `dpo` + LoRA being expressible only via the
+     presence of a `hyperparams.lora` block.
+  2. `hyperparams.lr` is **engine-scale-dependent** and the contract says nothing about it. A job
+     authored for a 3B transformer (`2e-4`) is a valid job that trains ~nothing on a different
+     engine. This engine honours it verbatim rather than rescaling (pinned by
+     `test_a_transformer_scale_learning_rate_is_honoured_verbatim`), which is the honest choice —
+     but the contract offers a caller no way to know.
+  3. KFT §4.1 names "preference pairs" as `dataset.records[]` exhaust but fixes **no row shape**
+     for them. This build reads `{prompt, chosen, rejected}`; nothing makes that interoperable.
