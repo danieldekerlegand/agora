@@ -190,6 +190,18 @@ documents, so loading one populates Studio's graph, health panel and spec viewer
 them through the same `readStudioConfig` path a user's config takes; it never bundles them
 (`studio/src/examples.test.tsx` reads them off disk and re-asserts the empty-with-no-config rule).
 
+**A change to `trainer/src/agora_trainer/manifest.py` goes stale in `registry/`.** Two TS fixtures
+capture what the trainer publishes: `registry/src/fixtures/trainer.manifest.json` — regenerated from
+`app.get_ladder()`, the ladder the service actually serves, *not* `capability_manifest`'s empty
+default, or the capture describes a deployment nobody runs — and
+`registry/src/fixtures/finetune-selection.json`, which embeds it and is rewritten with
+`AGORA_CAPTURE=1 npx vite-node registry/src/fixtures/generate-finetune-selection.ts`. Both are
+cross-language pins: `trainer/tests/test_manifest.py` and `…/test_registry_selection.py` read them
+from Python, `registry/src/*.test.ts` from TypeScript, so a stale one turns two gates red in two
+languages. And what the manifest advertises about *whether a job will run* is keyed
+`modality × method` — the dispatch key — never by modality alone; `trainer/tests/test_envelope.py`
+asserts the manifest and `invoke` answer with one code, not two stories.
+
 The relation registry is koine's data and agora's tooling: `schemas/src/registry-schema.ts`
 validates it, `clients/sdk/src/relation-registry.ts` fetches and indexes it. The only copy here is
 the test snapshot under `schemas/src/fixtures/` (reachable as `@agora/schemas/fixtures`, never

@@ -24,6 +24,19 @@ Started: Wed Aug 26 10:34:51 CDT 2026
   Bash tool's cwd does NOT persist between calls the way you expect after a failed `cd`.
 - **ruff here is `line-length = 100` and it counts docstring lines too.** `uv run ruff check --fix .`
   then `uv run ruff format .` before claiming a gate is green.
+- **The trainer manifest is captured twice downstream.** Change `manifest.py` and TWO TS fixtures go
+  stale: `registry/src/fixtures/trainer.manifest.json` (regenerated from `app.get_ladder()` — the
+  ladder the service actually serves, not `capability_manifest`'s empty default) and
+  `registry/src/fixtures/finetune-selection.json`, which embeds it
+  (`AGORA_CAPTURE=1 npx vite-node registry/src/fixtures/generate-finetune-selection.ts`). Then run
+  `make check-registry` **and** `trainer/tests/test_registry_selection.py` — the pin is read from
+  both languages.
+- **Anything the manifest says about *whether a job will run* is keyed `modality × method`.** That is
+  the dispatch key; a claim made at modality granularity over-promises the moment a ladder is
+  partial. `state` is a summary, `envelope[]` is the enforceable statement, and
+  `trainer/tests/test_envelope.py` asserts the two surfaces *pair* rather than asserting each.
+- **`npx vitest run` at the repo root is NOT the gate** — it reports ~75 studio failures the
+  per-workspace `make check-studio` does not. Always confirm a red through the `make check-*` target.
 
 ---
 
@@ -109,3 +122,95 @@ Whole suite 1.2s, CPU only.
      but the contract offers a caller no way to know.
   3. KFT §4.1 names "preference pairs" as `dataset.records[]` exhaust but fixes **no row shape**
      for them. This build reads `{prompt, chosen, rejected}`; nothing makes that interoperable.
+
+---
+
+## 2026-08-26 — US-2: What it cannot do is declared, not discovered
+
+**What I did.** The provider knew its own envelope and never said it. Two surfaces changed
+together, because they are one fact:
+
+1. **The manifest declares it per METHOD.** `engine.envelope(modality, methods, ladder)` returns a
+   `MethodEnvelope` row per KFT §3.1 method — does a job of that shape `run`, on which `engine`,
+   and otherwise the §8.1 problem code `invoke` would refuse it with. `manifest.availability()`
+   publishes those rows as `envelope[]` and summarizes them as `state`, which gained a third value
+   **`partial`**: a modality is a *set* of methods, and the shipped ladder runs one of
+   `text-generation`'s five, so a single `available` advertised four refusals as runs.
+2. **The refusal says which half of the pair is outside the envelope.** `select_adapter` raises
+   `UnsupportedMethod` (`/method`, and the message names the methods that ARE in the envelope) or
+   `UnsupportedModality` (`/modality`) instead of one undifferentiated `no-engine` — which stays as
+   their base class/code. `unsupported-method` is *the same code, naming the same field*, that lugh
+   refuses a `dpo` job with: the symmetry KFT §8.1 asks of both halves of the split.
+
+**The served default now wires the engine agora ships** (`app.get_ladder()` → `reference_ladder()`).
+US-1 deferred this here on purpose and the reason held up: it needed the per-method envelope, or the
+manifest would have called `text-generation` available on the strength of `dpo` alone.
+
+Files added: `trainer/tests/test_envelope.py` (15 tests), `docs/reference/reference-dpo-engine-gap.md`.
+Files changed: `engine.py` (`MethodEnvelope`/`envelope`/`served_methods`/`served_modalities`,
+the two refusal subclasses, `engine_for` rewritten on top of `envelope`), `manifest.py`
+(`STATE_PARTIAL`, `PARTIAL_REASON/DETAIL`, `envelope_row`, `availability`), `app.py` (the default
+ladder + `lru_cache`), `preference.py` / `launcher.py` / `reference_dpo.py` (stale doc paths + one
+stale "served default" comment), `conftest.py` (`unwired_engines` now *injects* `runner.LADDER`;
+new `served_default` + `shipped_ladder`), four test files, `trainer/README.md` (its banner said
+"This trainer has no training engine" — false since US-1), `docs/README.md`,
+`docs/explanation/refusal-handoff-lugh-to-agora.md`, and both regenerated registry fixtures.
+
+**Observed gate.** `make check-trainer`: ruff clean, `ruff format --check` clean, `mypy --strict`
+clean (61 files), pytest **366 passed, 1 failed** — the failure is the pre-existing koine KFT
+0.6.0 schema drift US-1 recorded, which `main` fails identically. `make check-registry` **141
+passed**; `check-clients` 53 passed; `check-studio` 158 passed.
+
+### What the shipped deployment now says, and answers
+
+`text-generation` → `"state": "partial"`, `envelope[]`:
+
+| method | runs | engine | reason |
+|---|---|---|---|
+| sft / lora / qlora | false | llama-factory | `engine-not-configured` |
+| full | false | — | `unsupported-method` |
+| dpo | **true** | agora-reference-dpo | — |
+
+and `POST /invoke` answers each with exactly the code its row advertised. `test_envelope.py` asserts
+that **pairing** rather than each side separately — two surfaces that agree by coincidence are the
+failure being guarded against.
+
+### Notes for US-3
+
+- **The round trip is nearly assembled.** `test_envelope.py::test_the_method_that_runs_runs` already
+  drives a `dpo` job to a terminal event over the served surface with `conftest.shipped_ladder()`
+  (the served ladder + a `fetch:asset` stand-in). US-3's remaining work is to start that job from
+  *lugh's captured refusal* rather than from `preference_job()` — i.e. take
+  `handoff("unsupported-method")["job"]` and run it here. Watch out for what US-1 flagged: that job
+  carries `dataset.knowledge[]` and **no** `records[]`, so it lands on `preference-pairs-unavailable`
+  until US-3 supplies records for it. Saying so is half the story — it is a *data* refusal.
+- `test_refusal_handoff.py::UNSERVED_BY_ANY_RUNG` still describes *the recorded fixture ladder*, not
+  the provider. Its test now pins the `unsupported-method` symmetry there, which is a real assertion
+  about agora's vocabulary; US-3 should add the shipped-ladder leg beside it rather than replacing it.
+- **Candidate koine findings are now written down** in `docs/reference/reference-dpo-engine-gap.md`
+  §4 (β has no home in §3.1; `hyperparams.lr` is engine-scale-dependent; §4.1 fixes no preference-row
+  shape). US-3's AC asks for them to be *reported to koine* — that page is the source text.
+- **A third pre-existing red appeared this session:** `make check-console` fails
+  `kcs/scenarios/coverage.test.ts` — koine added a scenario nobody has encoded. Same koine drift as
+  the schema pin, equally not ours, and per CLAUDE.md encoding one touches ~7 files. Worth its own
+  tasklist alongside the KFT 0.6.0 adoption.
+
+### Learnings for future iterations
+
+- **`state` on a capability was per-modality and load-bearing in the wrong place.** Anything the
+  manifest says about *whether a job will run* has to be keyed the way a job is dispatched
+  (`modality × method`), or it over-promises the moment a ladder is partial. The general lesson:
+  a summary field is fine, but the enforceable one has to have the dispatch key's granularity.
+- **When a summary is derived from rows, derive it — do not hard-code it.** `unavailable.reason`
+  first hard-coded `engine-not-configured`, which silently contradicted rows saying
+  `unsupported-method`. It now takes the rows' code when they agree and `method-not-served` when
+  they do not.
+- **A fixture captured from a library default is not a capture of what the service publishes.**
+  `registry/src/fixtures/trainer.manifest.json` was generated from `capability_manifest(config)` —
+  the *empty* ladder — so it described a deployment nobody runs. It now comes from
+  `app.get_ladder()`, the ladder that answers `invoke`. Its sibling
+  `finetune-selection.json` embeds it and is regenerated with
+  `AGORA_CAPTURE=1 npx vite-node registry/src/fixtures/generate-finetune-selection.ts`.
+- **`npx vitest run` at the repo root is not the gate.** It reports ~75 failures in `studio/` that
+  `make check-studio` does not (the per-workspace environment differs). Use the `make check-*`
+  targets before believing a red.
