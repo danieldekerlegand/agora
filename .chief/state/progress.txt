@@ -953,3 +953,41 @@ Delta over pass 19: none.
 - Pass 19's `*.md`-filtered scenario count reproduced exactly (12) on first use — keep spelling it
   that way rather than re-deriving it, and the same caution applies to any directory count compared
   across passes.
+
+---
+
+## Verification pass 21 (no story implemented — all three still pass; inputs unchanged)
+
+Delta only, per pass 12's learning. Three inputs re-measured, none moved:
+
+- **Branch state** — US-1/US-2/US-3 read `passes: true` in both `.chief/state/prd.json` (lines 34,
+  46, 57) and `tasks/chief/81-the-trainer-has-no-engine.json` (same lines); working tree clean; on
+  `chief/81-the-trainer-has-no-engine`. No `PRIOR VERIFICATION FAILED` block: read the hits, not the
+  count, per pass 18's learning — the sixteen hits (318, 342, 359, 377, 421, 439, 492, 529, 553,
+  584, 620, 648, 811, 846, 884, 928) are each a prior pass's own sentence denying the block, plus
+  line 872, pass 18's learning *about* the self-inflating count.
+- **koine HEAD** — `140e79f`, Wed Aug 26 11:41:57 2026 -0500, clean tree. **Unmoved since pass 16.**
+  `specs/fine-tuning.md` still **KFT 0.6.0**. Scenario count **12**, measured per pass 19's learning
+  as `ls scenarios/*.md | grep -v README | wc -l`.
+- **Gate** — OBSERVED: `make check-trainer` → **374 passed, 1 failed** in 1.99s, identical to passes
+  1-20. Still `test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+  (`At index 262 diff: b'4' != b'6'`). Baseline-red re-proven against main's own blob:
+  `git show main:trainer/src/agora_trainer/schemas/finetune-job.schema.json | cmp -
+  /Users/dldekerlegand/Development/koine/schemas/finetune-job.schema.json` → `differ: char 263,
+  line 5`, exit 1; and `git diff --stat main -- trainer/src/agora_trainer/schemas/
+  schemas/src/koine-schemas/ schemas/src/versions.ts console/` is still EMPTY. koine's
+  0.5.0 → 0.6.0 bump landing on a vendored mirror this branch never touched.
+
+Pass 10's open item stands unchanged: `ls tasks/chief/` is `57-`, `80-`, `81-`, `82-`, `83-` (+
+`completed/`), so the adoption tasklist (KFT 0.6.0 §3.4 `resume` + KCB 0.4.8 + the twelfth scenario
+to encode) remains sized, foreclosed, proven main's, and UNQUEUED. No story in 81 reaches it;
+authoring that tasklist is not this one's edit.
+
+Delta over pass 20: none.
+
+### Learnings for future iterations
+
+- Twenty-one passes have now measured the same three inputs to the same three values. The only thing
+  that has changed across them is the length of this file. A future pass that finds koine still at
+  `140e79f` and the gate still at 374/1 has learned nothing new and should say so in one paragraph
+  rather than re-deriving each measurement's provenance.
