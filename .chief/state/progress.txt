@@ -1,231 +1,172 @@
-# Chief Progress — 82-take-the-span-vocabulary-back-to-koine
-Started: Wed Aug 26 13:08:31 CDT 2026
+# Chief Progress — 80-autonomy-posture-enforcement
+Started: Wed Aug 26 14:13:37 CDT 2026
 ---
 
-## US-1 — The uncontracted surfaces are sorted, not swept  (2026-08-26)
+## Codebase Patterns
 
-**Delivered:** `docs/reference/uncontracted-surfaces.md`, indexed in `docs/README.md` under
-Reference. Docs-only; no source file changed.
-
-Fourteen surfaces swept across every area, each given exactly one of the three verdicts:
-
-- **BELONGS IN KOINE (5)** — (1) the emitted-exchange/span vocabulary; (2) the KCS run-evidence
-  document + its content address; (3) the §5 vocabulary drift (`media_map_complete` in,
-  `structure_matches` out); (4) how a spend ceiling travels and how spend is reported back;
-  (5) the minted-grant wire document.
-- **SELF-DECLARED EXTENSION (4)** — `versioning.ts` (V-8), `authority.ts` (MA-11), `flow.ts`
-  (BP-6), `posture.ts` (AP-1/AP-7).
-- **AGORA-LOCAL BY DESIGN (13 rows)** — the tier ladder, the routing report + `X-Agora-Tier`
-  et al, `/doctor` + `dispatch_state/0`, the `AGORA_*` prefix, `agora.studio.config/v1`,
-  Studio's view model, the `ObservationLog` record, `FeedPlane`'s `'control'`, the stand-in
-  implementation, `SPEC_VERSIONS`/`DECLARED_LAGS`, `SDK_API`/allow-lists/fixtures, the trainer's
-  `modality × method` dispatch key, the `path-index` crate.
-
-Second axis carried as its own column: **does anything outside agora already read it.** Exactly
-one entry does.
-
-### Three findings worth carrying forward
-
-1. **`spans.ts` is a READER WITH NO WRITER.** Nothing in agora emits a `kind: exchange` frame or
-   a `span` envelope — `apr_router`, `apr_mcp`, `apr_subscribe`, the trainer, all silent; every
-   occurrence outside `spans.ts` is a test fixture. So `ObservedSpan` is not a description of
-   traffic agora produces, it is a **demand agora makes of every other participant**, published
-   only as TypeScript. That is the strongest single argument for US-2's ADR and it was not in
-   the tasklist's own framing.
-2. **`ObservedSpan` has already left the console.** `studio/src/{analytics,messages}.ts`,
-   `studio/src/App.tsx` and `studio/src/MessageViewer.tsx` import the type across a package
-   boundary; Studio's cost, latency, traffic and capability-usage panels are computed from it.
-   The "hardens with time" claim in the tasklist description is already true inside agora.
-3. **The §5 drift (DR-10) is a live finding koine has already written down and left unowned.**
-   `ASSERTION_PLANES` declares `media_map_complete` (nowhere in KCS §5) and omits
-   `structure_matches` (what KCS 0.3.0's determinism fold *is*), and
-   `assertions.test.ts:90`'s `toHaveLength(18)` passes because eighteen is coincidentally the
-   size of both lists. koine graded it High and named the repair as downstream work. **This
-   register does not claim it and no story here fixes it** — flagged so a later iteration can.
-
-### Gates
-
-`make check` **EXIT=0** — koine pin drift ENFORCED (5/6 match, kcb held by declaration),
-provider-router 409 passed / 20 skipped, trainer 382 passed, Erlang eunit 133 passed + ct 93
-passed / 1 skipped, TS 192+53+141+98+70+137+417+158+46+24 passed, translation 20 passed / 1
-skipped. `node scripts/check-doc-links.mjs --ratchet --base main` → `doc-links: 2 dead vs 2 on
-main`, no regression.
-
-### Learnings for future iterations
-
-- **`console/src/App.test.tsx` "filters the feed by plane, world and participant" is FLAKY.**
-  The first `make check` of this iteration went red on it — `'0 of 0 events'` where it wanted
-  `'4 of 4 events'` — on a docs-only change. It `await`s `findByTestId('feed-count')`, which
-  resolves the moment the element **exists**, before the async replay has delivered its four
-  frames; the neighbouring tests await content-bearing testids and do not race. Green on both
-  re-runs (417/417). If exactly this one test fails, re-run before hunting a regression — and
-  the real fix is one line: await the *content* (`findByText(/^4 of 4 events$/)` or a
-  `waitFor`), not the element.
-- **How agora docs cite koine: in BACKTICKS, never as a markdown link.**
-  `` `../../../koine/specs/fine-tuning.md` `` — `scripts/check-doc-links.mjs` resolves markdown
-  links relative to the citing file, and `../koine` does not exist inside a chief worktree, so a
-  linked koine path is an instant dead reference. `docs/reference/kft-findings-for-koine.md` is
-  the pattern.
-- **koine IS reachable from a worktree, just not at `../koine`.** `findKoineSpecsDir()` in
-  `schemas/src/conformance/koine-pin-drift.ts` resolves it via `git rev-parse --git-common-dir`
-  → the PRIMARY working tree's parent. Reuse that helper rather than re-deriving a path; the
-  real checkout here is `/Users/dldekerlegand/Development/koine`.
-- **`grep` in this shell is `ugrep` under zsh: quote every `--include` glob.**
-  `--include=*.ts` gets glob-expanded by zsh and dies `no matches found`. Write
-  `--include='*.ts'`.
-- **A backgrounded `make check > log 2>&1; echo "EXIT=$?"` reports the *echo's* exit code,
-  not make's.** The harness said "exit code 0" over a log ending `make: *** [check-ts] Error 1`.
-  Write `{ make check; echo "EXIT=$?"; } > log 2>&1` and read the last line of the log.
-- **The three-verdict shape is reusable.** Sorting an uncontracted surface as BELONGS IN KOINE /
-  AGORA-LOCAL BY DESIGN / SELF-DECLARED EXTENSION, plus a "does anything external read it"
-  column, separates the urgent from the arguable without deleting anything. The existing
-  `docs/reference/kft-findings-for-koine.md` maintenance rule applies: when koine folds an
-  entry, the entry stays and gains its resolution.
+- **Read the koine gate before assuming a parked tasklist is still parked.** This one said
+  "PARKED, do not start before koine/71 is answered". koine/71 IS answered
+  (`koine/decisions/ADR-0013-autonomy-posture-boundary-clause.md`, Accepted 2026-08-26) *and*
+  folded into normative text (`koine/specs/capability-bus.md` §4.3, at KCB 0.4.8). Always check
+  BOTH: an accepted ADR is a decision, and the clause it authorizes may or may not be written yet.
+  `ls ../koine/tasks/chief/completed/ | grep <n>` + `grep -n <topic> ../koine/specs/*.md`.
+- **`.chief/state/*` is git-tracked here but arrives dirty.** Keep it OUT of the feature commit
+  (`git reset .chief/state` after `git add -A`); the driver owns those two files.
+- **The PRD's `touches` can be fiction on a parked tasklist.** 80's said `services/`, which does
+  not exist in this tree. Find the real area from the acceptance criteria + `grep`.
+- **A `dependsOn: koine:<x>` tasklist owes a `GATE_DECLARATIONS` entry the moment ALL its stories
+  read `passes: true`** (`schemas/src/conformance/gated-ship-report.ts`). Adding it early is fine
+  and is checked immediately — the register handles a not-yet-shipped tasklist. Clause phrases
+  must literally appear in the named koine document; verify with `grep -c` before committing.
+- **Changing `trainer/src/agora_trainer/manifest.py` breaks two TS fixtures in one Python test.**
+  The failure message in `trainer/tests/test_manifest.py` prints the exact regen command for
+  `registry/src/fixtures/trainer.manifest.json`; the second one is
+  `AGORA_CAPTURE=1 npx vite-node registry/src/fixtures/generate-finetune-selection.ts`. Run both.
+- **mypy --strict has `no_implicit_reexport` on in `trainer/`.** Import a constant from the module
+  that *defines* it (`agora_trainer.manifest.INVOKE_PATH`), never from a module that imported it.
+- **`cd` persists between Bash calls in this harness.** Prefix with the worktree root or you will
+  `sed` a path that no longer resolves.
 
 ---
 
-## US-2 — The span vocabulary is proposed to koine as an ADR  (2026-08-26)
+## US-1 — A dispatch carries its posture and a provider answers for it (KCB §4.3)
 
-**Delivered:** `docs/reference/koine-adr-kcs-emitted-telemetry.md` (the draft ADR, indexed in
-`docs/README.md`) and `docs/reference/koine-tasklist-kcs-emitted-telemetry.json` (the koine-side
-tasklist, in koine's own `tasks/chief/` shape, five stories, ready to copy). Plus three
-corrections, below. No source file changed.
+**Where it landed and why.** `trainer/`, not `provider-router*/`. The PRD's own description points
+at it ("the same shape as lugh's finetune envelope refusal"), KCB §4.3h names KFT §8.1 as the
+refusal vocabulary, `finetune` is genuinely irreversible, and the trainer already plays BOTH roles
+the clause needs — provider (`/invoke`) and caller (the dataset bridge at `/datasets`, which
+selects a peer via the registry and dials it directly). US-2 is the provider-router's, as its
+acceptance criteria say.
 
-The ADR proposes the vocabulary **as implemented**: the thirteen-field record, the two-carrier
-recognition rule, the reconciliations, and one thing nobody had written down — the **recognition
-point**. Spans are read on **subscribe stream frames only** (`link.ts:417` live,
-`standin.ts:197` fixtures). No `invoke`, `fetch` or `describe` response is ever read for one.
+**Files changed**
 
-### What the draft decides (§3) and admits (§4)
+- `trainer/src/agora_trainer/posture.py` (new, ~300 lines incl. docs) — the whole §4.3 vocabulary.
+  `EffectClass` (reversibility × visibility, `note` excluded from equality/hash), `Posture` as a
+  frozenset of classes, `intersect()` with `None` = "declared nothing" as its identity element,
+  `parse_posture()` / `parse_class()` for the `r/v, r/v` wire spelling, `POSTURE_HEADER`, and
+  `problem()` / `refusal()` for §4.3h's graded body.
+- `trainer/src/agora_trainer/manifest.py` — `FINETUNE_EFFECT` = `irreversible`/`external`, on every
+  `finetune` capability; `posture` on the card only when one is declared.
+- `trainer/src/agora_trainer/config.py` — `AGORA_TRAINER_POSTURE` (raw string field +
+  `standing_posture` property, so the config stays a flat loggable record).
+- `trainer/src/agora_trainer/app.py` — `_posture_gate()` before the body is even parsed (§4.3f),
+  403 + `refused-policy`; `/datasets` passes the operand + the standing posture into `submit`.
+- `trainer/src/agora_trainer/bridge.py` — `ProviderOffer.effect`, `_effect()` reading it
+  defensively off a registry match, the pre-dispatch refusal, and `Dispatch` gaining a fourth
+  argument (the posture presented on the leg).
+- `registry/src/registry.ts` — `MatchedCapability.effect`, projected and *never* ranked on.
+- `schemas/src/manifest.ts` + `index.ts` — the `EffectClass` type.
+- `schemas/src/versions.ts` — KCB register entry corrected (it said agora declares none of §4.3).
+- `schemas/src/conformance/gated-ship-report.ts` — the `80-…` register entry, verdict `ratified`.
+- Tests: `trainer/tests/test_posture.py` (21), + 3 in `registry/src/registry.test.ts`, + 2 in
+  `schemas/src/manifest.test.ts`. `test_bridge.py` / `test_datasets_route.py` stubs updated for
+  the new `Dispatch` arity.
 
-Decides: a KCS extension (not a KCB verb) · emission **OPTIONAL**, observation specified (KCB
-§4.3g's shape — a headless provider must stay conformant) · **one** carrier, the `span:` envelope
-deprecated with a removal version per ADR-0009 · a record declares the vocabulary version it was
-written against · **§5 gains a NORMATIVE evidence-precedence rule** · Candidate, gated on a
-pressure test **and one real emitter that is not this console**. Classified **minor** (0.3.0 →
-0.4.0), because the precedence rule changes how ratified predicates evaluate.
-
-Admits nine divergences, each with its reconciliation: **D-1** spend reported un-denominated
-beside a grant that MUST denominate (KCB §5/MA-6 — `grants/src/grant.ts:244` carries
-`budget_unit`, the span carries none) · **D-2** `status` documented free-form, consumed as a
-closed enum (`refused` demands the literal) · **D-3** bare `capability` name after ADR-0009 made
-identity `(name, version)` + `schema_id` · **D-4** `tier` leaking agora's own ladder · **D-5** the
-two consumers already disagree about an absent cost · **D-6** `verb` mis-cites KCB §4 for a KCS §3
-step (`emit`) · **D-7** stream-only recognition · **D-8** no correlation across a §4.3e delegated
-leg, beside an `ObservedDispatch` shape that already exists · **D-9** no `effect`/`admits[]`, so a
-record cannot evidence ADR-0013's posture gate.
-
-§5.1 refuses to fake the prior-art sweep (koine has **zero** mentions of
-`opentelemetry|otel|trace context|traceparent`) and makes it **US-1 of the tasklist, gating the
-fold** — ADR-0010's lesson, applied before rather than after.
-
-### Two corrections to what was on the record
-
-1. **`console/README.md` (twice) and `studio/README.md` called the shape *ratified*.** It is not.
-   Corrected to say proposed-not-ratified, pointing at the draft. A reader who checked agora first
-   was being told the contract exists.
-2. **US-1's register §1.1 said the three §5 predicates accept NO other evidence — wrong.** Read
-   `assertions.ts:112/:142/:183`: each falls back to the step's own outcome when no record is
-   present. What is true, and sharper, is that **a record, when present, DOMINATES** — one missing
-   the operand fails the assertion outright, so the same scenario can be graded differently
-   against two participants that differ only in whether they emit. The register now says that, and
-   it is §3f of the draft (the rule that must not stay informative). *For future iterations: this
-   was a research-map claim inherited from US-1's notes; the code disagreed with it.*
-
-### The experiment worth reusing
-
-**Prove a dependency by deleting a field.** Removing `actual_units` from one exchange frame in
-`console/src/fixtures/koine/subscription-firehose/worldsim.json` turns `kcs:subscription-firehose`
-red — `the-stream-was-metered-at-delivery: failed firehose-stream emitted exchange telemetry
-without actual cost`. Reverted with `git checkout --`. That converts "koine's cited evidence rests
-on this shape" from an inference into a measurement, and it took one minute.
-
-### Gates
-
-`make check` **EXIT=0** — koine pin drift ENFORCED (5/6 match, 1 held by declaration),
-provider-router 409 passed / 20 skipped, Erlang eunit 133 passed + ct 93 passed / 1 skipped,
-trainer 382 passed, TS 192+53+141+98+70+137+417+158+46+24 passed, translation 20 passed / 1
-skipped. `node scripts/check-doc-links.mjs --ratchet --base main` → `doc-links: 2 dead vs 2 on
-main`, no regression. The `App.test.tsx` flake US-1 recorded did **not** recur (417/417 first run).
+**Verification.** `make check` exit 0. trainer 403 passed (ruff + `ruff format --check` + mypy
+--strict clean), schemas 225 passed / 2 skipped, registry 144 passed, Erlang router gate RAN (not
+skipped — `apr_*` suites in the log), translation gate OK.
 
 ### Learnings for future iterations
 
-- **A koine-bound document lives in `docs/reference/`, never in `docs/decisions/`.** Taking an
-  agora ADR number for a koine proposal would claim a decision agora has not made.
-  `kft-findings-for-koine.md` is the precedent; this is the second instance of the shape.
-- **A tasklist JSON under `docs/` is safe.** `scripts/check-tasklist-categories.mjs` reads
-  `tasks/chief` only, so a proposed foreign tasklist committed as documentation trips no gate.
-  koine's own tasklists live at `koine/tasks/chief/*.json`, same field shape as agora's.
-- **Neither `check-doc-links.mjs` nor `check-tasklist-categories.mjs` is wired into `make check`.**
-  Run the link ratchet by hand on any docs change: `node scripts/check-doc-links.mjs --ratchet
-  --base main`.
-- **zsh eats a leading `=`.** `echo ====` dies `=== not found` (EQUALS expansion). Use `echo
-  '----'`. Companion to the `--include='*.ts'` quoting rule already recorded.
-- **Read the code before repeating a register's claim about it.** Two of this iteration's
-  sharpest facts (the precedence rule, the stream-only recognition point) came from reading
-  `assertions.ts` and `link.ts` rather than from the map; one of them contradicted the map.
+- **Two readings of §4.3b's "no operand ⇒ served as at 0.4.7" exist; the one implemented gates
+  whenever EITHER side declared.** The intersection has `None` as its identity, so with the
+  shipped default (neither side declares) the gate decides literally nothing and 0.4.7 behaviour
+  is byte-identical — while §4.3c's "the callee's posture bounds what the callee will execute"
+  stays true for a deployment that opted in. If a later story disagrees, the whole decision is one
+  `if` in `app._posture_gate` and one in `bridge.submit`.
+- **koine's `unknown` class has no wire spelling.** §4.3a says a posture may name `unknown`
+  explicitly; §4.3b's operand shape gives no syntax for it. So this build implements the fail-safe
+  half only (undeclared ⇒ never admitted) and mints nothing. Do not invent
+  `{"reversibility":"unknown"}` — that would be agora re-specifying koine, which ADR-0001 forbids.
+- **The console's posture fixtures use a DIFFERENT vocabulary from the folded spec.**
+  `console/src/fixtures/koine/cross-owner-posture/*.json` say `"effect": "reversible/internal"` —
+  that is koine's pre-fold *scenario transcript*, replayed verbatim, and `console/src/kcs/posture.ts`
+  compares it as an opaque scalar. The normative §4.3a shape is the object with
+  `reversibility: none|local|irreversible`. They are not the same vocabulary and neither is wrong;
+  do not "unify" them without deciding which document each is a record of.
+- **`finetune`'s class is deliberately the WIDEST the leg can reach.** §4.3e: the class covers
+  every dispatch the callee makes to fulfil the invocation, so an exportable corpus that may burst
+  to rented compute makes it `external` even though the §4.2 gate pins a `local-only` corpus
+  in-tier. A per-job class would be ADR-0013's W1 withdrawal trigger; resist it.
+- **`Report.describe()` carries no §8.1 `code`.** The graded body rides `Submission.refusal` and is
+  merged over the report in `describe()`. If another gate ever needs a grade, reuse that slot
+  rather than widening `Report`.
+- **The remaining story (US-2, the router's spend ceiling) is independent by construction.** It
+  touches `provider-router-erl/` + `provider-router/` — a change to the router's external contract
+  lands in BOTH or in neither, and `apr_conformance_SUITE` replays the Python surface byte for
+  byte. Budget for the corpus regeneration
+  (`provider-router-erl/test/apr_conformance_SUITE_data/capture_python_surface.py`).
 
 ---
 
-## US-3 — A gated surface cannot ship un-gated again without saying so  (2026-08-26)
+## US-2 — The router can enforce a declared spend ceiling (KCB §5, cuneiform/361's shape)
 
-**Delivered:** `schemas/src/conformance/gated-ship-report.ts` (the check + its
-`GATE_DECLARATIONS` register) and `gated-ship-report.test.ts` (31 tests). Wired as
-`make check-gated-ships` — a step of `check`, a prerequisite of `check-schemas` — and
-`npm run -w @agora/schemas check:gated-ships`, with the vitest under `check-ts`. Docs updated:
-`docs/reference/uncontracted-surfaces.md`, `CLAUDE.md`, `ROADMAP.md` (a **Gate-declaration
-tracking** Ongoing row beside *Contract-version tracking*), `schemas/README.md`.
+**What was actually missing.** A `budget_units` ceiling already existed and already worked — per
+request, per rung, refused-before-dialed. What did not exist was a ceiling that survives the
+request: ten dispatches declaring the same 1000-unit ceiling spent ten thousand units. KCB §5 means
+the other thing ("a cross-participant chain … cannot exceed the caller's authorized spend"), and
+`koine/specs/conformance-scenario.md:219` says it outright — `cost_within_ceiling` is "a KCB
+property **accumulated across a chain of invocations**". So the story is an *accumulation*, and the
+router is the only component that sees every paid call across providers.
 
-**What it does.** Reads every tasklist in `tasks/chief/` + `completed/` for a koine gate — a
-`koine:` `dependsOn` at any depth, **or** a sentence naming koine and stating a gate — and for
-each one that SHIPPED (`mergedToMain`, or every story passing) requires a register entry naming
-the koine **document** and the **clause phrases** present in it iff the clause landed. koine is
-read through the pin gate's own `findKoineSpecsDir()`, re-rooted to `koine/` (koine:40's gate
-landed as `decisions/ADR-0008-fabric-producer-adapter.md`, not a spec clause). Node builtins,
-nothing fetched, loud SKIP on a missing koine **or** a missing `tasks/chief/`.
+**The operand.** `budget_id`, beside `budget_units`, the same four ways: body key,
+`X-Agora-Budget-Id`, MCP tool argument, A2A message metadata. No id ⇒ behaviour is byte-identical
+to before, which is what keeps the whole conformance corpus unchanged apart from the two
+declarations.
 
-Today's corpus, live: **4 RATIFIED** (30 OTIO · 40 ADR-0008 · 56 media map · 72 w3id — 72 is the
-one that shows the rule working, parked until koine's URI was normative text), **1 SHIPPED AHEAD**
-(55), **1 NOT A SURFACE GATE** (82 quotes 55), **1 WAITING** (80).
+**Files changed**
 
-### The line it draws
+- `provider-router/src/agora_provider_router/budget.py` (new, ~330 lines) — `Ledger`
+  (declare/remaining/reserve/release/charge/settle/outcome/forget), `BudgetOutcome`,
+  `take_budget_id`/`parse_budget_id`, `BUDGET_ID_KEY`/`BUDGET_ID_HEADER`.
+- `…/router.py` — `complete(..., budget_id=)`, prices against *remaining*, reserves around the
+  dial, settles the actual, attaches the `budget` block to `routing()`. `Router.__init__` gained an
+  injectable `ledger`.
+- `…/cost.py` — `refusal/5`: with a budget id the sentence says "the N units remaining of budget
+  'x'" rather than "the 0-unit ceiling" of a request that declared 1000.
+- `…/{app,a2a,mcp,manifest}.py` — plumbing + the card declaration
+  (`auth.budget_units.{accumulates, id_request_key, id_header}`).
+- `provider-router-erl/src/apr_budget.erl` (new) + `apr_router`, `apr_rung_worker`,
+  `apr_placeholder_worker`, `apr_cost`, `apr_{a2a,mcp,manifest,generate_handler,jsonrpc_handler}`,
+  the supervisor.
+- `clients/sdk/src/openai.ts` + `index.ts` — `budgetId` option, `BUDGET_ID_HEADER`,
+  `accumulatesBudget`/`budgetIdKey`, and `SDK_API.gateway`.
+- `docs/reference/uncontracted-surfaces.md` §1.4 — the disclosure.
+- Tests: `provider-router/tests/test_ledger.py` (34), `provider-router-erl/test/apr_ledger_SUITE.erl`
+  (14), +3 in `clients/sdk/src/openai.test.ts`.
+- Regenerated: `provider-router-erl/test/apr_conformance_SUITE_data/python-surface.json`,
+  `console/src/fixtures/provider-router.session.json`,
+  `registry/src/fixtures/provider-router.manifest.json`.
 
-**Reporting, not blocking.** A surface that shipped ahead prints on every run, red or green, and
-exits **0** — shipping ahead of a contract is sometimes right. What fails is a **disclosure
-defect**: an undisclosed gated ship, an entry koine's own text no longer supports, a shipped-ahead
-disclosure with no proposal, or an orphaned entry. Same delete-on-close rule as `DECLARED_LAGS`.
+**Verification.** `make check` exit 0. See the story's `notes` for the counts; the Erlang gate RAN
+(dialyzer 0 warnings, 133 eunit, 107 ct), and `check-koine-pins` / `check-gated-ships` both report
+ENFORCED rather than SKIPPED.
 
 ### Learnings for future iterations
 
-- **The `DECLARED_LAGS` shape generalises: register + re-check + delete-on-close.** Third instance
-  in this repo (pins, koine schemas, now gates). The parts that make it work are (a) the claim is
-  re-verified against the foreign repo every run, (b) the entry expires by going RED when the
-  foreign side moves, (c) both directions are enforced — an undisclosed item fails AND an orphaned
-  entry fails. Copy all three or it becomes a suppression list.
-- **A detector's false positives are the real design risk.** Two sentences in this corpus look
-  like koine gates: `10`'s `GATED ON US-1` (internal story gate) and `70`'s "what agora does when
-  koine's spec is at candidate: … hold at the last **ratified** version" (policy). The second
-  crossed a clause boundary, so `KOINE_EVENT`'s window forbids `,:;` as well as sentence enders.
-  Both are pinned as tests: a noisy report gets an entry written to silence it, which is exactly
-  the failure the mechanism exists to prevent.
-- **Prove a guard by running it against the artefact it was written for.** The suite reads the
-  real committed `55-…json` off disk and audits it against an EMPTY register — the state the repo
-  was actually in — and requires one `undisclosed` failure naming `9ec7350`. Paraphrasing the
-  fixture into the test would have proved nothing about `55`.
-- **A register keyed on tasklists needs the pre-ship case.** First cut failed an entry whose
-  tasklist had not shipped yet, which made THIS tasklist's own entry oscillate red/green around
-  the `passes: true` flip. Disclosing early is never a defect — entries are audited whether or not
-  the tasklist shipped; only the *requirement* for one is ship-gated.
-- **`make check` is unchanged in shape, but it now prints two koine reports.** `check-koine-pins`
-  (versions) then `check-gated-ships` (clauses), both loud on stderr before the verdict. A CI log
-  that shows neither ran in SKIPPED mode.
-
-### Gates
-
-`make check` **EXIT=0** — koine pin drift ENFORCED (5/6 match, 1 held by declaration), gated-ship
-report ENFORCED (5 shipped tasklists at the time of the run, all accounted for; 6 after this
-story's own flip, re-verified), provider-router 409 passed / 20 skipped, trainer 382 passed,
-Erlang eunit 133 passed + ct (OTP 27.3.4.16, **not** skipped), schemas 223 passed / 2 skipped (was
-192), TS 53+141+98+70+137+417+158+46+24 passed, translation 20 passed / 1 skipped.
-`node scripts/check-doc-links.mjs --ratchet --base main` → `doc-links: 2 dead vs 2 on main`. The
-`App.test.tsx` flake did **not** recur (417/417 first run).
+- **`rebar3` run from the WORKTREE ROOT creates a root-level `_build/`, and `make check-ts` then
+  lints the minified JS inside it** — 494 eslint errors that look like a catastrophe and are a
+  stray directory. `cd provider-router-erl` first, or `rm -rf _build` at the root. The Erlang gate
+  itself does the right thing; only a hand-run `rebar3` from the wrong cwd causes this.
+- **`exhausted` is the LEDGER's fact (spent ≥ ceiling), not "this dispatch was downgraded".** A
+  budget with 3 units left in front of a 100-unit rung reports `within` while landing on the free
+  tier. That is deliberate — criterion 2 asked for ONE case a consumer renders — and what says so
+  per-dispatch is the refused attempt, which names the budget and what remained. Both docstrings
+  state it. If a later story wants a third value, `BudgetOutcome.outcome` is the one place.
+- **A dialed rung that did not answer is CHARGED its projection, not released.** `Attempt.dialed`
+  already exists because "it was contacted, so it may well have billed"; forgiving it would make
+  the ceiling forgiving too. `Ledger.charge` is that path (no `completed` increment);
+  `Ledger.settle` is charge + count.
+- **A CT case that lets the ladder resolve a keyed vendor with a real default base URL will dial
+  the actual vendor.** `apr_ledger_SUITE` keys groq for the *ranking* cases (which inject a
+  transport) but unsets it in the one HTTP case, where the shipped transport is a live dial and
+  only openai is pointed at the dead loopback port. A suite that opened a socket to api.groq.com
+  would be neither reproducible nor free.
+- **OTP 27 rejects `0.0` in a pattern** ("will no longer also match -0.0"); write `+0.0`.
+- **Four artefacts regenerate from one Python change, and each names its own command in its failure
+  message**: the conformance corpus (`capture_python_surface.py`), the console session fixture, the
+  registry manifest fixture, and — for `trainer/` — the two fixtures the previous story's note
+  lists. Run `uv run pytest -q` in `provider-router/` and it tells you which.
+- **The A2A/MCP surfaces thread ONE value for the budget now, a map rather than a float.**
+  `apr_mcp:handle/2` and `apr_a2a:handle/2` take `apr_router:complete/3` options directly
+  (`apr_budget:options/2` builds them), so adding a third operand later is a key, not a parameter.

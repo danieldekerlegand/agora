@@ -47,8 +47,8 @@
         "A test drives a caller past its ceiling and asserts no further paid call is made.",
         "This is independent of US-1 and should be separable if koine/71 answers no."
       ],
-      "notes": null,
-      "passes": false
+      "notes": "make check: green, exit 0 (full suite \u2014 TS, both Pythons, Erlang/OTP router, Rust). provider-router 443 passed / 20 skipped, ruff + ruff format --check + mypy --strict clean; Erlang gate RAN (not skipped): compile + dialyzer 0 warnings, eunit 133 passed, ct 107 passed / 1 skipped (the live-vendor case). New tests/test_ledger.py: 34 passed; new apr_ledger_SUITE: 14 passed. The story's assertion \u2014 five dispatches under a ceiling that affords two put exactly [groq, groq] in the recording transport's call list and nothing after; the counterfactual without a budget_id dials all five. Cross-provider: a groq text call and an openai image call under one budget, the third refused undialed at spent == text+image. Exhaustion reports outcome=exhausted, spent_units, remaining_units 0 and completed=2, with the figures in the message. clients 56 passed, schemas 225 passed / 2 skipped, registry 144 passed. check-koine-pins ENFORCED, check-gated-ships ENFORCED (6 tasklists, all accounted for). Conformance corpus + both cross-language fixtures regenerated; apr_conformance_SUITE replays them byte-for-byte, green.",
+      "passes": true
     }
   ]
 }
