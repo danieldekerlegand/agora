@@ -30,7 +30,17 @@
         "The reported id is sufficient to locate the record in the source. An id that is correct and unresolvable has not closed the operator's loop."
       ],
       "notes": "make check exit 0: schemas 229 passed / 2 skipped, resolver 98 passed, clients 53, registry 141, knowledge 70, grants 137, console 417, studio 158, examples 46+24; provider-router 409 passed / 20 skipped; router-erl compile + dialyzer + eunit + ct green on OTP 27.3.4.16; translation 20 passed. Key read per KGP §2 section from koine's grounding-pack.schema.json (entities=csid, assertions/links=id, provenance=id — koine silent there, agora's own PackAgent shape). Counterfactual executed: with inspectPackEgress restored to `record.id`, 5 of the 6 new axes.test.ts cases fail (15 passed / 5 failed); with the fix, 20 passed. resolver/src/grounding.test.ts had the defect written down as an expectation (entities violation with no id) and now asserts id='refkb:ent:napoleon-i', idKey='csid'. Report resolvability asserted by looking each violation back up as section[idKey === id] and requiring exactly one hit, the same record index points at.",
-      "passes": true
+      "passes": true,
+      "diffSize": {
+        "files": 5,
+        "lines": 192,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": false
+      }
     },
     {
       "id": "US-2",
@@ -42,7 +52,18 @@
         "If the sweep shows the contract itself is ambiguous about which key identifies an entity record, that is a koine finding — report it there rather than patching around it here. koine specifies, agora implements."
       ],
       "notes": "make check exit 0: schemas 237 passed / 2 skipped, resolver 99, clients 56, registry 144, knowledge 70, grants 137, console 417, studio 158, examples 46+24; provider-router 443 passed / 20 skipped; provider-router-erl compile + dialyzer clean + eunit 133 + ct on the un-activated OTP 27.3.4.16 (it ran, it did not skip); translation 20 passed / 1 skipped. Sweep of every site reading a KGP §2 record identifier, written down in docs/reference/pack-record-identifier-sweep.md. TWO INSTANCES FIXED: resolver/src/grounding.ts read an entity as `str(entry.csid) ?? str(entry.id)` — the same confusion accepting the key koine rules out by name, indexing entities under an unresolvable id and making the `carries no csid` refusal unfireable; and filterPackForEgress returned Withheld<EgressBearing>[] with no section/index/id, so the producer's withheld report had the same can't-find-the-record defect US-1 fixed on the consumer side (now WithheldRecord<T>, same four coordinates as EgressViolation). SEVEN SITES CHECKED AND CORRECT, each with its reason in the doc's §2 (knowledge pack.ts/projection.ts/sync.ts, grounding.ts's link claim-id read, resolver/src/authority.ts's OpenRefine §4.5 responses, console ObservedSpan.entities, schemas/src/validator.ts). TYPE GUARD (AC3): EgressBearing was one interface carrying both `id?` and `csid?` — now a union CsidBearing (entities, NO `id` field) | IdBearing, bound to sections by PackRecordShapes which PACK_ID_KEYS is satisfies-checked against; pack.entities[0].id no longer compiles. It immediately caught a live read in clients/sdk/src/relation-registry.test.ts. KOINE FINDING (AC4): the ENTITY key is not ambiguous — koine states it, requires it, rules the alternative out by name; `provenance` IS (bare {\"type\":\"object\"}), so PACK_ID_KEYS.provenance='id' is agora's guess now load-bearing in both §7.2 reports — filed as uncontracted-surfaces.md §1.6 BELONGS IN KOINE with two proposed folds, not patched here. COUNTERFACTUALS EXECUTED: restoring the `?? str(entry.id)` fallback → grounding.test.ts 1 failed / 30 passed; stripping section+id from the withheld report → axes.test.ts 2 failed / 24 passed; re-adding `id` to CsidBearing → 3 TS2578 'unused @ts-expect-error' errors, so the guard is gate-enforced. Also integrated base main @8d8cf44 by rebase (6 commits behind, conflicts were .chief/state/{prd,progress} only — runtime state of the retired tasklist 80 vs this one; kept this tasklist's); post-rebase make check was exit 0 before any US-2 work began.",
-      "passes": true
+      "passes": true,
+      "diffSize": {
+        "files": 10,
+        "lines": 446,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": true
+      }
     }
-  ]
+  ],
+  "mergedToMain": "a6edc07"
 }
