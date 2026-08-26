@@ -50,11 +50,14 @@ import type { ScenarioDocument } from '@agora/schemas';
 import {
   EXHAUST_MEDIASTORE,
   FINETUNE_TRAINER,
+  FIREHOSE_WORLDSIM,
   FORMAT_STRESS_MEDIASTORE,
   MEDIA_TRANSFORM_MEDIASTORE,
   MULTI_AUTHORITY_REFKB,
   MULTIMODAL_SPECIALIST,
   MUTATION_MEDIASTORE,
+  POSTURE_MEDIASTORE,
+  RESUME_MEDIASTORE,
   WORLDS_TO_FABRIC_REFKB,
 } from '../../fixtures/koine.ts';
 import { KOINE_SCENARIOS } from './index.ts';
@@ -655,6 +658,185 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
         at(document, 'invoke', 'resolve.reconcile', 'body', 'links', 0).relation = 'same_as';
       },
       detectedBy: 'domain-a-recorded-the-firewall-as-based-on',
+    },
+  },
+
+  {
+    scenario: byId('kcs:resume-checkpoint'),
+    source: 'scenarios/kft-resume-checkpoint.md',
+    coverage: {
+      'identity-firewall': {
+        assertions: [
+          'the-sequential-lora-is-based-on-the-first-finetune',
+          'the-chain-walks-through-to-the-external-base',
+        ],
+        prose: 'based_on',
+        why:
+          'Step 1 is the half of §11.3 that HELD, and the leg exercises it first on purpose ' +
+          'so the pass is not a search for a break it already knew it would find. A ' +
+          'finetuned model is a KINP model entity, so the warm start needs no new surface ' +
+          'and the chain stays walkable in both directions to the external base.',
+      },
+      'cost-accounting': {
+        assertions: ['the-continuation-was-priced-on-the-remainder'],
+        prose: 'remainder',
+        why:
+          'FT-V: the 0.5.0 estimate resolved cardinality and priced the full 9,000 steps, so ' +
+          'the two available outcomes were a refusal for work that would not be done or a ' +
+          're-issued ceiling authorizing one training twice. §7 now prices the remainder, ' +
+          'and this is the assertion that the number on the wire is the smaller one.',
+      },
+      'world-scoping': {
+        assertions: ['the-checkpoint-depicts-no-world'],
+        spec: 'KMI delta H (§2 envelope)',
+        why:
+          'A regression guard, not a finding of this pass: the leg says nothing about worlds, ' +
+          'and FT-R is explicit that a checkpoint is already unambiguously a KMI asset. What ' +
+          'has to keep holding underneath the fold is that a GENERATED artifact states null ' +
+          'rather than stating nothing, because silence is what lets a resumed run default ' +
+          'its artifacts into a world.',
+      },
+      'egress-license-gating': {
+        assertions: [
+          'the-out-of-slot-ref-was-refused',
+          'the-checkpoint-as-corpus-was-refused',
+          'the-continuation-resolved-in-tier',
+        ],
+        prose: 'effective egress',
+        why:
+          'FT-S in both directions: the two §3.4 slot rules refuse rather than execute a run ' +
+          'whose resume ref no normative clause reads, and §4.2 now takes the effective ' +
+          'egress over {data ∪ base ∪ resume.checkpoint} so the continued run stays pinned ' +
+          'in-tier instead of shipping a local-only corpus’s weights to a rented GPU.',
+      },
+    },
+    mutation: {
+      family: 'world-scoping',
+      breaks:
+        'the checkpoint envelope claims to depict the world its corpus came from instead of ' +
+        'declaring itself generated — KMI delta H’s distinction between stated-null and ' +
+        'silent, on the artifact FT-R exists to make nameable',
+      fixture: RESUME_MEDIASTORE,
+      injure: (document) => {
+        at(document, 'fetch', 'orchestrator:asset:blake3-ck40', 'body').source_world =
+          'worldsim:world:alderforest';
+      },
+      detectedBy: 'the-checkpoint-depicts-no-world',
+    },
+  },
+
+  {
+    scenario: byId('kcs:subscription-firehose'),
+    source: 'scenarios/kcb-subscription-firehose.md',
+    coverage: {
+      'identity-firewall': {
+        silent:
+          'This leg mints no identity link at all: it is a delivery-rate behaviour test over ' +
+          'one world, one producer and one subscriber, and koine’s own re-ratification table ' +
+          'records KINP as unmoved and KGP as untouched-with-one-confirmation. A based_on or ' +
+          'same_as assertion here would be asserting an edge no participant emitted.',
+      },
+      'cost-accounting': {
+        assertions: ['the-stream-was-metered-at-delivery'],
+        prose: 'budget_units',
+        why:
+          'BP-2 is that the ceiling had no operand and no evaluation point — the stream ran ' +
+          'four hours, delivered 3.4 TB, and the grant still read 50,000 remaining. §4.2e ' +
+          'supplies both, so this assertion is the difference between a decorative ceiling ' +
+          'and a meter that moves.',
+      },
+      'world-scoping': {
+        assertions: ['the-merged-claims-stay-in-the-streamed-world'],
+        prose: 'per-world',
+        why:
+          'Step 8’s first hold, and the reason the fold could be additive: the payload layer ' +
+          'is rate-safe by construction, so coalescing, batching, re-ordering and resuming ' +
+          'move no claim id and change no merge outcome. A claim that changed world under ' +
+          'adaptation would mean the adaptation was not lossless after all.',
+      },
+      'egress-license-gating': {
+        assertions: ['the-cas-holder-refused-on-its-own-bound'],
+        prose: 'fetch:asset',
+        why:
+          'BP-4: delta L’s lazy fetch amplified the stream onto a third participant that was ' +
+          'party to neither binding, at a rate set by two parties that were not it, through ' +
+          'a boolean grant with no rate dimension. §4.2f makes the holder’s limit a refusal, ' +
+          'and a bound that has never refused anything is a number in a manifest.',
+      },
+    },
+    mutation: {
+      family: 'cost-accounting',
+      breaks:
+        'the producer meters a delivery past the subscription’s ceiling — BP-2’s inert ' +
+        'grant, restored: the meter that §4.2e made move is what has to catch it',
+      fixture: FIREHOSE_WORLDSIM,
+      injure: (document) => {
+        at(document, 'subscribe', 'worldsim:world:alderforest', 'frames', 4).actual_units = 60_000;
+      },
+      detectedBy: 'the-stream-was-metered-at-delivery',
+    },
+  },
+
+  {
+    scenario: byId('kcs:cross-owner-posture'),
+    source: 'scenarios/kcb-cross-owner-posture.md',
+    coverage: {
+      'identity-firewall': {
+        silent:
+          'Every finding here is a two-owner finding about permanence and visibility, and ' +
+          'koine’s own scope fence says KINP is unmoved and that Steps 5 and 6 are the record ' +
+          'of testing for a fold into it and finding none. No entity is reconciled, no ' +
+          'lineage edge is minted, and an identity assertion would be about a link nobody sent.',
+      },
+      'cost-accounting': {
+        assertions: ['the-analysis-stayed-inside-the-ceiling'],
+        prose: 'budget_units',
+        why:
+          '"What held": §5’s grant and ceiling are correct and untouched, and every finding ' +
+          'is about the axis §5 does not cover. This is load-bearing rather than incidental ' +
+          'because §4.3e’s chain rule is explicitly MODELLED on §5’s — money propagates ' +
+          'because the credential propagates, and the posture had to be made to do the same.',
+      },
+      'world-scoping': {
+        assertions: ['the-capture-declares-the-world-it-depicts'],
+        spec: 'KMI delta H (§2 envelope)',
+        why:
+          'A regression guard, not a finding of this pass. The leg is about what an ' +
+          'invocation does that cannot be undone; what has to keep holding underneath it is ' +
+          'that the bytes crossing the ownership line still say which world they depict, ' +
+          'since Step 6 turns on the serving participant gating them in its own domain.',
+      },
+      'egress-license-gating': {
+        assertions: ['the-out-of-envelope-job-was-refused', 'the-mandatory-gate-still-refused'],
+        prose: 'refused-policy',
+        why:
+          'The two refusals the leg needs to be unilateral: Step 5’s graded KFT refusal, ' +
+          'which held and needed no new vocabulary, and AP-8’s floor — the most permissive ' +
+          'posture in any vocabulary must not read as licence to skip KGP §7, KCB §5 or ' +
+          'KFT §4/§8.1, and unstated that is the first thing an implementation optimizes away.',
+      },
+    },
+    mutation: {
+      family: 'egress-license-gating',
+      breaks:
+        'the serving store honours a posture as licence to skip its own mandatory gate and ' +
+        'ships the local-only capture — AP-8 exactly, which is the floor everything else in ' +
+        '§4.3 only holds on top of',
+      fixture: POSTURE_MEDIASTORE,
+      injure: (document) => {
+        const fetch = at(document, 'fetch');
+        fetch['worldsim:asset:blake3-a2b002'] = {
+          body: {
+            kmi_version: '0.3.4',
+            id: 'worldsim:asset:blake3-a2b002',
+            media_type: 'video/mp4',
+            bytes: 118743040,
+            source_world: 'worldsim:world:alderforest',
+            attaches_to: [],
+          },
+        };
+      },
+      detectedBy: 'the-mandatory-gate-still-refused',
     },
   },
 ];

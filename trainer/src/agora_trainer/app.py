@@ -49,7 +49,7 @@ from .manifest import (
     capability_manifest,
 )
 from .registration import RegistrationRejected, Registrations, register_bundle
-from .runner import LADDER, RunRejected, run
+from .runner import RunRejected, reference_ladder, run
 from .telemetry import TelemetryEvent
 from .validate import Problem, Report, Status
 
@@ -133,15 +133,26 @@ def get_directory(config: ConfigDep) -> Directory:
     return self_directory(config.identity, f"{config.base_url}{INVOKE_PATH}")
 
 
+@lru_cache(maxsize=1)
 def get_ladder() -> tuple[EngineAdapter, ...]:
     """The §9 engine ladder this process runs jobs on (KFT §9, agora ADR-0001).
 
     A dependency, not a module constant, for the same reason ``get_config`` is one: it is the
-    seam a deployment wires its launcher into and a test injects a recorded run through. The
-    default ladder has **no engine configured**, so `invoke` refuses and the manifest advertises
-    every modality as unavailable — one ladder answers both, so they cannot disagree.
+    seam a deployment wires its launcher into and a test injects a recorded run through.
+
+    The served default is :func:`~agora_trainer.runner.reference_ladder` — the one engine agora
+    actually ships (`text-generation` × `dpo`, out of process behind ``run_source``), with the
+    LLaMA-Factory and diffusers rungs left unconfigured because agora has no launcher for them.
+    So this build's envelope is genuinely partial and the manifest says so per method: `dpo`
+    ``runs``, everything else carries the §8.1 problem code `invoke` refuses it with. One ladder
+    answers both surfaces, so they cannot disagree.
+
+    Its ``records_fetch`` stays the offline stand-in, because a deployment's `fetch:asset` path is
+    fabric configuration this process cannot invent: a `dpo` job here is refused
+    ``preference-pairs-unavailable`` — a refusal about the job's **data**, which is a different
+    and more honest thing than a refusal about the provider being hollow.
     """
-    return LADDER
+    return reference_ladder()
 
 
 LadderDep = Annotated[tuple[EngineAdapter, ...], Depends(get_ladder)]

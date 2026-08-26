@@ -1,0 +1,35 @@
+{
+  "identity": "refkb:agent:resolver",
+  "invoke": {
+    "resolve.lineage": {
+      "body": {
+        "links": [
+          {
+            "id": "refkb:claim:sha256-1a0e77",
+            "relation": "based_on",
+            "subject": "orchestrator:model:slm-3b-worldsim2",
+            "object": "orchestrator:model:slm-3b-worldsim",
+            "confidence": 1,
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "refkb:src:lineage-walk",
+              "asserted": "2026-08-20T09:20:00Z"
+            }
+          },
+          {
+            "id": "refkb:claim:sha256-2b1f88",
+            "relation": "based_on",
+            "subject": "orchestrator:model:slm-3b-worldsim",
+            "object": "refkb:model:base-slm-3b-instruct",
+            "confidence": 1,
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "refkb:src:lineage-walk",
+              "asserted": "2026-08-20T09:20:00Z"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

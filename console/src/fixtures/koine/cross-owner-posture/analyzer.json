@@ -1,0 +1,199 @@
+{
+  "identity": "analyzer:agent:pipeline",
+  "manifest": {
+    "kcb_version": "0.4.8",
+    "identity": "analyzer:agent:pipeline",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "analyze-capture",
+        "version": "2.1.0",
+        "effect": "reversible/internal",
+        "inputs": [
+          {
+            "plane": "media",
+            "media_types": [
+              "video/mp4"
+            ],
+            "schema_id": "sha256-11c0aa"
+          }
+        ],
+        "outputs": [
+          {
+            "plane": "knowledge",
+            "dialect": "grounding-only",
+            "schema_id": "sha256-77aa11"
+          }
+        ],
+        "cost": {
+          "est_units": 400,
+          "tier": "paid",
+          "unit": "budget_units",
+          "basis": "one capture"
+        }
+      },
+      {
+        "name": "publish-findings",
+        "version": "1.0.0",
+        "effect": "irreversible/external",
+        "inputs": [
+          {
+            "plane": "knowledge",
+            "dialect": "grounding-only",
+            "schema_id": "sha256-77aa11"
+          }
+        ],
+        "outputs": [
+          {
+            "plane": "knowledge",
+            "dialect": "grounding-only",
+            "schema_id": "sha256-77aa11"
+          }
+        ],
+        "cost": {
+          "est_units": 0,
+          "tier": "free",
+          "unit": "budget_units",
+          "basis": "one publish"
+        }
+      }
+    ]
+  },
+  "invoke": {
+    "describe.capabilities": {
+      "body": {
+        "kcb_version": "0.4.8",
+        "capabilities": [
+          {
+            "name": "analyze-capture",
+            "version": "2.1.0",
+            "deprecated": false,
+            "rank": 1,
+            "effect": "reversible/internal",
+            "inputs": [
+              {
+                "plane": "media",
+                "media_types": [
+                  "video/mp4"
+                ],
+                "schema_id": "sha256-11c0aa"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "knowledge",
+                "dialect": "grounding-only",
+                "schema_id": "sha256-77aa11"
+              }
+            ],
+            "cost": {
+              "est_units": 400,
+              "tier": "paid"
+            }
+          },
+          {
+            "name": "publish-findings",
+            "version": "1.0.0",
+            "deprecated": false,
+            "rank": 0,
+            "effect": "irreversible/external",
+            "inputs": [
+              {
+                "plane": "knowledge",
+                "dialect": "grounding-only",
+                "schema_id": "sha256-77aa11"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "knowledge",
+                "dialect": "grounding-only",
+                "schema_id": "sha256-77aa11"
+              }
+            ],
+            "cost": {
+              "est_units": 0,
+              "tier": "free"
+            }
+          }
+        ]
+      }
+    },
+    "analyze-capture": {
+      "body": {
+        "agora": {
+          "tier": "paid",
+          "provider": "analyzer",
+          "model": "capture-v2",
+          "cost": {
+            "currency": "budget_units",
+            "budget_units": 25000,
+            "projected_units": 400,
+            "actual_units": 400
+          }
+        },
+        "dispatches": [
+          {
+            "dispatched_by": "analyzer:agent:pipeline",
+            "capability": "vision.describe",
+            "effect": "reversible/internal",
+            "admits": [
+              "reversible/internal"
+            ],
+            "note": "KCB 4.3e - the leg to the Owner C model is presented under a posture no wider than the one this invocation was made under, so the no-retention endpoint is the only one reachable"
+          }
+        ],
+        "claims": [
+          {
+            "id": "analyzer:claim:sha256-ee05",
+            "world": "worldsim:world:alderforest",
+            "relation": "depicts",
+            "subject": "worldsim:asset:blake3-a2b001",
+            "object": "worldsim:world:alderforest:ent:north-gate",
+            "confidence": 0.82,
+            "prov": {
+              "agent": "analyzer:agent:pipeline",
+              "activity": "analyzer:src:capture-88",
+              "asserted": "2026-08-22T02:10:00Z"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "subscribe": {
+    "analyzer.exchanges": {
+      "frames": [
+        {
+          "kind": "exchange",
+          "verb": "invoke",
+          "capability": "analyze-capture",
+          "caller": "worldsim:agent:author",
+          "provider": "analyzer:agent:pipeline",
+          "tier": "paid",
+          "status": "ok",
+          "budget_units": 25000,
+          "actual_units": 400,
+          "entities": [
+            "worldsim:asset:blake3-a2b001",
+            "analyzer:claim:sha256-ee05"
+          ]
+        },
+        {
+          "kind": "exchange",
+          "verb": "invoke",
+          "capability": "vision.describe",
+          "caller": "analyzer:agent:pipeline",
+          "provider": "provider:agent:vision-model",
+          "tier": "paid",
+          "status": "ok",
+          "budget_units": 25000,
+          "actual_units": 180,
+          "entities": [
+            "worldsim:asset:blake3-a2b001"
+          ]
+        }
+      ]
+    }
+  }
+}

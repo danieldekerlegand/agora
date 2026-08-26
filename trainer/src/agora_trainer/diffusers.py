@@ -28,7 +28,14 @@ from importlib import resources
 from typing import Any
 
 from . import lineage
-from .engine import EngineNotConfigured, PreparedData, RunResult, StepRecord
+from .engine import (
+    EngineNotConfigured,
+    PreparedData,
+    RunResult,
+    RunSource,
+    StepRecord,
+    step_records,
+)
 from .pairing import AssetFetch, default_fetch, fetch_all, paired_samples
 from .telemetry import TelemetryEvent
 
@@ -78,16 +85,20 @@ class DiffusersAdapter:
 
     def __init__(
         self,
-        run_source: Iterable[StepRecord] | None = None,
+        run_source: RunSource | None = None,
         *,
         records_source: Iterable[Mapping[str, Any]] | None = None,
         fetch: AssetFetch = default_fetch,
     ) -> None:
-        #: The launcher's per-step output (a real diffusers launch); ``None`` — the served
-        #: default — means no engine is wired and every job this rung serves is refused.
+        #: The engine behind this rung (agora ADR-0001) — a launcher that runs diffusers
+        #: out of process, or the step records of one run. ``None`` — the served default —
+        #: means no engine is wired and every job this rung serves is refused.
         self._run_source = run_source
         #: agora ADR-0001: a rung is configured only when an engine was actually wired to it.
         self.configured = run_source is not None
+        #: KFT §3.4: the diffusers rung has no launcher at all, so it resumes nothing — a job
+        #: carrying ``resume`` is refused ``resumption-unsupported`` rather than run cold.
+        self.resumes = False
         #: Injected dataset-jsonl-header training records (the FT-I join); ``None`` → the fixture.
         self._records_source = records_source
         #: The KMI ``fetch:asset`` seam for lazy media pulls (KMI §7).
@@ -116,7 +127,7 @@ class DiffusersAdapter:
             raise EngineNotConfigured(
                 self.name, str(job.get("modality", "")), str(job.get("method", ""))
             )
-        yield from self._run_source
+        yield from step_records(self._run_source, job, prepared)
 
     def emit_telemetry(self, job: dict[str, Any], record: StepRecord) -> TelemetryEvent:
         """One §6 event for one step — content-addressed by job+step, carrying FT-L previews."""

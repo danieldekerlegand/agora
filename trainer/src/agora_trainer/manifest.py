@@ -22,15 +22,22 @@ Two choices mirror the provider-router's manifest discipline:
   routes a job to the one that accepts its modality. The modality rides the entity ports' `types`
   (the §5.1 model-entity `modality` refinement), so the registry can find the trainer *by
   modality* — ``find({produces:{entityType:"text-generation"}})`` — as well as by capability name.
-* **A capability whose engine is not wired says so.** Each `finetune` capability carries a
-  ``state``: ``available`` when a configured §9 engine serves that modality, else ``unavailable``
-  with the KFT §8.1 grade (``out-of-envelope``) and the reason (``engine-not-configured``) that
-  `invoke` will refuse with. agora ships no training engine (agora ADR-0001), so the default
-  manifest advertises every modality as unavailable — the limitation is discoverable *before* a
-  caller dispatches, and the manifest agrees with admission rather than promising a run the
-  provider would refuse. The ports, methods and cost stay published either way: they describe
-  what this provider *is for*, which is what a registry routes and a caller repairs against, and
-  they become true again the moment a launcher is configured.
+* **A capability declares its envelope, per method.** Each `finetune` capability carries a
+  ``state`` — ``available`` / ``partial`` / ``unavailable`` — and, load-bearing, an ``envelope``:
+  one row per KFT §3.1 method saying whether a job of that shape ``runs``, which ``engine`` would
+  run it, and otherwise the §8.1 grade (``out-of-envelope``) and the exact problem ``reason``
+  `invoke` refuses it with (``engine-not-configured``, ``unsupported-method``,
+  ``unsupported-modality``). A row that runs also says whether it takes a KFT §3.4 continuation
+  leg (``resumes``); the shipped ladder answers ``false`` everywhere, so a caller holding a
+  checkpoint learns that here rather than by dispatching.
+  Per method rather than per modality because a modality is a *set* of
+  methods: agora's shipped ladder trains `text-generation` × `dpo` — the pair the ecosystem's
+  specialized trainer refuses and routes here — and no other method on that modality, so a single
+  ``available`` would advertise four refusals as runs. The rows are computed from the same ladder
+  `invoke` runs on, so what a caller reads here and what it gets on dispatch are one fact stated
+  twice. The ports, methods and cost stay published in every state: they describe what this
+  provider *is for*, which is what a registry routes and a caller repairs against, and they become
+  true for a method the moment an engine is wired behind its rung.
 * **No endpoint is advertised that is not served.** A manifest address is a promise a peer will
   dial directly (ADR-0001 decision 3); a dead one is worse than an absent one. This build serves
   ``/health``, the A2A agent card, this manifest, the `finetune` ``/invoke`` + ``/subscribe``
@@ -52,7 +59,7 @@ from typing import Any
 
 from . import KCB_VERSION, __version__
 from .config import TrainerConfig
-from .engine import REFUSAL_GRADE, EngineAdapter, engine_for
+from .engine import REFUSAL_GRADE, EngineAdapter, MethodEnvelope, envelope
 from .modality import MODALITIES, Modality
 from .records import RECORDS_MEDIA_TYPE, RECORDS_SHAPE
 
@@ -92,7 +99,14 @@ WEIGHTS_MEDIA_TYPES: tuple[str, ...] = (
 MODEL_ENTITY_TYPE = "model"
 
 #: A capability's ``state``: whether a configured §9 engine stands behind it (agora ADR-0001).
+#: Three values because a modality is a *set* of methods and a deployment can serve part of it:
+#: ``partial`` is the honest answer for a ladder that trains `text-generation` × `dpo` and refuses
+#: the other four methods, and it is the state agora's own shipped default reports. Collapsing it
+#: into ``available`` would advertise four refusals as runs; collapsing it into ``unavailable``
+#: would hide the one job this provider exists to take. Either way the per-method ``envelope``
+#: below is the load-bearing field — ``state`` is its summary.
 STATE_AVAILABLE = "available"
+STATE_PARTIAL = "partial"
 STATE_UNAVAILABLE = "unavailable"
 
 #: Why an unavailable capability is unavailable — the same problem code `invoke` refuses with,
@@ -104,6 +118,18 @@ NO_ENGINE_DETAIL = (
     "this deployment has no KFT §9 engine configured for this modality, so `invoke` refuses "
     "every job for it (agora ADR-0001); the ports and methods describe what the capability is "
     "for, and it becomes available when an engine is wired"
+)
+
+#: The summary reason when the refused methods do NOT share one §8.1 code — some rung serves the
+#: method with nothing wired behind it, some method no rung serves at all. The per-method
+#: ``envelope`` says which is which; this says "not all of them, look there".
+PARTIAL_REASON = "method-not-served"
+
+#: What a caller is told about a partly served modality, before it dispatches.
+PARTIAL_DETAIL = (
+    "this deployment runs some of this modality's KFT §3.1 methods and refuses the rest; the "
+    "per-method `envelope` says which, and names the §8.1 problem code each refused method is "
+    "answered with, so a caller can tell before dispatching whether ITS job runs here"
 )
 
 #: What each capability's nominal ``est_units`` is priced against — a single reference run per
@@ -179,24 +205,67 @@ def training_set_ports(modality: Modality) -> list[dict[str, Any]]:
     return ports
 
 
-def availability(modality: Modality, ladder: Iterable[EngineAdapter]) -> dict[str, Any]:
-    """The capability's ``state`` for ``modality`` — available only with a configured engine.
+def envelope_row(row: MethodEnvelope) -> dict[str, Any]:
+    """One published method row: does it run, on what engine, and if not, with which code.
 
-    An advertised capability that always refuses is a routing lie, so the state, the KFT §8.1
-    grade a caller would get (``out-of-envelope`` — re-routable) and the reason are published
-    here, where a caller looks *before* dispatching (agora ADR-0001).
+    ``reason`` is the §8.1 problem code `invoke` will answer this method with, verbatim — a
+    caller that reads the manifest and a caller that dispatches get the same string, so the two
+    surfaces cannot drift into telling different stories about the same pair.
     """
-    engine = engine_for(modality.name, modality.methods, ladder)
-    if engine is not None:
-        return {"state": STATE_AVAILABLE, "engine": engine}
-    return {
-        "state": STATE_UNAVAILABLE,
-        "unavailable": {
-            "code": REFUSAL_GRADE,
-            "reason": NO_ENGINE_REASON,
-            "detail": NO_ENGINE_DETAIL,
-        },
+    entry: dict[str, Any] = {"method": row.method, "runs": row.runs}
+    if row.engine is not None:
+        entry["engine"] = row.engine
+    if row.reason is not None:
+        entry["code"] = REFUSAL_GRADE
+        entry["reason"] = row.reason
+    if row.runs:
+        # Only where the pair runs at all: KFT §3.4 resumption is a question about a job that
+        # would otherwise be taken, and answering it on a row that already refuses would state
+        # two refusals for one dispatch. `False` here is a promise a caller can act on — bring a
+        # cold job, or take the leg elsewhere — and it is what the shipped ladder answers.
+        entry["resumes"] = row.resumes
+    return entry
+
+
+def availability(modality: Modality, ladder: Iterable[EngineAdapter]) -> dict[str, Any]:
+    """The capability's ``state`` + per-method ``envelope`` for ``modality`` (KFT §2/§8.1).
+
+    An advertised capability that always refuses is a routing lie, and so is one advertised
+    ``available`` when four of its five methods refuse. So the envelope is published **per
+    method** — each row saying whether a job of that shape runs, which engine would run it, and
+    which §8.1 problem code it is refused with otherwise — and ``state`` summarizes it. A caller
+    can tell before dispatching whether *its* job will run, not merely whether some job will
+    (agora ADR-0001; the §8.1 grade is ``out-of-envelope``, i.e. re-routable).
+    """
+    rows = envelope(modality.name, modality.methods, ladder)
+    runnable = [row for row in rows if row.runs]
+    entry: dict[str, Any] = {
+        "state": (
+            STATE_AVAILABLE
+            if len(runnable) == len(rows)
+            else STATE_PARTIAL
+            if runnable
+            else STATE_UNAVAILABLE
+        ),
+        "envelope": [envelope_row(row) for row in rows],
     }
+    if runnable:
+        entry["engine"] = runnable[0].engine
+    refused = [row for row in rows if not row.runs]
+    if refused:
+        reasons = {row.reason for row in refused}
+        unanimous = reasons.pop() if len(reasons) == 1 else None
+        entry["unavailable"] = {
+            "code": REFUSAL_GRADE,
+            # The summary is only ever a single code when the refused methods actually share one.
+            # Where they do not — some rung serves the method with no engine behind it, some
+            # method no rung serves at all — the summary says so and the envelope carries the
+            # detail, rather than picking one of the two and mis-stating the other.
+            "reason": unanimous or PARTIAL_REASON,
+            "detail": NO_ENGINE_DETAIL if unanimous == NO_ENGINE_REASON else PARTIAL_DETAIL,
+            "methods": [row.method for row in refused],
+        }
+    return entry
 
 
 def capability(

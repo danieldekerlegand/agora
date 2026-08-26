@@ -107,7 +107,19 @@ compare agora to itself, so the **drift gate** `schemas/src/conformance/koine-pi
 table to koine's own `**Spec version:**` headers and fails when a row lags — SKIPPING loudly, never
 silently passing, where no koine sibling is checked out. Read `versions.ts`'s doc comment before
 moving a row: it states the track-current policy and the per-row register a deliberate lag belongs
-in. The same vendor-with-drift-gate shape covers koine's JSON Schemas
+in.
+
+**A row that cannot honestly advance HOLDS — it does not advance anyway, and it does not silence
+the gate.** Advancing a pin is a claim that this build implements that text, so where a koine
+revision needs a shape agora has not built, add a `DECLARED_LAGS` entry beside `SPEC_VERSIONS`
+(the row's pin, **the koine version you read**, why, and what ends it) and set that row's register
+column to `no`. Both halves are checked: `versions.test.ts` fails if the prose and the declaration
+disagree, and the gate re-opens the moment koine moves past the version you declared against — so
+one entry can never cover a later fold nobody read. **Delete the entry in the change that closes
+the lag**; a declaration on a row that is no longer lagging is itself a gate failure. Nothing is
+suppressed either way: every held row is printed on every run, red or green.
+
+The same vendor-with-drift-gate shape covers koine's JSON Schemas
 (`scripts/regen-koine-schemas.mjs --check`) — anything mirrored from koine gets a gate that fails
 when the mirror rots.
 
@@ -189,6 +201,18 @@ arranges that cast into several **sample** Studio setups and writes each one dow
 documents, so loading one populates Studio's graph, health panel and spec viewer. Studio *loads*
 them through the same `readStudioConfig` path a user's config takes; it never bundles them
 (`studio/src/examples.test.tsx` reads them off disk and re-asserts the empty-with-no-config rule).
+
+**A change to `trainer/src/agora_trainer/manifest.py` goes stale in `registry/`.** Two TS fixtures
+capture what the trainer publishes: `registry/src/fixtures/trainer.manifest.json` — regenerated from
+`app.get_ladder()`, the ladder the service actually serves, *not* `capability_manifest`'s empty
+default, or the capture describes a deployment nobody runs — and
+`registry/src/fixtures/finetune-selection.json`, which embeds it and is rewritten with
+`AGORA_CAPTURE=1 npx vite-node registry/src/fixtures/generate-finetune-selection.ts`. Both are
+cross-language pins: `trainer/tests/test_manifest.py` and `…/test_registry_selection.py` read them
+from Python, `registry/src/*.test.ts` from TypeScript, so a stale one turns two gates red in two
+languages. And what the manifest advertises about *whether a job will run* is keyed
+`modality × method` — the dispatch key — never by modality alone; `trainer/tests/test_envelope.py`
+asserts the manifest and `invoke` answer with one code, not two stories.
 
 The relation registry is koine's data and agora's tooling: `schemas/src/registry-schema.ts`
 validates it, `clients/sdk/src/relation-registry.ts` fetches and indexes it. The only copy here is

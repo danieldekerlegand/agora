@@ -59,6 +59,50 @@ export interface ProvenanceRef {
 }
 
 /**
+ * What a `same_as` closure entry rests on — §4.1's weakest-link rule (MA-1).
+ *
+ * A closure is computed over whatever links the consumer holds, and at KINP 0.4.0 those may
+ * have been issued by more than one holder of the identity-authority role. Each authority's
+ * threshold and review queue (§11 decision 2) are scoped **inside** it, so a path assembled
+ * across two of them can produce a merged identity that neither authority asserted and no
+ * review gate saw — every link on it conformant where it was issued. §4.1's answer is not to
+ * forbid the path but to make what it rests on readable: a view reached over a multi-authority
+ * path MUST carry the **weakest issuer and the lowest confidence** on that path.
+ *
+ * The operand is §4.2's existing `src`, so nothing is added to the envelope — only to what the
+ * resolver hands back about a closure it already computed.
+ */
+export interface ClosureLink {
+  /** The id reached. */
+  id: string;
+  /**
+   * Every distinct authority that issued a link on the path, in the order the walk met them.
+   * More than one entry IS the multi-authority case; the last is the weakest in the only sense
+   * §4.1 defines, which is "not ours".
+   */
+  issuers: string[];
+  /** The **lowest** confidence on the path, never the confidence of the last hop. */
+  confidence: number;
+  /** Hops from the resolved id. 1 is a direct link. */
+  hops: number;
+}
+
+/**
+ * A link the closure walk refused to traverse, and why (§4.1, MA-1).
+ *
+ * A withheld link is not a link that failed — it is one this consumer declined to *inherit*.
+ * Keeping it visible is the difference between a cut closure and a short one.
+ */
+export interface WithheldLink {
+  from: string;
+  to: string;
+  /** The authority that issued it (§4.2 `src`), when it said. */
+  issuer?: string | undefined;
+  confidence?: number | undefined;
+  why: string;
+}
+
+/**
  * A dereferenced identifier — §8's `{ entity, same_as_closure[], based_on[], provenance[],
  * attached_assets[] }`.
  *
@@ -77,6 +121,19 @@ export interface ResolvedIdentity {
   world?: string | undefined;
   /** Ids denoting the same referent, transitively closed over `same_as` only. */
   sameAs: string[];
+  /**
+   * What each {@link sameAs} entry rests on — one row per entry, same order (§4.1, MA-1).
+   *
+   * Separate from `sameAs` rather than replacing it because §4.1 asks for the weakest link to
+   * be *carried*, not for the closure to change shape: a consumer that only wants the ids is
+   * the consumer this spec has always had, and it keeps reading `sameAs`.
+   */
+  closure: ClosureLink[];
+  /**
+   * Links the closure declined to traverse (§4.1, MA-1) — empty in the single-authority case,
+   * which is every deployment that names one authority and holds only its links.
+   */
+  withheld: WithheldLink[];
   /** Ids this entity was modeled on — lineage, never inference (§4.3). */
   basedOn: string[];
   provenance: ProvenanceRef[];
@@ -122,6 +179,17 @@ export interface ReconciliationCandidate {
   types: string[];
   /** The world the candidate lives in, defaulted to consensus reality for authority ids. */
   world: string;
+  /**
+   * True when {@link world} is that default **substituted** for a world this resolver could
+   * not resolve — §4.5's fourth-branch operand (MA-2). It is set for a candidate minted by
+   * another authority that named no world, because §5 at 0.4.0 gives every authority its own
+   * `…:world:consensus-reality` and forbids inferring one from another's local part.
+   *
+   * Absent means resolved. The field names the *failure* rather than the success on purpose:
+   * a candidate assembled by hand with a world stated has resolved it, and a flag that had to
+   * be remembered to be safe would fail open on everyone who forgot it.
+   */
+  worldUnresolved?: boolean | undefined;
 }
 
 /** The equivalence-layer relations a reconciliation may propose (§4.2). */

@@ -20,6 +20,8 @@ import {
   type ObservedAsset,
   type ObservedCapability,
   type ObservedClaim,
+  type ObservedControlFrame,
+  type ObservedDispatch,
   type ObservedLink,
 } from './facts.ts';
 import { idsInSpan, type ObservedSpan } from './spans.ts';
@@ -148,6 +150,22 @@ export class ObservationLog {
     return this.sightings((facts) => facts.capabilities);
   }
 
+  /**
+   * Every KCB §4.2d subscription control frame the run observed.
+   *
+   * A sequence for the same reason as `capabilitiesSeen`: §4.2c's property is about a
+   * request and the answer it got back, so a predicate needs both frames and the step each
+   * arrived on.
+   */
+  controlsSeen(): Sighting<ObservedControlFrame>[] {
+    return this.sightings((facts) => facts.controls);
+  }
+
+  /** Every KCB §4.3e delegated leg a callee reported. */
+  dispatchesSeen(): Sighting<ObservedDispatch>[] {
+    return this.sightings((facts) => facts.dispatches);
+  }
+
   /** The facts one step produced, merged — what a per-step assertion evaluates over. */
   factsForStep(id: string): Facts {
     const merged = noFacts();
@@ -158,6 +176,8 @@ export class ObservationLog {
       merged.links.push(...entry.facts.links);
       merged.packs.push(...entry.facts.packs);
       merged.capabilities.push(...entry.facts.capabilities);
+      merged.controls.push(...entry.facts.controls);
+      merged.dispatches.push(...entry.facts.dispatches);
     }
     return merged;
   }

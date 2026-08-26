@@ -1,0 +1,29 @@
+{
+  "identity": "refkb:agent:resolver",
+  "invoke": {
+    "describe.consensus-reality": {
+      "body": {
+        "kcb_version": "0.4.8",
+        "capabilities": [
+          {
+            "name": "consensus-reality.stream",
+            "version": "1.0.0",
+            "deprecated": false,
+            "rank": 1,
+            "outputs": [
+              {
+                "plane": "knowledge",
+                "dialect": "grounding-only",
+                "shape": "world-state-delta",
+                "worlds": ["refkb:world:consensus-reality"],
+                "schema_id": "sha256-8b40cc",
+                "volume": { "rate": 0.0001, "bytes": 4096, "references": 0, "cost": 1 }
+              }
+            ],
+            "cost": { "est_units": 1, "tier": "free" }
+          }
+        ]
+      }
+    }
+  }
+}

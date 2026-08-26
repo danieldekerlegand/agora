@@ -172,7 +172,7 @@ export interface EvidenceOptions {
 /**
  * Run the whole encoded suite over live links and address what it observed.
  *
- * The cast is a parameter and the scenarios are not: the suite is koine's nine pressure tests
+ * The cast is a parameter and the scenarios are not: the suite is koine's twelve pressure tests
  * as `kcs/scenarios/index.ts` lists them, so an encoding koine adds shows up here as a scenario
  * missing from the artifact rather than as an artifact nobody noticed was partial.
  */

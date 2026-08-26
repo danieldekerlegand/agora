@@ -37,6 +37,22 @@ class PairedSample:
 
 
 @dataclass(frozen=True)
+class PreferencePair:
+    """One preference row: a prompt, the response preferred over the other, and that other.
+
+    The **preference** objective's join, and it rides the same slot as the FT-I media join: KFT
+    §4.1 names "preference pairs" among the training exhaust `dataset.records[]` carries, because a
+    pair is two responses to one prompt and neither a KGP pack nor image bytes can express that.
+    Read by :func:`preference_pairs`; consumed by the `dpo` rung of the §9 ladder
+    (:mod:`agora_trainer.preference`).
+    """
+
+    prompt: str
+    chosen: str
+    rejected: str
+
+
+@dataclass(frozen=True)
 class AssetMeta:
     """The metadata a KMI ``fetch:asset`` call returns (KMI §7) — what data-prep + admission need.
 
@@ -78,6 +94,30 @@ def paired_samples(records: Iterable[Mapping[str, Any]]) -> tuple[PairedSample, 
         if isinstance(asset, str) and asset and isinstance(text, str) and text:
             samples.append(PairedSample(asset=asset, text=text))
     return tuple(samples)
+
+
+def preference_pairs(records: Iterable[Mapping[str, Any]]) -> tuple[PreferencePair, ...]:
+    """Read the ``(prompt, chosen, rejected)`` rows from the training records (KFT §4.1).
+
+    Same discipline as :func:`paired_samples`: a row missing either response is not a preference
+    and is skipped rather than half-read — a `dpo` objective needs *both* sides, and inventing the
+    missing one is how a preference set silently becomes a supervised one. An absent ``prompt`` is
+    a legitimate unconditioned preference, so it defaults to empty rather than dropping the row.
+    """
+    pairs: list[PreferencePair] = []
+    for row in records:
+        chosen, rejected = row.get("chosen"), row.get("rejected")
+        if not (isinstance(chosen, str) and chosen and isinstance(rejected, str) and rejected):
+            continue
+        prompt = row.get("prompt")
+        pairs.append(
+            PreferencePair(
+                prompt=prompt if isinstance(prompt, str) else "",
+                chosen=chosen,
+                rejected=rejected,
+            )
+        )
+    return tuple(pairs)
 
 
 def fetch_all(

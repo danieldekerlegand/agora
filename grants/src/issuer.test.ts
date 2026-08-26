@@ -135,6 +135,10 @@ describe('the signature', () => {
         expires_at: grant.expires_at,
         grantee: grant.grantee,
         budget_units: grant.budget_units,
+        // §5's issuer (MA-6) is inside the signature, so it is inside this test too — a field
+        // covered by the signature but not by the reordering check is a field whose position
+        // nobody is checking.
+        issuer: grant.issuer,
         scope: grant.scope,
         verb: grant.verb,
       }),

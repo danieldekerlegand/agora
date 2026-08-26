@@ -217,6 +217,31 @@ export interface GrantSignature extends ManifestSigning {
  * the signature — `verifyGrant` in this workspace, and downstream enforcement importing it.
  */
 export interface IssuedGrant extends Grant {
+  /**
+   * The **issuing host**, by KINP id — KCB §5 (MA-6), required of every grant since 0.4.9.
+   *
+   * Discovery federated at §3.1 and authorization did not: a peer registry makes a provider
+   * discoverable and directly dialable, so peering returned addresses that nobody could
+   * authorize a call to. A grant that does not say who issued it cannot be checked against the
+   * set of issuers a provider honours (`auth.accepted_issuers[]`, §2), and an issuer that
+   * cannot be checked is an issuer that is accepted by default — which is the implicit
+   * federation §5 refuses. It is covered by the signature, so it cannot be edited onto a grant
+   * somebody else minted.
+   *
+   * A host is a participant (§2), so it already has this id; nothing is minted to carry it.
+   */
+  readonly issuer: string;
+  /**
+   * The unit {@link Grant.budget_units} denominates in, when the grant states one (KCB §5, MA-6).
+   *
+   * `budget_units` is a quantity in the **issuing** host's governance, and two governance
+   * domains have no reason to mean the same thing by it. A grant crossing an authority-domain
+   * boundary MUST state its unit, and a provider that cannot interpret the unit refuses the
+   * `invoke` **for want of one** rather than assuming its own — fail closed, never convert
+   * silently. Optional here because a grant that never leaves its own domain needs no such
+   * statement, and requiring it of one would be requiring it of every 0.4.8 deployment.
+   */
+  readonly budget_unit?: string | undefined;
   /** Whatever principal the host names. Opaque to the issuer, covered by the signature. */
   readonly grantee: string;
   /** ISO-8601 UTC. After this instant the grant verifies as expired, and is refused. */

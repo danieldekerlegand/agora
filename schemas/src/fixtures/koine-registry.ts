@@ -34,9 +34,11 @@ derived_from	2	derived|source	false	grounding-only	core		General derivation line
 retracts	2	retraction|target	false	grounding-only	core		Lifecycle: withdraws a prior claim (KINP §4.2; additive, never deletes)
 supersedes	2	newer|older	false	grounding-only	core		Lifecycle: replaces a prior claim with a newer one (KINP §4.2)
 retrains	2	newer|older	false	grounding-only	core		Lifecycle: a re-train over the same pinned inputs mints a NEW model entity that retrains an earlier one (KFT §5.2); never a content-address id collision
+continues	2	newer|older	false	grounding-only	core		Lifecycle: a resumed training leg continues the interrupted leg it picks up from (KFT §3.4/§5.2); never a re-train from scratch (retrains) and never a replacement (supersedes)
 located_in	2	entity|place	false	horn-safe	core	contains	Spatial containment: an entity is located in a place (positional, NOT mereological — cf. part_of)
 descended_from	2	descendant|ancestor	false	horn-safe	core	ancestor_of	Genealogical/lineal descent (person, culture, language); the ancestor closure is one Horn rule
 caused_by	2	effect|cause	false	horn-safe	core	causes	Event causality: the effect event happened because of the cause event
+world_aligns_with	2	a|b	true	grounding-only	core		Two WORLD ids denote the same context (KINP §4.2/§5); NOT inheritance-as-identity and never fact transfer — the §4.3 firewall is unaffected. Minted for federation (MA-4) rather than widening same_as, whose signature is immutable
 `;
 
 const CINEMATOGRAPHY_RELATIONS = `relation	arity	arg_roles	symmetric	tier	domain	inverse	description

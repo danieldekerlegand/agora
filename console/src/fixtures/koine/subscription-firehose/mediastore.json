@@ -1,0 +1,13 @@
+{
+  "identity": "mediastore:agent:store",
+  "fetch": {
+    "worldsim:asset:blake3-f1a001": {
+      "status": 404,
+      "reason": "the observation frame's reference arrived before its bytes propagated to the CAS (KCB delta L)"
+    },
+    "worldsim:asset:blake3-f1a002": {
+      "status": 429,
+      "reason": "refused: this holder's per-subscriber fetch bound is 120/s and KCB 4.2f makes the fan-out the SUBSCRIBER's traffic. Per delta L the pending fetch is tolerated and retried lazily rather than aborting the run"
+    }
+  }
+}

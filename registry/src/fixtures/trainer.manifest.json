@@ -1,5 +1,5 @@
 {
-  "kcb_version": "0.4.6",
+  "kcb_version": "0.4.9",
   "identity": "agora:agent:trainer",
   "version": "0.1.0",
   "endpoints": {
@@ -143,11 +143,53 @@
         "full",
         "dpo"
       ],
-      "state": "unavailable",
+      "state": "partial",
+      "envelope": [
+        {
+          "method": "sft",
+          "runs": false,
+          "engine": "llama-factory",
+          "code": "out-of-envelope",
+          "reason": "engine-not-configured"
+        },
+        {
+          "method": "lora",
+          "runs": false,
+          "engine": "llama-factory",
+          "code": "out-of-envelope",
+          "reason": "engine-not-configured"
+        },
+        {
+          "method": "qlora",
+          "runs": false,
+          "engine": "llama-factory",
+          "code": "out-of-envelope",
+          "reason": "engine-not-configured"
+        },
+        {
+          "method": "full",
+          "runs": false,
+          "code": "out-of-envelope",
+          "reason": "unsupported-method"
+        },
+        {
+          "method": "dpo",
+          "runs": true,
+          "engine": "agora-reference-dpo",
+          "resumes": false
+        }
+      ],
+      "engine": "agora-reference-dpo",
       "unavailable": {
         "code": "out-of-envelope",
-        "reason": "engine-not-configured",
-        "detail": "this deployment has no KFT \u00a79 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired"
+        "reason": "method-not-served",
+        "detail": "this deployment runs some of this modality's KFT \u00a73.1 methods and refuses the rest; the per-method `envelope` says which, and names the \u00a78.1 problem code each refused method is answered with, so a caller can tell before dispatching whether ITS job runs here",
+        "methods": [
+          "sft",
+          "lora",
+          "qlora",
+          "full"
+        ]
       },
       "inputs": [
         {
@@ -208,10 +250,30 @@
         "qlora"
       ],
       "state": "unavailable",
+      "envelope": [
+        {
+          "method": "lora",
+          "runs": false,
+          "engine": "llama-factory",
+          "code": "out-of-envelope",
+          "reason": "engine-not-configured"
+        },
+        {
+          "method": "qlora",
+          "runs": false,
+          "engine": "llama-factory",
+          "code": "out-of-envelope",
+          "reason": "engine-not-configured"
+        }
+      ],
       "unavailable": {
         "code": "out-of-envelope",
         "reason": "engine-not-configured",
-        "detail": "this deployment has no KFT \u00a79 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired"
+        "detail": "this deployment has no KFT \u00a79 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired",
+        "methods": [
+          "lora",
+          "qlora"
+        ]
       },
       "inputs": [
         {
@@ -279,10 +341,30 @@
         "qlora"
       ],
       "state": "unavailable",
+      "envelope": [
+        {
+          "method": "lora",
+          "runs": false,
+          "engine": "llama-factory",
+          "code": "out-of-envelope",
+          "reason": "engine-not-configured"
+        },
+        {
+          "method": "qlora",
+          "runs": false,
+          "engine": "llama-factory",
+          "code": "out-of-envelope",
+          "reason": "engine-not-configured"
+        }
+      ],
       "unavailable": {
         "code": "out-of-envelope",
         "reason": "engine-not-configured",
-        "detail": "this deployment has no KFT \u00a79 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired"
+        "detail": "this deployment has no KFT \u00a79 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired",
+        "methods": [
+          "lora",
+          "qlora"
+        ]
       },
       "inputs": [
         {
@@ -350,10 +432,30 @@
         "full"
       ],
       "state": "unavailable",
+      "envelope": [
+        {
+          "method": "lora",
+          "runs": false,
+          "engine": "diffusers",
+          "code": "out-of-envelope",
+          "reason": "engine-not-configured"
+        },
+        {
+          "method": "full",
+          "runs": false,
+          "engine": "diffusers",
+          "code": "out-of-envelope",
+          "reason": "engine-not-configured"
+        }
+      ],
       "unavailable": {
         "code": "out-of-envelope",
         "reason": "engine-not-configured",
-        "detail": "this deployment has no KFT \u00a79 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired"
+        "detail": "this deployment has no KFT \u00a79 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired",
+        "methods": [
+          "lora",
+          "full"
+        ]
       },
       "inputs": [
         {
@@ -415,10 +517,22 @@
         "lora"
       ],
       "state": "unavailable",
+      "envelope": [
+        {
+          "method": "lora",
+          "runs": false,
+          "engine": "diffusers",
+          "code": "out-of-envelope",
+          "reason": "engine-not-configured"
+        }
+      ],
       "unavailable": {
         "code": "out-of-envelope",
         "reason": "engine-not-configured",
-        "detail": "this deployment has no KFT \u00a79 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired"
+        "detail": "this deployment has no KFT \u00a79 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired",
+        "methods": [
+          "lora"
+        ]
       },
       "inputs": [
         {

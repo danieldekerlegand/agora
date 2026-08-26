@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { decideLink, inheritsIdentity, mergePolicy, thresholdFor } from './index.ts';
+import { decideLink, inheritsIdentity, mergePolicy, resolveWorld, thresholdFor } from './index.ts';
 import type { ReconciliationCandidate } from './index.ts';
 
 const ALDERFOREST = 'worldsim:world:alderforest';
@@ -134,5 +134,126 @@ describe('the hybrid merge policy (§11 decision 2)', () => {
     expect(
       decideLink({ world: REALITY, candidates: [], policy: mergePolicy() }),
     ).toMatchObject({ relation: null, review: false, confidence: 0 });
+  });
+});
+
+/**
+ * KINP 0.4.0's fold of MA-2 — §4.5's **fourth** branch.
+ *
+ * The hole it closes is not visible in the three-branch rule, which is why it needs its own
+ * block: with three branches, a candidate whose world could not be resolved falls through to
+ * the same-world case, because the substituted default IS the observed world. That is the
+ * firewall being *absent* on the second authority rather than over-merged.
+ */
+describe('an unresolvable operand is never same_as (§4.5 fourth branch, MA-2)', () => {
+  const policy = mergePolicy();
+  const FOREIGN = 'archivekb:ent:napoleon-i';
+
+  /** How the wire builds a candidate — the world is resolved from the id, or substituted. */
+  function fromWire(id: string, confidence: number): ReconciliationCandidate {
+    const world = resolveWorld(id, policy);
+    return {
+      ...candidate(id, confidence, world.world),
+      ...(world.resolved ? {} : { worldUnresolved: true }),
+    };
+  }
+
+  it('refuses same_as for a candidate whose world was substituted, not read', () => {
+    const proposal = decideLink({
+      world: REALITY,
+      candidates: [fromWire(FOREIGN, 0.99)],
+      subject: 'refkb:local:ent:napoleon',
+      policy,
+    });
+
+    expect(proposal.relation).toBe('based_on');
+    expect(proposal.review).toBe(true);
+    expect(proposal.why).toMatch(/could not be resolved/);
+    expect(proposal.why).toMatch(/fourth branch/);
+  });
+
+  it('is not the third branch: no match score supplies the missing operand', () => {
+    // The third branch is about a match we distrust, and 1.0 answers it. The fourth is about an
+    // input the rule never got, and 1.0 says nothing about that at all.
+    for (const confidence of [0.9, 0.95, 0.99, 1]) {
+      const proposal = decideLink({
+        world: REALITY,
+        candidates: [fromWire(FOREIGN, confidence)],
+        policy,
+      });
+      expect(proposal.relation).not.toBe('same_as');
+      expect(proposal.review).toBe(true);
+    }
+  });
+
+  it('degrades rather than stops — same-domain reconciliation is untouched', () => {
+    // The control that makes the test above attributable to the missing operand and to nothing
+    // else: the same shape of id, minted by THIS authority, still auto-applies `same_as`.
+    const proposal = decideLink({
+      world: REALITY,
+      candidates: [fromWire('refkb:ent:napoleon-i', 0.99)],
+      policy,
+    });
+
+    expect(proposal.relation).toBe('same_as');
+    expect(proposal.review).toBe(false);
+  });
+
+  it('fails closed on the OTHER operand too — the world the reference was observed in', () => {
+    const proposal = decideLink({
+      world: REALITY,
+      worldUnresolved: true,
+      candidates: [candidate('refkb:ent:napoleon-i', 0.99, REALITY)],
+      policy,
+    });
+
+    expect(proposal.relation).toBe('based_on');
+    expect(proposal.review).toBe(true);
+    expect(proposal.why).toMatch(/observed in could not be resolved/);
+  });
+
+  it('reads §5 the way 0.4.0 states it: the default resolves our namespace and no other', () => {
+    expect(resolveWorld('worldsim:world:alderforest:ent:npc-renaud', policy)).toEqual({
+      world: ALDERFOREST,
+      resolved: true,
+    });
+    // Our own authority's id, no world named: §5's default IS the reading.
+    expect(resolveWorld('refkb:ent:napoleon-i', policy)).toEqual({ world: REALITY, resolved: true });
+    // One namespace over, the same shape of id: the default is a substitution, not a reading.
+    expect(resolveWorld('archivekb:ent:napoleon-i', policy)).toEqual({
+      world: REALITY,
+      resolved: false,
+    });
+  });
+});
+
+/**
+ * KINP 0.4.0's fold of MA-4 — every authority has its own `…:world:consensus-reality`.
+ */
+describe('world identity is asserted, never inferred from a local part (§5, MA-4)', () => {
+  const policy = mergePolicy();
+
+  it('treats two authorities’ consensus realities as two worlds', () => {
+    const proposal = decideLink({
+      world: REALITY,
+      candidates: [candidate('archivekb:ent:napoleon-i', 0.99, 'archivekb:world:consensus-reality')],
+      policy,
+    });
+
+    // Same local part, different authority. §5: "two worlds until something says otherwise",
+    // and the something is a `world_aligns_with` link, which does not license identity anyway.
+    expect(proposal.relation).toBe('based_on');
+    expect(proposal.relation).not.toBe('same_as');
+  });
+
+  it('does not rewrite either world into the other, which would move claim ids (§6)', () => {
+    const proposal = decideLink({
+      world: 'archivekb:world:consensus-reality',
+      candidates: [candidate('refkb:ent:napoleon-i', 0.99, REALITY)],
+      policy,
+    });
+
+    expect(proposal.why).toContain('archivekb:world:consensus-reality');
+    expect(proposal.why).toContain(REALITY);
   });
 });

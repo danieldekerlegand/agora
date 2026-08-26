@@ -132,11 +132,12 @@
       "refusal": {
         "rejected": true,
         "code": "unsupported-method",
-        "message": "lugh implements ['sft', 'lora', 'qlora', 'full'] only (the SLM training pipeline); 'dpo' is a valid KFT method — route it to agora (the general `finetune` trainer, KFT §9)",
+        "message": "lugh implements ['sft', 'lora', 'qlora', 'full'] for 'text-generation' only (the SLM training pipeline); 'dpo' is a valid KFT method — route it to agora (the general `finetune` trainer, KFT §9)",
         "provider": "lugh:agent:finetune",
         "kftVersion": "0.4.0",
         "detail": {
           "method": "dpo",
+          "modality": "text-generation",
           "supportedMethods": [
             "sft",
             "lora",

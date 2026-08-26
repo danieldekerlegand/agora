@@ -19,8 +19,12 @@ it:
 * :mod:`~agora_trainer.config` — the ``AGORA_*`` settings the trainer reads
 * :mod:`~agora_trainer.manifest` — the KCB `finetune` capability manifest (KCB §2, KFT §2)
 * :mod:`~agora_trainer.engine` / :mod:`~agora_trainer.llama_factory` /
-  :mod:`~agora_trainer.diffusers` — the §9 engine ladder (text-generation + VLM, and
-  text-to-image / -video) behind one adapter interface
+  :mod:`~agora_trainer.diffusers` / :mod:`~agora_trainer.preference` — the §9 engine ladder
+  (text-generation + VLM, text-to-image / -video, and the `dpo` preference rung) behind one
+  adapter interface
+* :mod:`~agora_trainer.launcher` / :mod:`~agora_trainer.reference_dpo` — the out-of-process
+  launcher and the one engine agora ships behind it (agora ADR-0001). Nothing that serves a
+  request imports the engine; the launcher spawns it.
 * :mod:`~agora_trainer.pairing` — the FT-I paired-sample join + the KMI ``fetch:asset`` seam
 * :mod:`~agora_trainer.lineage` / :mod:`~agora_trainer.registration` — the §5 model/weight
   artifacts (identity, lineage, egress/license inheritance) + the §5.4 cross-boundary refusal
@@ -52,7 +56,7 @@ TRAINER_IDENTITY = os.environ.get(TRAINER_IDENTITY_ENV_VAR, "").strip() or _DEFA
 #: The koine capability-bus version this build speaks. Kept in step with
 #: ``schemas/src/versions.ts``'s ``SPEC_VERSIONS.kcb``; the cross-language check in
 #: ``tests/test_skeleton.py`` fails if they drift (the same pin the provider-router keeps).
-KCB_VERSION = "0.4.6"
+KCB_VERSION = "0.4.9"
 
 #: The koine fine-tuning profile version this trainer implements (``koine/specs/fine-tuning.md``).
-KFT_VERSION = "0.5.0"
+KFT_VERSION = "0.6.0"

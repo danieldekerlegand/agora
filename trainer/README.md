@@ -6,27 +6,33 @@ consumes training data (KGP knowledge / KMI media) plus a base-model entity (KIN
 a new model entity (KINP) plus weight assets (KMI), advertised as the `finetune` capability
 (KCB §2, KFT §2).
 
-> ## ⚠️ This trainer has no training engine
+> ## ⚠️ This trainer runs ONE `modality × method` pair
 >
 > It implements everything KFT asks of a `finetune` provider — admission, the §4.2 egress gate,
 > §4.3 licensing, FT-J placement, the §7 estimate and ceiling, §6 telemetry, the §5.3 export
-> matrix, §8 registration, FT-K selection — and **nothing runs behind the §9 engine seam**. agora
-> imports no training framework by decision: the engine runs **out of process**, on the placed
-> compute, behind a launcher wired into each adapter's `run_source`
-> ([agora ADR-0001](../docs/decisions/adr-0001-trainer-engine-out-of-process.md)).
+> matrix, §8 registration, FT-K selection — and behind the §9 engine seam it ships **one** engine:
+> `text-generation` × `dpo`, a real preference optimization run **out of process**
+> (`reference_dpo`, driven by `launcher.py`, wired into the rung's `run_source`,
+> [agora ADR-0001](../docs/decisions/adr-0001-trainer-engine-out-of-process.md)). agora imports no
+> training framework, so every other rung is a seam with nothing behind it until a deployment wires
+> its own launcher and image.
 >
-> With no launcher configured — the default, and what `make check-trainer` gates — the manifest
-> advertises every modality as `"state": "unavailable"` and `POST /invoke` answers **501** with a
-> KFT §8.1 graded refusal (`"code": "out-of-envelope"`, reason `engine-not-configured`) that a
-> caller can act on and re-route. It does **not** replay a recorded run: a recording reads exactly
-> like a completed training run, so a caller could not tell it from success — the worst available
-> failure shape, and the one this provider previously had. The recordings survive as test data a
-> test or an offline demo *explicitly injects*.
+> **The envelope is declared, not discovered.** Each capability publishes an `envelope[]` — one row
+> per §3.1 method saying whether a job of that shape `runs`, on which engine, and otherwise the
+> KFT §8.1 grade (`"code": "out-of-envelope"`) plus the exact problem code `invoke` refuses it with
+> (`engine-not-configured` — wire something; `unsupported-method` / `unsupported-modality` — take it
+> elsewhere). A `text-generation` capability whose ladder runs only `dpo` says `"state": "partial"`,
+> never `available`. What the shipped engine does **not** cover is written down in
+> [the engine gap](../docs/reference/reference-dpo-engine-gap.md).
 >
-> That refusal is the far end of a real routing contract, and it has been walked end to end: the
-> three codes a specialized provider uses to route a job here are captured in
-> `tests/data/lugh-refusal-handoff.json` and replayed into this app by `tests/test_refusal_handoff.py`
-> — see [following a refused fine-tuning job across the
+> A refused job is **never** answered with a recorded run: a recording reads exactly like a
+> completed training run, so a caller could not tell it from success — the worst available failure
+> shape, and the one this provider previously had. The recordings survive as test data a test or an
+> offline demo *explicitly injects*.
+>
+> That routing contract has been walked end to end: the three codes a specialized provider uses to
+> route a job here are captured in `tests/data/lugh-refusal-handoff.json` and replayed into this app
+> by `tests/test_refusal_handoff.py` — see [following a refused fine-tuning job across the
 > boundary](../docs/explanation/refusal-handoff-lugh-to-agora.md).
 
 **Distinct from the provider-router, never merged** (ADR-0001 decision 1). The provider-router
@@ -62,10 +68,14 @@ training-telemetry over the same request:
 - **Engine ladder** (KFT §9): an admitted job is dispatched by `modality × method` to an engine
   adapter (`prepare_data → launch → emit_telemetry → export`). The **LLaMA-Factory** rung serves
   `text-generation` × {sft, lora, qlora} and the VLM modalities; the **diffusers** rung serves the
-  media plane. Each rung reports whether an engine is actually `configured` behind it, and three
+  media plane; the **preference** rung serves `text-generation` × `dpo` and is the one agora ships
+  an engine for (`reference_dpo`, out of process — see
+  [the engine gap](../docs/reference/reference-dpo-engine-gap.md) for what it does not cover). Each rung reports whether an engine is actually `configured` behind it, and three
   outcomes stay distinct: an incompatible pair is a `422` rejection, a pair no rung serves is a
-  `501` (`no-engine`), and a rung with no engine wired is a `501` (`engine-not-configured`) — the
-  default build's answer to every job.
+  `501` (`unsupported-method` / `unsupported-modality`, by which half of the pair is outside the
+  envelope), and a rung with no engine wired is a `501` (`engine-not-configured`). Which each
+  method gets is **published per method** on the capability (`envelope[]`), so a caller reads it
+  off the manifest before dispatching rather than discovering it by sending a job.
 - **Telemetry** (KFT §6): one event per training step in monotonic order, content-addressed by
   `job + step` so redelivery is idempotent, closed by a terminal event carrying the minted
   finetuned-model id + weight/export asset ids. The events are whatever the configured engine

@@ -47,7 +47,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { SPEC_VERSIONS } from '../versions.ts';
+import { DECLARED_LAGS, SPEC_VERSIONS, type DeclaredLag } from '../versions.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // schemas/src/conformance
 
@@ -71,6 +71,22 @@ export const KOINE_SPEC_FILES = {
 
 /** The pinned specs, in the order `SPEC_VERSIONS` declares them. */
 export const SPEC_KEYS = Object.keys(KOINE_SPEC_FILES) as SpecKey[];
+
+/**
+ * One row held behind koine **on purpose**, as the register declared it and as this run
+ * re-checked it — the second branch of `versions.ts`'s policy, which used to be documentable
+ * and unreachable.
+ *
+ * It is reported, never suppressed. A declared lag is a debt the gate reads out on every run.
+ */
+export interface AcceptedLag {
+  spec: SpecKey;
+  pinned: string;
+  koine: string;
+  lag: DeclaredLag;
+  /** The one-line notice, naming both versions, the reason and what ends it. */
+  message: string;
+}
 
 /** One pin that disagrees with koine, or that koine could not be read for. */
 export interface PinDrift {
@@ -140,13 +156,86 @@ export function readKoineSpecVersions(specsDir: string): Record<SpecKey, string 
 export function specPinDrift(
   koineVersions: Partial<Record<SpecKey, string | null>>,
   pins: Record<SpecKey, string> = SPEC_VERSIONS,
+  lags: Partial<Record<SpecKey, DeclaredLag>> = DECLARED_LAGS,
 ): PinDrift[] {
+  return comparePins(koineVersions, pins, lags).drift;
+}
+
+/**
+ * Every declared lag this run **accepted** — the other half of {@link comparePins}'s answer.
+ *
+ * Separate accessor rather than a second return value on `specPinDrift`, whose signature a
+ * dozen call sites and its own test already depend on.
+ */
+export function acceptedLags(
+  koineVersions: Partial<Record<SpecKey, string | null>>,
+  pins: Record<SpecKey, string> = SPEC_VERSIONS,
+  lags: Partial<Record<SpecKey, DeclaredLag>> = DECLARED_LAGS,
+): AcceptedLag[] {
+  return comparePins(koineVersions, pins, lags).accepted;
+}
+
+/**
+ * The comparison, in one pass: which rows drifted, and which are held back on a declaration the
+ * register still stands behind.
+ *
+ * A declaration is honoured only when it is **exactly** current — it must name this row's own
+ * pin AND the version koine states **today**, and it must say why and what ends it. Four ways to
+ * fail, each its own message, because they are four different mistakes:
+ *
+ * 1. **koine moved again.** The declaration was made against an older text, so nobody has read
+ *    the fold that just landed. This is the property that stops a lag from widening by neglect,
+ *    and it is why the declaration carries a `koine` version at all.
+ * 2. **The pin moved and the declaration did not.** The register is describing a hold at a
+ *    version this table no longer states.
+ * 3. **No reason, or no ending condition.** A hold with neither is an abandonment with syntax.
+ * 4. **A declaration on a row that is not lagging.** Stale by exactly one `make check` after the
+ *    row catches up, which is when it should be deleted.
+ */
+function comparePins(
+  koineVersions: Partial<Record<SpecKey, string | null>>,
+  pins: Record<SpecKey, string>,
+  lags: Partial<Record<SpecKey, DeclaredLag>>,
+): { drift: PinDrift[]; accepted: AcceptedLag[] } {
   const drift: PinDrift[] = [];
+  const accepted: AcceptedLag[] = [];
   for (const spec of SPEC_KEYS) {
     const pinned = pins[spec];
     const koine = koineVersions[spec] ?? null;
-    if (koine === pinned) continue;
+    const declared = lags[spec];
     const specFile = `koine/specs/${KOINE_SPEC_FILES[spec]}`;
+    if (koine === pinned) {
+      if (declared !== undefined) {
+        drift.push({
+          spec,
+          pinned,
+          koine,
+          specFile,
+          message:
+            `${spec}: a deliberate lag is declared in DECLARED_LAGS but this row is not lagging ` +
+            `— it pins ${pinned} and ${specFile} states the same. Delete the entry: a hold that ` +
+            'outlives its reason reads as a reason nobody re-checked',
+        });
+      }
+      continue;
+    }
+    if (declared !== undefined) {
+      const stale = staleDeclaration(declared, pinned, koine, specFile);
+      if (stale === undefined) {
+        accepted.push({
+          spec,
+          pinned,
+          koine: koine as string,
+          lag: declared,
+          message:
+            `${spec}: HELD at ${pinned} while ${specFile} states ${String(koine)} — declared. ` +
+            `Why: ${declared.reason} Ends when: ${declared.until}`,
+        });
+        continue;
+      }
+      drift.push({ spec, pinned, koine, specFile, message: `${spec}: ${stale}` });
+      continue;
+    }
     const stated =
       koine === null
         ? `${specFile} states no readable \`**Spec version:**\` header`
@@ -160,10 +249,41 @@ export function specPinDrift(
         `${spec}: agora pins ${pinned}, ${stated} — repin SPEC_VERSIONS.${spec} in ` +
         `schemas/src/versions.ts, in lockstep with the Python/Erlang/Rust constants and every ` +
         `fixture that stamps it (see that file's doc comment), or record the deliberate lag in ` +
-        `its per-row register entry`,
+        `DECLARED_LAGS beside it (reason + the condition that ends it, against this exact koine ` +
+        `version) and in its per-row register entry`,
     });
   }
-  return drift;
+  return { drift, accepted };
+}
+
+/** Why a declaration does not cover this row, or `undefined` when it does. */
+function staleDeclaration(
+  declared: DeclaredLag,
+  pinned: string,
+  koine: string | null,
+  specFile: string,
+): string | undefined {
+  if (koine === null) {
+    return `${specFile} states no readable \`**Spec version:**\` header, so the declared lag at ` +
+      `${declared.pinned} cannot be re-checked against anything`;
+  }
+  if (declared.koine !== koine) {
+    return (
+      `the declared lag was recorded against koine ${declared.koine} and ${specFile} now states ` +
+      `${koine} — koine moved again, so nobody has read the newest text. Re-read it, then either ` +
+      're-declare against that version or advance the pin'
+    );
+  }
+  if (declared.pinned !== pinned) {
+    return (
+      `the declared lag holds this row at ${declared.pinned} but SPEC_VERSIONS pins ${pinned} — ` +
+      'the register is describing a hold that is not the one in force'
+    );
+  }
+  if (declared.reason.trim() === '' || declared.until.trim() === '') {
+    return 'a declared lag must state both a reason and the condition that ends it';
+  }
+  return undefined;
 }
 
 /** The notice the SKIPPED mode prints — explicit about what was NOT checked, and how to check it. */
@@ -212,7 +332,19 @@ export function main(
     return 0;
   }
 
-  const drift = specPinDrift(readKoineSpecVersions(specsDir));
+  const koineVersions = readKoineSpecVersions(specsDir);
+  const drift = specPinDrift(koineVersions);
+  const held = acceptedLags(koineVersions);
+  // Printed before the verdict and on BOTH paths. A declared lag that only showed up on the
+  // green run would be a debt you stop seeing the moment you stop looking for it.
+  if (held.length > 0) {
+    console.error(
+      `koine pin drift gate: ${held.length} of ${SPEC_KEYS.length} ` +
+        `pin${held.length === 1 ? ' is' : 's are'} HELD behind koine by declaration ` +
+        '(schemas/src/versions.ts, DECLARED_LAGS):\n  ' +
+        held.map((one) => one.message).join('\n  '),
+    );
+  }
   if (drift.length > 0) {
     console.error(
       `koine pin drift gate: ENFORCED (${specsDir}) — ${drift.length} of ${SPEC_KEYS.length} ` +
@@ -221,7 +353,11 @@ export function main(
     return 1;
   }
   console.log(
-    `koine pin drift gate: ENFORCED (${specsDir}) — all ${SPEC_KEYS.length} pins match koine.`,
+    `koine pin drift gate: ENFORCED (${specsDir}) — ` +
+      (held.length === 0
+        ? `all ${SPEC_KEYS.length} pins match koine.`
+        : `${String(SPEC_KEYS.length - held.length)} of ${SPEC_KEYS.length} pins match koine, and ` +
+          `${String(held.length)} ${held.length === 1 ? 'is' : 'are'} held by declaration (above).`),
   );
   return 0;
 }

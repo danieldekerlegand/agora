@@ -44,6 +44,9 @@ describe('the scenario library', () => {
       'kcs:producer-exhaust-finetune',
       'kcs:live-schema-mutation',
       'kcs:multi-authority',
+      'kcs:resume-checkpoint',
+      'kcs:subscription-firehose',
+      'kcs:cross-owner-posture',
       'kcs:format-stress',
     ]);
   });
@@ -51,7 +54,7 @@ describe('the scenario library', () => {
   it('casts every bundled scenario from the neutral authorities only', () => {
     // The commons is public; an operator's real conformance scenarios and their fixtures live
     // in that operator's private integration repo. What ships here is the agnostic KCS runner,
-    // a sample proving it runs end to end, and koine's nine pressure tests in their own
+    // a sample proving it runs end to end, and koine's twelve pressure tests in their own
     // contracts-repo placeholder cast — a bundled scenario naming a real deployment's
     // participant would put that deployment's cast back into a public runtime. Asserted as an
     // allow-list rather than a deny-list, so the check itself names nobody.

@@ -1,0 +1,9 @@
+{"record":"header","contractVersion":"0.4.0","datasetKind":"preferences","source":"example","tier":"synthetic","license":"CC-BY-4.0","egress":"exportable","recordCount":8,"generatedAt":"2026-08-26T00:00:00Z","provenance":{"note":"synthetic preference rows authored for this repository's offline gate; no participant's data"}}
+{"prompt":"how do i cite the corpus","chosen":"cite the corpus by its pack id and its license","rejected":"just copy the corpus wherever you like"}
+{"prompt":"where does training data come from","chosen":"training data comes from a referenced pack never an inline blob","rejected":"training data comes from whatever you paste into the request"}
+{"prompt":"can a local only corpus burst to cloud compute","chosen":"a local only corpus stays on local compute and the job is refused otherwise","rejected":"a local only corpus can burst to cloud compute when you are in a hurry"}
+{"prompt":"what happens when no engine is configured","chosen":"the provider refuses with a graded code naming the reason","rejected":"the provider replays a recorded run so the caller sees a loss curve"}
+{"prompt":"who decides the placement of a run","chosen":"the egress class of the data decides where the compute may run","rejected":"the cheapest available backend decides where the compute may run"}
+{"prompt":"how is a finetuned model identified","chosen":"a finetuned model is minted as an entity anchored to the job seed and config hash","rejected":"a finetuned model is identified by whatever filename the trainer wrote"}
+{"prompt":"may a provider widen a job it cannot run","chosen":"a provider refuses a job outside its envelope and names where it may go instead","rejected":"a provider quietly substitutes a job it can run and reports success"}
+{"prompt":"is the inline dataset header authoritative","chosen":"the inline header is a claim and the fetched file is the truth","rejected":"the inline header is the truth and the file need never be checked"}

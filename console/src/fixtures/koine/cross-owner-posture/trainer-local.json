@@ -1,0 +1,9 @@
+{
+  "identity": "provider:agent:trainer-local",
+  "invoke": {
+    "finetune": {
+      "status": 403,
+      "reason": "refused-policy: the offered corpus would be published outside this containment domain, which is irreversible/external and outside the posture this dispatch was made under (KCB 4.3d/4.3h). The class is named and nothing else is: KFT 8.1's rule that naming the class is enough applies unchanged, and route_to[] is empty because a route MUST NOT breach the gate it just enforced"
+    }
+  }
+}

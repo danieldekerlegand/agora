@@ -12,6 +12,16 @@
  * `prov` are deliberately **excluded**, which is the whole point: the same fact from two
  * producers mints the same id and merges, while both provenance records survive (§3.3).
  *
+ * **That convergence is domain-scoped, and KINP 0.4.0 says so out loud (§6, MA-3).** "Two
+ * producers" means two producers re-expressing against the canonical entity of **one** identity
+ * authority. A federation has more than one holder of that role, hence more than one canonical
+ * entity per referent and more than one `…:world:consensus-reality` (§5) — and `world` is inside
+ * the hash, so the same fact stamped in two domains mints **two** claim ids. That is
+ * **conformant, not a defect**, and nothing here should be built to paper over it: the
+ * cross-domain instrument is the §4 equivalence view (`same_as` over the entities,
+ * `world_aligns_with` over the worlds), read at query time, never a shared hash. `claim.test.ts`
+ * pins that reading so it cannot quietly become a dedup bug somebody "fixes".
+ *
  * The signature that fixes arity and argument order is the shared registry's, never the
  * producer's ({@link canonicalClaim} takes the registry row) — so nothing here is specific to
  * whoever is submitting, and a producer cannot decide its own argument order.
