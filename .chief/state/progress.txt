@@ -164,3 +164,68 @@ main`, no regression. The `App.test.tsx` flake US-1 recorded did **not** recur (
 - **Read the code before repeating a register's claim about it.** Two of this iteration's
   sharpest facts (the precedence rule, the stream-only recognition point) came from reading
   `assertions.ts` and `link.ts` rather than from the map; one of them contradicted the map.
+
+---
+
+## US-3 — A gated surface cannot ship un-gated again without saying so  (2026-08-26)
+
+**Delivered:** `schemas/src/conformance/gated-ship-report.ts` (the check + its
+`GATE_DECLARATIONS` register) and `gated-ship-report.test.ts` (31 tests). Wired as
+`make check-gated-ships` — a step of `check`, a prerequisite of `check-schemas` — and
+`npm run -w @agora/schemas check:gated-ships`, with the vitest under `check-ts`. Docs updated:
+`docs/reference/uncontracted-surfaces.md`, `CLAUDE.md`, `ROADMAP.md` (a **Gate-declaration
+tracking** Ongoing row beside *Contract-version tracking*), `schemas/README.md`.
+
+**What it does.** Reads every tasklist in `tasks/chief/` + `completed/` for a koine gate — a
+`koine:` `dependsOn` at any depth, **or** a sentence naming koine and stating a gate — and for
+each one that SHIPPED (`mergedToMain`, or every story passing) requires a register entry naming
+the koine **document** and the **clause phrases** present in it iff the clause landed. koine is
+read through the pin gate's own `findKoineSpecsDir()`, re-rooted to `koine/` (koine:40's gate
+landed as `decisions/ADR-0008-fabric-producer-adapter.md`, not a spec clause). Node builtins,
+nothing fetched, loud SKIP on a missing koine **or** a missing `tasks/chief/`.
+
+Today's corpus, live: **4 RATIFIED** (30 OTIO · 40 ADR-0008 · 56 media map · 72 w3id — 72 is the
+one that shows the rule working, parked until koine's URI was normative text), **1 SHIPPED AHEAD**
+(55), **1 NOT A SURFACE GATE** (82 quotes 55), **1 WAITING** (80).
+
+### The line it draws
+
+**Reporting, not blocking.** A surface that shipped ahead prints on every run, red or green, and
+exits **0** — shipping ahead of a contract is sometimes right. What fails is a **disclosure
+defect**: an undisclosed gated ship, an entry koine's own text no longer supports, a shipped-ahead
+disclosure with no proposal, or an orphaned entry. Same delete-on-close rule as `DECLARED_LAGS`.
+
+### Learnings for future iterations
+
+- **The `DECLARED_LAGS` shape generalises: register + re-check + delete-on-close.** Third instance
+  in this repo (pins, koine schemas, now gates). The parts that make it work are (a) the claim is
+  re-verified against the foreign repo every run, (b) the entry expires by going RED when the
+  foreign side moves, (c) both directions are enforced — an undisclosed item fails AND an orphaned
+  entry fails. Copy all three or it becomes a suppression list.
+- **A detector's false positives are the real design risk.** Two sentences in this corpus look
+  like koine gates: `10`'s `GATED ON US-1` (internal story gate) and `70`'s "what agora does when
+  koine's spec is at candidate: … hold at the last **ratified** version" (policy). The second
+  crossed a clause boundary, so `KOINE_EVENT`'s window forbids `,:;` as well as sentence enders.
+  Both are pinned as tests: a noisy report gets an entry written to silence it, which is exactly
+  the failure the mechanism exists to prevent.
+- **Prove a guard by running it against the artefact it was written for.** The suite reads the
+  real committed `55-…json` off disk and audits it against an EMPTY register — the state the repo
+  was actually in — and requires one `undisclosed` failure naming `9ec7350`. Paraphrasing the
+  fixture into the test would have proved nothing about `55`.
+- **A register keyed on tasklists needs the pre-ship case.** First cut failed an entry whose
+  tasklist had not shipped yet, which made THIS tasklist's own entry oscillate red/green around
+  the `passes: true` flip. Disclosing early is never a defect — entries are audited whether or not
+  the tasklist shipped; only the *requirement* for one is ship-gated.
+- **`make check` is unchanged in shape, but it now prints two koine reports.** `check-koine-pins`
+  (versions) then `check-gated-ships` (clauses), both loud on stderr before the verdict. A CI log
+  that shows neither ran in SKIPPED mode.
+
+### Gates
+
+`make check` **EXIT=0** — koine pin drift ENFORCED (5/6 match, 1 held by declaration), gated-ship
+report ENFORCED (5 shipped tasklists at the time of the run, all accounted for; 6 after this
+story's own flip, re-verified), provider-router 409 passed / 20 skipped, trainer 382 passed,
+Erlang eunit 133 passed + ct (OTP 27.3.4.16, **not** skipped), schemas 223 passed / 2 skipped (was
+192), TS 53+141+98+70+137+417+158+46+24 passed, translation 20 passed / 1 skipped.
+`node scripts/check-doc-links.mjs --ratchet --base main` → `doc-links: 2 dead vs 2 on main`. The
+`App.test.tsx` flake did **not** recur (417/417 first run).
