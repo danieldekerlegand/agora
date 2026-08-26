@@ -520,3 +520,27 @@ per-row deliberate-lag hatch. There is no remaining cheap exit and no story here
   touch these files, therefore main fails identically" is correct reasoning, but `git show
   main:<path> | cmp - <canonical>` reproduces the assertion itself against main's bytes. Six passes
   restated the inference; the proof was one line.
+
+---
+
+## Verification pass 8 (no story implemented — all three still pass; nothing new to learn)
+
+US-1/US-2/US-3 read `passes: true` in both `.chief/state/prd.json` and
+`tasks/chief/81-the-trainer-has-no-engine.json`; no `PRIOR VERIFICATION FAILED` block present (the
+seven grep hits in this file are passes 1-7 saying so in prose); working tree clean; koine HEAD
+unmoved since pass 4 (`78a4096`).
+
+OBSERVED: `make check-trainer` — **374 passed, 1 failed**, identical to passes 1-7. The failure is
+still `test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+(`At index 262 diff: b'4' != b'6'`). Re-ran pass 7's direct proof against `main`'s own blob:
+
+    git show main:trainer/src/agora_trainer/schemas/finetune-job.schema.json \
+      | cmp - ../koine/schemas/finetune-job.schema.json
+    -> differ: char 263, line 5   (exit 1)
+
+so `main` fails the same assertion at the same byte with zero contribution from this branch.
+
+Nothing added over passes 4/6/7, which between them sized the adoption (KFT §3.4 `resume` as a
+gating input, kcb 0.4.6 -> 0.4.7 as a second lagging pin, two unencoded console scenarios),
+foreclosed the per-row deliberate-lag hatch, and proved the baseline-red directly. The tasklist has
+no story that can reach any of it.
