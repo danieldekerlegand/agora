@@ -22,7 +22,16 @@ npm run test                   # vitest run
 npm run regen:koine-schemas    # refresh the vendored koine JSON-Schema snapshot from a koine checkout
 npm run regen:koine-fixture    # refresh the relation-registry test fixture
 # each regen has a :check variant that verifies instead of rewriting (exit 1 on drift)
+npm run check:koine-pins       # SPEC_VERSIONS vs koine's own `**Spec version:**` headers
+npm run check:gated-ships      # what became of the koine gates agora's tasklists declared
 ```
+
+The last two are repo-level gates that happen to live here (they read a sibling `koine` checkout,
+and skip loudly when there is none): `src/conformance/koine-pin-drift.ts` catches a pinned
+**version** that outran koine, `src/conformance/gated-ship-report.ts` a **clause that was never
+written** — a tasklist that declared a koine gate and shipped without it (agora:55). Both are
+`make` targets (`check-koine-pins`, `check-gated-ships`), prerequisites of `check-schemas`, and
+have a vitest beside them so `check-ts` enforces them too.
 
 ## What it exports
 

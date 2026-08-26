@@ -1,0 +1,90 @@
+{
+  "name": null,
+  "project": "koine",
+  "category": "unblock",
+  "branchName": "chief/kcs-emitted-exchange-record",
+  "description": "PROPOSED BY AGORA, TO BE RUN IN KOINE. Authored in agora as docs/reference/koine-tasklist-kcs-emitted-telemetry.json alongside the draft ADR (docs/reference/koine-adr-kcs-emitted-telemetry.md); copy it into koine/tasks/chief/ unchanged. agora does not edit koine's specs (ADR-0001), so this is a proposal, not a patch.\n\nWHAT IS BROKEN. agora's conformance console ships an emitted-exchange (span) vocabulary that no koine clause covers, and whose own tasklist (agora tasks/chief/completed/55-kcs-observability-rewrite.json, merged 2026-08-21) declared itself 'gated on the ratified koine extension' and shipped without one. grep -rni 'telemetry|observab|span' over koine/specs/*.md returns only KFT §6's training-telemetry stream; conformance-scenario.md contains none of the three words.\n\nWHY IT IS KOINE'S. The shape is a reader with no writer: nothing in agora emits it, so it is not a description of agora's traffic but a demand on every other participant, published only as TypeScript. Three RATIFIED KCS §5 predicates (tier_resolved, cost_within_ceiling, refused) are evaluated off it, and where a record is present it DOMINATES the console's own observation — so two conformant participants differing only in whether they emit can produce two different verdicts of the same scenario, and no clause says which is right.\n\nWHY IT IS URGENT. koine's ratification gate cites console/evidence/kcs-live-run.json and quotes its content address; two scenarios in that run assert cost_within_ceiling / refused on steps whose frames carry the shape. Verified 2026-08-26 by deleting one field (actual_units) from one fixture frame: kcs:subscription-firehose turns red. koine is promoting specs on evidence computed off a vocabulary koine never wrote.\n\nSTORY ORDER IS A DEPENDENCY, NOT A PREFERENCE. US-1's prior-art sweep decides whether US-2 mints or profiles by reference. ADR-0010 records what it costs to find out afterwards that a minted vocabulary stood on occupied ground.",
+  "dependsOn": [],
+  "touches": [
+    "decisions",
+    "specs/conformance-scenario.md",
+    "scenarios",
+    "agora:console"
+  ],
+  "iters": 6,
+  "warmup": [
+    "echo 'Read the agora draft first: agora docs/reference/koine-adr-kcs-emitted-telemetry.md §3 (proposed decision) and §4 (D-1..D-9, the honest divergences)'",
+    "sed -n '1,60p' ../agora/console/src/kcs/spans.ts",
+    "grep -n 'spansForStep' -A 12 ../agora/console/src/kcs/assertions.ts | head -60",
+    "grep -in 'telemetry\\|observab\\|span' specs/conformance-scenario.md",
+    "grep -n 'MA-6\\|budget_unit' specs/capability-bus.md | head"
+  ],
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "The prior-art sweep, dated — mint or profile by reference",
+      "description": "An exchange record with a start time, a duration, a status, a caller and a callee is the most heavily prior-arted object in this proposal, and koine has never swept it: grep -rni 'opentelemetry|otel|trace context|traceparent' over this repo's markdown returns nothing.",
+      "acceptanceCriteria": [
+        "The distributed-tracing and trace-propagation prior art is read and recorded with the DATE it was read and the version observed, in KCS §8's convention — every data point stated so the claim ages visibly.",
+        "The verdict is one of two, stated explicitly: PROFILE BY REFERENCE (a standard vocabulary covers the record; koine mints only the fabric operands — KINP ids, world, the KCB verb, the ceiling and its unit) or MINT (nothing to profile, with what was read and why it does not fit).",
+        "Whichever verdict, the reasoning is measured rather than asserted — ADR-0011's shape: 'with nothing to profile, specifying would be inventing' is only usable when the sweep that found nothing is on the record.",
+        "This story BLOCKS US-2. An ADR that decides the shape before the sweep is ADR-0010's failure repeated with the record open in front of it."
+      ],
+      "passes": false,
+      "notes": null
+    },
+    {
+      "id": "US-2",
+      "title": "The ADR is filed — the record is a KCS extension, and emission stays optional",
+      "description": "The next free AGNOSTIC number (ADR-0015 as of 2026-08-26; 0002-0004 stay reserved for the downstream deployment records). agora's draft is the input, not the output — rewrite it in koine's voice and decide what agora could not.",
+      "acceptanceCriteria": [
+        "The record decides: (a) a KCS extension, not a KCB verb — no new verb, plane, port kind or authority role; (b) emission is OPTIONAL and observation is what is specified, so a participant that emits nothing stays conformant, in KCB §4.3g's shape; (c) ONE carrier, the flat `kind: \"exchange\"` frame, with the `span:` envelope deprecated at the moment of folding and its removal version declared in the same breath (ADR-0009).",
+        "It states what already depends on the shape, so it is weighed as a live contract change: three ratified §5 predicates, the shipped scenario library (one deleted field turns kcs:subscription-firehose red), the run evidence koine's own gate cites by content address, and a second UI consuming it across a package boundary.",
+        "It records US-1's sweep verdict and the alternatives rejected — leave it, delete it, demote it to a declared console extension, add it to §5 directly, adopt a telemetry format wholesale — each with the reason, not a list.",
+        "It states a RATIFICATION gate sharper than 'a pressure test exists': a participant that is NOT the reference console emits a record over a live link and a scenario asserts on it. Until then the vocabulary is one reader's guess."
+      ],
+      "passes": false,
+      "notes": null
+    },
+    {
+      "id": "US-3",
+      "title": "KCS folds the section, the precedence rule, and every one of the nine divergences",
+      "description": "The spec change the ADR authorizes. Minor revision 0.3.0 -> 0.4.0: additive by section, but the precedence rule changes how existing §5 predicates evaluate, which is not editorial.",
+      "acceptanceCriteria": [
+        "A new OPTIONAL section defines the record: the field table, the recognition rule, and where a record may appear (agora reads them on subscribe stream frames ONLY — either that constraint is the contract, with ADR-0001 decision 7 as its reason, or it is agora's bug and the text says so).",
+        "§5 gains a NORMATIVE evidence-precedence rule: when a step carries both an emitted record and the console's own observation, which decides tier_resolved / cost_within_ceiling / refused, and what happens when they disagree. Today's downstream behaviour is 'telemetry wins, and a record missing the operand FAILS the assertion' — defensible and invented downstream. Leaving it informative means two conformant runners report different verdicts for the same run.",
+        "All nine divergences in the agora draft §4 are folded or explicitly declined, by name: D-1 spend reported with no unit beside a ceiling that MUST denominate (KCB §5 / MA-6); D-2 `status` documented free-form and consumed as a closed enum; D-3 `capability` a bare name after ADR-0009 made identity (name, version) + schema_id; D-4 `tier` leaking one runtime's ladder; D-5 the two consumers already disagreeing about an absent cost; D-6 `verb` mis-citing KCB §4 for a KCS §3 step (`emit`); D-7 the stream-only recognition point; D-8 no correlation across a §4.3e delegated leg; D-9 no `effect`/`admits[]`, so a record cannot evidence the posture gate ADR-0013 just folded.",
+        "The record declares the vocabulary version it was written against — the emitted half of §7.1's second question, answered the same way on both layers.",
+        "The changelog states the classification (minor) and the reason it is not a patch, and the version moves in ONE commit with the text — a spec whose header and changelog disagree is the drift this whole tasklist is about."
+      ],
+      "passes": false,
+      "notes": null
+    },
+    {
+      "id": "US-4",
+      "title": "A pressure test, and it must be able to go red",
+      "description": "koine's fold discipline: a clause lands with a scenario that exercises it. The negative paths are the point — a positive-only scenario proves the shape parses, not that the gate bites.",
+      "acceptanceCriteria": [
+        "A scenario under scenarios/ exercises the record end to end, with at least one participant emitting and one emitting nothing — the second is the conformance claim of US-2(b) and it must be asserted, not assumed.",
+        "The negative paths run as negative paths: spend reported with no unit across an authority boundary, an absent actual cost, a status outside the enum, and a record declaring a vocabulary version the runner does not implement. Each states what the reader/runner MUST do, and the scenario shows it doing it.",
+        "The precedence rule of US-3 is exercised where the two sources DISAGREE — an emitted record that contradicts the console's own observation of the same step. That is the case the rule exists for and the one no current scenario covers.",
+        "Findings are recorded in the scenario's own finding vocabulary and folded or declined in the spec, as every other koine pressure test does."
+      ],
+      "passes": false,
+      "notes": null
+    },
+    {
+      "id": "US-5",
+      "title": "Downstream marker: agora rewrites the reader against the folded text, and something finally emits",
+      "description": "Cross-repo, owned and built in AGORA per ADR-0001 (the runtime implements what koine specifies). Recorded here so the fold has a named consumer and does not sit ratified-and-unused.",
+      "acceptanceCriteria": [
+        "console/src/kcs/spans.ts is rewritten against the folded section — which is what agora's tasklist 55 promised on 2026-08-21 and did not do — and every reconciliation US-3 folded reaches the reader, the three §5 predicates, and Studio's panels together.",
+        "ONE REAL EMITTER. A participant that is not the console emits a record over a live link and a scenario asserts on it — the reader-with-no-writer gap closed, and US-2's ratification gate discharged.",
+        "agora's interim wording is retired: the 'proposed, not ratified' notes in console/README.md and studio/README.md, and the entry in docs/reference/uncontracted-surfaces.md §1.1, each gain the clause that closed them rather than being deleted.",
+        "GATES: agora's `make check` is green, and the committed KCS run evidence is regenerated so the artifact koine cites is computed off contracted text."
+      ],
+      "passes": false,
+      "notes": null
+    }
+  ]
+}

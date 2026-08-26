@@ -80,6 +80,24 @@
 - **The Erlang gate SKIPS silently with no rebar3 on the host**, so `make check` can look green on a
   change that was never compiled. Run it under docker explicitly before believing an Erlang edit:
   `docker run --rm -v "$PWD":/w erlang:26 sh -c 'cd /w/provider-router-erl && rebar3 compile && rebar3 dialyzer && rebar3 eunit && rebar3 ct'`
+- **`console/src/App.test.tsx` — "filters the feed by plane, world and participant" is FLAKY.**
+  It `await`s `findByTestId('feed-count')`, which resolves the moment the element exists, before the
+  async replay has delivered its four frames — so under a loaded parallel suite it reads
+  `'0 of 0 events'`. Seen red once, green on two re-runs (417/417), on a docs-only change. Same rule
+  as the port-squat above: if exactly this one test fails, re-run before hunting a regression. The
+  fix is one line — await the CONTENT (`findByText(/^4 of 4 events$/)`), not the element.
+- **Cite koine in BACKTICKS, never as a markdown link** — `` `../../../koine/specs/fine-tuning.md` ``.
+  `scripts/check-doc-links.mjs` resolves markdown links relative to the citing file and `../koine`
+  does not exist inside a chief worktree, so a *linked* koine path is an instant dead reference while
+  a backticked one is skipped. `docs/reference/kft-findings-for-koine.md` is the pattern. koine itself
+  IS reachable from a worktree — via `findKoineSpecsDir()` in
+  `schemas/src/conformance/koine-pin-drift.ts`, which asks `git rev-parse --git-common-dir` for the
+  PRIMARY working tree's parent. Reuse that helper rather than re-deriving `../koine`.
+- **What agora ships that koine does not specify is a REGISTER, not a discovery each time.**
+  `docs/reference/uncontracted-surfaces.md` sorts every uncontracted surface into BELONGS IN KOINE /
+  AGORA-LOCAL BY DESIGN / SELF-DECLARED EXTENSION, with a second column for whether anything outside
+  agora already reads it. Add to it rather than re-sweeping; when koine folds an entry the entry stays
+  and gains its resolution (same rule as `kft-findings-for-koine.md`).
 - **`resolver/src/main.test.ts` binds 127.0.0.1:8788** (the zero-config default). If exactly that one
   test fails, run `lsof -nP -iTCP:8788 -sTCP:LISTEN` before hunting a regression — a stray process
   from another worktree squatting the port looks identical to a broken boot.
@@ -1435,3 +1453,26 @@ console/src/live/evidence.ts --check` → "is current
   the MCP and A2A wires do not read (only the openai wire reads `body.agora`). Teaching those
   two wires to read `structuredContent.agora` / an A2A data part would take the committed
   evidence from 59% to ~100% live — and, being one command, re-citing it is one command too.
+---
+## US-1 (82-take-the-span-vocabulary-back-to-koine) — The uncontracted surfaces are sorted, not swept
+- New `docs/reference/uncontracted-surfaces.md`, indexed in `docs/README.md`. Docs-only; no source
+  file changed. Fourteen surfaces swept across every area and given one verdict each: 5 BELONGS IN
+  KOINE, 4 SELF-DECLARED EXTENSION, 13 rows AGORA-LOCAL BY DESIGN — plus a second column for
+  whether anything outside agora already reads it (exactly one entry does).
+- Three findings the tasklist's own framing did not have:
+  1. `spans.ts` is a **reader with no writer** — nothing in agora emits `kind: exchange` or a
+     `span` envelope, so `ObservedSpan` is a demand on every other participant published only as
+     TypeScript. That is the strongest argument for the US-2 ADR.
+  2. `ObservedSpan` has already left the console into `studio/{analytics,messages}.ts`, `App.tsx`
+     and `MessageViewer.tsx` — the "hardens with time" worry is already true inside agora.
+  3. The §5 vocabulary drift koine recorded as **DR-10** (`media_map_complete` declared but not in
+     KCS §5; `structure_matches` in §5 but not implemented; `toHaveLength(18)` passes because
+     eighteen is coincidentally both lists' size) is graded High by koine and **unowned** — this
+     register does not claim it and no story in this tasklist fixes it.
+- Gates: `make check` EXIT=0 (pin drift ENFORCED 5/6 + 1 declared hold; provider-router 409 passed
+  /20 skipped; trainer 382 passed; Erlang eunit 133 + ct 93 passed/1 skipped; TS
+  192+53+141+98+70+137+417+158+46+24 passed; translation 20 passed/1 skipped). doc-links ratchet:
+  2 dead vs 2 on main, no regression.
+- Next: US-2 — draft the koine ADR proposing the span vocabulary as a KCS extension (the ADR must
+  admit the divergences, and finding 1 above is the honest frame: agora specified an emitter it
+  never built).

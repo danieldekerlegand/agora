@@ -187,7 +187,10 @@ stage. That is what the standalone bundle does: it has no registry to ask.
 ## What lands here next
 
 The roadmap's Phase G, in order: the animated on-the-wire message viewer and the analytics
-dashboards, both of which wait on `chief/55`'s ratified telemetry shape. Each mounts into the
+dashboards. Both read `chief/55`'s telemetry shape, which is **agora's and un-ratified** — koine has
+no emitted-telemetry extension, and the shape is
+[proposed to koine as a draft ADR](../docs/reference/koine-adr-kcs-emitted-telemetry.md) rather than
+extended here. Each mounts into the
 stage this shell provides, and the example setups above populate them the same way they populate
 everything else here — they describe a fabric, and every view reads that description.
 
