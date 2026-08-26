@@ -35,6 +35,7 @@ entry is in the first class today.
 | 3 | The §5 vocabulary drift: `media_map_complete` in, `structure_matches` out | `console/src/kcs/assertions.ts:58` | **YES — koine wrote it down as finding DR-10 and named the fix as downstream work** |
 | 4 | How a spend ceiling travels, and how spend is reported back | `clients/sdk/src/openai.ts:33`, `schemas/src/manifest.ts:97`, `provider-router/src/agora_provider_router/router.py:110` | Exported on the one publishable SDK surface; no known external consumer |
 | 5 | The minted-grant wire document | `grants/src/grant.ts:219` | No — the three relying parties are all agora's |
+| 6 | Which key identifies a **provenance** record in a KGP §2 pack | `schemas/src/axes.ts` (`PACK_ID_KEYS.provenance`), `knowledge/src/pack.ts` (`PackAgent.id`) | No known external reader — but any peer's pack is read through it |
 
 ### 1.1 The span vocabulary — argued explicitly
 
@@ -186,6 +187,40 @@ agora did not write. Today all three relying parties are agora's own, pinned to 
 `grants/src/relying-party.test.ts`, so nothing is broken — which is exactly why this can be argued
 without urgency.
 
+### 1.6 The provenance record's identifier — a key nobody wrote down
+
+koine's `grounding-pack.schema.json` is exact about three of the four §2 record sections and
+silent about the fourth. `entities` are keyed by a required `csid` ("never a producer-local ad-hoc
+id"); `assertions` and `links` by a required content-addressed claim `id` (§3). `provenance` is
+modelled as a bare `{"type":"object"}` — no key, no requirement, nothing.
+
+agora reads that section's identifier as `id` (`PACK_ID_KEYS.provenance`), which is what agora's
+own producer emits (`PackAgent.id`). It is a **guess dressed as a contract**, and since agora:83 it
+is a load-bearing one: both halves of the §7.2 egress report — `EgressViolation` on the consumer
+side, `WithheldRecord` on the producer side — now name a violating record by its section's key.
+Point that at a conformant peer whose provenance records key on something else and the report names
+a column that peer does not have, which is exactly the operator-facing failure agora:83 fixed,
+arriving from the other direction.
+
+Cross-organizational by construction: the whole point of a pack is that agora reads someone else's.
+`pinakes` feeds both `lugh` and `insimul`, and its `contracts/egress-policy.json` sets
+`"onViolation": "reject-with-report"` — a report is half of that contract, and this is the one
+section where agora cannot say what a report should call a record.
+
+**Proposed fold — koine's call which:**
+
+1. **`provenance[]` items gain a required identifier**, the way the other three sections have one.
+   PROV-shaped records already carry an agent/activity identity in every serialization agora has
+   seen; naming it in the schema costs nothing and makes the section addressable.
+2. **koine states that provenance records are *not* independently addressable**, and are only ever
+   reached through the assertion that references them. Then agora's row is wrong in a different
+   way — the fix is to report a provenance violation by its *referring assertion*, and
+   `PACK_ID_KEYS` loses the row rather than gaining a contract.
+
+Either answer closes it. What cannot hold is agora shipping a key koine never named, on the path
+that decides whether knowledge may leave a tier. Argued in full, with the sweep that found it, in
+[the pack-record identifier sweep](pack-record-identifier-sweep.md) §4.
+
 ---
 
 ## 2. AGORA-LOCAL BY DESIGN
@@ -256,7 +291,7 @@ Named so a reader does not have to wonder whether they were missed:
 
 It commits to a verdict per surface, and to the urgency ordering: **§1.2 first** (koine already
 depends on it), then §1.1 (the one that declared a gate and shipped through it), then §1.3, §1.4,
-§1.5 at leisure.
+§1.5, §1.6 at leisure.
 
 It does **not** fix anything. §1.1's repair is
 [a draft ADR proposed to koine](koine-adr-kcs-emitted-telemetry.md) — a *proposal*, because agora

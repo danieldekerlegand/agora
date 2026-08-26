@@ -161,7 +161,13 @@ describe('the egress lookup the loader hands to the §7.2 filter', () => {
 
     // The producer's filter is what should have run first; what it emits then passes.
     const filtered = filterPackForEgress(pack, analyzer);
-    expect(filtered.withheld.map((held) => held.record.id)).toEqual(['a1', 'a3']);
+    // Read off the report, not off the record: `held.record` is a §2 record of unknown section,
+    // and which key names one is a property of the section it sat in (agora:83). The report
+    // already carries both, so `record.id` here does not compile.
+    expect(filtered.withheld.map((held) => [held.section, held.idKey, held.id])).toEqual([
+      ['assertions', 'id', 'a1'],
+      ['assertions', 'id', 'a3'],
+    ]);
     expect(filtered.pack.assertions.map((record) => record.id)).toEqual(['a2']);
     expect(() => {
       assertPackEgress(filtered.pack, analyzer);
