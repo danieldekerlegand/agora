@@ -52,3 +52,87 @@ nothing else touched: `axes.test.ts` 15 passed / 5 failed. With the fix: 20 pass
   `Withheld<EgressBearing>[]` with **no section**, so its withheld report has the same
   can't-identify-the-record problem one level down; and tighten the type so `record.id` on an
   entity fails to compile (US-2 AC3).
+
+## Base integration — main @8d8cf44 (2026-08-26)
+
+The branch was 6 commits behind and chief's auto-rebase had conflicted. Rebased by hand: the only
+conflicts were `.chief/state/prd.json` and `.chief/state/progress.txt` — `main` carries the runtime
+state of the **retired** tasklist 80, this branch carries 83's, and the live tasklist's wins. No code
+conflicted. `make check` exit 0 immediately after the rebase, before any US-2 work started.
+
+## US-2 — The same confusion is looked for everywhere else (2026-08-26)
+
+**The sweep.** `record.id` vs `csid` is a shape confusion, so every site reading a KGP §2 record's
+identifier was checked. The whole sweep is written down in
+`docs/reference/pack-record-identifier-sweep.md` (indexed from `docs/README.md`): the key-per-section
+table with koine's words, §1 found-and-fixed, §2 checked-and-correct **with the reason for each**,
+§3 the guard, §4 what goes back to koine.
+
+**Two instances found and fixed.**
+
+- `resolver/src/grounding.ts` read an entity as `str(entry.csid) ?? str(entry.id)` — the confusion
+  pointing the other way. Not *reading* the wrong key but *accepting* one: a record koine's schema
+  rejects outright was admitted and indexed under a producer-local key that resolves in no
+  conformant store, and the refusal directly beneath it (`carries no csid`) could never fire for the
+  packs that earned it. Now `packRecordId('entities', entry)`.
+- `filterPackForEgress` returned `Withheld<EgressBearing>[]` — no section, no index, no id. The
+  producer's report of what it withheld had the same can't-find-the-record defect US-1 fixed on the
+  consumer side, one level down and mixing four sections into one list. Now `WithheldRecord<T>`,
+  carrying the same four coordinates `EgressViolation` does.
+
+**Seven sites checked and correct**, each with its reason in the doc rather than in a commit nobody
+re-reads: `knowledge/`'s `pack.ts` / `projection.ts` / `sync.ts`, `grounding.ts`'s link claim-id
+read (`entry.claim` is the bare content address, `entry.id` the KINP envelope form — same claim,
+two spellings, deliberately both accepted), `resolver/src/authority.ts` (OpenRefine §4.5 responses —
+a *different contract* that shares a field name), the console/studio `ObservedSpan.entities` (a list
+of id strings, not §2 records), `schemas/src/validator.ts`.
+
+**The guard (AC3).** `EgressBearing` was one interface carrying **both** `id?` and `csid?`, which is
+exactly what let `pack.entities[0].id` type-check and yield nothing. It is now a union —
+`CsidBearing` (entities, **no `id` field at all**) | `IdBearing` (assertions/links/provenance, no
+`csid`) — bound to sections by `PackRecordShapes`, which `PACK_ID_KEYS` is `satisfies`-checked
+against so the key table and the record types cannot drift apart. It caught a live read in
+`clients/sdk/src/relation-registry.test.ts` on the first full `make check`.
+
+**The koine finding (AC4).** The *entity* key is **not** ambiguous — koine states it, requires it,
+and rules the alternative out by name; the defect was agora not reading it. `provenance` **is**:
+koine models the section as a bare `{"type":"object"}`, so `PACK_ID_KEYS.provenance = 'id'` is
+agora's own reading of what its producer happens to emit — and since US-1 it is load-bearing in both
+§7.2 reports. Filed as `docs/reference/uncontracted-surfaces.md` §1.6 (BELONGS IN KOINE) with two
+proposed folds, and cross-referenced from the `PACK_ID_KEYS` doc comment. Not patched here.
+
+**Verification.** `make check` exit 0: schemas 237 passed / 2 skipped, resolver 99, clients 56,
+registry 144, knowledge 70, grants 137, console 417, studio 158, examples 46 + 24; provider-router
+443 passed / 20 skipped; provider-router-erl compile + dialyzer clean + eunit 133 + ct on the
+un-activated OTP 27.3.4.16 (it ran, it did not skip); translation 20 passed / 1 skipped.
+
+**Counterfactuals, all three executed.** Restoring `?? str(entry.id)`: `grounding.test.ts` 1 failed /
+30 passed. Stripping section+id from the withheld report: `axes.test.ts` 2 failed / 24 passed.
+Re-adding `id` to `CsidBearing`: three `TS2578 Unused '@ts-expect-error' directive` errors — so the
+type guard is enforced by the gate, not by the doc that describes it.
+
+### Learnings for future iterations
+
+- **`@ts-expect-error` is the counterfactual for a type-level guard, and this repo now has its first
+  four.** A guard that says "this no longer compiles" is untestable at runtime; `@ts-expect-error`
+  inverts it — `tsc` goes red the day the marked line *starts* compiling. Put the directive on the
+  line that actually errors (inside an object literal, that is the offending property, not the
+  `const`), or you get `TS2578` for the wrong reason.
+- **`id?: never` does NOT make a read fail.** The instinct is to keep the field and type it `never`;
+  `never` is assignable to everything, so the read compiles and flows on silently. **Omit the field.**
+  Property-does-not-exist (`TS2339`) is the only error a *read* site produces, and on a union it
+  fires unless the key exists on every arm — which is what makes the union the right shape here.
+- **A union of record shapes changes what object literals are allowed.** `{ csid, id }` no longer
+  type-checks against `CsidBearing | IdBearing` (TS picks the assignable arm and flags the excess).
+  Tests that need to pin what happens when a *peer* sends the forbidden shape must build it the way
+  the boundary really receives it — `axes.test.ts`'s `wireRecord()` helper: unshaped in, narrowed
+  once, commented as to why.
+- **Sweep findings belong in a doc, not a commit message.** `docs/reference/` already has the register
+  culture for this (`kft-findings-for-koine.md`, `uncontracted-surfaces.md`), and the value is in the
+  **checked-and-correct** rows — they are what tell the next reader a site was examined rather than
+  missed. A commit body says what changed; only the register says what was looked at and left alone.
+- **Two registers, two jobs.** A *sweep* page records what agora checked in agora. `uncontracted-
+  surfaces.md` records what agora ships that koine has not specified. The provenance-key finding is
+  the second kind, so it lives there and the sweep page's §4 points at it — do not fork the register.
+- The koine sibling is at `~/Development/koine`, **not** `../koine` from inside a chief worktree
+  (the pin-drift and gated-ship gates find it themselves and printed ENFORCED against it this run).
