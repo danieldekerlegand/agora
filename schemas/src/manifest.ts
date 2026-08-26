@@ -74,9 +74,56 @@ export interface CapabilityCost {
   unpriced?: boolean;
 }
 
+/**
+ * What an invocation does that its caller cannot undo, and whether that is confined to the
+ * callee's authority domain (§4.3a, added at KCB 0.4.8 applying koine ADR-0013).
+ *
+ * The operand a declared autonomy posture reads. Before it, the fabric expressed **spend**
+ * fully — grants, ceilings, projected cost — and **irreversibility** nowhere, so a caller's
+ * posture across an ownership boundary was not weak but *inapplicable*: there was nothing on
+ * the wire for it to read.
+ *
+ * Two rules travel with this type and neither is optional:
+ *
+ * - **An absent `effect` reads as `unknown`, never as harmless.** A reader that gates on class
+ *   MUST NOT treat a capability that declares none as safe — §4.3a is explicit that a default
+ *   reading as benign converts a missing declaration into a silent grant of permanence. That is
+ *   why this field is optional here and why `unknown` has no spelling: absence *is* the value.
+ * - **There is no total order over classes.** §4.3b: the two axes are independent, so two
+ *   postures may each be stricter than the other on a different axis and neither is "higher".
+ *   Nothing in this package ranks, sorts or compares two of these, and a consumer that needs an
+ *   ordering supplies it in its own projection.
+ *
+ * Like `cost` and `volume` it sits **outside** the port's `schema_id` digest (§7.1), so
+ * declaring or re-declaring it is not a payload break.
+ */
+export interface EffectClass {
+  /**
+   * `none` — changes no state that outlives the invocation. `local` — changes state inside the
+   * callee's own authority domain, and the callee offers an inverse reachable on this bus.
+   * `irreversible` — has no inverse on this bus, by anyone.
+   */
+  reversibility: 'none' | 'local' | 'irreversible';
+  /**
+   * `internal` — observable only inside the callee's authority domain. `external` — observable
+   * outside it once made: publication, egress across an authority boundary, a dispatch to a
+   * third participant, or an act with a referent off the fabric entirely.
+   */
+  visibility: 'internal' | 'external';
+  /** Informative, and read by no gate. */
+  note?: string;
+}
+
 /** A named, invocable unit. Its inputs and outputs are ports, so they span planes. */
 export interface Capability {
   name: string;
+  /**
+   * KCB §4.3a — this capability's declared {@link EffectClass}. Absent reads `unknown`, which is
+   * a class like any other and is admitted only where a posture names it explicitly; it is never
+   * read as harmless. Declared by the participant that *implements* the capability, on its own
+   * card (ADR-0007) — no registry holds it and no third party asserts it on another's behalf.
+   */
+  effect?: EffectClass;
   inputs?: Port[];
   outputs?: Port[];
   cost?: CapabilityCost;

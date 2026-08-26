@@ -19,6 +19,7 @@ import {
   parseManifestBody,
   type Capability,
   type CapabilityManifest,
+  type EffectClass,
   type Plane,
   type Port,
 } from '@agora/schemas';
@@ -80,6 +81,24 @@ export interface MatchedCapability {
   estUnits: number;
   unpriced: boolean;
   tier?: string | undefined;
+  /**
+   * The provider's own KCB §4.3a `effect` declaration, passed through untouched.
+   *
+   * This is the field AP-1 exists for: *"two capabilities identical on every indexed field
+   * differ by permanence, and cost ranking prefers the irreversible one."* A caller cannot
+   * compute its posture from anything else a match carries, so withholding it here would leave
+   * the declaration on a card nobody reads.
+   *
+   * **Projected, never ranked.** Nothing in this package orders or scores a match by its effect
+   * class, and nothing may: §4.3b states there is no total order over classes, so a registry
+   * that sorted on one would be supplying the ladder AP-4 says does not exist. The registry's
+   * job here is what it always is — hand back what the provider declared, and let the caller
+   * decide (ADR-0001 decision 3).
+   *
+   * Absent means the provider declared none, which §4.3a reads as `unknown` and never as
+   * harmless. The registry does not fill it in, guess it, or default it.
+   */
+  effect?: EffectClass | undefined;
 }
 
 /** A provider that answered the query. `address` is the whole point: peers dial it. */
@@ -267,6 +286,9 @@ function matchingCapabilities(
         estUnits: units,
         unpriced,
         tier: capability.cost?.tier,
+        // KCB §4.3a, verbatim from the provider's own card. Passed through rather than
+        // interpreted: this registry neither judges a declaration nor supplies a missing one.
+        effect: capability.effect,
       };
     });
   return matches.length === 0 ? undefined : matches;

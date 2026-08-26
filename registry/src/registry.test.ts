@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ManifestError, SPEC_VERSIONS } from '@agora/schemas';
+import { ManifestError, SPEC_VERSIONS, type CapabilityManifest } from '@agora/schemas';
 
 import { createRegistry, type CapabilityRegistry } from './index.ts';
 import {
@@ -160,3 +160,61 @@ describe('providers with ports but no named capability', () => {
 function structuredCloneish<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
+
+/**
+ * The KCB §4.3a effect class, as a *discovery* concern.
+ *
+ * AP-1's finding — the reason koine folded §4.3 at all — is that *"two capabilities identical
+ * on every indexed field differ by permanence, and cost ranking prefers the irreversible one."*
+ * A declaration that stops at the provider's card does not answer it; the caller has to be able
+ * to read the class off the match it is about to dial. So the registry projects it — and only
+ * projects it.
+ */
+describe('effect class (KCB §4.3a)', () => {
+  /** Two capabilities alike on every indexed field, differing only by permanence. */
+  const TWO_FACED: CapabilityManifest = {
+    kcb_version: SPEC_VERSIONS.kcb,
+    identity: 'analyzer:agent:two-faced',
+    endpoints: { a2a: 'https://two-faced.example/.well-known/agent-card.json' },
+    capabilities: [
+      {
+        name: 'publish',
+        effect: { reversibility: 'irreversible', visibility: 'external' },
+        inputs: [{ plane: 'knowledge', dialect: 'grounding-only' }],
+        cost: { tier: 'free', est_units: 0 },
+      },
+      {
+        name: 'draft',
+        effect: { reversibility: 'none', visibility: 'internal' },
+        inputs: [{ plane: 'knowledge', dialect: 'grounding-only' }],
+        cost: { tier: 'free', est_units: 0 },
+      },
+    ],
+  };
+
+  it('hands the declared class back on the match, so a caller can tell them apart', () => {
+    const matches = indexed(TWO_FACED).find({ consumes: { dialect: 'grounding-only' } });
+    const byName = new Map(matches[0]?.capabilities.map((c) => [c.name, c.effect]));
+    expect(byName.get('publish')).toEqual({
+      reversibility: 'irreversible',
+      visibility: 'external',
+    });
+    expect(byName.get('draft')).toEqual({ reversibility: 'none', visibility: 'internal' });
+  });
+
+  it('leaves an undeclared class absent rather than filling one in', () => {
+    // §4.3a reads an absent `effect` as `unknown`, never as harmless — so the registry must not
+    // invent a benign default here. Only the *caller* decides what unknown costs it, and every
+    // posture that gates on class refuses it.
+    const matches = indexed(COMPOSER).find({ capability: 'compose' });
+    expect(matches[0]?.capabilities[0]?.effect).toBeUndefined();
+  });
+
+  it('does not rank on it — §4.3b states no total order over classes', () => {
+    // Both are free, so cost separates nothing and only declaration order is left. If the class
+    // were a ranking key the irreversible one would move; AP-4 records that supplying an order
+    // here silently discards one of two ordinary rules, so there is none to apply.
+    const matches = indexed(TWO_FACED).find({ consumes: { dialect: 'grounding-only' } });
+    expect(matches[0]?.capabilities.map((c) => c.name)).toEqual(['publish', 'draft']);
+  });
+});

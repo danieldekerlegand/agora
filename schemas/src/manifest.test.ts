@@ -124,6 +124,25 @@ describe('parseManifest', () => {
     expect(parsed.endpoints).toEqual(endpoints);
   });
 
+  it('carries a capability’s §4.3a effect class through untouched', () => {
+    // The operand a declared autonomy posture reads (KCB 0.4.8 §4.3a). It is optional, it sits
+    // outside the port's `schema_id` digest exactly as `cost` does, and the narrower's job is to
+    // hand it to the reader verbatim — a consumer that gates on class must see what the provider
+    // declared, not what this package thought of it.
+    const effect = { reversibility: 'irreversible', visibility: 'external', note: 'publishes' };
+    const parsed = parseManifest(
+      manifest({ capabilities: [{ name: 'publish', effect }] }),
+    );
+    expect(parsed.capabilities?.[0]?.effect).toEqual(effect);
+  });
+
+  it('leaves an absent effect class absent — §4.3a reads it as unknown, not harmless', () => {
+    // The narrower must not supply one. A default that read as benign would convert a missing
+    // declaration into a silent grant of permanence, which is the exact direction §4.3a inverts.
+    const parsed = parseManifest(manifest({ capabilities: [{ name: 'compose' }] }));
+    expect(parsed.capabilities?.[0]?.effect).toBeUndefined();
+  });
+
   it('rejects a transport endpoint that is not an address', () => {
     // A dialable address or nothing: a non-string `mcp` would reach a peer as a dead promise
     // (ADR-0001 decision 3), so it is refused at the index rather than handed out.

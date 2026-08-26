@@ -23,6 +23,7 @@ from agora_trainer.bridge import (
     submit,
 )
 from agora_trainer.grant import Grant
+from agora_trainer.posture import Posture
 from agora_trainer.records import FetchedRecords
 from conftest import exhaust_header, exhaust_job
 
@@ -47,11 +48,18 @@ class Dialed:
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any], Grant]] = []
+        #: The KCB §4.3b posture operand each leg was presented under (§4.3e).
+        self.postures: list[Posture | None] = []
 
     def __call__(
-        self, provider: ProviderOffer, job: dict[str, Any], grant: Grant
+        self,
+        provider: ProviderOffer,
+        job: dict[str, Any],
+        grant: Grant,
+        posture: Posture | None = None,
     ) -> dict[str, Any]:
         self.calls.append((provider.address, job, grant))
+        self.postures.append(posture)
         return {"provider": provider.identity, "status": 200}
 
     @property
@@ -68,7 +76,12 @@ def directory_returning(selection: Selection) -> Directory:
 
 
 def refuse_all_dispatch() -> Dispatch:
-    def _dispatch(provider: ProviderOffer, job: dict[str, Any], grant: Grant) -> dict[str, Any]:
+    def _dispatch(
+        provider: ProviderOffer,
+        job: dict[str, Any],
+        grant: Grant,
+        posture: Posture | None = None,
+    ) -> dict[str, Any]:
         raise AssertionError(f"nothing may be dialed: {provider.identity}")
 
     return _dispatch

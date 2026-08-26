@@ -61,6 +61,7 @@ from . import KCB_VERSION, __version__
 from .config import TrainerConfig
 from .engine import REFUSAL_GRADE, EngineAdapter, MethodEnvelope, envelope
 from .modality import MODALITIES, Modality
+from .posture import EffectClass
 from .records import RECORDS_MEDIA_TYPE, RECORDS_SHAPE
 
 #: Where the manifest is served, and how a crawler finds it (KCB §3, pull population).
@@ -147,6 +148,43 @@ COST_BASIS = "nominal single run; admission recomputes per job (KFT §7, FT-E)"
 
 #: The cost meter for the whole capability class (KFT §2).
 COST_METER = "gpu-seconds"
+
+#: The KCB §4.3a **effect class** of `finetune` — what an invocation does that its caller cannot
+#: undo, and whether that is confined to this authority domain. Declared here because §4.3a puts
+#: the declaration on the participant that *implements* the capability, on its own card
+#: (ADR-0007): no registry holds it, no policy file overrides it, and no third party asserts it
+#: on another's behalf.
+#:
+#: Why these two values, and not narrower ones:
+#:
+#: * ``irreversible`` — a run mints a new model entity (§5.1) and weight/export assets (§5.3) and
+#:   registers the model (§8). There is **no inverse anywhere on this bus**: nothing in KCB, KFT
+#:   or KINP un-trains a model, withdraws a minted entity, or unmakes an asset whose id is the
+#:   hash of its bytes. §4.3a's ``local`` rung is for a callee that *offers* the inverse; this one
+#:   does not, so claiming it would be a declaration this provider cannot honour.
+#: * ``external`` — §4.3e is explicit that a class *"covers the leg … including every dispatch the
+#:   callee makes to fulfil it, not what the callee's own code does in isolation."* The leg here
+#:   can reach compute outside this authority domain: an all-`exportable` corpus MAY burst to a
+#:   rented GPU (KFT §4.2, :mod:`agora_trainer.placement`), which puts the caller's corpus and the
+#:   base weights outside. That the §4.2 gate pins a `local-only` corpus to in-tier compute is
+#:   true and is not a narrowing of *this* field: a capability declares one class covering every
+#:   invocation it serves, and the widest reachable one is what a caller must be able to read
+#:   before it dispatches.
+#:
+#: A deployment that cannot burst — no cloud placement wired at all — declares a narrower class by
+#: publishing a manifest that says so; it does not get one by default, because §4.3a's fail-safe
+#: direction runs the other way and a default that reads as benign is a silent grant of
+#: permanence.
+FINETUNE_EFFECT = EffectClass(
+    reversibility="irreversible",
+    visibility="external",
+    note=(
+        "a finetune mints a model entity and weight assets with no inverse on this bus, and the "
+        "leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 "
+        "burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than "
+        "downgrades"
+    ),
+)
 
 
 def base_model_port(modality: Modality) -> dict[str, Any]:
@@ -282,6 +320,12 @@ def capability(
         # specialized provider's narrower one (KFT §3.1/§8, FT-K).
         "modality": modality.name,
         "methods": list(modality.methods),
+        # KCB §4.3a — the operand a caller's declared posture reads. Published on every
+        # capability in every state: it says what an invocation would do that the caller cannot
+        # undo, which is a fact about the capability rather than about whether an engine is
+        # wired behind it today. Outside the port's `schema_id` digest (§7.1) as `cost` is, so
+        # declaring it breaks no payload pin.
+        "effect": FINETUNE_EFFECT.describe(),
         **availability(modality, ladder),
         "inputs": [base_model_port(modality), *training_set_ports(modality)],
         "outputs": [finetuned_model_port(modality), weights_port()],
@@ -305,10 +349,16 @@ def capability_manifest(
     two can never disagree (agora ADR-0001).
     """
     base = config.base_url.rstrip("/")
+    standing = config.standing_posture
     return {
         "kcb_version": KCB_VERSION,
         "identity": config.identity,
         "version": __version__,
+        # KCB §4.3b: a posture MAY be published on a card as the standing posture a participant
+        # executes under. Emitted only when this deployment declared one — a card that carries
+        # no `posture` has declared nothing, which restricts nothing (§4.3c), and is not the
+        # same claim as a card carrying an empty `admits`.
+        **({"posture": standing.describe()} if standing is not None else {}),
         "endpoints": {
             "a2a": f"{base}{AGENT_CARD_PATH}",
             "invoke": f"{base}{INVOKE_PATH}",

@@ -40,7 +40,9 @@ from .journal import RunJournal, RunRegistry
 from .lineage import ArtifactBundle
 from .manifest import (
     AGENT_CARD_PATH,
+    CAPABILITY_NAME,
     EXPORTS_PATH,
+    FINETUNE_EFFECT,
     INVOKE_PATH,
     MANIFEST_PATH,
     REGISTER_PATH,
@@ -48,6 +50,7 @@ from .manifest import (
     agent_card,
     capability_manifest,
 )
+from .posture import POSTURE_HEADER, intersect, parse_posture, refusal
 from .registration import RegistrationRejected, Registrations, register_bundle
 from .runner import RunRejected, reference_ladder, run
 from .telemetry import TelemetryEvent
@@ -75,6 +78,13 @@ FROM_STEP_QUERY = "from"
 #: An explicit `finetune` target for the bridge's FT-K selection (KFT §8) — honored over the
 #: specialized/cheaper tiebreak when that provider actually serves the job.
 PROVIDER_HEADER = "X-Agora-Provider"
+
+#: HTTP status for a KCB §4.3d posture refusal. Distinct from the 501 an engine-ladder refusal
+#: carries and from the 422 admission returns, because the three say different things to a
+#: caller: *nothing here can run this*, *this job is not admissible*, and — here — *a normative
+#: gate refused it, and the job was never touched*. §4.3g: a refused dispatch is not parked, held
+#: or resumable; a later dispatch under a widened posture is a **new** invocation.
+POSTURE_REFUSED_STATUS = 403
 
 #: The admission verdict → HTTP status, the transport twin of the CLI exit codes
 #: (0 ok / 1 invalid / 2 usage): a valid job streams (200), a schema/semantic failure is
@@ -196,7 +206,7 @@ def kcb_manifest(config: ConfigDep, ladder: LadderDep) -> dict[str, Any]:
 
 
 @app.post(INVOKE_PATH)
-async def invoke(request: Request, runs: RunsDep, ladder: LadderDep) -> Response:
+async def invoke(request: Request, config: ConfigDep, runs: RunsDep, ladder: LadderDep) -> Response:
     """`invoke` the `finetune` capability (KCB §4) — admit the job, then stream §6 telemetry.
 
     Admission (KFT §3/§4.2/§7) runs first, over the full gate: an unreadable body is a usage
@@ -214,7 +224,16 @@ async def invoke(request: Request, runs: RunsDep, ladder: LadderDep) -> Response
     Every emitted event is also written to the run's journal, so a consumer that did not open the
     run can `subscribe` to the identical ordered sequence (KCB §4) — this response is the caller's
     copy of the stream, not the only one.
+
+    Ahead of all of it sits the KCB §4.3 posture gate, evaluated *"at the call, before any
+    effect"* (§4.3f) and answered with a 403 carrying §4.3h's refusal. It reads nothing from the
+    job, because the effect class it gates on is a property of the **capability** — which is why
+    it runs before the body is parsed, and why a caller learns the answer without this provider
+    having looked at what it was asked to train on.
     """
+    refused = _posture_gate(request, config)
+    if refused is not None:
+        return refused
     try:
         payload = await request.json()
     except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
@@ -440,7 +459,9 @@ def _telemetry_response(events: Iterator[bytes], job: str) -> StreamingResponse:
 
 
 @app.post(BRIDGE_PATH)
-async def datasets(request: Request, directory: DirectoryDep, dispatch: DispatchDep) -> Response:
+async def datasets(
+    request: Request, config: ConfigDep, directory: DirectoryDep, dispatch: DispatchDep
+) -> Response:
     """The KFT dataset bridge (§4.1) — a producer offers its training exhaust *by reference*.
 
     The producer-facing half of the training plane: the body is a finetune job manifest whose
@@ -454,7 +475,11 @@ async def datasets(request: Request, directory: DirectoryDep, dispatch: Dispatch
     egress envelope, the license union, the spend ceiling or the provider selection refused it;
     ``400`` when the body is not readable as a job at all. ``X-Agora-Provider`` names an explicit
     target (KFT §8) — a header rather than a job field, since the ratified job schema closes the
-    manifest and carries no such property.
+    manifest and carries no such property. ``X-Agora-Posture`` is the KCB §4.3b posture operand,
+    a header for the same two reasons, and it makes this route the **caller** half of §4.3: the
+    bridge refuses a provider whose declared effect class the effective posture does not admit
+    *before* dialling it (``403``), and presents that same effective posture on the leg it does
+    dial (§4.3e).
     """
     try:
         payload = await request.json()
@@ -468,9 +493,54 @@ async def datasets(request: Request, directory: DirectoryDep, dispatch: Dispatch
         directory=directory,
         dispatch=dispatch,
         provider=request.headers.get(PROVIDER_HEADER),
+        posture=config.standing_posture,
+        invoked_under=parse_posture(request.headers.get(POSTURE_HEADER)),
     )
+    if result.refusal:
+        return JSONResponse(status_code=POSTURE_REFUSED_STATUS, content=result.describe())
     status = 202 if result.ok else _HTTP_STATUS[result.report.status]
     return JSONResponse(status_code=status, content=result.describe())
+
+
+def _posture_gate(request: Request, config: TrainerConfig) -> JSONResponse | None:
+    """The KCB §4.3 gate on an inbound `invoke` — a refusal to return, or ``None`` to proceed.
+
+    Three lines of the section, in the order it states them:
+
+    * **§4.3c** — the effective posture is the **intersection** of what the caller declared
+      (``X-Agora-Posture``) and this deployment's own standing posture
+      (:attr:`~agora_trainer.config.TrainerConfig.standing_posture`). Neither is asked to honour
+      the other; each reads the other and withholds, so the restriction wins with no arbitration
+      and no trust. Where **both** declare nothing the intersection is undeclared, this gate
+      decides nothing, and the dispatch is served exactly as it was at KCB 0.4.7 — which is the
+      shipped default and is why adding this section changed no existing behaviour.
+    * **§4.3a** — what it gates on is
+      :data:`~agora_trainer.manifest.FINETUNE_EFFECT`, the class this provider publishes on its
+      own card for the capability being invoked. One declaration, read here and by every peer.
+    * **§4.3d** — a class the effective posture does not admit is a **REFUSAL**. Not a silent
+      proceed, and not a silently *lesser* effect either: there is no reduced finetune to
+      substitute, and offering one would be the substitution §4.3d and KFT §3.3 both forbid.
+
+    Note what this cannot do, stated because a gate that leaves it unsaid reads as a security
+    control (§4.3i): a caller's declared posture is an assertion by the caller, and nothing here
+    verifies that the caller's own half was enforced on its side. What agora holds is the
+    converse, and it is the half that matters to a peer — this provider's declared class is
+    attributable to this provider, and this refusal is checkable against it.
+    """
+    declared = parse_posture(request.headers.get(POSTURE_HEADER))
+    effective = intersect(declared, config.standing_posture)
+    if effective is None or effective.admits_class(FINETUNE_EFFECT):
+        return None
+    return JSONResponse(
+        status_code=POSTURE_REFUSED_STATUS,
+        content=refusal(
+            effect=FINETUNE_EFFECT,
+            effective=effective,
+            capability=CAPABILITY_NAME,
+            path="/",
+            where=f"refused at {config.identity!r} before any effect (KCB §4.3f)",
+        ),
+    )
 
 
 def _grant_from(request: Request) -> Grant:
