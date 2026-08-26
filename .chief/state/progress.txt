@@ -430,3 +430,56 @@ schemas/src/versions.ts console/` is EMPTY, so `main` fails it identically.
 Nothing added over pass 4, which already sized the adoption (KFT §3.4 `resume` as a gating input,
 a second lagging pin at kcb 0.4.6 -> 0.4.7, and TWO unencoded console scenarios). Recording the
 re-run only; a sixth restatement of the same measurement would be noise.
+
+---
+
+## Verification pass 6 (no story implemented — all three still pass; the "deliberate lag" shortcut is FORECLOSED)
+
+US-1/US-2/US-3 read `passes: true` in both `.chief/state/prd.json` and
+`tasks/chief/81-the-trainer-has-no-engine.json`; no `PRIOR VERIFICATION FAILED` block present (the
+five grep hits in this file are passes 1-5 saying so in prose); working tree clean.
+
+OBSERVED: `make check-trainer` — **374 passed, 1 failed**, identical to passes 1-5. The failure is
+still `test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+(`At index 262 diff: b'4' != b'6'`). `git diff --stat main -- trainer/src/agora_trainer/schemas/
+schemas/src/koine-schemas/ schemas/src/versions.ts console/` is EMPTY, so `main` fails it identically.
+`make check-koine-pins` still reports the same TWO lagging rows (kcb 0.4.6 vs 0.4.7, kft 0.5.0 vs
+0.6.0). koine's HEAD is unmoved since pass 4 (`78a4096`).
+
+**What this pass adds, and it is the last thing left to learn here: the escape hatch the pin gate
+offers does not unblock the merge.** `check-koine-pins` ends every drift line with "...or record the
+deliberate lag in its per-row register entry", and `schemas/src/versions.ts` documents that register
+as the sanctioned way to hold a row whose shape agora has not implemented ("the row advances only if
+the spec's own transition clause keeps the old shape conformant meanwhile; otherwise the row holds
+and records the reason + the condition that moves it"). Given KFT §3.4 `resume` is a gating input
+agora has not implemented (pass 4), a lag entry would be the *honest* record, and it is tempting
+because it is a docs-only edit.
+
+It is still not enough, and a future iteration should not spend a pass discovering that:
+
+- `trainer/tests/test_schema_drift.py` demands **byte-identity** with koine's schema file and has
+  exactly one skip condition — `KOINE_DIR is None` (no sibling checked out). There is no lag hatch;
+  a recorded lag leaves that test red.
+- `make check-console` wants the two koine scenarios encoded. Also no hatch — `coverage.test.ts` is
+  a count gate over koine's `scenarios/` directory.
+
+So two of the three red gates are unconditional, and the register would turn only the third green.
+`make check` — which `.chief/verify.sh` runs whole, unratcheted, at merge time — stays red either
+way. **The merge block is a baseline-red `make check` on `main`, not a defect on this branch**, and
+it clears only when the KFT 0.6.0 / KCB 0.4.7 adoption lands as its own tasklist with §3.4
+implemented and the two scenarios encoded. Nothing inside US-1/US-2/US-3 can reach it.
+
+Noted in passing for whoever picks that tasklist up: the register table in `versions.ts` currently
+asserts "Tracks koine's current version: yes" for **all six** rows, which is now untrue for kcb and
+kft. That table is itself part of the adoption change, not a separate fix.
+
+### Learnings for future iterations
+
+- **Read what a gate offers to forgive, then check whether the OTHER gates forgive it too.** A
+  per-row lag register is a real, documented mechanism here — but it governs one gate. A byte-identity
+  vendoring test and a count gate over a sibling's directory forgive nothing, so the hatch is only
+  useful in a change that also does the shape work it was meant to defer.
+- **When a loop repeats with no story left, the useful output is a foreclosure, not a restatement.**
+  Passes 1-3 restated a judgment, pass 4 measured it, pass 5 said a sixth restatement would be noise
+  and was right. What was left was to rule out the one remaining cheap-looking exit; that is now
+  ruled out, and the deferral has no untested alternative behind it.
