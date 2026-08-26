@@ -6,6 +6,11 @@
 %%% ignores the extra key; the conformance console reads it to show which tier served a
 %%% request and what it cost, without having to trust a header surviving CORS.
 %%%
+%%% A request's budget id (`budget_id' or `X-Agora-Budget-Id') travels the two ways the
+%%% ceiling does and names the running total the ceiling bounds, so one declared ceiling holds
+%%% across calls and across providers rather than being granted afresh every request
+%%% ({@link apr_budget}).
+%%%
 %%% A request's spend ceiling (KCB §5) rides in the body as `budget_units' or in the
 %%% `X-Agora-Budget-Units' header — the header exists because a stock OpenAI SDK will not let
 %%% a caller add an unknown body key. The body wins when both are present.
@@ -39,9 +44,12 @@ generate(Modality, Payload, Options, Req) ->
             ok = apr_events:announce(Modality, Payload, Completion),
             Replied
     catch
-        %% The body's ceiling is parsed inside the walk (it is stripped from the payload
-        %% there), so an unreadable one surfaces here rather than at decode time.
-        throw:{ceiling_error, Message} -> unprocessable(Message, Req)
+        %% The body's ceiling and budget id are parsed inside the walk (both are stripped
+        %% from the payload there), so an unreadable one surfaces here rather than at decode
+        %% time. Either is a 422 — the whole point of stating one is that a caller who did is
+        %% not billed as if they had not.
+        throw:{ceiling_error, Message} -> unprocessable(Message, Req);
+        throw:{budget_id_error, Message} -> unprocessable(Message, Req)
     end.
 
 ok_response(Completion, Req) ->
@@ -69,8 +77,8 @@ unprocessable(Message, Req) ->
 decode_request(Body, Req) ->
     case apr_json:decode(empty_as_object(Body)) of
         {ok, {obj, _} = Payload} ->
-            case header_ceiling(Req) of
-                {ok, Ceiling} -> {ok, Payload, ceiling_options(Ceiling)};
+            case header_budget(Req) of
+                {ok, Budget} -> {ok, Payload, Budget};
                 {error, Message} -> {error, Message}
             end;
         {ok, _NotAnObject} ->
@@ -82,17 +90,22 @@ decode_request(Body, Req) ->
 empty_as_object(<<>>) -> <<"{}">>;
 empty_as_object(Body) -> Body.
 
-ceiling_options(undefined) -> #{};
-ceiling_options(Ceiling) -> #{budget_units => Ceiling}.
+%% The header ceiling and the header budget id, parsed here so junk in either is refused with
+%% the same 422 as junk in the body ({@link apr_budget}).
+header_budget(Req) ->
+    try {ok, apr_budget:options(header_value(apr_cost:budget_header(), Req,
+                                             fun apr_cost:parse_ceiling/1),
+                                header_value(apr_budget:budget_id_header(), Req,
+                                             fun apr_budget:parse_budget_id/1))}
+    catch
+        throw:{ceiling_error, Message} -> {error, Message};
+        throw:{budget_id_error, Message} -> {error, Message}
+    end.
 
-header_ceiling(Req) ->
-    Name = string:lowercase(apr_cost:budget_header()),
-    case cowboy_req:header(Name, Req, undefined) of
-        undefined -> {ok, undefined};
-        Raw ->
-            try {ok, apr_cost:parse_ceiling(Raw)}
-            catch throw:{ceiling_error, Message} -> {error, Message}
-            end
+header_value(Header, Req, Parse) ->
+    case cowboy_req:header(string:lowercase(Header), Req, undefined) of
+        undefined -> undefined;
+        Raw -> Parse(Raw)
     end.
 
 read_body(Req0, Acc) ->

@@ -10,7 +10,10 @@ header surviving CORS.
 
 A request's spend ceiling (KCB §5) rides in the body as ``budget_units`` or in the
 ``X-Agora-Budget-Units`` header — the header exists because a stock OpenAI SDK will not let
-a caller add an unknown body key. The body wins when both are present.
+a caller add an unknown body key. The body wins when both are present. A ``budget_id`` (body
+key or ``X-Agora-Budget-Id``) travels the same two ways and names the running total the
+ceiling bounds, so one declared ceiling holds across calls and across providers rather than
+being granted afresh every request (:mod:`agora_provider_router.budget`).
 
 Two more transports carry the KCB §4 ``invoke`` verb: an MCP tool call at
 :data:`~agora_provider_router.mcp.MCP_PATH` and an A2A ``message/send`` at
@@ -47,6 +50,7 @@ from . import a2a as a2a_surface
 from . import mcp as mcp_surface
 from .a2a import A2A_PATH
 from .backends import LOCAL_PROVIDER, MLX_PROVIDER, PAID_PROVIDERS, PAID_VENDORS
+from .budget import BUDGET_ID_HEADER
 from .config import RouterConfig
 from .cost import BUDGET_HEADER
 from .invoke import INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR
@@ -73,6 +77,10 @@ Payload = Annotated[dict[str, Any], Body(...)]
 #: The header form of the spend ceiling. A non-numeric value is rejected by FastAPI with a
 #: 422 rather than being ignored — an unreadable ceiling must never read as "no ceiling".
 BudgetHeader = Annotated[float | None, Header(alias=BUDGET_HEADER)]
+#: The header form of the budget the ceiling accumulates against
+#: (:mod:`agora_provider_router.budget`). Same reason it is a header as well as a body key:
+#: a stock OpenAI SDK will not let a caller add an unknown body key.
+BudgetIdHeader = Annotated[str | None, Header(alias=BUDGET_ID_HEADER)]
 
 
 @app.get("/health")
@@ -154,10 +162,13 @@ def legacy_kcb_manifest() -> RedirectResponse:
 
 @app.post(MCP_PATH)
 async def mcp_endpoint(
-    request: Request, router: RouterDep, budget_units: BudgetHeader = None
+    request: Request,
+    router: RouterDep,
+    budget_units: BudgetHeader = None,
+    budget_id: BudgetIdHeader = None,
 ) -> Response:
     """One MCP JSON-RPC exchange (KCB §4 ``invoke``, as a tool call)."""
-    return await _jsonrpc(mcp_surface.handle, request, router, budget_units)
+    return await _jsonrpc(mcp_surface.handle, request, router, budget_units, budget_id)
 
 
 @app.get(MCP_PATH)
@@ -173,17 +184,21 @@ def mcp_stream() -> Response:
 
 @app.post(A2A_PATH)
 async def a2a_endpoint(
-    request: Request, router: RouterDep, budget_units: BudgetHeader = None
+    request: Request,
+    router: RouterDep,
+    budget_units: BudgetHeader = None,
+    budget_id: BudgetIdHeader = None,
 ) -> Response:
     """One A2A JSON-RPC exchange (KCB §4 ``invoke``, as a task)."""
-    return await _jsonrpc(a2a_surface.handle, request, router, budget_units)
+    return await _jsonrpc(a2a_surface.handle, request, router, budget_units, budget_id)
 
 
 async def _jsonrpc(
-    handler: Callable[[Router, Any, float | None], Awaitable[dict[str, Any] | None]],
+    handler: Callable[[Router, Any, float | None, str | None], Awaitable[dict[str, Any] | None]],
     request: Request,
     router: Router,
     budget_units: float | None,
+    budget_id: str | None,
 ) -> Response:
     """The shape both transports share: parse, hand to the surface, answer.
 
@@ -199,7 +214,7 @@ async def _jsonrpc(
         return JSONResponse(
             status_code=400, content=jsonrpc_error(None, PARSE_ERROR, f"invalid JSON: {exc}")
         )
-    answer = await handler(router, call, budget_units)
+    answer = await handler(router, call, budget_units, budget_id)
     if answer is None:
         return Response(status_code=202)
     status = 400 if _is_malformed(answer) else 200
@@ -217,7 +232,11 @@ def _is_malformed(answer: dict[str, Any]) -> bool:
 
 
 async def _generate(
-    router: Router, modality: str, payload: dict[str, Any], budget_units: float | None
+    router: Router,
+    modality: str,
+    payload: dict[str, Any],
+    budget_units: float | None,
+    budget_id: str | None = None,
 ) -> Response:
     """One response shape for every modality: the upstream body plus the routing report.
 
@@ -225,7 +244,9 @@ async def _generate(
     point of the ceiling is that a caller who states one is not billed as if they had not.
     """
     try:
-        completion = await router.complete(modality, payload, budget_units=budget_units)
+        completion = await router.complete(
+            modality, payload, budget_units=budget_units, budget_id=budget_id
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return JSONResponse(
@@ -241,35 +262,50 @@ async def _generate(
 
 @app.post("/v1/chat/completions")
 async def chat_completions(
-    payload: Payload, router: RouterDep, budget_units: BudgetHeader = None
+    payload: Payload,
+    router: RouterDep,
+    budget_units: BudgetHeader = None,
+    budget_id: BudgetIdHeader = None,
 ) -> Response:
     """OpenAI chat completions, served by the first text rung that answers within budget."""
-    return await _generate(router, "text", payload, budget_units)
+    return await _generate(router, "text", payload, budget_units, budget_id)
 
 
 @app.post("/v1/images/generations")
 async def image_generations(
-    payload: Payload, router: RouterDep, budget_units: BudgetHeader = None
+    payload: Payload,
+    router: RouterDep,
+    budget_units: BudgetHeader = None,
+    budget_id: BudgetIdHeader = None,
 ) -> Response:
-    return await _generate(router, "image", payload, budget_units)
+    return await _generate(router, "image", payload, budget_units, budget_id)
 
 
 @app.post("/v1/audio/speech")
 async def audio_speech(
-    payload: Payload, router: RouterDep, budget_units: BudgetHeader = None
+    payload: Payload,
+    router: RouterDep,
+    budget_units: BudgetHeader = None,
+    budget_id: BudgetIdHeader = None,
 ) -> Response:
-    return await _generate(router, "speech", payload, budget_units)
+    return await _generate(router, "speech", payload, budget_units, budget_id)
 
 
 @app.post("/v1/audio/music-generations")
 async def audio_music(
-    payload: Payload, router: RouterDep, budget_units: BudgetHeader = None
+    payload: Payload,
+    router: RouterDep,
+    budget_units: BudgetHeader = None,
+    budget_id: BudgetIdHeader = None,
 ) -> Response:
-    return await _generate(router, "music", payload, budget_units)
+    return await _generate(router, "music", payload, budget_units, budget_id)
 
 
 @app.post("/v1/video/generations")
 async def video_generations(
-    payload: Payload, router: RouterDep, budget_units: BudgetHeader = None
+    payload: Payload,
+    router: RouterDep,
+    budget_units: BudgetHeader = None,
+    budget_id: BudgetIdHeader = None,
 ) -> Response:
-    return await _generate(router, "video", payload, budget_units)
+    return await _generate(router, "video", payload, budget_units, budget_id)

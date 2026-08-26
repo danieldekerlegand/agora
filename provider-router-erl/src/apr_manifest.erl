@@ -116,7 +116,14 @@ body(Config) ->
                     {obj, [{<<"supported">>, true},
                            {<<"currency">>, <<"budget_units">>},
                            {<<"request_key">>, apr_cost:budget_key()},
-                           {<<"header">>, apr_cost:budget_header()}]}}]}}]}.
+                           {<<"header">>, apr_cost:budget_header()},
+                           %% …and how to make one ceiling bound a whole chain rather than one
+                           %% call ({@link apr_budget}). Declared beside the ceiling so a
+                           %% caller learns from the card that this provider accumulates,
+                           %% without having to try it.
+                           {<<"accumulates">>, true},
+                           {<<"id_request_key">>, apr_budget:budget_id_key()},
+                           {<<"id_header">>, apr_budget:budget_id_header()}]}}]}}]}.
 
 %% @doc The router's public base URL, trailing slash stripped.
 -spec base_url(apr_config:config()) -> binary().

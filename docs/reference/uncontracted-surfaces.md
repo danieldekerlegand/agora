@@ -153,9 +153,23 @@ reports what the call actually cost. agora answered both:
 - **Response side.** The `cost` block — `currency`, `budget_units`, `projected_units`,
   `actual_units` (`router.py:121`), read back by `console/src/kcs/wire.ts:234`. KCB has no
   actual-cost report at all; §4.4d's `quoted_cost` (0.5.0) is request-side.
+- **Which ceiling this is (agora:80 US-2).** KCB §5 gives the ceiling a *scope* — the grant —
+  and `conformance-scenario.md` says `cost_within_ceiling` is "a KCB property accumulated across
+  a chain of invocations". Neither gives the wire an operand naming that scope on an `invoke`,
+  so nothing on the request says *these two calls spend the same money*. agora added one:
+  `budget_id` / `X-Agora-Budget-Id`, declared on the card beside the ceiling as
+  `auth.budget_units.{accumulates, id_header, id_request_key}` and enforced by the router's
+  spend ledger (`provider-router/src/agora_provider_router/budget.py`, `apr_budget.erl`). A
+  request that declares none is bounded per request exactly as before. The **outcome** side of
+  it is uncontracted too — a `budget` block carrying `spent_units`, `remaining_units`,
+  `completed` and an `exhausted` flag, so a consumer can render a spent budget as a state rather
+  than as a failure.
 
 **Verdict: BELONGS IN KOINE.** A ceiling that crosses an authority boundary is exactly MA-6's
 subject, and two governance domains that spell the ceiling differently do not have a ceiling.
+The accumulation operand is the same argument one turn further on: a ceiling koine says is
+accumulated across a chain, with no way on the wire to say which chain, is accumulated by
+whoever happens to hold the calls — which is a per-deployment answer to a normative question.
 
 ### 1.5 The minted-grant document
 

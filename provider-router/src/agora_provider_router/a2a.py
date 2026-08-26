@@ -32,6 +32,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from . import ROUTER_IDENTITY
+from .budget import BUDGET_ID_HEADER, BUDGET_ID_KEY, parse_budget_id
 from .cost import BUDGET_HEADER, BUDGET_KEY, parse_ceiling
 from .invoke import (
     CAPABILITY_PREFIX,
@@ -72,7 +73,10 @@ DEFAULT_MODALITY = "text"
 
 
 async def handle(
-    router: Router, request: Any, budget_units: float | None = None
+    router: Router,
+    request: Any,
+    budget_units: float | None = None,
+    budget_id: str | None = None,
 ) -> dict[str, Any] | None:
     """Answer one JSON-RPC request. ``None`` means a notification — say nothing back."""
     if not isinstance(request, Mapping):
@@ -92,11 +96,15 @@ async def handle(
         )
     params = request.get("params")
     params = params if isinstance(params, Mapping) else {}
-    return await _send(router, call_id, params, budget_units)
+    return await _send(router, call_id, params, budget_units, budget_id)
 
 
 async def _send(
-    router: Router, call_id: Any, params: Mapping[str, Any], budget_units: float | None
+    router: Router,
+    call_id: Any,
+    params: Mapping[str, Any],
+    budget_units: float | None,
+    budget_id: str | None = None,
 ) -> dict[str, Any]:
     raw_message = params.get("message")
     if not isinstance(raw_message, Mapping):
@@ -116,11 +124,14 @@ async def _send(
     try:
         modality = _take_modality(metadata, arguments)
         ceiling = _ceiling(metadata, budget_units)
+        budget = _budget_id(metadata, budget_id)
     except ValueError as exc:
         return error(call_id, INVALID_PARAMS, str(exc))
     payload = payload_for(modality, arguments, prompt)
     try:
-        completion = await router.complete(modality, payload, budget_units=ceiling)
+        completion = await router.complete(
+            modality, payload, budget_units=ceiling, budget_id=budget
+        )
     except ValueError as exc:
         return error(call_id, INVALID_PARAMS, str(exc))
     return result(
@@ -248,3 +259,16 @@ def _ceiling(metadata: Mapping[str, Any], budget_units: float | None) -> float |
         if key in lowered:
             return parse_ceiling(lowered[key])
     return budget_units
+
+
+def _budget_id(metadata: Mapping[str, Any], budget_id: str | None) -> str | None:
+    """The running total this message spends against, read the two ways :func:`_ceiling` is.
+
+    The id and the ceiling travel together or the ceiling is a fresh grant every message,
+    so they are read from the same place by the same rules.
+    """
+    lowered = {str(k).lower(): v for k, v in metadata.items()}
+    for key in (BUDGET_ID_HEADER.lower(), BUDGET_ID_KEY):
+        if key in lowered:
+            return parse_budget_id(lowered[key])
+    return budget_id

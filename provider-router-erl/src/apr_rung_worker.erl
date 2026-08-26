@@ -47,13 +47,14 @@ start_link(Modality, Tier) ->
 init({Modality, Tier}) ->
     {ok, #{modality => Modality, tier => Tier}}.
 
-handle_call({serve, Payload, Ceiling, Transport}, _From, State) ->
+handle_call({serve, Payload, Budget, Transport}, _From, State) ->
     #{modality := Modality, tier := Tier} = State,
     Config = apr_config:from_env(),
     Env = apr_config:ladder_env(Config),
+    Ceiling = maps:get(ceiling, Budget, undefined),
     Resolution = apr_backends:resolve_tier(Tier, Modality, Config,
                                            rank(Ceiling, Modality, Payload, Env)),
-    {reply, serve(Resolution, Tier, Modality, Payload, Ceiling, Transport, Env), State}.
+    {reply, serve(Resolution, Tier, Modality, Payload, Budget, Transport, Env), State}.
 
 handle_cast(_Message, State) ->
     {noreply, State}.
@@ -69,21 +70,45 @@ rank(_Ceiling, Modality, Payload, Env) ->
 
 %% A ready rung is priced, then dialed if it fits; the transport says whether it answered. A
 %% rung that is unconfigured or pending-adapter has no backend, so it is skipped undialed.
-serve(#{status := ready, backend := Backend}, Tier, Modality, Payload, Ceiling, Transport, Env) ->
+serve(#{status := ready, backend := Backend}, Tier, Modality, Payload, Budget, Transport, Env) ->
     Provider = maps:get(provider, Backend),
+    Ceiling = maps:get(ceiling, Budget, undefined),
+    BudgetId = maps:get(budget_id, Budget, undefined),
     Projected = apr_cost:project(Modality, Provider, Payload, Env),
     case apr_cost:within(Projected, Ceiling) of
         false ->
             {skip, #{tier => Tier, provider => Provider, ok => false, dialed => false,
-                     reason => apr_cost:refusal(Projected, Ceiling, Modality, Provider),
+                     reason => apr_cost:refusal(Projected, Ceiling, Modality, Provider, BudgetId),
                      projected => Projected}};
         true ->
-            dial(Backend, Tier, Provider, Payload, Projected, Transport)
+            budgeted_dial(Backend, Tier, Provider, Payload, Projected, Transport, BudgetId)
     end;
-serve(#{status := Status, reason := Reason}, Tier, _Modality, _Payload, _Ceiling, _Transport,
+serve(#{status := Status, reason := Reason}, Tier, _Modality, _Payload, _Budget, _Transport,
       _Env) ->
     {skip, #{tier => Tier, provider => <<"-">>, ok => false, dialed => false,
              reason => skip_reason(Reason, Status)}}.
+
+%% A declared budget is held at the projection for the duration of the dial, so a second
+%% dispatch under the same budget reads a remaining figure that already accounts for this
+%% outstanding call ({@link apr_budget:reserve/2}). What becomes of the hold depends on how
+%% far the rung got: a rung that was never contacted RELEASES it, a rung that was contacted
+%% and did not answer is CHARGED it — it may well have billed, which is the whole reason
+%% `dialed' is on the attempt — and a rung that answered carries the held figure out on its
+%% attempt for {@link apr_router} to settle against the actual cost.
+budgeted_dial(Backend, Tier, Provider, Payload, Projected, Transport, undefined) ->
+    dial(Backend, Tier, Provider, Payload, Projected, Transport);
+budgeted_dial(Backend, Tier, Provider, Payload, Projected, Transport, BudgetId) ->
+    Held = apr_budget:reserve(BudgetId, apr_cost:units(Projected)),
+    case dial(Backend, Tier, Provider, Payload, Projected, Transport) of
+        {ok, Response, DialedBackend, Attempt} ->
+            {ok, Response, DialedBackend, Attempt#{reserved => Held}};
+        {Outcome, #{dialed := true} = Attempt} ->
+            ok = apr_budget:charge(BudgetId, Held, apr_cost:units(Projected)),
+            {Outcome, Attempt};
+        {Outcome, Attempt} ->
+            ok = apr_budget:release(BudgetId, Held),
+            {Outcome, Attempt}
+    end.
 
 %% A native-wire vendor is dialed *through the translator* ({@link apr_translate}): out to its
 %% own request shape, back into the OpenAI envelope, so the caller's contract — the relayed

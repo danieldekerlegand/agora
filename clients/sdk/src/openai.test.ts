@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { parseManifestBody, type CapabilityManifest } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
-import { BUDGET_UNITS_HEADER, openAiConfigFor } from './openai.ts';
+import { BUDGET_ID_HEADER, BUDGET_UNITS_HEADER, openAiConfigFor } from './openai.ts';
 
 /** The repo root — `clients/sdk/src/` is three levels down from it. */
 const ROOT = new URL('../../../', import.meta.url);
@@ -42,6 +42,22 @@ describe('openAiConfigFor — against the real router manifest', () => {
     // The header name comes off the manifest, not out of this module — the router names its own.
     expect(config?.headers).toEqual({ [BUDGET_UNITS_HEADER]: '0' });
     expect(router.auth?.budget_units).toMatchObject({ header: BUDGET_UNITS_HEADER });
+  });
+
+  it('carries the budget the router says it accumulates a ceiling against', () => {
+    const config = openAiConfigFor(router, {
+      capability: 'generate.text',
+      budgetUnits: 100,
+      budgetId: 'run-7',
+    });
+
+    expect(config?.accumulatesBudget, 'the router publishes that it accumulates').toBe(true);
+    expect(config?.budgetIdKey).toBe('budget_id');
+    expect(config?.headers).toEqual({
+      [BUDGET_UNITS_HEADER]: '100',
+      [BUDGET_ID_HEADER]: 'run-7',
+    });
+    expect(router.auth?.budget_units).toMatchObject({ id_header: BUDGET_ID_HEADER });
   });
 
   it('serves every generation capability the router advertises', () => {
@@ -125,5 +141,40 @@ describe('openAiConfigFor — the spend ceiling', () => {
     const config = openAiConfigFor(router, { capability: 'generate.text' });
     expect(config?.headers).toEqual({});
     expect(config?.honorsBudgetUnits).toBe(true);
+  });
+
+  it('does not send a budget id to a provider that grants the ceiling per request', () => {
+    const perRequest: CapabilityManifest = {
+      ...base,
+      auth: { scheme: 'capability-token', budget_units: { supported: true } },
+    };
+
+    const config = openAiConfigFor(perRequest, { budgetUnits: 5, budgetId: 'run-7' });
+
+    expect(config?.accumulatesBudget).toBe(false);
+    expect(
+      config?.headers,
+      'an id a provider will not accumulate against reads as a chain budget that is not one',
+    ).toEqual({ [BUDGET_UNITS_HEADER]: '5' });
+    expect(config?.budgetIdKey).toBeUndefined();
+  });
+
+  it('uses the budget-id header the provider named, not this module’s default', () => {
+    const custom: CapabilityManifest = {
+      ...base,
+      auth: {
+        scheme: 'capability-token',
+        budget_units: {
+          supported: true,
+          accumulates: true,
+          id_header: 'X-Run',
+          id_request_key: 'run',
+        },
+      },
+    };
+
+    const config = openAiConfigFor(custom, { budgetId: 'run-7' });
+    expect(config?.headers).toEqual({ 'X-Run': 'run-7' });
+    expect(config?.budgetIdKey).toBe('run');
   });
 });

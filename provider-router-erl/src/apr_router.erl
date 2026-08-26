@@ -20,6 +20,15 @@
 %%% ceiling of `0' therefore cannot spend at all. The only error {@link complete/3} raises is
 %%% for a malformed *request* (an unknown modality, an unreadable ceiling) — a caller bug
 %%% rather than a state to fall down from.
+%%%
+%%% **The budget across calls.** That bounds one request. A request that also carries a
+%%% `budget_id' has its ceiling enforced against the running total of every dispatch sharing
+%%% that id, whichever provider served them ({@link apr_budget}) — KCB §5's "a
+%%% cross-participant chain … cannot exceed the caller's authorized spend", which no single
+%%% consumer can do for itself. Rungs are then priced against what is *left*; once nothing is
+%%% left the paid rungs are refused undialed and the walk completes on the free tier.
+%%% Exhaustion is REPORTED, never raised: the routing report grows a `budget' block naming
+%%% what was spent and how many dispatches completed under it.
 -module(apr_router).
 
 -export([resolutions/2, resolve/2, candidates/2, doctor/0, doctor/1,
@@ -30,7 +39,8 @@
 -type completion() :: #{modality := modality(), backend := apr_backends:backend(),
                        response := term(), attempts := [map()],
                        projected := apr_cost:cost(), actual := apr_cost:cost(),
-                       budget_units := float() | undefined}.
+                       budget_units := float() | undefined,
+                       budget => apr_budget:outcome()}.
 
 -type dispatch_state() :: #{sender := {module(), atom(), arity()} | inert,
                            can_dial := boolean(),
@@ -163,27 +173,60 @@ complete(Modality, Payload0, Options) ->
     %% Split the ceiling off the body BEFORE anything reads the payload: it is an agora
     %% extension an upstream provider would reject, and the placeholder's digest must be
     %% taken over the request as forwarded, not as received.
-    {Payload, BodyCeiling} = apr_cost:take_ceiling(Payload0),
-    Ceiling = case BodyCeiling of
-                  undefined -> maps:get(budget_units, Options, undefined);
-                  _ -> BodyCeiling
+    {Payload1, BodyCeiling} = apr_cost:take_ceiling(Payload0),
+    {Payload, BodyBudgetId} = apr_budget:take_budget_id(Payload1),
+    Declared = case BodyCeiling of
+                   undefined -> maps:get(budget_units, Options, undefined);
+                   _ -> BodyCeiling
+               end,
+    BudgetId = case BodyBudgetId of
+                   undefined -> maps:get(budget_id, Options, undefined);
+                   _ -> BodyBudgetId
+               end,
+    %% With a budget id the tightest ceiling ever declared for it binds, and what is left of
+    %% it after the budget's own history is what this dispatch may spend. Without one, nothing
+    %% is remembered and the request's own ceiling is the whole constraint — which is every
+    %% request that predates the ledger, so their bytes are untouched.
+    Ceiling = case BudgetId of
+                  undefined -> Declared;
+                  _ ->
+                      _Bound = apr_budget:declare(BudgetId, Declared),
+                      apr_budget:remaining(BudgetId)
               end,
     {Tiers, _Error} = apr_ladder:safe_resolve(Modality, Env),
-    Context = #{ceiling => Ceiling,
+    Context = #{ceiling => Ceiling, budget_id => BudgetId,
                 transport => maps:get(transport, Options, default_transport()),
                 timeout => maps:get(call_timeout, Options, ?DEFAULT_CALL_TIMEOUT)},
     Walked = walk(Modality, Tiers ++ [placeholder], Payload, Context, []),
-    settled(Walked, Payload, Ceiling, Env).
+    settled(Walked, Payload, Declared, BudgetId, Env).
 
 %% Price what was actually served: projected (what the winning rung was expected to cost) and
 %% actual (what the response says it did). Both are pure functions of the winning provider, so
 %% they are computed here rather than threaded back out of the worker.
+%%
+%% `Declared' is the ceiling THIS request stated, which is what the `cost' block has always
+%% reported; when a budget was named, what the ledger now binds and what is left of it ride in
+%% the `budget' block instead.
 settled(#{modality := Modality, backend := Backend, response := Response} = Walked,
-        Payload, Ceiling, Env) ->
+        Payload, Declared, BudgetId, Env) ->
     Provider = maps:get(provider, Backend),
-    Walked#{projected => apr_cost:project(Modality, Provider, Payload, Env),
-            actual => apr_cost:settle(Modality, Provider, Payload, Response, Env),
-            budget_units => Ceiling}.
+    Actual = apr_cost:settle(Modality, Provider, Payload, Response, Env),
+    Settled = Walked#{projected => apr_cost:project(Modality, Provider, Payload, Env),
+                      actual => Actual,
+                      budget_units => Declared},
+    case BudgetId of
+        undefined ->
+            Settled;
+        _ ->
+            Reserved = reserved_of(maps:get(attempts, Walked, [])),
+            ok = apr_budget:settle(BudgetId, Reserved, apr_cost:units(Actual)),
+            Settled#{budget => apr_budget:outcome(BudgetId)}
+    end.
+
+%% What the winning rung held against the budget while it dialed — recorded on its own attempt
+%% by the worker that held it, since the router never sees the projection until now.
+reserved_of([]) -> 0.0;
+reserved_of(Attempts) -> maps:get(reserved, lists:last(Attempts), 0.0).
 
 walk(Modality, [Tier | Rest], Payload, Context, Attempts) ->
     case dispatch(Modality, Tier, Payload, Context) of
@@ -198,10 +241,11 @@ walk(_Modality, [], _Payload, _Context, _Attempts) ->
     error(placeholder_tier_missing).
 
 dispatch(Modality, Tier, Payload, Context) ->
-    #{ceiling := Ceiling, transport := Transport, timeout := Timeout} = Context,
+    #{transport := Transport, timeout := Timeout} = Context,
+    Budget = maps:with([ceiling, budget_id], Context),
     Worker = worker_name(Modality, Tier),
     try
-        gen_server:call(Worker, {serve, Payload, Ceiling, Transport}, Timeout)
+        gen_server:call(Worker, {serve, Payload, Budget, Transport}, Timeout)
     catch
         exit:{timeout, _} ->
             {failed, crash_attempt(Tier, <<"timeout">>)};
@@ -224,12 +268,16 @@ reason_binary(Reason) ->
 %% byte-compatible with `router.py::Completion.routing'.
 -spec routing(completion()) -> apr_json:object().
 routing(#{modality := Modality, backend := Backend, attempts := Attempts} = Completion) ->
-    {obj, [{<<"modality">>, atom_to_binary(Modality, utf8)},
-           {<<"tier">>, atom_to_binary(maps:get(tier, Backend), utf8)},
-           {<<"provider">>, maps:get(provider, Backend)},
-           {<<"model">>, maps:get(model, Backend)},
-           {<<"attempts">>, [attempt_describe(A) || A <- Attempts]},
-           {<<"cost">>, cost_report(Completion)}]}.
+    Base = [{<<"modality">>, atom_to_binary(Modality, utf8)},
+            {<<"tier">>, atom_to_binary(maps:get(tier, Backend), utf8)},
+            {<<"provider">>, maps:get(provider, Backend)},
+            {<<"model">>, maps:get(model, Backend)},
+            {<<"attempts">>, [attempt_describe(A) || A <- Attempts]},
+            {<<"cost">>, cost_report(Completion)}],
+    case maps:get(budget, Completion, undefined) of
+        undefined -> {obj, Base};
+        Outcome -> {obj, Base ++ [{<<"budget">>, apr_budget:describe(Outcome)}]}
+    end.
 
 %% Projected vs actual spend, in KCB budget units (KCB §3: surface it to the caller).
 cost_report(#{projected := Projected, actual := Actual, budget_units := Ceiling}) ->

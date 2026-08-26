@@ -46,6 +46,7 @@ export {
 } from './discovery.ts';
 
 export {
+  BUDGET_ID_HEADER,
   BUDGET_UNITS_HEADER,
   openAiConfigFor,
   type OpenAiClientConfig,
@@ -123,10 +124,11 @@ export const SDK_API = {
     'DiscoveryError',
   ],
   /**
-   * Configure YOUR OpenAI client against a gateway you discovered — a base URL and the header
-   * it publishes for a spend ceiling. It builds the configuration; the call stays yours.
+   * Configure YOUR OpenAI client against a gateway you discovered — a base URL and the headers
+   * it publishes for a spend ceiling and the budget that ceiling accumulates against. It builds
+   * the configuration; the call stays yours.
    */
-  gateway: ['openAiConfigFor', 'BUDGET_UNITS_HEADER'],
+  gateway: ['openAiConfigFor', 'BUDGET_UNITS_HEADER', 'BUDGET_ID_HEADER'],
   /** Serve and read the AgentCard + KCB manifest extension that makes a peer discoverable. */
   participate: [
     'embedManifest',
