@@ -368,3 +368,47 @@ schemas/src/versions.ts console/` is EMPTY, so `main` fails it identically.
 
 Adopting KFT 0.6.0 — and encoding the new koine scenario `make check-console` wants — remains its
 own tasklist for the reasons recorded in the closing pass. Nothing further to implement here.
+
+---
+
+## Verification pass 4 (no story implemented — all three still pass; the drift is now SIZED)
+
+US-1/US-2/US-3 all read `passes: true` in both `.chief/state/prd.json` and
+`tasks/chief/81-the-trainer-has-no-engine.json`; no `PRIOR VERIFICATION FAILED` block present;
+working tree clean.
+
+OBSERVED: `make check-trainer` — **374 passed, 1 failed**, identical to passes 1-3. The failure is
+still `test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+(`At index 262 diff: b'4' != b'6'`). `git diff main` remains EMPTY for every vendored schema and
+pin, so `main` fails it identically.
+
+**What this pass adds: the deferral is now measured rather than asserted.** Passes 1-3 said "its own
+tasklist" without sizing it. Diffed koine directly:
+
+- **KFT 0.5.0 -> 0.6.0 is not a version-string bump.** It adds a whole `resume` object (§3.4) —
+  `{checkpoint, of_job, at_step}`, required-triple, `additionalProperties: false` — and it is a
+  *gating* input, not a third intake: the checkpoint's inherited egress class joins the §4.2
+  aggregate, its license joins the §4.3 union, it MUST appear in the run activity's `used[]` (§5.2),
+  it MUST NOT also appear in `dataset.{knowledge,media,records}[]`, and a resume ref carried in the
+  permissive `hyperparams` MUST be refused `invalid`. Adopting it is implementing §3.4, not `cp`.
+- **A SECOND pin is also lagging**: `make check-koine-pins` reports kcb 0.4.6 vs koine's 0.4.7
+  alongside kft. Per CLAUDE.md a repin moves in lockstep across TS/Python/Erlang/Rust plus every
+  fixture that stamps it.
+- **`make check-console` wants TWO scenarios encoded**, not one: `scenarios/kcb-subscription-firehose.md`
+  and `scenarios/kft-resume-checkpoint.md` (console 1 failed | 353 passed). Per CLAUDE.md each
+  encoding reaches ~7 files (index, coverage count, invariants + a red-turning mutation, fixtures,
+  library.test.ts id list + placeholder-authority allow-list, regenerated live evidence, and two
+  hard-coded tallies).
+
+So the merge-time red is three separate adoptions across two languages and the console chain, with
+no story in this tasklist behind any of them. Confirmed still correct to leave; recorded here so a
+future iteration inherits the size instead of re-deriving it.
+
+### Learnings for future iterations
+
+- **A repeated deferral should carry a measurement.** "Its own tasklist" is a judgment; the diff that
+  shows §3.4 is a gating input with four normative clauses is the evidence for it. Three passes
+  restated the judgment — one diff would have settled it the first time.
+- **`check-koine-pins` names every lagging row, so read the whole output.** The kft drift was visible
+  from the trainer gate, but kcb 0.4.6 -> 0.4.7 was only ever visible here, and it widens the
+  adoption tasklist's scope.
