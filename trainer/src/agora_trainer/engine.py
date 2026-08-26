@@ -33,6 +33,13 @@ engine (:mod:`agora_trainer.reference_dpo`, driven by
 deployment trains `text-generation` × `dpo` for real, and every rung with nothing behind it still
 refuses.
 
+A rung also says whether it can pick up a KFT §3.4 **continuation leg** (:attr:`EngineAdapter
+.resumes`). None of the rungs agora ships can, so a job carrying ``resume`` is refused with
+:class:`ResumptionUnsupported` — never run cold with the field dropped, which would answer a
+continuation request with a different training. The two §3.4 rules that hold at *every* provider
+— ``resume`` is the only slot, and a checkpoint is never corpus — are refused ``invalid`` one
+gate earlier, in :mod:`agora_trainer.validate`.
+
 Adapter *selection* is by ``modality`` + ``method`` (§9): :func:`select_adapter` walks the
 registered ladder and returns the first rung that serves the pair, or refuses with the graded
 code that says which half of the pair is outside the envelope — :class:`UnsupportedMethod` (this
@@ -213,6 +220,14 @@ class EngineAdapter(Protocol):
     #: default — means every job this rung serves is refused with :class:`EngineNotConfigured`
     #: rather than run, and the manifest advertises the modality as unavailable.
     configured: bool
+    #: Whether this rung's engine can pick up a KFT §3.4 continuation leg — resume from a
+    #: mid-run checkpoint of a training that was interrupted. Every rung agora ships answers
+    #: False: the reference engine writes no mid-run checkpoints, so there is nothing here to
+    #: resume FROM, and inventing one would make the §5.2 `continues` chain point at a leg that
+    #: never published. Separate from :attr:`configured` because they fail differently — an
+    #: unconfigured rung runs nothing, a non-resuming rung runs cold jobs fine and refuses this
+    #: one. Published per method by :func:`envelope`, refused by :class:`ResumptionUnsupported`.
+    resumes: bool
 
     def supports(self, modality: str, method: str) -> bool:
         """True when this engine serves the ``modality`` × ``method`` pair (§9)."""
@@ -257,6 +272,36 @@ class EngineNotConfigured(EngineRefusal):
             "refuses rather than replaying a recorded run. Wiring a `run_source` — a launcher "
             "that runs the engine on the placed compute and streams its per-step logs back — "
             "makes it available."
+        )
+
+
+class ResumptionUnsupported(EngineRefusal):
+    """The job is a KFT §3.4 continuation leg and this rung's engine cannot pick one up.
+
+    §3.4 (KFT 0.6.0) makes ``resume`` a **gating input**, not an annotation: the checkpoint joins
+    the §4.2 egress aggregate and the §4.3 license union, §5.2 mints a new activity linked by
+    ``continues``, and §6 joins the curve at ``at_step``. A provider that cannot do those things
+    must not silently drop the field and run a cold job in its place — that would answer a
+    continuation request with a *different* training run, from step zero, and hand back a model
+    whose lineage claims a chain it does not have.
+
+    Graded ``out-of-envelope`` (§8.1): the job is coherent and another provider may take it. That
+    is the same grade, and the same routing promise, this ladder gives every other shape it does
+    not serve — and the manifest's per-method ``resumes`` field says so before a caller dispatches.
+    """
+
+    problem_code = "resumption-unsupported"
+    problem_path = "/resume"
+
+    def __init__(self, engine: str, modality: str, method: str) -> None:
+        self.engine = engine
+        super().__init__(
+            f"this job carries `resume`, so it is a KFT §3.4 continuation leg, and the {engine!r} "
+            f"engine serving {modality!r} × {method!r} cannot pick one up. The field is not "
+            "ignorable: it gates §4.2 egress and §4.3 licensing and fixes §5.2 activity identity, "
+            "so running it as a cold job would be a different training presented as this one. "
+            "Drop `resume` to start from the base model instead, or take the leg to a provider "
+            "whose published envelope says `resumes`"
         )
 
 
@@ -333,6 +378,10 @@ class MethodEnvelope:
     #: The §8.1 problem code `invoke` refuses this pair with, or ``None`` when it runs. The
     #: manifest publishes it and the refusal repeats it — one fact, stated in both places.
     reason: str | None
+    #: Whether the serving rung can take a KFT §3.4 continuation leg for this pair. Orthogonal
+    #: to :attr:`runs`: a pair that runs may still refuse a resumed job
+    #: (:class:`ResumptionUnsupported`), which is the shipped ladder's answer for every pair.
+    resumes: bool = False
 
 
 def envelope(
@@ -343,6 +392,8 @@ def envelope(
     Computed from the same ladder ``invoke`` runs on, and each row's ``reason`` is the problem
     code that call would refuse with (:class:`EngineNotConfigured`, :class:`UnsupportedMethod`,
     :class:`UnsupportedModality`), so the manifest cannot promise what admission would decline.
+    ``resumes`` carries the same discipline to KFT §3.4: a row that runs can still refuse a
+    continuation leg, and a caller holding a checkpoint reads that here rather than at dispatch.
     """
     rungs = tuple(ladder)
     modality_served = bool(served_methods(modality, rungs))
@@ -361,7 +412,7 @@ def envelope(
                 MethodEnvelope(method, serving.name, False, EngineNotConfigured.problem_code)
             )
         else:
-            rows.append(MethodEnvelope(method, serving.name, True, None))
+            rows.append(MethodEnvelope(method, serving.name, True, None, serving.resumes))
     return tuple(rows)
 
 

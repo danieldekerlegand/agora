@@ -11,7 +11,9 @@ engine-agnostic. It composes the pieces US-2 / US-3 build:
 2. **Select** — :func:`~agora_trainer.engine.select_adapter` picks the engine from
    ``modality`` + ``method`` (§9); a compatible-but-unwired pair raises
    :class:`~agora_trainer.engine.UnsupportedJob`, and a rung with no engine configured behind it
-   raises :class:`~agora_trainer.engine.EngineNotConfigured` — both KFT §8.1 graded refusals.
+   raises :class:`~agora_trainer.engine.EngineNotConfigured` — both KFT §8.1 graded refusals. A
+   job carrying KFT §3.4 ``resume`` that the selected rung cannot continue raises
+   :class:`~agora_trainer.engine.ResumptionUnsupported`, the third.
 3. **Stream** — the returned generator yields one §6 telemetry event per training step, in
    monotonic ``step`` order, then exactly one terminal event announcing the finetuned-model id
    (§5.1) and its weight/export asset ids (§5.3).
@@ -28,7 +30,7 @@ from typing import Any
 from . import KFT_VERSION, lineage
 from .admission import AdmissionPlan, admit
 from .diffusers import DiffusersAdapter
-from .engine import EngineAdapter, EngineNotConfigured, select_adapter
+from .engine import EngineAdapter, EngineNotConfigured, ResumptionUnsupported, select_adapter
 from .grant import UNGATED, Grant
 from .launcher import ReferenceLauncher
 from .llama_factory import LlamaFactoryAdapter
@@ -138,7 +140,9 @@ def run(
     default to the offline stand-ins). Raises :class:`RunRejected` (any admission failure —
     shape, egress, placement, or budget), :class:`~agora_trainer.engine.UnsupportedJob` (no rung
     serves the pair), :class:`~agora_trainer.engine.EngineNotConfigured` (the rung exists but
-    has no engine wired — the default ``ladder``, agora ADR-0001), or any refusal a rung raises
+    has no engine wired — the default ``ladder``, agora ADR-0001),
+    :class:`~agora_trainer.engine.ResumptionUnsupported` (the job is a KFT §3.4 continuation leg
+    and this rung cannot pick one up), or any refusal a rung raises
     while preparing data (e.g.
     :class:`~agora_trainer.preference.PreferenceDataUnavailable`) — **all eagerly**, so every
     refusal reaches the caller at dispatch rather than part-way through a stream. Iterating the
@@ -154,6 +158,13 @@ def run(
         # Eagerly, before any data is prepared: an admitted job with nothing to run it is a
         # refusal the caller learns at call time, never part-way through a stream (ADR-0001).
         raise EngineNotConfigured(adapter.name, modality, method)
+    if job.get("resume") is not None and not adapter.resumes:
+        # KFT §3.4 (0.6.0): `resume` is a gating input, so a rung that cannot continue a leg
+        # refuses the job rather than dropping the field and running it cold — that would answer
+        # a continuation request with a different training, from step zero, under a lineage
+        # claiming a chain it does not have. §3.4's own slot rules ran one gate earlier, in
+        # `admit`; this is the envelope question, and it is graded re-routable.
+        raise ResumptionUnsupported(adapter.name, modality, method)
     prepared = adapter.prepare_data(job)
 
     def _events() -> Iterator[TelemetryEvent]:

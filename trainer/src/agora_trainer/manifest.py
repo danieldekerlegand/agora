@@ -27,7 +27,10 @@ Two choices mirror the provider-router's manifest discipline:
   one row per KFT §3.1 method saying whether a job of that shape ``runs``, which ``engine`` would
   run it, and otherwise the §8.1 grade (``out-of-envelope``) and the exact problem ``reason``
   `invoke` refuses it with (``engine-not-configured``, ``unsupported-method``,
-  ``unsupported-modality``). Per method rather than per modality because a modality is a *set* of
+  ``unsupported-modality``). A row that runs also says whether it takes a KFT §3.4 continuation
+  leg (``resumes``); the shipped ladder answers ``false`` everywhere, so a caller holding a
+  checkpoint learns that here rather than by dispatching.
+  Per method rather than per modality because a modality is a *set* of
   methods: agora's shipped ladder trains `text-generation` × `dpo` — the pair the ecosystem's
   specialized trainer refuses and routes here — and no other method on that modality, so a single
   ``available`` would advertise four refusals as runs. The rows are computed from the same ladder
@@ -215,6 +218,12 @@ def envelope_row(row: MethodEnvelope) -> dict[str, Any]:
     if row.reason is not None:
         entry["code"] = REFUSAL_GRADE
         entry["reason"] = row.reason
+    if row.runs:
+        # Only where the pair runs at all: KFT §3.4 resumption is a question about a job that
+        # would otherwise be taken, and answering it on a row that already refuses would state
+        # two refusals for one dispatch. `False` here is a promise a caller can act on — bring a
+        # cold job, or take the leg elsewhere — and it is what the shipped ladder answers.
+        entry["resumes"] = row.resumes
     return entry
 
 

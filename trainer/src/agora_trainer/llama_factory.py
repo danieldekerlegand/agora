@@ -118,6 +118,9 @@ class LlamaFactoryAdapter:
         self._run_source = run_source
         #: agora ADR-0001: a rung is configured only when an engine was actually wired to it.
         self.configured = run_source is not None
+        #: KFT §3.4: no LLaMA-Factory launcher is wired here, so it resumes nothing — a job
+        #: carrying ``resume`` is refused ``resumption-unsupported`` rather than run cold.
+        self.resumes = False
         #: Injected dataset-jsonl-header training records (the FT-I join); ``None`` → the fixture.
         self._records_source = records_source
         #: The KMI ``fetch:asset`` seam for lazy media pulls (KMI §7).

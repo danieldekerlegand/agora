@@ -171,5 +171,12 @@ class TestNoEngineConfigured:
         assert text["state"] == "partial"
         assert text["engine"] == "llama-factory"
         qlora = next(row for row in text["envelope"] if row["method"] == "qlora")
-        assert qlora == {"method": "qlora", "runs": True, "engine": "llama-factory"}
+        # `resumes` rides along on every row that runs (KFT §3.4): a pair this deployment takes
+        # can still decline a continuation leg, and no rung agora ships resumes one.
+        assert qlora == {
+            "method": "qlora",
+            "runs": True,
+            "engine": "llama-factory",
+            "resumes": False,
+        }
         assert client.post("/invoke", json=valid_text_job()).status_code == 200

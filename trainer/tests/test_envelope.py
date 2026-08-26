@@ -169,3 +169,97 @@ class TestTheTwoRefusalsAreRepairedDifferently:
         problem = response.json()["problems"][0]
         assert problem["code"] == "unsupported-modality"
         assert problem["path"] == "/modality"
+
+
+class TestAContinuationLegIsRefusedRatherThanQuietlyRunCold:
+    """KFT §3.4 (0.6.0): `resume` is a **gating input**, so it cannot be ignored.
+
+    The tempting failure is not a crash. It is that a provider with no resumption support drops
+    an unrecognised optional field, runs the job from step zero, and hands back a model whose
+    §5.2 lineage claims a chain it never walked — a *different* training returned as the one that
+    was asked for. Every test below asserts the field was read: refused, in a graded code, with
+    the reason declared on the capability before the dispatch.
+
+    Three grades, and the split is the point. §3.4's two universal slot rules are `invalid` — no
+    other provider can take those jobs either — while "this deployment cannot continue a leg" is
+    `out-of-envelope`, which §8.1 makes re-routable.
+    """
+
+    def resume_job(self, **overrides: Any) -> dict[str, Any]:
+        """A `dpo` job — the one pair this ladder runs — carrying a §3.4 continuation ref."""
+        job = job_for("dpo")
+        job["job"] = "orchestrator:activity:ft-run/leg2"
+        job["resume"] = {
+            "checkpoint": "analyzer:asset:blake3-ckpt0042",
+            "of_job": "orchestrator:activity:ft-run/leg1",
+            "at_step": 42,
+        }
+        job.update(overrides)
+        return job
+
+    def test_the_capability_declares_it_before_a_caller_dispatches(self, shipped: None) -> None:
+        """`resumes` rides the row that RUNS: the refusal is about the leg, not about the pair."""
+        rows = envelope_for()
+        assert [row["method"] for row in rows if row["runs"]] == ["dpo"]
+        assert all(row["resumes"] is False for row in rows if row["runs"])
+        # And it is not stated on rows that already refuse — one dispatch, one refusal.
+        assert all("resumes" not in row for row in rows if not row["runs"])
+
+    def test_the_same_job_without_resume_runs(self, shipped: None) -> None:
+        """The control. Without the field this is exactly the job the ladder takes, so a refusal
+        below is attributable to `resume` and to nothing else about the job."""
+        cold = self.resume_job(job="orchestrator:activity:ft-run/leg2-cold")
+        cold.pop("resume")
+        response = client.post(INVOKE_PATH, json=cold)
+        assert response.status_code == 200, response.text
+        assert json.loads(response.text.splitlines()[-1])["terminal"] is True
+
+    def test_a_continuation_leg_is_refused_out_of_envelope(self, shipped: None) -> None:
+        response = client.post(INVOKE_PATH, json=self.resume_job())
+        assert response.status_code == 501, response.text
+        body = response.json()
+        assert body["code"] == REFUSAL_GRADE  # re-routable: another provider may resume it
+        problem = body["problems"][0]
+        assert problem["code"] == "resumption-unsupported"
+        assert problem["path"] == "/resume"
+
+    def test_it_is_never_degraded_into_a_cold_run(self, shipped: None) -> None:
+        """The failure mode this whole class exists for, asserted as a negative."""
+        response = client.post(INVOKE_PATH, json=self.resume_job())
+        assert not response.headers["content-type"].startswith("application/x-ndjson")
+        assert not any(marker in json.dumps(response.json()) for marker in RUN_MARKERS)
+        exports = client.get(EXPORTS_PATH, params={"job": self.resume_job()["job"]})
+        assert exports.json()["ok"] is False  # nothing ran, so there is nothing to export
+
+    def test_a_checkpoint_smuggled_through_hyperparams_is_invalid_not_out_of_envelope(
+        self, shipped: None
+    ) -> None:
+        """§3.4's bypass clause: `hyperparams` is read by no normative clause, so a ref there
+        would reach the engine without the §4.2 egress gate or the §4.3 union ever seeing it."""
+        job = job_for("dpo")
+        job["hyperparams"] = {**job["hyperparams"], "resume_from": "analyzer:asset:blake3-ckpt42"}
+        response = client.post(INVOKE_PATH, json=job)
+        # 422: the admission verdict is INVALID, the same status any malformed job gets — not
+        # the 501 an out-of-envelope refusal carries. The transport grades it too.
+        assert response.status_code == 422, response.text
+        problem = response.json()["problems"][0]
+        assert problem["code"] == "resume-out-of-slot"
+        assert problem["path"] == "/hyperparams/resume_from"
+
+    def test_a_hyperparameter_that_merely_shares_a_name_still_runs(self, shipped: None) -> None:
+        """The narrowing that keeps the rule above from eating ordinary engine knobs: a value
+        that is not a KINP ref is not a smuggled checkpoint (KFT §3 keeps `hyperparams` open)."""
+        job = job_for("dpo")
+        job["job"] = "orchestrator:activity:ft-run/knob"
+        job["hyperparams"] = {**job["hyperparams"], "checkpoint_every": 500}
+        assert client.post(INVOKE_PATH, json=job).status_code == 200
+
+    def test_a_checkpoint_also_named_as_corpus_is_invalid(self, shipped: None) -> None:
+        """§3.4: a checkpoint **gates** without being **counted** — it is not data to learn from."""
+        job = self.resume_job()
+        job["resume"]["checkpoint"] = job["dataset"]["records"][0]
+        response = client.post(INVOKE_PATH, json=job)
+        assert response.status_code == 422, response.text
+        problem = response.json()["problems"][0]
+        assert problem["code"] == "checkpoint-as-corpus"
+        assert problem["path"] == "/resume/checkpoint"

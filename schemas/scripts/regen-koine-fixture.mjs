@@ -6,10 +6,18 @@
 // koine — never hand-edited. This script is that derivation, and it is the only supported way
 // to refresh the fixture.
 //
-// It (re)writes two artifacts, both verbatim from koine:
-//   - src/fixtures/koine-registry/predicate-mapping.json — koine's bridge mappings, byte-for-byte
+// It (re)writes, verbatim from koine:
 //   - src/fixtures/koine-registry.ts                     — the four vocabulary TSVs, machine-emitted
 //                                                          as the CORE/CINE/MEDIA/SOCIAL literals
+//   - src/fixtures/koine-registry/predicate-mapping.json — koine's bridge mappings, byte-for-byte,
+//                                                          ONLY while koine still publishes them
+//
+// The vocabulary is koine's CONTRACT and is always published; the bridge mappings are deployment
+// instance data and koine has moved them out. So the checkout is recognised by `relations.tsv`,
+// and a missing `predicate-mapping.json` leaves the committed copy alone as a bundled SAMPLE
+// rather than aborting the whole regeneration — the same split koine-fixture-drift.test.ts makes.
+// Recognising the checkout by a file koine may retire turned "koine moved that file out" into
+// "koine is not checked out", which are different failures and which left the TSVs unrefreshable.
 //
 //   node schemas/scripts/regen-koine-fixture.mjs          rewrite the fixture from koine
 //   node schemas/scripts/regen-koine-fixture.mjs --check   verify-only: exit 1 if the committed
@@ -55,6 +63,9 @@ const VOCABULARY = [
  * working tree (via git's common dir) as well as this tree's own parent, so a git worktree —
  * whose own `../koine` does not exist — still finds the one checkout that does. Returns null when
  * no koine checkout is reachable, so callers can fail loudly rather than silently no-op.
+ *
+ * Recognised by `relations.tsv`, the relation VOCABULARY koine always publishes — never by a file
+ * koine may retire. Mirrors `koineRegistryDir` in koine-fixture-drift.test.ts.
  */
 function findKoineRegistryDir() {
   const roots = [resolve(SCHEMAS_DIR, '..')]; // this working tree's repo root
@@ -70,7 +81,7 @@ function findKoineRegistryDir() {
   }
   for (const root of roots) {
     const dir = join(dirname(root), 'koine', 'registry');
-    if (existsSync(join(dir, 'predicate-mapping.json'))) return dir;
+    if (existsSync(join(dir, 'relations.tsv'))) return dir;
   }
   return null;
 }
@@ -127,17 +138,17 @@ function main() {
   const koineDir = findKoineRegistryDir();
   if (!koineDir) {
     console.error(
-      'koine sibling checkout not found: expected a `koine/registry/predicate-mapping.json` ' +
-        'beside the agora working tree (../koine). Clone koine next to agora, then re-run.\n' +
-        'If koine IS checked out and only this file is missing, koine has retired its copy — ' +
-        'the bridge mappings are deployment instance data, not the relation vocabulary. The ' +
-        'committed fixture is then a bundled SAMPLE with no upstream to regenerate from ' +
-        '(koine-fixture-drift.test.ts reports the same split), so there is nothing to do here.',
+      'koine sibling checkout not found: expected `koine/registry/relations.tsv` beside the ' +
+        'agora working tree (../koine, ADR-0001). Clone koine next to agora, then re-run.',
     );
     process.exit(2);
   }
 
-  const koineJson = readFileSync(join(koineDir, 'predicate-mapping.json'));
+  // Retired upstream ⇒ no upstream to derive from. The committed copy stays put as a bundled
+  // SAMPLE (koine-fixture-drift.test.ts asserts that same split from the other side) and the
+  // vocabulary — which koine does still publish — is refreshed regardless.
+  const koineMappingPath = join(koineDir, 'predicate-mapping.json');
+  const koineJson = existsSync(koineMappingPath) ? readFileSync(koineMappingPath) : null;
   const tsvByConst = {};
   for (const v of VOCABULARY) {
     tsvByConst[v.const] = readFileSync(join(koineDir, v.koinePath), 'utf8');
@@ -146,7 +157,7 @@ function main() {
 
   if (check) {
     const drifted = [];
-    if (!existsSync(FIXTURE_JSON) || !readFileSync(FIXTURE_JSON).equals(koineJson)) {
+    if (koineJson !== null && (!existsSync(FIXTURE_JSON) || !readFileSync(FIXTURE_JSON).equals(koineJson))) {
       drifted.push('src/fixtures/koine-registry/predicate-mapping.json');
     }
     if (!existsSync(FIXTURE_TS) || readFileSync(FIXTURE_TS, 'utf8') !== fixtureTs) {
@@ -162,9 +173,15 @@ function main() {
     return;
   }
 
-  writeFileSync(FIXTURE_JSON, koineJson);
+  if (koineJson !== null) writeFileSync(FIXTURE_JSON, koineJson);
   writeFileSync(FIXTURE_TS, fixtureTs);
-  console.log(`Regenerated the koine fixture from ${koineDir}.`);
+  console.log(
+    `Regenerated the koine fixture from ${koineDir}` +
+      (koineJson === null
+        ? ' (vocabulary only — koine no longer publishes predicate-mapping.json, so the ' +
+          'committed copy stays as a bundled sample).'
+        : '.'),
+  );
 }
 
 main();

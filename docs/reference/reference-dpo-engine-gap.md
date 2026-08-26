@@ -46,7 +46,7 @@ and `invoke` refuses it in a code that says which of these it is.
 | 3 | **It is not a transformer, and it does not read `base_model`.** The policy is one logit per vocabulary token | the minted model entity names a `base_model` whose weights were never loaded — the run is a real optimization of a *different, tiny* policy | a real engine (gap 1); nothing about the contract |
 | 4 | **`hyperparams.lr` is on this engine's parameter scale.** A job authored for a 3B transformer (`2e-4`) trains here and barely moves | a portable job (KFT §3.3) is portable in shape but not in effect | either an engine at that scale, or a contract clause — see [§4](#4-what-this-hands-back-to-koine) |
 | 5 | **No placement.** The launcher runs the engine on the host that admitted the job | KFT §4.2 / FT-J compute placement is *decided* (`agora_trainer.placement`) and then not acted on | a cloud launcher: image, credentials, the placed accelerator |
-| 6 | **No resume, retry or cancel.** A run is one process, start to finish | KFT §3.4's continuation leg (added at KFT 0.6.0) has nothing to continue | checkpoint publication + a resume path through the same seam |
+| 6 | **No resume, retry or cancel.** A run is one process, start to finish, and it publishes no mid-run checkpoint | KFT §3.4's continuation leg (added at KFT 0.6.0) has nothing here to continue *from*, so a job carrying `resume` is refused `resumption-unsupported` rather than run cold — see §3 | checkpoint publication on the §6 stream, a resume path through the same `run_source` seam, and then the clauses that read it: §5.2's `continues` edge, §6's curve-join at `at_step`, §7's chain-cumulative netting |
 | 7 | **No eval.** `eval[]` rides the job and nothing reads it | a caller cannot gate on the KCS scenarios it named | an eval harness after the terminal event |
 | 8 | **`spent_units` is `None`.** The §7 estimate is enforced at admission; nothing meters the run | FT-E's ceiling is checked against a projection, never reconciled | metering in the launcher, reported on the terminal event |
 
@@ -68,11 +68,17 @@ problem `reason` `invoke` refuses it with. A stock deployment publishes, for `te
   "envelope": [
     { "method": "sft",   "runs": false, "engine": "llama-factory", "code": "out-of-envelope", "reason": "engine-not-configured" },
     { "method": "full",  "runs": false, "code": "out-of-envelope", "reason": "unsupported-method" },
-    { "method": "dpo",   "runs": true,  "engine": "agora-reference-dpo" }
+    { "method": "dpo",   "runs": true,  "engine": "agora-reference-dpo", "resumes": false }
   ] }
 ```
 
-The three refusal codes are three different repairs, and keeping them distinct is the point:
+`resumes` rides the rows that **do** run, and it is the same declaration made about a different
+axis: KFT §3.4 (0.6.0) makes `resume` a *gating* input, so a provider that cannot continue a leg
+must refuse the job rather than drop the field and train from step zero — that would answer a
+continuation request with a different training, under a §5.2 lineage claiming a chain it never
+walked. `false` here says so before a caller dispatches, and `invoke` repeats it (gap 6).
+
+The refusal codes are each a different repair, and keeping them distinct is the point:
 
 | `reason` | What it says | What repairs it |
 |---|---|---|
@@ -80,6 +86,14 @@ The three refusal codes are three different repairs, and keeping them distinct i
 | `unsupported-method` | this ladder trains the modality, but not this way | repair `method`, or take the job to another provider |
 | `unsupported-modality` | no rung here trains this at all | take the job elsewhere |
 | `preference-pairs-unavailable` | the engine is wired and the *job's data* resolved to no complete pairs | fix `dataset.records[]` — this one is about the job, not the provider |
+| `resumption-unsupported` | the pair runs, but this is a §3.4 continuation leg and no rung here resumes | drop `resume` for a cold run, or take the leg to a provider whose envelope says `resumes` |
+
+Two more sit one gate earlier, graded `invalid` rather than `out-of-envelope` — §3.4's slot rules
+hold at *every* provider, so re-routing such a job would send it somewhere it also cannot run:
+`resume-out-of-slot` (a checkpoint ref smuggled through `hyperparams`, which no normative clause
+reads, and which would therefore reach the engine without §4.2 egress or §4.3 licensing ever
+seeing it) and `checkpoint-as-corpus` (a checkpoint also listed in `dataset.{knowledge,media,
+records}[]` — it gates the run without being priced as samples, and the two are different things).
 
 The rows are computed from the same §9 ladder that answers `invoke`, so the manifest cannot promise
 what admission would decline; `trainer/tests/test_envelope.py` asserts the pairing rather than each

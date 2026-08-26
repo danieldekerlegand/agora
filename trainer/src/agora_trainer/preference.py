@@ -115,6 +115,10 @@ class PreferenceAdapter:
         self._run_source = run_source
         #: agora ADR-0001: a rung is configured only when an engine was actually wired to it.
         self.configured = run_source is not None
+        #: KFT §3.4: the reference engine writes no mid-run checkpoint, so there is none to
+        #: resume FROM — a job carrying ``resume`` is refused ``resumption-unsupported``
+        #: rather than run cold.
+        self.resumes = False
         #: The `fetch:asset` seam for the job's ``dataset.records[]`` files (KMI §7).
         self._records_fetch = records_fetch
 
