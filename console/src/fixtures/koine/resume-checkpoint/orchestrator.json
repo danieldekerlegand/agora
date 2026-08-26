@@ -1,0 +1,42 @@
+{
+  "identity": "orchestrator:agent:host",
+  "invoke": {
+    "activity.describe": {
+      "body": {
+        "claims": [
+          {
+            "id": "orchestrator:claim:sha256-3c2099",
+            "relation": "continues",
+            "subject": "orchestrator:activity:ft-run/7c3d-r1",
+            "object": "orchestrator:activity:ft-run/7c3d",
+            "confidence": 1,
+            "prov": {
+              "agent": "orchestrator:agent:host",
+              "activity": "orchestrator:src:prov-write",
+              "asserted": "2026-08-20T09:30:00Z"
+            }
+          }
+        ],
+        "chain": {
+          "root": "orchestrator:activity:ft-run/7c3d",
+          "legs": [
+            {
+              "job": "orchestrator:activity:ft-run/7c3d",
+              "steps": "1-4000",
+              "spent_units": 1012000,
+              "status": "failed"
+            },
+            {
+              "job": "orchestrator:activity:ft-run/7c3d-r1",
+              "steps": "4001-9000",
+              "spent_units": 748000,
+              "status": "succeeded"
+            }
+          ],
+          "cumulative_spent_units": 1760000,
+          "ceiling_units": 1800000
+        }
+      }
+    }
+  }
+}

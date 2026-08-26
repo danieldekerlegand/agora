@@ -96,9 +96,15 @@ describe('a suite with part of the cast listening', () => {
       'kcs:producer-exhaust-finetune': '1/3',
       'kcs:live-schema-mutation': '2/4',
       'kcs:multi-authority': '3/6',
+      // The three koine added after the encoding set was frozen at nine (DR-11/12/13). Two
+      // of them stand in for the whole of one owner's side, which is why the suite ratio
+      // holds at 59% rather than rising: more scenarios, the same five identities listening.
+      'kcs:resume-checkpoint': '2/4',
+      'kcs:subscription-firehose': '3/4',
+      'kcs:cross-owner-posture': '2/4',
       'kcs:format-stress': '1/2',
     });
-    expect(summary.coverage).toEqual({ live: 19, standin: 13, total: 32, ratio: 19 / 32 });
+    expect(summary.coverage).toEqual({ live: 26, standin: 18, total: 44, ratio: 26 / 44 });
     expect(percent(summary.coverage)).toBe('59%');
     // Partly real is its own verdict: it is not a live pass, and it is not nothing either.
     expect(summary.verdict).toBe('partial-live');
@@ -126,7 +132,7 @@ describe('a suite with part of the cast listening', () => {
       summary.participants.map((entry) => [entry.identity, `${entry.live} live / ${entry.standin} standin`]),
     );
 
-    expect(tally['analyzer:agent:pipeline']).toBe('8 live / 0 standin');
+    expect(tally['analyzer:agent:pipeline']).toBe('10 live / 0 standin');
     expect(tally['provider:agent:trainer']).toBe('0 live / 3 standin');
     // Two of the same platform's agents, one of them up and one of them not: the tally is per
     // identity, so a cast that half-adopted cannot round itself up to "mediastore is live".
@@ -138,7 +144,7 @@ describe('a suite with part of the cast listening', () => {
     const text = formatLiveSummary(await runLiveSuite({ scenarios: SUITE, cast: CAST }));
 
     expect(text.split('\n')[0]).toBe('KCS over live links — PARTIAL LIVE');
-    expect(text).toContain('59% of participant slots live (19 live, 13 stand-in, 32 total)');
+    expect(text).toContain('59% of participant slots live (26 live, 18 stand-in, 44 total)');
     expect(text).toContain('stand-in: mediastore:agent:composer ← fixtures/koine/format-stress/mediastore.json');
   }, 60_000);
 });

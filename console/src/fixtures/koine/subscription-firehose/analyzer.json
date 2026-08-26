@@ -1,0 +1,37 @@
+{
+  "identity": "analyzer:agent:pipeline",
+  "invoke": {
+    "merge.report": {
+      "body": {
+        "claims": [
+          {
+            "id": "analyzer:claim:sha256-cc03",
+            "world": "worldsim:world:alderforest",
+            "relation": "occupies",
+            "subject": "worldsim:world:alderforest:ent:army-of-ash",
+            "object": "worldsim:world:alderforest:ent:north-gate",
+            "confidence": 0.9,
+            "prov": {
+              "agent": "analyzer:agent:pipeline",
+              "activity": "analyzer:src:merge-1573",
+              "asserted": "2026-08-21T10:05:00Z"
+            }
+          },
+          {
+            "id": "analyzer:claim:sha256-dd04",
+            "world": "worldsim:world:alderforest",
+            "relation": "retracts",
+            "subject": "analyzer:claim:sha256-dd04",
+            "object": "analyzer:claim:sha256-cc03",
+            "confidence": 1,
+            "prov": {
+              "agent": "analyzer:agent:pipeline",
+              "activity": "analyzer:src:merge-1573",
+              "asserted": "2026-08-21T10:05:00Z"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -3,7 +3,7 @@
  *
  * ## Why this list is the artifact
  *
- * `koine/scenarios/` holds nine hand-written pressure tests. Each is a story a person
+ * `koine/scenarios/` holds twelve hand-written pressure tests. Each is a story a person
  * walked, marking what *held* and what *broke*, and each break became a numbered delta that
  * had to be folded into a spec before that spec could be promoted. They are the gate — but
  * until now they were **prose**: nothing replayed them, so nothing caught the day one
@@ -39,6 +39,7 @@
  */
 import type { ScenarioDocument } from '@agora/schemas';
 
+import { CROSS_OWNER_POSTURE } from './cross-owner-posture.ts';
 import { FINETUNE } from './finetune.ts';
 import { FINETUNE_MULTIMODAL } from './finetune-multimodal.ts';
 import { FORMAT_STRESS } from './format-stress.ts';
@@ -47,6 +48,8 @@ import { KMI_OTIO_ROUNDTRIP } from './kmi-otio-roundtrip.ts';
 import { MEDIA_TRANSFORM } from './media-transform.ts';
 import { MULTI_AUTHORITY } from './multi-authority.ts';
 import { PRODUCER_EXHAUST_FINETUNE } from './producer-exhaust-finetune.ts';
+import { RESUME_CHECKPOINT } from './resume-checkpoint.ts';
+import { SUBSCRIPTION_FIREHOSE } from './subscription-firehose.ts';
 import { WORLDS_TO_FABRIC } from './worlds-to-fabric.ts';
 
 export interface EncodedScenario {
@@ -130,6 +133,30 @@ export const KOINE_SCENARIOS: readonly EncodedScenario[] = [
       'survives both authorities going dark, and asset identity is byte-stable across stores.',
   },
   {
+    source: 'scenarios/kft-resume-checkpoint.md',
+    scenario: RESUME_CHECKPOINT,
+    gates: 'KFT §3.4 (fourth pass)',
+    summary:
+      'An interrupted run resumes: the checkpoint has a slot, the gate reads it, the ' +
+      'continuation is a new activity, and the estimate prices only the remainder.',
+  },
+  {
+    source: 'scenarios/kcb-subscription-firehose.md',
+    scenario: SUBSCRIPTION_FIREHOSE,
+    gates: 'KCB §4.2',
+    summary:
+      'A subscriber sees the volume before it binds, meters delivery, and slows the stream ' +
+      'losslessly on the binding’s own axis — with the host nowhere on the path.',
+  },
+  {
+    source: 'scenarios/kcb-cross-owner-posture.md',
+    scenario: CROSS_OWNER_POSTURE,
+    gates: 'KCB §4.3 (ADR-0013)',
+    summary:
+      'Two owners’ autonomy postures intersect: the irreversible capability is declared, ' +
+      'refused before dispatch, and the delegated leg cannot widen what it was invoked under.',
+  },
+  {
     source: 'scenarios/kcs-format-stress.md',
     scenario: FORMAT_STRESS,
     gates: 'KCS',
@@ -145,6 +172,7 @@ export function encodingOf(source: string): EncodedScenario | undefined {
 }
 
 export {
+  CROSS_OWNER_POSTURE,
   FINETUNE,
   FINETUNE_MULTIMODAL,
   FORMAT_STRESS,
@@ -153,5 +181,7 @@ export {
   MEDIA_TRANSFORM,
   MULTI_AUTHORITY,
   PRODUCER_EXHAUST_FINETUNE,
+  RESUME_CHECKPOINT,
+  SUBSCRIPTION_FIREHOSE,
   WORLDS_TO_FABRIC,
 };

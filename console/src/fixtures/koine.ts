@@ -49,6 +49,18 @@ import multiAuthorityOrchestrator from './koine/multi-authority/orchestrator.jso
 import multiAuthorityMediastore from './koine/multi-authority/mediastore.json' with { type: 'json' };
 import multiAuthorityAssetstore from './koine/multi-authority/assetstore.json' with { type: 'json' };
 import stressMediastore from './koine/format-stress/mediastore.json' with { type: 'json' };
+import resumeTrainer from './koine/resume-checkpoint/specialist-trainer.json' with { type: 'json' };
+import resumeOrchestrator from './koine/resume-checkpoint/orchestrator.json' with { type: 'json' };
+import resumeRefkb from './koine/resume-checkpoint/refkb.json' with { type: 'json' };
+import resumeMediastore from './koine/resume-checkpoint/mediastore.json' with { type: 'json' };
+import firehoseWorldsim from './koine/subscription-firehose/worldsim.json' with { type: 'json' };
+import firehoseAnalyzer from './koine/subscription-firehose/analyzer.json' with { type: 'json' };
+import firehoseMediastore from './koine/subscription-firehose/mediastore.json' with { type: 'json' };
+import firehoseRefkb from './koine/subscription-firehose/refkb.json' with { type: 'json' };
+import postureWorldsim from './koine/cross-owner-posture/worldsim.json' with { type: 'json' };
+import postureAnalyzer from './koine/cross-owner-posture/analyzer.json' with { type: 'json' };
+import postureTrainer from './koine/cross-owner-posture/trainer-local.json' with { type: 'json' };
+import postureMediastore from './koine/cross-owner-posture/mediastore.json' with { type: 'json' };
 
 /** `kcs:worlds-to-fabric` — `koine/scenarios/e2e-worlds-to-fabric.md`. */
 export const WORLDS_TO_FABRIC_WORLDSIM = 'fixtures/koine/worlds-to-fabric/worldsim.json';
@@ -105,6 +117,31 @@ export const MULTI_AUTHORITY_ORCHESTRATOR = 'fixtures/koine/multi-authority/orch
 export const MULTI_AUTHORITY_MEDIASTORE = 'fixtures/koine/multi-authority/mediastore.json';
 export const MULTI_AUTHORITY_ASSETSTORE = 'fixtures/koine/multi-authority/assetstore.json';
 
+/**
+ * `kcs:resume-checkpoint` — `koine/scenarios/kft-resume-checkpoint.md`.
+ *
+ * The three casts below are the first koine added *after* the encoding set was frozen at
+ * nine (koine's own DR-11/DR-12/DR-13 are the record), so their fixtures are recordings of
+ * providers that implement the folds those legs forced — KFT §3.4 here, KCB §4.2 and §4.3
+ * below — rather than of the 0.5.0/0.4.6 peers the prose broke against.
+ */
+export const RESUME_TRAINER = 'fixtures/koine/resume-checkpoint/specialist-trainer.json';
+export const RESUME_ORCHESTRATOR = 'fixtures/koine/resume-checkpoint/orchestrator.json';
+export const RESUME_REFKB = 'fixtures/koine/resume-checkpoint/refkb.json';
+export const RESUME_MEDIASTORE = 'fixtures/koine/resume-checkpoint/mediastore.json';
+
+/** `kcs:subscription-firehose` — `koine/scenarios/kcb-subscription-firehose.md`. */
+export const FIREHOSE_WORLDSIM = 'fixtures/koine/subscription-firehose/worldsim.json';
+export const FIREHOSE_ANALYZER = 'fixtures/koine/subscription-firehose/analyzer.json';
+export const FIREHOSE_MEDIASTORE = 'fixtures/koine/subscription-firehose/mediastore.json';
+export const FIREHOSE_REFKB = 'fixtures/koine/subscription-firehose/refkb.json';
+
+/** `kcs:cross-owner-posture` — `koine/scenarios/kcb-cross-owner-posture.md`. */
+export const POSTURE_WORLDSIM = 'fixtures/koine/cross-owner-posture/worldsim.json';
+export const POSTURE_ANALYZER = 'fixtures/koine/cross-owner-posture/analyzer.json';
+export const POSTURE_TRAINER = 'fixtures/koine/cross-owner-posture/trainer-local.json';
+export const POSTURE_MEDIASTORE = 'fixtures/koine/cross-owner-posture/mediastore.json';
+
 /** Every koine-derived fixture, by the path its scenario names it at. */
 export const KOINE_FIXTURES: Record<string, unknown> = {
   [WORLDS_TO_FABRIC_WORLDSIM]: worldsToFabricWorldsim,
@@ -135,4 +172,16 @@ export const KOINE_FIXTURES: Record<string, unknown> = {
   [MULTI_AUTHORITY_ORCHESTRATOR]: multiAuthorityOrchestrator,
   [MULTI_AUTHORITY_MEDIASTORE]: multiAuthorityMediastore,
   [MULTI_AUTHORITY_ASSETSTORE]: multiAuthorityAssetstore,
+  [RESUME_TRAINER]: resumeTrainer,
+  [RESUME_ORCHESTRATOR]: resumeOrchestrator,
+  [RESUME_REFKB]: resumeRefkb,
+  [RESUME_MEDIASTORE]: resumeMediastore,
+  [FIREHOSE_WORLDSIM]: firehoseWorldsim,
+  [FIREHOSE_ANALYZER]: firehoseAnalyzer,
+  [FIREHOSE_MEDIASTORE]: firehoseMediastore,
+  [FIREHOSE_REFKB]: firehoseRefkb,
+  [POSTURE_WORLDSIM]: postureWorldsim,
+  [POSTURE_ANALYZER]: postureAnalyzer,
+  [POSTURE_TRAINER]: postureTrainer,
+  [POSTURE_MEDIASTORE]: postureMediastore,
 };

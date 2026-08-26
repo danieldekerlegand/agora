@@ -1,0 +1,171 @@
+{
+  "identity": "worldsim:agent:author",
+  "manifest": {
+    "kcb_version": "0.4.8",
+    "identity": "worldsim:agent:author",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "alderforest.stream",
+        "version": "1.0.0",
+        "inputs": [],
+        "outputs": [
+          {
+            "plane": "knowledge",
+            "dialect": "grounding-only",
+            "shape": "world-state-delta",
+            "worlds": ["worldsim:world:alderforest"],
+            "schema_id": "sha256-8b40cc",
+            "volume": { "rate": 4, "bytes": 6291456, "references": 120, "cost": 12 }
+          }
+        ],
+        "cost": { "est_units": 12, "tier": "free", "unit": "budget_units", "basis": "one delta" }
+      }
+    ]
+  },
+  "invoke": {
+    "describe.alderforest": {
+      "body": {
+        "kcb_version": "0.4.8",
+        "capabilities": [
+          {
+            "name": "alderforest.stream",
+            "version": "1.0.0",
+            "deprecated": false,
+            "rank": 0,
+            "outputs": [
+              {
+                "plane": "knowledge",
+                "dialect": "grounding-only",
+                "shape": "world-state-delta",
+                "worlds": ["worldsim:world:alderforest"],
+                "schema_id": "sha256-8b40cc",
+                "volume": { "rate": 4, "bytes": 6291456, "references": 120, "cost": 12 }
+              }
+            ],
+            "cost": { "est_units": 12, "tier": "free" }
+          }
+        ]
+      }
+    }
+  },
+  "subscribe": {
+    "worldsim:world:alderforest": {
+      "frames": [
+        {
+          "kind": "exchange",
+          "verb": "subscribe",
+          "capability": "alderforest.stream",
+          "world": "worldsim:world:alderforest",
+          "tier": "free",
+          "status": "ok",
+          "budget_units": 50000,
+          "actual_units": 12,
+          "entities": ["worldsim:world:alderforest"]
+        },
+        {
+          "delta": {
+            "basis": "worldsim:pack:sha256-d1411f",
+            "pack_id": "worldsim:pack:sha256-d1412f",
+            "claims": [
+              {
+                "id": "worldsim:claim:sha256-aa01",
+                "world": "worldsim:world:alderforest",
+                "relation": "occupies",
+                "subject": "worldsim:world:alderforest:ent:army-of-ash",
+                "object": "worldsim:world:alderforest:ent:north-gate",
+                "confidence": 0.9,
+                "prov": {
+                  "agent": "worldsim:agent:author",
+                  "activity": "worldsim:src:tick-1412",
+                  "asserted": "2026-08-21T10:00:00Z"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "control_frames": [
+            {
+              "control": "backpressure",
+              "direction": "to-producer",
+              "lossless": true,
+              "max_rate": 1,
+              "reason": "the subscriber merges at 3,000 assertions/s against 40,000 offered"
+            }
+          ]
+        },
+        {
+          "control_frames": [
+            {
+              "control": "backpressure",
+              "direction": "to-subscriber",
+              "answer": "rate-limited",
+              "lossless": true,
+              "applied_rate": 1,
+              "reason": "coalescing widened 250ms -> 1000ms; KGP 6 deltas are ordering-independent and KGP 3 claim ids are byte-stable, so no claim id moves and no merge outcome changes"
+            }
+          ]
+        },
+        {
+          "kind": "exchange",
+          "verb": "subscribe",
+          "capability": "alderforest.stream",
+          "world": "worldsim:world:alderforest",
+          "tier": "free",
+          "status": "ok",
+          "budget_units": 50000,
+          "actual_units": 12,
+          "entities": ["worldsim:world:alderforest"]
+        }
+      ]
+    },
+    "alderforest.resume": {
+      "frames": [
+        {
+          "control_frames": [
+            {
+              "control": "resume",
+              "direction": "to-producer",
+              "basis": "worldsim:pack:sha256-d1412f",
+              "reason": "the subscriber dropped at delta 1,412 and is naming the last basis it saw"
+            }
+          ]
+        },
+        {
+          "control_frames": [
+            {
+              "control": "resume",
+              "direction": "to-subscriber",
+              "answer": "resumed",
+              "lossless": true,
+              "basis": "worldsim:pack:sha256-d1412f",
+              "reason": "the range 1,413-1,573 is replayed from the named basis; nothing in it is shed"
+            }
+          ]
+        },
+        {
+          "delta": {
+            "basis": "worldsim:pack:sha256-d1412f",
+            "pack_id": "worldsim:pack:sha256-d1573f",
+            "claims": [
+              {
+                "id": "worldsim:claim:sha256-bb02",
+                "world": "worldsim:world:alderforest",
+                "relation": "retracts",
+                "subject": "worldsim:claim:sha256-bb02",
+                "object": "worldsim:claim:sha256-aa01",
+                "confidence": 1,
+                "prov": {
+                  "agent": "worldsim:agent:author",
+                  "activity": "worldsim:src:tick-1465",
+                  "asserted": "2026-08-21T10:04:00Z"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

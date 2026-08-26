@@ -78,7 +78,7 @@ export function monitorStandins(): Record<string, Json> {
 }
 
 const FIXTURES: Record<string, unknown> = {
-  // The koine-derived set (`./koine.ts`) — the stand-ins for the nine encoded pressure
+  // The koine-derived set (`./koine.ts`) — the stand-ins for the twelve encoded pressure
   // tests. Merged in rather than restated so `bundledFixtures` stays the ONE loader a gate
   // hands the runner: a scenario should not have to know which of two maps its peer is in.
   ...KOINE_FIXTURES,

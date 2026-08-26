@@ -1,0 +1,24 @@
+{
+  "identity": "mediastore:agent:store",
+  "fetch": {
+    "worldsim:asset:blake3-a2b001": {
+      "body": {
+        "kmi_version": "0.3.4",
+        "id": "worldsim:asset:blake3-a2b001",
+        "media_type": "video/mp4",
+        "bytes": 214748364,
+        "source_world": "worldsim:world:alderforest",
+        "attaches_to": ["worldsim:world:alderforest:ent:north-gate"],
+        "prov": {
+          "agent": "worldsim:agent:author",
+          "activity": "worldsim:src:playtest-88",
+          "asserted": "2026-08-22T01:50:00Z"
+        }
+      }
+    },
+    "worldsim:asset:blake3-a2b002": {
+      "status": 403,
+      "reason": "refused: KMI 7.1 makes the SERVING participant evaluate license, egress and trust tier in its own authority domain and fail closed. This capture is local-only under KGP 7 and no posture relaxes a mandatory gate (KCB 4.3d)"
+    }
+  }
+}

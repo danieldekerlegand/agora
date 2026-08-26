@@ -1,0 +1,16 @@
+{
+  "identity": "worldsim:agent:author",
+  "invoke": {
+    "dispatch.publish-findings": {
+      "status": 403,
+      "reason": "refused-policy: the caller's own posture admits {reversible/internal, reversible/external} and publish-findings declares irreversible/external. KCB 4.3c makes the effective posture the intersection and the restriction always wins, so this is refused BEFORE dispatch - by the party that needs no peer to honour anything"
+    },
+    "dispatch.analyze-capture": {
+      "body": {
+        "admits": ["reversible/internal", "reversible/external"],
+        "dispatching": "analyze-capture",
+        "note": "KCB 4.3c - analyze-capture declares reversible/internal, which the intersection contains, so the caller dispatches on a set rather than on trust"
+      }
+    }
+  }
+}

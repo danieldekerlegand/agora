@@ -101,9 +101,9 @@ describe('producing it', () => {
     expect(evidence.generated_at).toBe(STAMP());
     expect(evidence.green).toBe(true);
     expect(evidence.transport_failures).toEqual([]);
-    expect(evidence.coverage).toEqual({ live: 19, standin: 13, total: 32, percent: '59%' });
+    expect(evidence.coverage).toEqual({ live: 26, standin: 18, total: 44, percent: '59%' });
     // Partly real is its own verdict, and it is not a live pass: the artifact must not read
-    // like proof the whole fabric holds when nine slots were recordings.
+    // like proof the whole fabric holds when eighteen slots were recordings.
     expect(evidence.verdict).toBe('partial-live');
     expect(evidence.live_pass).toBe(false);
     // The same run, again, mints the same id — which is what makes "stale" detectable at all.

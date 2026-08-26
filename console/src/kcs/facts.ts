@@ -122,6 +122,76 @@ export interface ObservedCapability {
   rank?: number | undefined;
   /** V-4's transport binding: the tool name / endpoint this major is invocable at. */
   transport?: string | undefined;
+  /**
+   * KCB §4.2a's delivery envelope, when the port declared one.
+   *
+   * `undefined` is **unknown**, never *low* — §4.2a fixes the fail-safe direction, and
+   * `koine/scenarios/kcb-subscription-firehose.md` **BP-1** is the record of what the
+   * absence costs: a firehose world and a trickle world were indistinguishable on every
+   * field the registry indexed. Collapsing absent into a default would put that back.
+   */
+  volume?: ObservedVolume | undefined;
+  /**
+   * KCB §4.3a's effect class, when the entry declared one — reversibility × visibility.
+   *
+   * Same fail-safe rule and for the same reason: `undefined` reads **unknown** and an
+   * unknown class is not admitted, which is what
+   * `koine/scenarios/kcb-cross-owner-posture.md` **AP-7** distinguishes from an advisory
+   * hint that defaults to benign and puts the cost on the reader.
+   */
+  effect?: string | undefined;
+}
+
+/** KCB §4.2a's port `volume` envelope, as a producer declared it. */
+export interface ObservedVolume {
+  /** Deliveries per second the port expects to emit at peak. */
+  rate?: number | undefined;
+  /** Canonical bytes per delivery (KGP §3). */
+  bytes?: number | undefined;
+  /** §4.2f: KMI asset references per delivery — the fetch fan-out, before binding. */
+  references?: number | undefined;
+  /** §4.2e's missing operand: what one delivery costs against the grant's ceiling. */
+  cost?: number | undefined;
+}
+
+/**
+ * One KCB §4.2d subscription control frame, as observed.
+ *
+ * §4.2d places the mechanism *between the two peers, on the binding's own axis* — which is
+ * the only place ADR-0001 admits one (**BP-5**: the host returns addresses and leaves the
+ * path). A frame is therefore an ordinary interaction between participants, which is the
+ * handle **BP-6** records §5 as lacking for a stalled transport window.
+ */
+export interface ObservedControlFrame {
+  /** The frame kind, e.g. `backpressure` or `resume`. */
+  control: string;
+  /** Which way it travelled along the binding. */
+  direction?: 'to-producer' | 'to-subscriber' | undefined;
+  /** §4.2c's three permitted answers: `resumed` | `gap-unavailable` | `resume-unsupported`. */
+  answer?: string | undefined;
+  /** §4.2b: whether the adaptation this frame requests or reports sheds nothing. */
+  lossless?: boolean | undefined;
+  /** The content-addressed delta the subscriber last saw (§4.2c). */
+  basis?: string | undefined;
+}
+
+/**
+ * One KCB §4.3e delegated leg, as the callee reported it.
+ *
+ * §4.3e is the answer to **AP-5**: a declared class covers *the leg* — every dispatch made
+ * to fulfil the invocation — and a re-dispatch MUST NOT present a posture wider than the
+ * effective posture it was invoked under. That is a property of a chain, so it needs the
+ * chain on the wire; a capability entry alone cannot carry it.
+ */
+export interface ObservedDispatch {
+  /** The participant that made this dispatch. */
+  dispatched_by: string;
+  /** The capability it invoked downstream. */
+  capability: string;
+  /** §4.3b: the effect classes this leg presented as admitted, in declaration order. */
+  admits: string[];
+  /** §4.3a: the class the leg itself carries, when the callee declared one. */
+  effect?: string | undefined;
 }
 
 export interface Facts {
@@ -132,6 +202,10 @@ export interface Facts {
   packs: string[];
   /** Capability declarations seen (KCB §2/§7) — the control plane's own record kind. */
   capabilities: ObservedCapability[];
+  /** Subscription control frames seen (KCB §4.2d). */
+  controls: ObservedControlFrame[];
+  /** Delegated legs a callee reported (KCB §4.3e). */
+  dispatches: ObservedDispatch[];
 }
 
 /** Containers a pack, a delta frame or a query result nests its records under. */
@@ -171,13 +245,27 @@ const CONTAINERS = [
   'message',
   'parts',
   'artifacts',
+  // KCB §4.2d's in-band control channel and §4.3e's delegated legs. Both are control-plane
+  // record kinds the four data-plane shapes cannot hold, and both ride an ordinary exchange —
+  // a walk that stopped short of them would see a backpressure frame, or a re-dispatch that
+  // widened a posture, as nothing at all.
+  'control_frames',
+  'dispatches',
 ];
 
 /** Bounded so a cyclic or pathological body cannot walk forever. */
 const MAX_DEPTH = 8;
 
 export function noFacts(): Facts {
-  return { claims: [], assets: [], links: [], packs: [], capabilities: [] };
+  return {
+    claims: [],
+    assets: [],
+    links: [],
+    packs: [],
+    capabilities: [],
+    controls: [],
+    dispatches: [],
+  };
 }
 
 /** True when nothing on any plane was recognised — a control-plane-only exchange. */
@@ -187,7 +275,9 @@ export function isEmpty(facts: Facts): boolean {
     facts.assets.length === 0 &&
     facts.links.length === 0 &&
     facts.packs.length === 0 &&
-    facts.capabilities.length === 0
+    facts.capabilities.length === 0 &&
+    facts.controls.length === 0 &&
+    facts.dispatches.length === 0
   );
 }
 
@@ -239,6 +329,10 @@ function absorb(value: Json | undefined, facts: Facts, depth: number): void {
   if (asset !== undefined) facts.assets.push(asset);
   const capability = asCapability(value);
   if (capability !== undefined) facts.capabilities.push(capability);
+  const control = asControlFrame(value);
+  if (control !== undefined) facts.controls.push(control);
+  const dispatch = asDispatch(value);
+  if (dispatch !== undefined) facts.dispatches.push(dispatch);
   for (const key of CONTAINERS) {
     if (key in value) absorb(value[key], facts, depth + 1);
   }
@@ -337,7 +431,74 @@ function asCapability(value: JsonObject): ObservedCapability | undefined {
   if (typeof value.deprecated_at === 'string') capability.deprecated_at = value.deprecated_at;
   if (typeof value.rank === 'number') capability.rank = value.rank;
   if (typeof value.transport === 'string') capability.transport = value.transport;
+  const volume = volumeOf(value);
+  if (volume !== undefined) capability.volume = volume;
+  const effect = effectOf(value);
+  if (effect !== undefined) capability.effect = effect;
   return capability;
+}
+
+/**
+ * KCB §4.2a's `volume` envelope, taken off the entry or off whichever port declares one.
+ *
+ * §4.2a puts it on a **port**, because a capability may stream on one port and answer
+ * synchronously on another. The entry is read too, so a producer that declares the envelope
+ * once for a single-port capability is not silently seen as declaring nothing.
+ */
+function volumeOf(value: JsonObject): ObservedVolume | undefined {
+  const declared = [value.volume, ...portFields(value, 'volume')].find(isJsonObject);
+  if (declared === undefined) return undefined;
+  const volume: ObservedVolume = {};
+  if (typeof declared.rate === 'number') volume.rate = declared.rate;
+  if (typeof declared.bytes === 'number') volume.bytes = declared.bytes;
+  if (typeof declared.references === 'number') volume.references = declared.references;
+  if (typeof declared.cost === 'number') volume.cost = declared.cost;
+  return volume;
+}
+
+/** KCB §4.3a's effect class, off the entry or off a port that declares one. */
+function effectOf(value: JsonObject): string | undefined {
+  const candidates = [value.effect, ...portFields(value, 'effect')];
+  return candidates.find((candidate): candidate is string => typeof candidate === 'string');
+}
+
+/** The named field of every port a capability entry declares, inputs then outputs. */
+function portFields(value: JsonObject, field: string): (Json | undefined)[] {
+  return [value.inputs, value.outputs]
+    .flatMap((ports) => (Array.isArray(ports) ? ports : []))
+    .filter(isJsonObject)
+    .map((port) => port[field]);
+}
+
+/** A KCB §4.2d control frame: a `control` kind is the minimum that names one. */
+function asControlFrame(value: JsonObject): ObservedControlFrame | undefined {
+  if (typeof value.control !== 'string') return undefined;
+  const frame: ObservedControlFrame = { control: value.control };
+  if (value.direction === 'to-producer' || value.direction === 'to-subscriber') {
+    frame.direction = value.direction;
+  }
+  if (typeof value.answer === 'string') frame.answer = value.answer;
+  if (typeof value.lossless === 'boolean') frame.lossless = value.lossless;
+  if (typeof value.basis === 'string') frame.basis = value.basis;
+  return frame;
+}
+
+/**
+ * A KCB §4.3e delegated leg. `dispatched_by` + `capability` is the minimum that identifies
+ * one; `admits` may be empty, which is the *narrowest* posture rather than a missing field.
+ */
+function asDispatch(value: JsonObject): ObservedDispatch | undefined {
+  if (typeof value.dispatched_by !== 'string' || typeof value.capability !== 'string') {
+    return undefined;
+  }
+  if (!Array.isArray(value.admits)) return undefined;
+  const dispatch: ObservedDispatch = {
+    dispatched_by: value.dispatched_by,
+    capability: value.capability,
+    admits: strings(value.admits),
+  };
+  if (typeof value.effect === 'string') dispatch.effect = value.effect;
+  return dispatch;
 }
 
 /** The per-port `schema_id`s a capability entry declared (KCB §7.1), in declared order. */

@@ -1,0 +1,28 @@
+{
+  "identity": "mediastore:agent:store",
+  "fetch": {
+    "orchestrator:asset:blake3-ck40": {
+      "body": {
+        "kmi_version": "0.3.4",
+        "id": "orchestrator:asset:blake3-ck40",
+        "media_type": "application/vnd.koine.model+safetensors",
+        "bytes": 6442450944,
+        "source_world": null,
+        "attaches_to": ["orchestrator:activity:ft-run/7c3d"],
+        "links": [
+          {
+            "relation": "media:derived_from",
+            "subject": "orchestrator:asset:blake3-ck40",
+            "object": "refkb:asset:blake3-base3b",
+            "world": null
+          }
+        ],
+        "prov": {
+          "agent": "provider:agent:specialist-trainer",
+          "activity": "orchestrator:activity:ft-run/7c3d",
+          "asserted": "2026-08-20T08:00:00Z"
+        }
+      }
+    }
+  }
+}

@@ -11,6 +11,14 @@
  * * `./authority.ts` — **KCB §3.1 / KMI §7.1**, the authority-boundary predicates
  *   `e2e-multi-authority.md` finding **MA-11** is the record for. Every §5 predicate was
  *   written for a fabric with one holder of each authority role.
+ * * `./flow.ts` — **KCB §4.2**, the subscription-flow predicates
+ *   `kcb-subscription-firehose.md` finding **BP-6** is the record for. §5's predicates range
+ *   over interactions between participants and a stalled transport window is not one; it is
+ *   §4.2d's in-band control frame that supplies the handle.
+ * * `./posture.ts` — **KCB §4.3**, the autonomy-posture predicates
+ *   `kcb-cross-owner-posture.md` findings **AP-1/AP-7** are the record for. §5's
+ *   control-plane group is about spend and reachability, which AP-1 is precisely the axis
+ *   the fabric already expressed.
  *
  * Both findings file their gap the same way — as *evidence for* KCS open question 1 (*"fixed
  * core + an escape hatch"*), never as a demand on a ratified spec — and both are held to the
@@ -33,6 +41,8 @@ import {
   AUTHORITY_NAMES,
 } from './authority.ts';
 import type { Evaluator } from './assertions.ts';
+import { FLOW_ASSERTIONS, FLOW_EVALUATORS, FLOW_NAMES } from './flow.ts';
+import { POSTURE_ASSERTIONS, POSTURE_EVALUATORS, POSTURE_NAMES } from './posture.ts';
 import {
   EXTENSION_ASSERTIONS as VERSIONING_ASSERTIONS,
   EXTENSION_EVALUATORS as VERSIONING_EVALUATORS,
@@ -43,14 +53,23 @@ import {
 export const EXTENSION_ASSERTIONS: Record<string, string> = {
   ...VERSIONING_ASSERTIONS,
   ...AUTHORITY_ASSERTIONS,
+  ...FLOW_ASSERTIONS,
+  ...POSTURE_ASSERTIONS,
 };
 
 /** Every extension predicate this build declares, chapter by chapter, in declaration order. */
-export const EXTENSION_NAMES: readonly string[] = [...VERSIONING_NAMES, ...AUTHORITY_NAMES];
+export const EXTENSION_NAMES: readonly string[] = [
+  ...VERSIONING_NAMES,
+  ...AUTHORITY_NAMES,
+  ...FLOW_NAMES,
+  ...POSTURE_NAMES,
+];
 
 export const EXTENSION_EVALUATORS: Record<string, Evaluator> = {
   ...VERSIONING_EVALUATORS,
   ...AUTHORITY_EVALUATORS,
+  ...FLOW_EVALUATORS,
+  ...POSTURE_EVALUATORS,
 };
 
 /** True when `predicate` is a console extension rather than KCS §5 vocabulary. */

@@ -1,0 +1,119 @@
+{
+  "identity": "provider:agent:specialist-trainer",
+  "manifest": {
+    "kcb_version": "0.4.8",
+    "identity": "provider:agent:specialist-trainer",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "finetune",
+        "version": "1.2.0",
+        "inputs": [
+          {
+            "plane": "knowledge",
+            "shape": "finetune-job",
+            "dialect": "grounding-only",
+            "schema_id": "sha256-cfg7c3"
+          }
+        ],
+        "outputs": [
+          {
+            "plane": "media",
+            "media_types": ["application/vnd.koine.model+safetensors"],
+            "world_pattern": "*",
+            "schema_id": "sha256-w8100a"
+          }
+        ],
+        "cost": {
+          "est_units": 748000,
+          "tier": "local-only",
+          "unit": "gpu-seconds",
+          "basis": "the 4,820 steps this leg has left to run"
+        }
+      }
+    ]
+  },
+  "invoke": {
+    "finetune.resume-out-of-slot": {
+      "status": 400,
+      "reason": "invalid: /hyperparams/resume_from carries a resume checkpoint ref. KFT 3.4 fixes the slot as the top-level `resume` object; a ref smuggled through the engine-adapter bag is refused rather than executed, because no normative reader (4.2, 4.3, 5.2, 7) is specified over it"
+    },
+    "finetune.checkpoint-as-corpus": {
+      "status": 400,
+      "reason": "invalid: /dataset/records/0 names orchestrator:asset:blake3-ck40 , which /resume/checkpoint also names. KFT 3.4 refuses a checkpoint admitted as corpus - it is not data the run learns from, and 4.2 would price it as training samples"
+    },
+    "finetune.continuation": {
+      "body": {
+        "agora": {
+          "tier": "local-only",
+          "provider": "provider",
+          "model": "reference-dpo",
+          "cost": {
+            "currency": "gpu-seconds",
+            "budget_units": 788000,
+            "projected_units": 748000,
+            "actual_units": 748000
+          }
+        },
+        "kft_version": "0.6.0",
+        "job": "orchestrator:activity:ft-run/7c3d-r1",
+        "resume": {
+          "checkpoint": "orchestrator:asset:blake3-ck40",
+          "of_job": "orchestrator:activity:ft-run/7c3d",
+          "at_step": 4000
+        },
+        "claims": [
+          {
+            "id": "provider:claim:sha256-c0117e",
+            "relation": "continues",
+            "subject": "orchestrator:activity:ft-run/7c3d-r1",
+            "object": "orchestrator:activity:ft-run/7c3d",
+            "confidence": 1,
+            "prov": {
+              "agent": "provider:agent:specialist-trainer",
+              "activity": "orchestrator:activity:ft-run/7c3d-r1",
+              "asserted": "2026-08-20T09:12:00Z"
+            }
+          }
+        ],
+        "assets": [
+          {
+            "kmi_version": "0.3.4",
+            "id": "provider:asset:blake3-w8100a",
+            "media_type": "application/vnd.koine.model+safetensors",
+            "bytes": 6442450944,
+            "source_world": null,
+            "attaches_to": ["orchestrator:model:slm-3b-worldsim2"]
+          }
+        ]
+      }
+    }
+  },
+  "subscribe": {
+    "finetune.stream": {
+      "frames": [
+        {
+          "job": "orchestrator:activity:ft-run/7c3d-r1",
+          "step": 4100,
+          "attempt": 2,
+          "metrics": { "train_loss": 0.88, "lr": 0.00019 },
+          "checkpoint": "orchestrator:asset:blake3-ck41"
+        },
+        {
+          "job": "orchestrator:activity:ft-run/7c3d-r1",
+          "step": 6000,
+          "attempt": 2,
+          "metrics": { "train_loss": 0.71, "lr": 0.00016 },
+          "checkpoint": "orchestrator:asset:blake3-ck60"
+        },
+        {
+          "job": "orchestrator:activity:ft-run/7c3d-r1",
+          "step": 9000,
+          "attempt": 2,
+          "status": "succeeded",
+          "metrics": { "train_loss": 0.54, "eval_loss": 0.61 }
+        }
+      ]
+    }
+  }
+}
