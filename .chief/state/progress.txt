@@ -544,3 +544,34 @@ Nothing added over passes 4/6/7, which between them sized the adoption (KFT §3.
 gating input, kcb 0.4.6 -> 0.4.7 as a second lagging pin, two unencoded console scenarios),
 foreclosed the per-row deliberate-lag hatch, and proved the baseline-red directly. The tasklist has
 no story that can reach any of it.
+
+---
+
+## Verification pass 9 (no story implemented — all three still pass; nothing new over pass 4/6/7)
+
+US-1/US-2/US-3 read `passes: true` in both `.chief/state/prd.json` and
+`tasks/chief/81-the-trainer-has-no-engine.json`; no `PRIOR VERIFICATION FAILED` block present (the
+eight grep hits in this file are passes 1-8 saying so in prose); working tree clean; koine HEAD
+unmoved since pass 4 (`78a4096`).
+
+OBSERVED: `make check-trainer` — **374 passed, 1 failed**, identical to passes 1-8. Still
+`test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+(`At index 262 diff: b'4' != b'6'`). Baseline-red re-proven directly against main's own blob:
+
+    git show main:trainer/src/agora_trainer/schemas/finetune-job.schema.json \
+      | cmp - ../koine/schemas/finetune-job.schema.json
+    -> differ: char 263, line 5   (exit 1)
+
+This pass also read the drift itself rather than only its version numbers, and it is exactly the
+adoption pass 4 sized: koine added the KFT §3.4 `resume` object (checkpoint / of_job / at_step,
+`additionalProperties: false`) plus the two description edits that make `hyperparams` explicitly
+non-normative so a resume ref carried there is refused rather than executed. Adopting it is a
+gating-input change (§4.2 egress aggregate, §4.3 license union, §5.2 `continues` edge, §6
+curve-join, §7 remainder estimate) — a tasklist, not a byte-copy, and no story here reaches it.
+
+### Learnings for future iterations
+
+- **Read the drift, not just the version pair.** Eight passes named this failure `0.5.0 -> 0.6.0`,
+  which is true and tells you nothing about cost. One `diff` shows it is a new gating input with
+  five normative clauses hanging off it — the same conclusion pass 4 reached by reading the spec,
+  reached faster and with the schema as the evidence.
