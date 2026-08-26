@@ -350,3 +350,21 @@ branch's: `git diff main` is empty for `trainer/src/agora_trainer/schemas/`,
 
 Adopting KFT 0.6.0 (plus the unencoded new koine scenario `make check-console` wants) remains its
 own tasklist, per the closing pass above.
+
+---
+
+## Verification pass 3 (no story implemented — all three still pass)
+
+US-1/US-2/US-3 all read `passes: true` in both `.chief/state/prd.json` and
+`tasks/chief/81-the-trainer-has-no-engine.json`; no `PRIOR VERIFICATION FAILED` block present;
+working tree clean.
+
+OBSERVED: `make check-trainer` — **374 passed, 1 failed**, byte-for-byte the same result as passes
+1 and 2. The one failure is still
+`test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`
+(`At index 262 diff: b'4' != b'6'` — koine's KFT `0.5.0` -> `0.6.0` bump). Re-confirmed not this
+branch's: `git diff main -- trainer/src/agora_trainer/schemas/ schemas/src/koine-schemas/
+schemas/src/versions.ts console/` is EMPTY, so `main` fails it identically.
+
+Adopting KFT 0.6.0 — and encoding the new koine scenario `make check-console` wants — remains its
+own tasklist for the reasons recorded in the closing pass. Nothing further to implement here.
