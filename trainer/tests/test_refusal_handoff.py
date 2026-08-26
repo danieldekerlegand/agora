@@ -52,10 +52,13 @@ CASES = [entry["case"] for entry in HANDOFFS]
 #: facts: nothing is wired behind the rung that serves this pair, versus no rung serves it at all.
 ENGINE_PROBLEMS = frozenset({"engine-not-configured", "no-engine"})
 
-#: The one handoff no wiring makes runnable: ``dpo`` is on this provider's advertised §3.1 surface
-#: (``modality.MODALITIES``) but no ladder rung implements it (``llama_factory.SERVES``, which says
-#: so). Pinned by case rather than asserted loosely, so wiring a DPO rung turns this test red and
-#: the claim gets restated instead of quietly widening.
+#: The one handoff the **recorded** ladder cannot run: ``dpo`` is on this provider's advertised
+#: §3.1 surface (``modality.MODALITIES``) and neither recorded rung implements it
+#: (``llama_factory.SERVES`` / ``diffusers.SERVES``), so it reaches a wired ladder and still finds
+#: no rung. That is now a statement about *this fixture's* ladder rather than about the provider:
+#: agora ships a preference engine (``agora_trainer.preference``, agora:81 US-1) and
+#: ``runner.reference_ladder()`` wires it. Following this handoff through to that rung — the round
+#: trip end to end — is US-3's subject; the loop here stays as captured until then.
 UNSERVED_BY_ANY_RUNG = frozenset({"unsupported-method"})
 
 

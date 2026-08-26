@@ -30,20 +30,53 @@ from .admission import AdmissionPlan, admit
 from .diffusers import DiffusersAdapter
 from .engine import EngineAdapter, EngineNotConfigured, select_adapter
 from .grant import UNGATED, Grant
+from .launcher import ReferenceLauncher
 from .llama_factory import LlamaFactoryAdapter
+from .preference import PreferenceAdapter, RecordsFetch, no_records
 from .resolve import Resolver, default_resolver
 from .telemetry import TelemetryEvent
 from .validate import Report
 
-#: The §9 engine ladder in preference order: the LLaMA-Factory rung (text-generation + VLM) and the
-#: diffusers rung (text-to-image / -video). Selection is by ``modality`` × ``method`` (KFT §9).
+#: The §9 engine ladder in preference order: the LLaMA-Factory rung (text-generation + VLM), the
+#: diffusers rung (text-to-image / -video), and the preference rung (`text-generation` × `dpo`).
+#: Selection is by ``modality`` × ``method`` (KFT §9); the preference rung sits last because it
+#: serves the one pair neither of the others claims, so order decides nothing here.
 #:
-#: Both rungs ship **unconfigured** — agora imports no training framework and runs the engine out
+#: Every rung ships **unconfigured** — agora imports no training framework and runs the engine out
 #: of process behind each adapter's ``run_source`` (agora ADR-0001). So this default ladder serves
 #: every modality and runs none of them: a job that reaches it is refused with
 #: :class:`~agora_trainer.engine.EngineNotConfigured`. A deployment that has an engine builds its
-#: own ladder with the launcher wired in and passes it to :func:`run`.
-LADDER: tuple[EngineAdapter, ...] = (LlamaFactoryAdapter(), DiffusersAdapter())
+#: own ladder with the launcher wired in and passes it to :func:`run` — for the preference rung
+#: that launcher ships here (:func:`reference_ladder`), because its engine has no GPU to place on.
+LADDER: tuple[EngineAdapter, ...] = (
+    LlamaFactoryAdapter(),
+    DiffusersAdapter(),
+    PreferenceAdapter(),
+)
+
+
+def reference_ladder(
+    *, records_fetch: RecordsFetch = no_records, work_dir: str | None = None
+) -> tuple[EngineAdapter, ...]:
+    """The default ladder with the preference rung **wired to the reference engine**.
+
+    What a deployment passes to :func:`run` when it wants the one engine agora actually ships. The
+    other two rungs stay unconfigured, because agora has no LLaMA-Factory or diffusers launcher to
+    wire — this is the ladder saying exactly which of its rungs can run, which is the whole point of
+    ``configured`` being per-rung rather than per-provider.
+
+    ``records_fetch`` is the deployment's `fetch:asset` path for ``dataset.records[]`` files; left
+    at the stand-in, every job resolves to zero pairs and is refused with
+    :class:`~agora_trainer.preference.PreferenceDataUnavailable` — wiring an engine does not
+    conjure a corpus.
+    """
+    return (
+        LlamaFactoryAdapter(),
+        DiffusersAdapter(),
+        PreferenceAdapter(
+            run_source=ReferenceLauncher(work_dir=work_dir), records_fetch=records_fetch
+        ),
+    )
 
 
 class RunRejected(Exception):
@@ -104,9 +137,12 @@ def run(
     ``grant`` is the §7 spend ceiling and ``resolver`` the §4.2/§7 input-facts resolver (both
     default to the offline stand-ins). Raises :class:`RunRejected` (any admission failure —
     shape, egress, placement, or budget), :class:`~agora_trainer.engine.UnsupportedJob` (no rung
-    serves the pair) or :class:`~agora_trainer.engine.EngineNotConfigured` (the rung exists but
-    has no engine wired — the default ``ladder``, agora ADR-0001) eagerly; iterating the result
-    only streams events.
+    serves the pair), :class:`~agora_trainer.engine.EngineNotConfigured` (the rung exists but
+    has no engine wired — the default ``ladder``, agora ADR-0001), or any refusal a rung raises
+    while preparing data (e.g.
+    :class:`~agora_trainer.preference.PreferenceDataUnavailable`) — **all eagerly**, so every
+    refusal reaches the caller at dispatch rather than part-way through a stream. Iterating the
+    result only streams events.
     """
     admission = admit(job, grant=grant, resolver=resolver)
     if not admission.ok or admission.plan is None:

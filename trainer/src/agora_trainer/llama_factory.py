@@ -31,7 +31,14 @@ from importlib import resources
 from typing import Any
 
 from . import lineage
-from .engine import EngineNotConfigured, PreparedData, RunResult, StepRecord
+from .engine import (
+    EngineNotConfigured,
+    PreparedData,
+    RunResult,
+    RunSource,
+    StepRecord,
+    step_records,
+)
 from .modality import BY_NAME
 from .pairing import AssetFetch, default_fetch, fetch_all, paired_samples
 from .telemetry import TelemetryEvent
@@ -40,9 +47,11 @@ from .telemetry import TelemetryEvent
 ENGINE_NAME = "llama-factory"
 
 #: The modalities this rung serves, and the methods for each (KFT §3.1). ``text-generation`` is the
-#: LLM path; the vision/video-language rows are the VLM path (US-4). ``full`` / ``dpo`` are
-#: general-surface methods (advertised in the manifest) whose engine wiring is out of scope;
-#: admission still accepts the *pair* (FT-F) but no rung here runs it — an honest, distinct outcome.
+#: LLM path; the vision/video-language rows are the VLM path (US-4). ``full`` is a general-surface
+#: method (advertised in the manifest) whose engine wiring is out of scope; admission still accepts
+#: the *pair* (FT-F) but no rung here runs it — an honest, distinct outcome. ``dpo`` is absent for a
+#: different reason: it is the **preference** objective and belongs to its own rung
+#: (:mod:`agora_trainer.preference`), which has an engine behind it.
 SERVES: dict[str, frozenset[str]] = {
     "text-generation": frozenset({"sft", "lora", "qlora"}),
     "image-text-to-text": frozenset({"lora", "qlora"}),
@@ -98,13 +107,14 @@ class LlamaFactoryAdapter:
 
     def __init__(
         self,
-        run_source: Iterable[StepRecord] | None = None,
+        run_source: RunSource | None = None,
         *,
         records_source: Iterable[Mapping[str, Any]] | None = None,
         fetch: AssetFetch = default_fetch,
     ) -> None:
-        #: The launcher's per-step output (a real LLaMA-Factory run); ``None`` — the served
-        #: default — means no engine is wired and every job this rung serves is refused.
+        #: The engine behind this rung (agora ADR-0001) — a launcher that runs LLaMA-Factory
+        #: out of process, or the step records of one run. ``None`` — the served default —
+        #: means no engine is wired and every job this rung serves is refused.
         self._run_source = run_source
         #: agora ADR-0001: a rung is configured only when an engine was actually wired to it.
         self.configured = run_source is not None
@@ -156,7 +166,7 @@ class LlamaFactoryAdapter:
             raise EngineNotConfigured(
                 self.name, str(job.get("modality", "")), str(job.get("method", ""))
             )
-        yield from self._run_source
+        yield from step_records(self._run_source, job, prepared)
 
     def emit_telemetry(self, job: dict[str, Any], record: StepRecord) -> TelemetryEvent:
         """One §6 event for one step — content-addressed by job+step (idempotent)."""

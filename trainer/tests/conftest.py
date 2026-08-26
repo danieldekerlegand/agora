@@ -14,7 +14,9 @@ this arrangement exists to keep out.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -24,6 +26,17 @@ from agora_trainer.config import TrainerConfig
 from agora_trainer.diffusers import DiffusersAdapter, recorded_image_run
 from agora_trainer.engine import EngineAdapter
 from agora_trainer.llama_factory import LlamaFactoryAdapter, recorded_text_run
+from agora_trainer.preference import RecordsFetch
+
+#: The offline preference corpus the `dpo` rung trains on — a real JSONL record file (a
+#: ``dataset-jsonl-header`` first line, then eight preference rows), read the way a live
+#: deployment's `fetch:asset` would read the asset the job references.
+PREFERENCE_RECORDS = Path(__file__).resolve().parent / "data" / "preference-pairs.jsonl"
+
+#: The KMI asset id the fixture job references it by. A test's stand-in fetch answers to exactly
+#: this id and nothing else, so a job pointing somewhere else resolves to no rows — which is the
+#: refusal path, not a silent substitution.
+PREFERENCE_ASSET = "example:asset:blake3-pref0001"
 
 
 def recorded_ladder() -> tuple[EngineAdapter, ...]:
@@ -139,6 +152,66 @@ def exhaust_job(**overrides: Any) -> dict[str, Any]:
         "compute": {"class": "local-mps", "egress": "derived"},
         "seed": 42,
         "config_hash": "sha256-cfge9d7",
+    }
+    job.update(overrides)
+    return job
+
+
+def preference_records() -> list[dict[str, Any]]:
+    """Every line of the offline preference record file, header included (KFT §4.1)."""
+    with PREFERENCE_RECORDS.open(encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
+def preference_header() -> dict[str, Any]:
+    """The file's actual first record — what the job copies inline (FT-O)."""
+    return preference_records()[0]
+
+
+def preference_rows() -> list[dict[str, Any]]:
+    """The training rows past the header — the ``(prompt, chosen, rejected)`` triples."""
+    return preference_records()[1:]
+
+
+def records_fetch(rows: list[dict[str, Any]] | None = None) -> RecordsFetch:
+    """A `fetch:asset` stand-in that serves :data:`PREFERENCE_ASSET` and nothing else (KMI §7).
+
+    What a deployment injects, minus the fabric: the grant-scoped fetch a live provider would use
+    to pull a ``dataset.records[]`` file. Any other id fetches nothing, so a job that references a
+    corpus this build cannot reach is refused rather than trained on whatever was lying around.
+    """
+    served = preference_rows() if rows is None else rows
+
+    def fetch(ref: str) -> list[dict[str, Any]]:
+        return served if ref == PREFERENCE_ASSET else []
+
+    return fetch
+
+
+def preference_job(**overrides: Any) -> dict[str, Any]:
+    """A schema-valid `text-generation` × `dpo` job — the pair lugh refuses and routes here.
+
+    Its dataset is a ``records[]`` reference with the file's header copied inline (FT-M/FT-O),
+    because KFT §4.1 puts preference pairs in the training-record slot: a pair is two responses to
+    one prompt, which is neither a KGP pack nor media bytes.
+
+    ``lr`` is stated for the **reference engine's** parameter scale (a softmax over a few hundred
+    token logits), not a 3B transformer's. The engine honours whatever a job states rather than
+    rescaling it, so a job authored for a transformer runs here and barely moves — which
+    ``test_preference.py`` pins, rather than hiding it behind a fudge factor.
+    """
+    job: dict[str, Any] = {
+        "kft_version": "0.4.0",
+        "job": "orchestrator:activity:ft-run/pref01",
+        "base_model": "pinakes:model:qwen2.5-3b-instruct",
+        "modality": "text-generation",
+        "method": "dpo",
+        "dataset": {"records": [PREFERENCE_ASSET], "header": [preference_header()]},
+        "hyperparams": {"epochs": 12, "lr": 50, "max_seq_len": 2048, "dpo": {"beta": 0.1}},
+        "export": ["safetensors-adapter"],
+        "compute": {"class": "local-mps", "egress": "derived"},
+        "seed": 20260826,
+        "config_hash": "sha256-cfgpref01",
     }
     job.update(overrides)
     return job

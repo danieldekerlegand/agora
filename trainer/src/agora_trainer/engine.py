@@ -20,11 +20,18 @@ The lifecycle an adapter implements is a fixed four-step sequence:
   and its weight/export asset ids (§5.3) — as a :class:`RunResult` for the terminal event.
 
 **An engine is wired, or the rung refuses.** Every adapter reports whether an engine is actually
-behind it (:attr:`EngineAdapter.configured`). agora ships none — the commons imports no training
-framework (agora ADR-0001) — so the default ladder is unconfigured and a job that reaches it is
-refused in the KFT §8.1 vocabulary (:class:`EngineNotConfigured`), never answered with a recorded
-run. The recorded runs stay as fixtures a test or a deployment *explicitly injects* through
-``run_source``.
+behind it (:attr:`EngineAdapter.configured`). agora imports no training framework (agora ADR-0001),
+so the default ladder is unconfigured and a job that reaches it is refused in the KFT §8.1
+vocabulary (:class:`EngineNotConfigured`), never answered with a recorded run. The recorded runs
+stay as fixtures a test or a deployment *explicitly injects* through ``run_source``.
+
+:data:`RunSource` is that seam, and it is the only one. It has two forms — a sequence of step
+records, or a :data:`StepSource` launcher that produces them out of process — and
+:func:`step_records` resolves either, so a rung never grows a second way in. The reference DPO
+engine (:mod:`agora_trainer.reference_dpo`, driven by
+:class:`agora_trainer.launcher.ReferenceLauncher`) plugs in through exactly this seam: a wired
+deployment trains `text-generation` × `dpo` for real, and every rung with nothing behind it still
+refuses.
 
 Adapter *selection* is by ``modality`` + ``method`` (§9): :func:`select_adapter` walks the
 registered ladder and returns the first rung that serves the pair, or raises
@@ -34,11 +41,11 @@ the diffusers rung (text-to-image / -video) to the same ladder.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
-from .pairing import PairedSample
+from .pairing import PairedSample, PreferencePair
 from .telemetry import TelemetryEvent
 
 
@@ -55,6 +62,10 @@ class PreparedData:
     #: The paired multimodal training samples (asset id + text per row) read from the
     #: dataset-jsonl-header training records — the FT-I join, NOT the corpus arrays (KFT §4.1).
     samples: tuple[PairedSample, ...] = ()
+    #: The preference rows (prompt + chosen + rejected) a ``dpo`` run optimizes over, read from the
+    #: same training records (KFT §4.1 names preference pairs as record-slot exhaust). Empty for
+    #: every supervised method — the preference objective is the one that needs two responses.
+    pairs: tuple[PreferencePair, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -82,6 +93,34 @@ class RunResult:
     ts: str = ""
 
 
+#: A **launcher**: given the admitted job and its prepared inputs, run the engine on the placed
+#: compute and stream what it reports back, step by step. This is the live form of a ``run_source``
+#: — :class:`agora_trainer.launcher.ReferenceLauncher` is one — and it is a *callable* rather than a
+#: prebuilt sequence precisely because a real launch needs the job to build the engine's config.
+StepSource = Callable[[dict[str, Any], "PreparedData"], Iterator[StepRecord]]
+
+#: The ladder's **one** extension point (agora ADR-0001). Two forms of the same seam, never two
+#: seams: a plain sequence of step records (what a test or an offline demo injects) or a launcher
+#: that produces them (what a deployment wires). Every rung takes a ``run_source`` of this type and
+#: resolves it through :func:`step_records`, so widening the ladder's engine coverage never means
+#: widening its interface.
+RunSource = Iterable[StepRecord] | StepSource
+
+
+def step_records(
+    run_source: RunSource, job: dict[str, Any], prepared: PreparedData
+) -> Iterator[StepRecord]:
+    """Resolve either form of ``run_source`` into a stream of step records.
+
+    A callable is a launcher and is invoked with the run's inputs; anything else is already the
+    records. Kept here rather than in each adapter so the two forms cannot drift apart per rung.
+    """
+    if callable(run_source):
+        yield from run_source(job, prepared)
+    else:
+        yield from run_source
+
+
 #: The KFT §8.1 grade every refusal from this module carries: the job is coherent (it cleared
 #: admission) but outside what *this* provider can take, so **another provider may** — which is
 #: precisely the routing signal §8.1 exists to give a caller.
@@ -100,6 +139,11 @@ class EngineRefusal(Exception):
     #: The §8.1 problem code identifying *which* engine-ladder refusal this is.
     problem_code = "no-engine"
 
+    #: The job path the problem is *about*. ``/modality`` for the selection refusals — the pair is
+    #: what has no engine — but a rung can refuse over a different field, and pointing a caller at
+    #: the wrong one is how a report becomes unactionable.
+    problem_path = "/modality"
+
     def describe(self) -> dict[str, Any]:
         """The refusal report (KFT §8.1) — a graded ``code``, a route hint, and the problem.
 
@@ -115,7 +159,7 @@ class EngineRefusal(Exception):
             "code": REFUSAL_GRADE,
             "route_to": [],
             "problems": [
-                {"code": self.problem_code, "path": "/modality", "message": str(self)},
+                {"code": self.problem_code, "path": self.problem_path, "message": str(self)},
             ],
         }
 
