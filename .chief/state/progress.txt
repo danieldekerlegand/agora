@@ -214,3 +214,98 @@ failure being guarded against.
 - **`npx vitest run` at the repo root is not the gate.** It reports ~75 failures in `studio/` that
   `make check-studio` does not (the per-workspace environment differs). Use the `make check-*`
   targets before believing a red.
+
+---
+
+## 2026-08-26 — US-3: The two-provider split is demonstrated, not just described
+
+**What I did.** KFT §9 describes a division of labour whose *refusing* half was the only one
+anyone had ever exercised. Closed the loop: `trainer/tests/test_refusal_handoff.py::
+TestTheSplitSurvivesContactWithARealEngine` (8 tests) replays lugh's captured `unsupported-method`
+refusal and runs **that job** here on the shipped ladder.
+
+Files changed: `trainer/tests/test_refusal_handoff.py` (new class + module docstring + the
+`UNSERVED_BY_ANY_RUNG` comment, which no longer points at US-3 as future work),
+`docs/explanation/refusal-handoff-lugh-to-agora.md`, `docs/reference/reference-dpo-engine-gap.md`
+(§4 now points at the register instead of holding its own copy), `docs/README.md`.
+Files added: `docs/reference/kft-findings-for-koine.md`.
+
+**It cost exactly one field, and the field is the finding.** lugh's job names a KGP pack — it was
+authored for the knowledge-plane provider — while `dpo` optimizes over pairs, which KFT §4.1 carries
+in `dataset.records[]`. So the handed-over job arrives **method-compatible and data-incomplete**, and
+a stock deployment answers it `preference-pairs-unavailable` at `/dataset/records`: about the job's
+DATA, and explicitly not `engine-not-configured` / `unsupported-method` (asserted as a negative —
+those two are the answers that would mean the destination is hollow). Name a record-file asset the
+deployment can reach and **nothing else lugh sent changes**: 200, NDJSON, per-step §6 events,
+terminal, `agora:model:ft-…` + weights, same §5.2 activity id.
+`test_the_repair_is_one_field_and_it_is_the_field_the_refusal_named` asserts that verbatim-ness
+(every non-`dataset` key equal, the pack retained, `records` added) rather than describing it.
+
+**No lugh checkout is needed.** lugh's half is the committed capture; agora's half is computed live.
+`test_the_round_trip_needs_no_lugh_checkout` asserts the negative directly: no file under
+`src/agora_trainer/` contains the string, and no lugh module is loaded in the interpreter that ran
+the loop.
+
+**Observed gate.** `make check-trainer`: ruff clean, `ruff format --check` clean, `mypy --strict`
+clean, pytest **374 passed, 1 failed** — the same pre-existing koine KFT 0.5.0 → 0.6.0 vendored-schema
+drift US-1 and US-2 recorded. Re-confirmed it is not ours: `git diff main` is EMPTY for
+`trainer/src/agora_trainer/schemas/`, `schemas/src/koine-schemas/` and `schemas/src/versions.ts`, so
+`main` fails it identically. No source, manifest or fixture was touched, so no downstream gate
+(registry / clients / studio) is implicated by this story.
+
+### The findings went to koine, not into the code
+
+`docs/reference/kft-findings-for-koine.md` — K-1…K-6, each with the observation, the clause, a
+**proposed fold** (options, not a decision) and an explicit *why agora did not repair it locally*.
+Shaped after koine's own convention: its §11 open questions are resolved by *pressure passes* that
+find numbered items and fold them into a spec version, so this reads as one.
+
+1. **K-1 — §3.1's methods and §4.1's planes are unbound.** A job can be schema-valid, admissible at
+   BOTH providers, and runnable at neither as written; and a §8.1 routing hint has no slot for what
+   the destination will additionally require. Two proposed folds, and the stronger one (a normative
+   method → required-plane binding) is checkable by the *refusing* provider before it writes the hint.
+2. **K-2 — a terminal §6 event is not a claim that anything was learned.** Run verbatim, the
+   handed-over job goes `train_loss` 0.693146 → 0.693145 (~1e-6) over four steps and **succeeds**;
+   restate its `lr` for this engine's parameter scale and the same four steps go 0.4788 → 0.3342.
+   Both are conformant successful runs. This was gap 4's *prediction* in the engine-gap page; the
+   round trip turned it into a measurement.
+3. **K-3 — §11.6 deferred its own pressure pass and the pass has now happened.** §11.6 asks whether
+   an unpinned axis should be a provider default or an admission refusal. Observed answer: *provider
+   default, silently* — with and without `hyperparams.lora` the run is identical **down to the minted
+   model id and weight asset ids**. The half this adds to §11.6 is the *reporting* half: §6 and §8.1
+   between them can say "I will not run this job" and cannot say "I ran it, and not that part of it".
+4. **K-4 — §11.4 partially answered.** For `dpo` the reward is the pairs, never the `eval[]` scenario
+   the job carries; the coupling question survives only for reward-model / online RL, so §11.4 wants
+   re-scoping.
+5. **K-5 / K-6** carried over from the engine-gap page (β has no home in §3.1; §4.1 fixes no
+   preference-row shape).
+
+K-2, K-3 and K-4 are each **pinned by a named test**, so a finding cannot go on describing an
+implementation that moved.
+
+### Learnings for future iterations
+
+- **A round trip's value is in what it costs, not in that it completes.** The interesting output was
+  not "the job ran" but "it needed exactly one field, and the contract could not have told the caller
+  which" — which is K-1. If a demonstration story completes with nothing surprising, the
+  demonstration was probably staged.
+- **A contract question found by an implementation is reported, never repaired.** Each K-entry states
+  the local repair agora *could* have made and why it did not: refusing K-1's shape at admission
+  would make agora stricter than koine's published schema, and a job the contract accepts and the
+  reference implementation rejects is the worst possible signal to a third implementation.
+- **koine's §11 already tells you what a finding should look like.** Open questions there are
+  resolved by *pressure passes* producing numbered findings folded into a spec version, and §11.6
+  literally says its question is "deferred to a pressure pass rather than guessed at". Matching that
+  shape (observation → clause → proposed fold) makes a finding foldable instead of merely filed.
+- **Assert the absence of a sibling repo, don't rely on the skipif.** The corpus test skips when lugh
+  is absent, which proves nothing about the rest of the suite. Scanning `src/` for the *string* and
+  checking `sys.modules` is a two-line assertion with real teeth for ADR-0001's no-cross-source rule.
+- **`ruff format` will reflow a freshly pasted test class** — run `uv run ruff format .` before
+  `make check-trainer`, or the gate fails on formatting after the tests already passed.
+
+### Still red on this branch, still not this tasklist's to fix
+
+Unchanged from US-2, re-verified: `trainer` schema-drift (KFT 0.5.0 → 0.6.0),
+`make check-koine-pins`, and `make check-console` (koine added a scenario nobody has encoded). All
+three are koine drift that landed mid-tasklist; adopting KFT 0.6.0 and encoding the new scenario are
+each their own tasklist.
