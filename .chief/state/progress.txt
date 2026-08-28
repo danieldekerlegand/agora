@@ -1,138 +1,102 @@
-# Chief Progress — 83-the-egress-report-loses-the-id
-Started: Wed Aug 26 13:49:34 CDT 2026
+# Chief Progress — 84-kgp-projection-reader-and-roundtrip
+Started: Fri Aug 28 02:06:30 CDT 2026
 ---
 
-## US-1 — The report identifies the record it is reporting (2026-08-26)
+## Codebase Patterns
 
-**What was wrong.** `inspectPackEgress` (`schemas/src/axes.ts`) spread `record.id` into every
-violation, for all four §2 sections. koine's own `grounding-pack.schema.json` keys an *entity*
-record by `csid` ("structurally the KINP entity CURIE … **never a producer-local ad-hoc id**",
-required), so a `local-only` entity was reported with `{ section, index, egress }` and no
-identifier. `resolver/src/grounding.test.ts:177` had the defect written down as a passing
-expectation — that is how it survived.
+- **`knowledge/src/projection.ts` is bidirectional now.** `projectPack()` emits, `readProjection()`
+  reads back. One mapping core, three views: RDF-star and PROV are two views of the same
+  `RdfStarRecord[]`, JSON-LD is that list in its JSON spelling and parses back to the same records
+  before rejoining the shared reconstruction (`readParts`). Add a field to the mapping and BOTH
+  directions must move, or the byte-identical round-trip test in `projection.test.ts` goes red.
+- **Two namespaces, and the split is load-bearing.** `KGP_VOCABULARY.kgp` is koine's, reserved to
+  KGP §4.1 ("holds annotation terms only"), so nothing agora invents may go there.
+  `AGORA_PROJECTION_NS` carries what §4.1's mapping table does not name — `hash_input`, the KINP
+  assertion-envelope id, assertion-vs-link, the §2 envelope, JSON residuals. Extending the
+  projection means picking the right one of those two, never widening `kgp:`.
+- **Byte-identical means `JSON.stringify`, key order included.** `canonicalJson` sorts keys, so it
+  would hide exactly the loss the gate is about. The reader therefore rebuilds a `PackAssertion` in
+  `pack.ts` `recordFor`'s field order on purpose — if you reorder the fields there, reorder them in
+  `readRecord` too.
+- **The pin/mirror gates fail on koine's clock, not yours.** `check-koine-pins`,
+  `trainer/tests/test_schema_drift.py` and `schemas/scripts/regen-koine-schemas.mjs --check` all
+  compare against `~/Development/koine` HEAD, so a koine merge can turn `make check` red on a branch
+  that has not been touched. Check `cd ~/Development/koine && git log --oneline -5` before assuming
+  you broke something.
 
-**What changed.**
-- `schemas/src/axes.ts` — `PACK_ID_KEYS` (section → identifier key, read off koine's schema, with
-  the clause quoted per row), `packRecordId(section, record)` as the single reader, `EgressBearing`
-  gains `csid` with doc comments pointing both fields at `packRecordId`, `EgressViolation` gains
-  `idKey`, and `assertPackEgress`'s message became `entities[0] csid=refkb:ent:napoleon-i`.
-- `schemas/src/index.ts` — exports `PACK_ID_KEYS`, `packRecordId`, `type PackIdKey`.
-- `schemas/src/axes.test.ts` — fixtures re-keyed to `csid`; a new describe block with six cases.
-- `resolver/src/grounding.test.ts` — the entity violation now asserts `id` + `idKey`, plus the
-  message text.
-- `schemas/README.md` — the `axes.ts` bullet says how a violation names its record.
+---
 
-**Verification.** `make check` exit 0. schemas 229 passed / 2 skipped; resolver 98; clients 53;
-registry 141; knowledge 70; grants 137; console 417; studio 158; examples 46 + 24;
-provider-router 409 passed / 20 skipped; provider-router-erl compile + dialyzer + eunit + ct on
-the un-activated OTP 27.3.4.16 (it ran, it did not skip); translation 20 passed.
+## US-1 — A reader: a §4.1 projection back to a canonical pack (commit 9b558ea)
 
-**Counterfactual, executed.** With `inspectPackEgress` temporarily restored to `record.id` and
-nothing else touched: `axes.test.ts` 15 passed / 5 failed. With the fix: 20 passed.
+Files: `knowledge/src/projection.ts` (223 -> ~700), `knowledge/src/projection.test.ts` (55 -> ~230),
+`knowledge/src/index.ts` (+ `readProjection`, `AGORA_PROJECTION_NS`, the new types, `PackAgent` /
+`PackEntity`, and a `projection.ts` line in the module header).
 
-### Learnings for future iterations
+What landed, against the gate koine tabulates in
+`docs/reference/kgp-projection-gate-verification.md` §1:
 
-- **koine's prose and koine's schema disagree in emphasis here.** `specs/grounding-pack.md` §2
-  says entities are "referenced entity records (id + type + attributes + external anchors)" —
-  the word `id` in a bullet, which is presumably where the confusion came from. The *normative
-  shape* is `schemas/grounding-pack.schema.json`, which requires `csid` and rules `id` out by
-  name. Read the schema, not the bullet.
-- **`provenance` records have no contracted identifier.** koine models the section as bare
-  `{"type":"object"}`. `PACK_ID_KEYS.provenance = 'id'` follows agora's own producer
-  (`knowledge/src/pack.ts::PackAgent`), and that is a guess, not a contract. **US-2 candidate for
-  a koine finding.**
-- **A test can carry a defect as an expectation.** `resolver/src/grounding.test.ts` asserted the
-  violation *without* an id and was green for it. When a gate goes red on a fix, read the old
-  expectation before "fixing" the test — it may be the bug's signature.
-- Vendored koine schemas live at `schemas/src/koine-schemas/` and were byte-identical to
-  `~/Development/koine/schemas/` this run; the sibling checkout is at `~/Development/koine`,
-  **not** `../koine` from inside a chief worktree.
-- Remaining for US-2: sweep `record.id` across the repo (`resolver/src/authority.ts` ~513/542/593
-  and `knowledge/src/sync.ts:133` are the ones worth reading); `filterPackForEgress` returns
-  `Withheld<EgressBearing>[]` with **no section**, so its withheld report has the same
-  can't-identify-the-record problem one level down; and tighten the type so `record.id` on an
-  entity fails to compile (US-2 AC3).
+- **G2 (read back) — closed.** `readProjection(view)` takes any of `RdfStarProjection`,
+  `ProvProjection` or `JsonLdProjection` and returns `{ pack, report }`. The tests serialise the
+  projection through JSON first (`overTheWire`), so nothing in the round trip rides on object
+  identity, then assert `JSON.stringify(recovered) === JSON.stringify(pack)`. No normalisation on
+  either side.
+- **G4 (complete-or-reported) — closed, both directions.** An arity>2 claim is omitted from the
+  graph and named in `report.omitted` instead of throwing `ProjectionError` and aborting the whole
+  pack (which is what the audit called out). An annotation the reader has no home for lands in
+  `report.unrecognised`.
+- **G1 widened where losslessness demanded it** (not a rewrite — the mapping core, the term names
+  and `licenseClass`/`curieToIri` are the originals):
+  - `valid_time` now emits through §4.1's OWL-Time shape, `time:hasTime` -> `ProperInterval` with
+    `time:hasBeginning` / `time:hasEnd` instants carrying `time:inXSDDateTimeStamp`. This was the
+    audit's named G1 gap. US-3 still owns asserting it across the corpus per encoding.
+  - literal arguments and `prov` fields carry their datatype, so integer / decimal / boolean /
+    datetime / §3.2 `typed` literals come back as themselves instead of as the string `String()`
+    made of them. Non-scalar `prov` values ride as a JSON literal rather than throwing
+    `unsupported-field`.
+  - the §2 envelope travels as `PackHeader`, beside the manifest the projection already carried.
+  - entities carry their `provenance` and keep `egress` optional.
 
-## Base integration — main @8d8cf44 (2026-08-26)
+**G3 is NOT closed and is US-2's.** Nothing yet re-derives a claim id: `hash_input` is *carried*, so
+US-2 must call `claimId(claim, row)` from `claim.ts` over the recovered args and reject a
+disagreement — reading the carried `hash_input` back and re-hashing it would be comparing the
+annotation to itself, which is the exact failure the audit names.
 
-The branch was 6 commits behind and chief's auto-rebase had conflicted. Rebased by hand: the only
-conflicts were `.chief/state/prd.json` and `.chief/state/progress.txt` — `main` carries the runtime
-state of the **retired** tasklist 80, this branch carries 83's, and the live tasklist's wins. No code
-conflicted. `make check` exit 0 immediately after the rebase, before any US-2 work started.
+### Verification observed
 
-## US-2 — The same confusion is looked for everywhere else (2026-08-26)
+`make check-knowledge` green — 83 passed / 6 files, `projection.test.ts` 15 passed. Probed that the
+byte-identical assertion actually bites by disabling `valid_time` recovery: 3 tests failed, restored.
+Also green: `check-gated-ships`, `check-clients`, `check-registry`, `check-resolver`, `check-console`,
+`check-studio`, `check-grants` (137), `check-router-erl` (107 passed, 1 skipped — the live-vendor
+case, so the canonical router really was checked), `check-conformance`, `check-translation` (20
+passed, 1 skipped).
 
-**The sweep.** `record.id` vs `csid` is a shape confusion, so every site reading a KGP §2 record's
-identifier was checked. The whole sweep is written down in
-`docs/reference/pack-record-identifier-sweep.md` (indexed from `docs/README.md`): the key-per-section
-table with koine's words, §1 found-and-fixed, §2 checked-and-correct **with the reason for each**,
-§3 the guard, §4 what goes back to koine.
+### `make check` is RED, and not on this branch's account
 
-**Two instances found and fixed.**
+koine merged `88-generative-audio-modalities` (KFT 0.7.0 — two new §3.1 modality tokens,
+`text-to-audio` / `audio-to-audio`) after this branch was cut. Three gates went red as a result, none
+of them touched by anything here:
 
-- `resolver/src/grounding.ts` read an entity as `str(entry.csid) ?? str(entry.id)` — the confusion
-  pointing the other way. Not *reading* the wrong key but *accepting* one: a record koine's schema
-  rejects outright was admitted and indexed under a producer-local key that resolves in no
-  conformant store, and the refusal directly beneath it (`carries no csid`) could never fire for the
-  packs that earned it. Now `packRecordId('entities', entry)`.
-- `filterPackForEgress` returned `Withheld<EgressBearing>[]` — no section, no index, no id. The
-  producer's report of what it withheld had the same can't-find-the-record defect US-1 fixed on the
-  consumer side, one level down and mixing four sections into one list. Now `WithheldRecord<T>`,
-  carrying the same four coordinates `EgressViolation` does.
+1. `check-koine-pins` — `SPEC_VERSIONS.kft` is `0.6.0`, `koine/specs/fine-tuning.md` states `0.7.0`.
+2. `check-trainer` — `tests/test_schema_drift.py` 1 failed / 402 passed: the vendored
+   `trainer/src/agora_trainer/schemas/finetune-job.schema.json` no longer matches koine's.
+3. the same mirror in `schemas/` — `node schemas/scripts/regen-koine-schemas.mjs --check` reports
+   `src/koine-schemas/finetune-job.schema.json` stale.
 
-**Seven sites checked and correct**, each with its reason in the doc rather than in a commit nobody
-re-reads: `knowledge/`'s `pack.ts` / `projection.ts` / `sync.ts`, `grounding.ts`'s link claim-id
-read (`entry.claim` is the bare content address, `entry.id` the KINP envelope form — same claim,
-two spellings, deliberately both accepted), `resolver/src/authority.ts` (OpenRefine §4.5 responses —
-a *different contract* that shares a field name), the console/studio `ObservedSpan.entities` (a list
-of id strings, not §2 records), `schemas/src/validator.ts`.
-
-**The guard (AC3).** `EgressBearing` was one interface carrying **both** `id?` and `csid?`, which is
-exactly what let `pack.entities[0].id` type-check and yield nothing. It is now a union —
-`CsidBearing` (entities, **no `id` field at all**) | `IdBearing` (assertions/links/provenance, no
-`csid`) — bound to sections by `PackRecordShapes`, which `PACK_ID_KEYS` is `satisfies`-checked
-against so the key table and the record types cannot drift apart. It caught a live read in
-`clients/sdk/src/relation-registry.test.ts` on the first full `make check`.
-
-**The koine finding (AC4).** The *entity* key is **not** ambiguous — koine states it, requires it,
-and rules the alternative out by name; the defect was agora not reading it. `provenance` **is**:
-koine models the section as a bare `{"type":"object"}`, so `PACK_ID_KEYS.provenance = 'id'` is
-agora's own reading of what its producer happens to emit — and since US-1 it is load-bearing in both
-§7.2 reports. Filed as `docs/reference/uncontracted-surfaces.md` §1.6 (BELONGS IN KOINE) with two
-proposed folds, and cross-referenced from the `PACK_ID_KEYS` doc comment. Not patched here.
-
-**Verification.** `make check` exit 0: schemas 237 passed / 2 skipped, resolver 99, clients 56,
-registry 144, knowledge 70, grants 137, console 417, studio 158, examples 46 + 24; provider-router
-443 passed / 20 skipped; provider-router-erl compile + dialyzer clean + eunit 133 + ct on the
-un-activated OTP 27.3.4.16 (it ran, it did not skip); translation 20 passed / 1 skipped.
-
-**Counterfactuals, all three executed.** Restoring `?? str(entry.id)`: `grounding.test.ts` 1 failed /
-30 passed. Stripping section+id from the withheld report: `axes.test.ts` 2 failed / 24 passed.
-Re-adding `id` to `CsidBearing`: three `TS2578 Unused '@ts-expect-error' directive` errors — so the
-type guard is enforced by the gate, not by the doc that describes it.
+Adopting KFT 0.7.0 is one lockstep change across `trainer/` (the modality x method ladder), the two
+vendored schema mirrors, `schemas/src/versions.ts` + the Python/Erlang constants, and the
+`registry/` fixtures regenerated in two languages. CLAUDE.md is explicit that it lands whole or not
+at all, and it belongs to an agora-side counterpart of koine:88, not to a KGP reader story. Left
+undone deliberately, not overlooked.
 
 ### Learnings for future iterations
 
-- **`@ts-expect-error` is the counterfactual for a type-level guard, and this repo now has its first
-  four.** A guard that says "this no longer compiles" is untestable at runtime; `@ts-expect-error`
-  inverts it — `tsc` goes red the day the marked line *starts* compiling. Put the directive on the
-  line that actually errors (inside an object literal, that is the offending property, not the
-  `const`), or you get `TS2578` for the wrong reason.
-- **`id?: never` does NOT make a read fail.** The instinct is to keep the field and type it `never`;
-  `never` is assignable to everything, so the read compiles and flows on silently. **Omit the field.**
-  Property-does-not-exist (`TS2339`) is the only error a *read* site produces, and on a union it
-  fires unless the key exists on every arm — which is what makes the union the right shape here.
-- **A union of record shapes changes what object literals are allowed.** `{ csid, id }` no longer
-  type-checks against `CsidBearing | IdBearing` (TS picks the assignable arm and flags the excess).
-  Tests that need to pin what happens when a *peer* sends the forbidden shape must build it the way
-  the boundary really receives it — `axes.test.ts`'s `wireRecord()` helper: unshaped in, narrowed
-  once, commented as to why.
-- **Sweep findings belong in a doc, not a commit message.** `docs/reference/` already has the register
-  culture for this (`kft-findings-for-koine.md`, `uncontracted-surfaces.md`), and the value is in the
-  **checked-and-correct** rows — they are what tell the next reader a site was examined rather than
-  missed. A commit body says what changed; only the register says what was looked at and left alone.
-- **Two registers, two jobs.** A *sweep* page records what agora checked in agora. `uncontracted-
-  surfaces.md` records what agora ships that koine has not specified. The provenance-key finding is
-  the second kind, so it lives there and the sweep page's §4 points at it — do not fork the register.
-- The koine sibling is at `~/Development/koine`, **not** `../koine` from inside a chief worktree
-  (the pin-drift and gated-ship gates find it themselves and printed ENFORCED against it this run).
+- The `notes`/`passes` bookkeeping this whole tasklist exists to correct is easy to repeat: do not
+  write "make check green" unless you ran it and saw exit 0. It currently does not.
+- `tasks/chief/84-*.json` does not exist in this worktree, so `.chief/state/prd.json` is the only
+  place US-1..US-3 are flipped.
+- `noUncheckedIndexedAccess` is on: any `record[key]` is `T | undefined`, so reader helpers that
+  take a value out of a `Record<string, Json>` want a `Json | undefined` parameter rather than a
+  cast at every call site.
+- The projection is emitted with full IRIs as JSON-LD keys (the `@context` is for readers, not for
+  the parser). That keeps `readProjection` free of prefix expansion, which would be a normalisation
+  step on the comparison path.
