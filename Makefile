@@ -196,6 +196,17 @@ kcs-evidence:  ## Regenerate console/evidence/kcs-live-run.json (runs the encode
 	node console/src/live/evidence.ts
 check-kcs-evidence:  ## Gate: the committed live-run evidence still describes what the suite does
 	node console/src/live/evidence.ts --check
+# The KGP §4.1 projection round-trip evidence (agora:84) — the committed artifact koine's KGP
+# ratification gate cites: which packs were round-tripped, through which of the three encodings,
+# and what each one concluded (lossless, every claim id re-derived per §3, the §7 axes intact).
+# Regeneration is ONE command, named inside the file itself, and the staleness check is the same
+# command with --check (which knowledge/src/evidence.test.ts already runs under check-knowledge,
+# so a stale artifact is a red gate rather than a note). ADR-0001: it writes inside agora only.
+.PHONY: kgp-roundtrip-evidence check-kgp-roundtrip-evidence
+kgp-roundtrip-evidence:  ## Regenerate knowledge/evidence/kgp-projection-roundtrip.json
+	node knowledge/src/evidence.ts
+check-kgp-roundtrip-evidence:  ## Gate: the committed §4.1 round-trip evidence is still current
+	node knowledge/src/evidence.ts --check
 # Agora Studio — the topology/observability UI. Its own area, not a second console: the console
 # runs authored scenarios, Studio observes a fabric that is already running (ADR-0001 decision 7
 # binds both — observer, never hub).

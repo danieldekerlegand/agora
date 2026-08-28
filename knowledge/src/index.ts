@@ -14,6 +14,8 @@
  * - `admission.ts` — the gate: registry, §5 dialect, §7 filters, §7.1 license, §7.2 egress
  * - `pack.ts`      — the §2 GroundingPack and its §2.1 content address
  * - `projection.ts` — the §4.1 RDF-star / PROV / JSON-LD projection, and the reader back
+ * - `roundtrip.ts`  — the §4.1 round-trip corpus and the run over it (koine's fixture gate)
+ * - `evidence.ts`   — that run written down: `node knowledge/src/evidence.ts [--check]`
  * - `consumer.ts`  — a consumer discovered from its KCB manifest and dialed directly
  * - `sync.ts`      — the bridge itself: submit → admit → pack → deliver → receipt
  * - `server.ts`    — the HTTP surface (`POST /claims`), and `describeKnowledgeSync()`

@@ -28,9 +28,10 @@
  * minted into `kgp:`.  Dropping them instead would make the round trip lossy in exactly the way
  * rule 1 forbids; minting them into koine's namespace would be agora re-specifying koine.
  */
-import type { DialectTier, Json } from '@agora/schemas';
+import { inspectPackEgress, type DialectTier, type Json, type PackLike } from '@agora/schemas';
 
 import type { RelationLookup } from './admission.ts';
+import { classifyLicense } from './license.ts';
 import { canonicalClaim, ClaimError, hashClaimInput, type ClaimArgument } from './claim.ts';
 import type {
   GroundingPack,
@@ -127,6 +128,8 @@ export class ProjectionError extends Error {
     | 'unreadable-projection'
     /** §4.1 rule 2 — the re-derived §3 id disagrees with the `kgp:claimId` annotation. */
     | 'claim-id-mismatch'
+    /** §7.2 — the recovered pack carries content that must never have crossed a boundary. */
+    | 'local-only'
     /** No published signature, so the id cannot be re-derived — and an unverified id is refused. */
     | 'unknown-relation';
 
@@ -377,7 +380,10 @@ function mapClaim(
   }
   const annotations: Record<string, RdfAnnotation> = {
     [TERMS.claimId]: literal(claim.claim, XSD.string),
-    [TERMS.licenseClass]: literal(licenseClass(claim.license), XSD.string),
+    // §7.1's own classifier, not a second table: `kgp:licenseClass` is what a consumer FILTERS
+    // on, so a class this module invented would admit records the §7.1 gate refuses. It also
+    // fails closed on a license this build cannot classify (`proprietary`).
+    [TERMS.licenseClass]: literal(classifyLicense(claim.license), XSD.string),
     [TERMS.egressClass]: literal(claim.egress, XSD.string),
     [TERMS.dialect]: literal(pack.dialect, XSD.string),
     [TERMS.license]: literal(claim.license, XSD.string),
@@ -407,7 +413,10 @@ function mapClaim(
       object,
     },
     annotations,
-    provenance: [provRecord(claim)],
+    // Every `prov` record the merge retained (§3.3, §7 — "multiple `prov` records per claim"),
+    // in the pack's own order. `prov:wasAttributedTo` is a list in the projection precisely so
+    // a converged claim does not have to pick one producer to remember.
+    provenance: [claim.provenance, ...(claim.merged_provenance ?? [])].map(provRecord),
   };
 }
 
@@ -443,15 +452,15 @@ function argumentTerm(argument: Json): RdfTerm {
   return literal(String(value), datatypes[type]);
 }
 
-function provRecord(claim: PackAssertion): ProvRecord {
+function provRecord(provenance: PackProvenance): ProvRecord {
   const properties: Record<string, RdfTerm> = {};
-  for (const [key, value] of Object.entries(claim.provenance)) {
+  for (const [key, value] of Object.entries(provenance)) {
     if (value === undefined) continue;
     properties[key] = scalarTerm(value);
   }
   return {
-    source: named(claim.provenance.source),
-    confidence: literal(String(claim.provenance.confidence), XSD.decimal),
+    source: named(provenance.source),
+    confidence: literal(String(provenance.confidence), XSD.decimal),
     properties,
   };
 }
@@ -534,7 +543,38 @@ function readParts(parts: ProjectionParts, options: ProjectionReadOptions): Proj
     provenance: parts.header.provenance,
     manifest: parts.manifest,
   };
+  assertRecoveredEgress(pack);
   return { pack, report: { omitted: [], unrecognised } };
+}
+
+/**
+ * §7.2 on the way back: a projection that reads back as `local-only` content is refused.
+ *
+ * The *filter* ran at pack construction and is "never delegated to the projection" — so a
+ * conformant projection has nothing to hold back and this check is silent. It is here for the
+ * two cases §7.2 does name: "a producer bug or a tampered pack", where the class travels "only
+ * so a consumer can re-check it" and the consumer "MUST reject … and report it rather than
+ * silently dropping". `egressOf` fails closed, so an egress class this build cannot interpret
+ * is refused too, rather than read back as the `exportable` the pack type promises.
+ *
+ * It rejects rather than reports for the same reason rule 2 does: rule 1's report is for what
+ * the projection declined to carry, and a record that must never have crossed a boundary is not
+ * a gap in a projection — it is content that is already out.
+ */
+function assertRecoveredEgress(pack: GroundingPack): void {
+  const report = inspectPackEgress(pack as unknown as PackLike);
+  if (report.ok) return;
+  const where = report.violations
+    .map((violation) => `${violation.section}[${String(violation.index)}] ${violation.egress}`)
+    .join(', ');
+  throw new ProjectionError(
+    `the recovered pack carries ${String(report.violations.length)} record(s) that must never ` +
+      `have crossed a project boundary (KGP §7.2): ${where}. The egress filter runs at pack ` +
+      `construction and is never delegated to a projection, so a projection that reads back as ` +
+      `local-only is a producer bug or a tampered pack — refused here rather than round-tripped ` +
+      `into a shareable record`,
+    'local-only',
+  );
 }
 
 function readRecord(
@@ -563,7 +603,7 @@ function readRecord(
     relation: predicate.slice(TERMS.relation.length),
     args: [termToArgument(record.statement.subject), termToArgument(record.statement.object)],
     hash_input: requireLiteral(record.annotations, TERMS.hashInput),
-    provenance: provenance as unknown as Json,
+    provenance: provenance.provenance as unknown as Json,
     license: requireLiteral(record.annotations, TERMS.license),
     egress: requireLiteral(record.annotations, TERMS.egressClass),
   };
@@ -575,6 +615,7 @@ function readRecord(
   else if (residual !== undefined) claim.valid_time = readJsonLiteral(residual, TERMS.validTime);
   const model = record.annotations[TERMS.embeddingModel];
   if (model !== undefined) claim.embedding_model = iriToCurie(annotationValue(model, TERMS.embeddingModel));
+  if (provenance.merged.length > 0) claim.merged_provenance = provenance.merged as unknown as Json;
   const recordKind = requireLiteral(record.annotations, TERMS.recordKind);
   if (recordKind !== 'assertion' && recordKind !== 'link') {
     throw new ProjectionError(`record kind ${recordKind} is neither an assertion nor a link`, 'unreadable-projection');
@@ -643,13 +684,30 @@ function rederiveClaimId(claim: PackAssertion, relations: RelationLookup): void 
   }
 }
 
-function readProvenance(records: readonly ProvRecord[], claimId: string): PackProvenance {
-  const first = records[0];
+/**
+ * Every `prov` record on a claim, back to the pack's shape (§3.3, §7).
+ *
+ * `prov:wasAttributedTo` is a list because a merged claim carries the provenance of **all** the
+ * producers that minted its id, and dropping the tail here would turn §3.3's convergence into a
+ * round trip that quietly forgets who else said it. The first record is the pack's `provenance`
+ * and the rest are its `merged_provenance`, which is the split `pack.ts` makes for koine's
+ * one-object-per-record schema.
+ */
+function readProvenance(
+  records: readonly ProvRecord[],
+  claimId: string,
+): { provenance: PackProvenance; merged: PackProvenance[] } {
+  const recovered = records.map((record) => readProvRecord(record, claimId));
+  const first = recovered[0];
   if (first === undefined) {
     throw new ProjectionError(`claim ${claimId} carries no PROV record`, 'unreadable-projection');
   }
+  return { provenance: first, merged: recovered.slice(1) };
+}
+
+function readProvRecord(record: ProvRecord, claimId: string): PackProvenance {
   const provenance: Record<string, Json> = {};
-  for (const [key, term] of Object.entries(first.properties)) provenance[key] = termToJson(term);
+  for (const [key, term] of Object.entries(record.properties)) provenance[key] = termToJson(term);
   if (typeof provenance.source !== 'string') {
     throw new ProjectionError(`claim ${claimId} has no prov:source`, 'unreadable-projection');
   }
@@ -971,9 +1029,4 @@ function iriToCurie(value: string): string {
   return value.slice(ID_BASE.length).split('/').join(':');
 }
 
-function licenseClass(license: string): string {
-  if (license === '') return 'unknown';
-  if (license.startsWith('CC-BY')) return 'attribution';
-  if (license.startsWith('CC0') || license === 'MIT' || license === 'Apache-2.0') return 'permissive';
-  return 'restricted';
-}
+
