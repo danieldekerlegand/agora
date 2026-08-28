@@ -1,0 +1,106 @@
+{
+  "project": "agora",
+  "category": "unblock",
+  "branchName": "chief/84-kgp-projection-reader-and-roundtrip",
+  "dependsOn": [],
+  "crossRepo": [
+    "koine"
+  ],
+  "touches": [
+    "knowledge",
+    "docs"
+  ],
+  "iters": 6,
+  "warmup": [
+    "sed -n '/## 4.1/,/## 4.2/p' ~/Development/koine/specs/grounding-pack.md",
+    "sed -n '/## 1. What the gate requires/,/## 4/p' ~/Development/koine/docs/reference/kgp-projection-gate-verification.md",
+    "wc -l knowledge/src/projection.ts knowledge/src/projection.test.ts knowledge/src/claim.ts",
+    "grep -n 'export' knowledge/src/index.ts | head -20",
+    "grep -n 'canonicalClaim\\|claimId\\|convergence' knowledge/src/claim.ts | head -12"
+  ],
+  "description": "The OPEN REMAINDER of KGP §4.1's round-trip gate. Authored 2026-08-28 from the koine marker `87-kgp-projection-reader-and-roundtrip`, which was parked with the instruction 'unpark only to author the agora-side tasklist from it'. Owned here per ADR-0001: conformance fixtures and validators live with the implementing runtime.\n\nWHAT ALREADY LANDED, AND IS NOT RE-LITIGATED. `77-kgp-projection-and-roundtrip-fixture` merged at 85eb207 and delivered the EMITTER: `knowledge/src/projection.ts`, 223 lines, one mapping core with RDF-star / PROV / JSON-LD views using §4.1's normative annotation terms. Keep it. Extend it where §4.1 names something it does not yet emit; do not rewrite it.\n\nWHAT DID NOT LAND. That branch carries two commits, both US-1. US-2 (round-trip) and US-3 (evidence) were flipped to `passes: true` with `notes: null` by the retire commit `a73b967` — bookkeeping, not work. `projectPack` is still the module's only entry point and no reader for any of the three encodings exists anywhere in the repository. So §4.1 rule 2 has never executed.\n\nTHE GATE, OBLIGATION BY OBLIGATION, is tabulated in koine `docs/reference/kgp-projection-gate-verification.md` §1 and §3: G1 emit (met narrowly), G2 read back (NOT met), G3 re-derive-and-reject (NOT met, vacuous without G2), G4 complete-or-reported (NOT met as specified — an arity>2 claim throws `ProjectionError('unsupported-arity')` and aborts the whole pack, which is neither reification nor omitted-with-a-report). This tasklist closes G2, G3 and G4 and widens G1 past its single hand-written binary claim.\n\nWHY IT MATTERS. This is the ONLY thing holding KGP 0.5.2 at Candidate. A claim id carried as an annotation and never parsed back proves nothing about losslessness — the id is just a string that rode along.\n\nNO koine FILE IS EDITED HERE. The evidence flows back by citation, per ADR-0001. koine closes its own gate by reading the committed artifact this tasklist produces — that is what `crossRepo: [koine]` declares, and koine's own tasklist `87` depends on this one.",
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "A reader: a §4.1 projection back to a canonical pack",
+      "passes": true,
+      "notes": "make check-knowledge GREEN: 83 passed / 6 files, of which projection.test.ts is 15 passed — the byte-identical round trip runs once per encoding (RDF-star, PROV, JSON-LD) and compares JSON.stringify(recovered) to JSON.stringify(original) with no normalisation on either side. Probed that the comparison bites: disabling valid_time recovery turned 3 tests red, restored after. Also GREEN: check-gated-ships, check-clients, check-registry, check-resolver, check-console, check-studio, check-grants (137 passed), check-router-erl (107 passed, 1 skipped = the live-vendor case), check-conformance, check-translation (20 passed, 1 skipped). `make check` does NOT exit 0, on three PRE-EXISTING failures this branch neither caused nor touches: koine's `88-generative-audio-modalities` fold (KFT 0.7.0) landed after this branch was cut, so check-koine-pins is red (kft pinned 0.6.0, koine/specs/fine-tuning.md states 0.7.0), and the vendored koine schema mirror is stale in two places (trainer/tests/test_schema_drift.py 1 failed / 402 passed, and schemas/scripts/regen-koine-schemas.mjs --check on finetune-job.schema.json). Adopting KFT 0.7.0 is one lockstep change across trainer/, schemas/ and registry/ fixtures in two languages — not this story's, and doing half of it is worse than none.",
+      "acceptanceCriteria": [
+        "`knowledge/src` parses an RDF-star, a PROV and a JSON-LD projection back to a `GroundingPack` — three encodings, three readers or one reader over three inputs — exported from `knowledge/src/index.ts` alongside `projectPack`.",
+        "The recovered pack is compared to the original and the comparison is BYTE-IDENTICAL, not equivalent-after-normalisation. A normalisation step on the comparison path is where losslessness quietly goes to die; if the canonical form genuinely requires one, it belongs in `canonicalClaim` and must be applied to BOTH sides before the round trip, never to the recovered side alone.",
+        "An annotation the reader does not recognise is carried through or reported, never silently dropped. §4.1 rule 1's complete-or-reported obligation runs in BOTH directions (G4), and the arity>2 case is the named instance: an unsupported claim is omitted WITH a report, not thrown as a whole-pack abort.",
+        "GATES: `make check` exits 0."
+      ],
+      "diffSize": {
+        "files": 3,
+        "lines": 992,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": true
+      }
+    },
+    {
+      "id": "US-2",
+      "title": "Rule 2 enforced: every recovered claim id is re-derived and disagreement is rejected",
+      "passes": true,
+      "notes": "make check-knowledge GREEN: 93 passed / 6 files, of which projection.test.ts is 25 passed (15 before this story). readProjection now re-derives every recovered claim id with canonicalClaim()+hashClaimInput() from claim.ts over the world/relation/args READ BACK OUT OF THE GRAPH — never over the carried hash_input, which would be the annotation compared to itself — and throws ProjectionError code 'claim-id-mismatch' on disagreement rather than reporting it. Mutation tests: one per encoding on a DIFFERENT field each (RDF-star's quoted-triple subject, PROV's named graph, JSON-LD's quoted-triple object), all three legal-looking IRIs under the placeholder authority, all three rejected; plus a rewritten kgp:claimId, a rewritten hash_input (which an id-only check would miss), a registry that miscalls same_as asymmetric, and an empty registry (code 'unknown-relation'). PROBED that the checks bite: deleting the rederiveClaimId call turned 7 tests RED, restored to 93 passed. The fixture's claim ids are now DERIVED, not hand-typed — the old sha256-bbbb... placeholders could never re-derive — while hash_input stays hand-written so the reader's canonicalClaim is checked against something independent. Also GREEN: check-gated-ships, check-conformance. `make check` does NOT exit 0, on the SAME THREE PRE-EXISTING failures US-1 recorded, none of them caused or touched by this story (my change is confined to knowledge/src/*.ts): check-koine-pins red (SPEC_VERSIONS.kft pins 0.6.0, koine/specs/fine-tuning.md states 0.7.0, from koine's 88-generative-audio-modalities fold merged after this branch was cut); schemas/src/koine-schema-drift.test.ts 1 failed (regen-koine-schemas.mjs --check reports finetune-job.schema.json stale) — so check-ts is 3 failed / 234 passed / 2 skipped, all three in the two koine-drift files, 18 of 20 test files passing; and check-trainer 1 failed / 402 passed on the same vendored mirror. koine has since published the exact remedy as AUD-5 in docs/reference/generative-audio-modalities-downstream.md: re-vendor finetune-job.schema.json at 0.7.0 and recognise the two new modality tokens so an unimplemented one refuses out-of-envelope (re-routable) instead of invalid (terminal). That is a KFT capability claim across trainer/, schemas/, the Python/Erlang constants and the registry fixtures in two languages — CLAUDE.md says it lands whole or not at all, and deciding which modality x method rungs agora's general trainer actually serves is not a call a KGP-projection story should make.",
+      "acceptanceCriteria": [
+        "For every claim in the recovered canonical, the §3 claim id is re-derived with the repo's existing `claimId()` from `knowledge/src/claim.ts` and checked against the `kgp:claimId` annotation. Re-derive it — never read the annotation and compare it to itself.",
+        "A disagreement is REJECTED with a named error, not reported and carried. §4.1 rule 2 says reject; a reported-but-accepted mismatch is the same failure with a log line in front of it.",
+        "A mutation test per encoding proves the check bites: perturb one field of the projection, the round trip must FAIL. Three mutations, three failures, zero false passes. A checker that has only ever seen conformant input is indistinguishable from `return true`.",
+        "GATES: `make check` exits 0."
+      ],
+      "diffSize": {
+        "files": 3,
+        "lines": 398,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": false
+      }
+    },
+    {
+      "id": "US-3",
+      "title": "A corpus wider than one binary claim, and the evidence artifact",
+      "passes": true,
+      "notes": "make check EXITS 0 — the first time on this branch. Full run: check-provider-router 443 passed / 20 skipped; check-router-erl All 133 tests passed; check-trainer 404 passed; check-schemas 237 passed / 2 skipped; check-knowledge 152 passed (83 before this story, of which roundtrip.test.ts is 43 and evidence.test.ts 12); clients 56, registry 144, resolver 99, grants 137, console 417, studio 158, examples 46+24; check-translation 20 passed / 1 skipped; check-koine-pins ENFORCED, 5 of 6 match and 1 (kcb) held by an existing declaration; check-gated-ships ENFORCED, 7 accounted for; check-conformance finetune-job VALID against contract 0.7.0.\n\nTHE CORPUS (knowledge/src/roundtrip.ts): four packs x three encodings = 12 round trips, all green — 39/39 claim ids re-derived, 42 prov records, 3 omitted-with-a-report, 0 local-only. Every pack is BUILT by admitClaims + buildPack against koine's own registry snapshot (plus one declared arity-3 extension, since koine publishes no row of arity > 2), never typed out, and each validates against koine's grounding-pack schema.\n\nPER-ENCODING, as the criteria demand. §3.3: buildPack now MERGES records that mint one claim id and retains all their provenance (new `merged_provenance` beside the one object koine's schema requires); the corpus runs §3.3's worked example in full — worldsim's claim, the analyzer's re-expressed extraction (one id, both prov records) and the same extraction before reconciliation (its own id, no merge). The merge is deterministic by canonical bytes so §2.1 stays a content address (a test builds it both ways), and a disagreement OUTSIDE provenance is a PackError rather than a silently dropped license. §7: confidence, license id AND §7.1 class, and containment asserted once per encoding; `kgp:licenseClass` now comes from license.ts's classifier, which fixes a real defect — the projection's own table called CC-BY-SA-4.0 `attribution`, so a consumer filtering on the annotation would have admitted a share-alike record the §7.1 gate refuses. The reader now REFUSES a projection forged to read back as local-only (ProjectionError code 'local-only', via inspectPackEgress) — the containment breach. valid_time: both interval shapes asserted through time:hasTime -> ProperInterval in each encoding's own spelling (@type in JSON-LD, termType in RDF-star).\n\nPROBED that the new checks bite: deleting the §7.2 containment call turned 3 tests RED; dropping merged_provenance on the way back turned 12 RED. Both restored to 152 passed. The staleness gate bit for real mid-work too — changing the merge's tie-break turned evidence.test.ts red until the artifact was regenerated.\n\nTHE ARTIFACT: knowledge/evidence/kgp-projection-roundtrip.json, content-addressed over everything it concluded and excluding the wall clock, naming G1-G4 and what discharges each. ONE command regenerates it (`node knowledge/src/evidence.ts`); `--check` reports staleness and runs inside make check-knowledge, plus `make kgp-roundtrip-evidence` / `make check-kgp-roundtrip-evidence`. The writer refuses any path outside the knowledge package (asserted), so ADR-0001's one-way flow holds: no koine file is edited by this tasklist, and `git diff --stat ~/Development/koine` is empty.\n\nALSO LANDED, as a second commit (824e3a7), because `make check` exits 0 is this story's own stated bar and US-1/US-2 had both recorded it red: koine's AUD-5, KFT 0.7.0. Both vendored finetune-job.schema.json mirrors re-vendored, the pin bumped in lockstep, and `agora_trainer.modality` given the two audio tokens — which claims NOTHING about training audio: no rung serves either, so both publish `state: unavailable` with §8.1's `out-of-envelope` on every method row, which is exactly the point (AUD-4: omitting a published token collapses a re-routable refusal into a terminal one). A modality with no reference run publishes KCB §2.1's `unpriced` rather than an invented est_units. What agora still cannot do is recorded in the versions.ts row: koine's own AUD-6 — no scenario walks an audio job, so neither row is citable in a promotion, and that gap is unowned in koine, not open here.",
+      "acceptanceCriteria": [
+        "§3.3 claim-id convergence survives every encoding: the same fact from two producers still mints one id and merges, and BOTH provenance records survive the round trip.",
+        "The §7 confidence, license and local-only filters are asserted PER ENCODING. A local-only claim that round-trips into a shareable one is a containment breach, so proving it once is not enough.",
+        "`valid_time` round-trips through the OWL-Time shape §4.1's vocabulary table names (`time:hasTime` → `ProperInterval`). The emitter declares it in its context but never emits it — G1's narrowest gap.",
+        "A committed artifact records the packs used, the encodings, the per-encoding result and the ONE command that regenerates it, and it runs in agora's standing checks — so losslessness stays proven rather than having been proven once.",
+        "No koine file is edited by this tasklist. The evidence flows back by citation per ADR-0001; koine closes its own gate by reading this artifact, not by trusting a `passes` flag. That is the mistake this tasklist exists to end.",
+        "GATES: `make check` exits 0."
+      ],
+      "diffSize": {
+        "files": 23,
+        "lines": 2297,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": true
+      }
+    }
+  ],
+  "mergedToMain": "af5b7dd",
+  "gates": {
+    "local": {
+      "state": "passed",
+      "detail": "the project verify hook (verify.sh) ran and exited 0"
+    },
+    "ci": [
+      {
+        "workflow": "check",
+        "state": "unknown",
+        "detail": "a push of main can start it; whether it RAN for af5b7dd is not recorded here — chief makes no network call on the merge path. `chief cigate` is what asks GitHub."
+      }
+    ]
+  }
+}
