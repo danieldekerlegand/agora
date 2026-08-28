@@ -100,3 +100,77 @@ undone deliberately, not overlooked.
 - The projection is emitted with full IRIs as JSON-LD keys (the `@context` is for readers, not for
   the parser). That keeps `readProjection` free of prefix expansion, which would be a normalisation
   step on the comparison path.
+
+---
+
+## US-2 — Rule 2 enforced: re-derive every recovered claim id, reject disagreement (commit 8c73813)
+
+Files: `knowledge/src/projection.ts` (+123/-9), `knowledge/src/projection.test.ts` (+230/-50),
+`knowledge/src/index.ts` (+1, `ProjectionReadOptions`).
+
+**G3 is closed.** `readProjection(view, { relations })` re-derives every recovered claim's §3 id
+with `canonicalClaim()` + `hashClaimInput()` from `claim.ts`, over the `world` / `relation` / `args`
+**as read back out of the graph**. It never re-hashes the carried `hash_input` — that is the
+"comparing the annotation to itself" failure the koine audit names, and it would pass on a
+projection whose subject, object, world or relation had been rewritten. `hash_input` is instead
+checked *against* the derivation, because `pack.ts` promises it holds the exact §3.1 bytes.
+
+Three design calls worth keeping:
+
+- **A mismatch THROWS, coded `claim-id-mismatch`.** Rule 1's report is for what the projection
+  *declined to carry*; a claim whose id will not re-derive is a projection that cannot be trusted at
+  all, and "reported but carried" is the same failure with a log line in front of it.
+- **`relations` is REQUIRED, not an option.** §3.2 rule 1 puts arity and argument order in the
+  registry's hands — a symmetric relation sorts its operands before hashing — so a reader with no
+  registry *cannot* perform the re-derivation. An optional check is one nobody runs. A relation the
+  registry does not publish is refused `unknown-relation` rather than skipped.
+- **The fixture's ids are DERIVED now.** `sha256-bbbb…` could never re-derive, so US-1's hand-typed
+  placeholders had to go. `identify()` takes SHA-256 over the record's `hash_input`; the
+  `hash_input` strings themselves stay **hand-written**, deliberately, so the reader's own
+  `canonicalClaim` has something independent to be checked against. `identify` returns
+  `{ id, claim, ...record }` — that key order is load-bearing for the byte-identical comparison.
+
+### Verification observed
+
+`make check-knowledge` GREEN — 93 passed / 6 files, `projection.test.ts` 25 passed (15 before).
+Probed that the new checks bite by deleting the `rederiveClaimId` call: **7 tests went red**
+(3 mutation + 4 in the rule-2 describe), restored to 93. `check-gated-ships`, `check-conformance`
+also green.
+
+### `make check` is STILL RED, on US-1's three, and this is now the branch's blocker
+
+Unchanged and untouched by this story (the diff is confined to `knowledge/src/*.ts`):
+`check-koine-pins` (kft pinned 0.6.0 vs koine 0.7.0), `schemas/src/koine-schema-drift.test.ts`
+(→ `check-ts` 3 failed / 234 passed / 2 skipped, all three inside the two koine-drift files),
+`check-trainer` (1 failed / 402 passed, same vendored `finetune-job.schema.json`).
+
+**US-3 carries the same `make check` criterion, so the next iteration inherits this.** koine has
+since published the remedy as **AUD-5** in
+`~/Development/koine/docs/reference/generative-audio-modalities-downstream.md`: re-vendor
+`finetune-job.schema.json` at 0.7.0 and *recognise* the two new modality tokens (`text-to-audio`,
+`audio-to-audio`) so an unimplemented one refuses **`out-of-envelope`** (re-routable) rather than
+**`invalid`** (terminal) — AUD-4's "a token you do not implement is not a token you may omit". That
+touches `trainer/`'s modality × method ladder, both vendored mirrors, `schemas/src/versions.ts` plus
+the Python/Erlang constants, and the `registry/` fixtures regenerated in two languages. It was left
+undone here on purpose: deciding which audio rungs agora's *general* trainer serves is a capability
+claim that will be published in a manifest, and it is not a call a KGP-projection story should make.
+It is its own tasklist (an agora-side counterpart of koine:88), or — if it must clear on this branch
+— note that CLAUDE.md's sanctioned alternative exists: a `DECLARED_LAGS` entry beside
+`SPEC_VERSIONS` holding the `kft` row at 0.6.0 against koine 0.7.0, with the register column set to
+`no`. That is honest and in-contract, but it clears only `check-koine-pins`; the two mirror-rot
+gates need the re-vendor either way.
+
+### Learnings for future iterations
+
+- **A round-trip fixture with hand-typed ids cannot survive rule 2.** If a future story adds a claim
+  to `projection.test.ts`'s pack, write its `hash_input` by hand and let `identify()` mint the ids —
+  and add the relation to `ROWS`, or the reader refuses it `unknown-relation`.
+- **`ROWS`/`signature()` in `projection.test.ts` is the registry the round trip runs under.** The
+  `same_as` row is `symmetric: true` on purpose: it is the one row whose absence a reader could not
+  paper over by guessing, and there is a test that flips it to prove the signature is doing work.
+- Mutations must stay *legal-looking* — a well-formed IRI under the placeholder authority — or they
+  fail as `unreadable-projection` before the §3 re-derivation is ever reached, and the test would be
+  proving the wrong thing.
+- `ClaimError` escaping `canonicalClaim` is wrapped into `ProjectionError('claim-id-mismatch')`: a
+  recovered claim that will not canonicalize is a claim whose id cannot be *shown* to agree, which
+  is the same rejection.
