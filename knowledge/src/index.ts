@@ -13,6 +13,7 @@
  * - `license.ts`   — the §7.1 license classes and the admission allowlist
  * - `admission.ts` — the gate: registry, §5 dialect, §7 filters, §7.1 license, §7.2 egress
  * - `pack.ts`      — the §2 GroundingPack and its §2.1 content address
+ * - `projection.ts` — the §4.1 RDF-star / PROV / JSON-LD projection, and the reader back
  * - `consumer.ts`  — a consumer discovered from its KCB manifest and dialed directly
  * - `sync.ts`      — the bridge itself: submit → admit → pack → deliver → receipt
  * - `server.ts`    — the HTTP surface (`POST /claims`), and `describeKnowledgeSync()`
@@ -62,23 +63,36 @@ export {
   packId,
   PackError,
   type GroundingPack,
+  type PackAgent,
   type PackAssertion,
+  type PackEntity,
   type PackManifest,
   type PackOptions,
   type PackProvenance,
 } from './pack.ts';
 export {
+  AGORA_PROJECTION_NS,
   KGP_VOCABULARY,
   projectPack,
   ProjectionError,
+  readProjection,
   type JsonLdProjection,
+  type OmittedClaim,
+  type PackHeader,
   type PackProjection,
+  type ProjectionReading,
+  type ProjectionReport,
+  type ProjectionView,
   type ProvProjection,
   type ProvRecord,
+  type RdfAnnotation,
+  type RdfInstant,
+  type RdfInterval,
   type RdfStarProjection,
   type RdfStarRecord,
   type RdfStarStatement,
   type RdfTerm,
+  type UnrecognisedAnnotation,
 } from './projection.ts';
 export {
   consumerFromManifest,
