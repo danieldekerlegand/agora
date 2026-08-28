@@ -18,6 +18,15 @@ Started: Fri Aug 28 02:06:30 CDT 2026
   would hide exactly the loss the gate is about. The reader therefore rebuilds a `PackAssertion` in
   `pack.ts` `recordFor`'s field order on purpose — if you reorder the fields there, reorder them in
   `readRecord` too.
+- **`readProjection` needs the registry, and rule 2 is why.** §4.1 rule 2 re-derives every recovered
+  claim id per §3, and §3.2 rule 1 puts arity and argument order in the registry's hands (a
+  symmetric relation sorts its operands before hashing), so `ProjectionReadOptions.relations` is
+  required rather than optional. A disagreement THROWS `ProjectionError('claim-id-mismatch')` — the
+  report is for what the projection declined to carry, never for a claim whose id will not
+  re-derive. Adding a claim to `projection.test.ts`'s pack therefore means adding its relation to
+  `ROWS` and letting `identify()` mint the ids from a hand-written `hash_input`; a hand-typed id
+  cannot re-derive and the reader will refuse it.
+
 - **The pin/mirror gates fail on koine's clock, not yours.** `check-koine-pins`,
   `trainer/tests/test_schema_drift.py` and `schemas/scripts/regen-koine-schemas.mjs --check` all
   compare against `~/Development/koine` HEAD, so a koine merge can turn `make check` red on a branch
