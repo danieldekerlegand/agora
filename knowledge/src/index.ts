@@ -80,6 +80,7 @@ export {
   type OmittedClaim,
   type PackHeader,
   type PackProjection,
+  type ProjectionReadOptions,
   type ProjectionReading,
   type ProjectionReport,
   type ProjectionView,

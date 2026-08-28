@@ -10,6 +10,16 @@
  * {@link readProjection} exists beside {@link projectPack}, and why both hand back a
  * {@link ProjectionReport} rather than throwing the whole pack away over one record.
  *
+ * **Rule 2 is enforced on the way back, and it is not a report.**  The `claim` id travels as an
+ * annotation and "is **not** recomputed from the graph", so §4.1 obliges a consumer to "re-derive
+ * the id per §3 from the recovered canonical and reject any claim whose annotation disagrees".
+ * {@link readProjection} therefore takes the registry the signature comes from and re-runs
+ * {@link canonicalClaim} over the *recovered* world, relation and arguments — never over the
+ * carried `hash_input`, which would be checking the annotation against itself.  A disagreement
+ * throws: rule 1's report covers what the projection declined to carry, whereas a claim whose id
+ * does not re-derive is a projection that cannot be trusted at all, and carrying it with a log
+ * line in front of it is the same failure with better manners.
+ *
  * **Carrier terms.**  §4.1's mapping table names the annotations for a claim's identity-bearing
  * and filterable content, and its `kgp:` namespace "is reserved to this spec".  A pack carries
  * more than that table names — `hash_input` (§3.1's exact bytes), the KINP assertion-envelope id
@@ -20,6 +30,8 @@
  */
 import type { DialectTier, Json } from '@agora/schemas';
 
+import type { RelationLookup } from './admission.ts';
+import { canonicalClaim, ClaimError, hashClaimInput, type ClaimArgument } from './claim.ts';
 import type {
   GroundingPack,
   PackAgent,
@@ -112,7 +124,11 @@ export class ProjectionError extends Error {
     | 'unsupported-arity'
     | 'unsupported-argument'
     | 'unsupported-field'
-    | 'unreadable-projection';
+    | 'unreadable-projection'
+    /** §4.1 rule 2 — the re-derived §3 id disagrees with the `kgp:claimId` annotation. */
+    | 'claim-id-mismatch'
+    /** No published signature, so the id cannot be re-derived — and an unverified id is refused. */
+    | 'unknown-relation';
 
   constructor(
     message: string,
@@ -240,6 +256,21 @@ export interface ProjectionReading {
 }
 
 /**
+ * What {@link readProjection} needs beyond the projection itself.
+ *
+ * `relations` is **required**, and deliberately so.  §4.1 rule 2 obliges the consumer to re-derive
+ * the id "per §3", and §3.2 rule 1 puts arity and argument order in the *registry's* hands — a
+ * symmetric relation sorts its operands before hashing, so the same two arguments canonicalize
+ * two different ways depending on a fact only the registry holds.  A reader with no registry
+ * cannot perform the re-derivation, and an optional check is one nobody runs; so rather than
+ * offer a mode in which rule 2 quietly does not apply, this asks for the lookup up front.
+ */
+export interface ProjectionReadOptions {
+  /** A relation's published signature, or `undefined` — `LoadedRegistry.relation`'s shape. */
+  readonly relations: RelationLookup;
+}
+
+/**
  * Project every claim in a canonical pack.
  *
  * No record is silently omitted: a relation outside §4.1's binary core is left out of the graph
@@ -290,15 +321,25 @@ export function projectPack(pack: GroundingPack): PackProjection {
  * parses to the same records and rejoins the shared reconstruction below. Nothing here
  * normalises the recovered pack — a normalisation on this path is where losslessness quietly
  * goes to die, and the caller compares bytes.
+ *
+ * Every recovered claim then has its §3 id re-derived under `options.relations` and checked
+ * against the `kgp:claimId` annotation (rule 2); a disagreement throws a
+ * {@link ProjectionError} coded `claim-id-mismatch`.
  */
-export function readProjection(projection: ProjectionView): ProjectionReading {
-  if ('@context' in projection) return readParts(readJsonLd(projection));
-  return readParts({
-    header: projection.header,
-    manifest: projection.manifest,
-    records: projection.records,
-    entities: projection.entities,
-  });
+export function readProjection(
+  projection: ProjectionView,
+  options: ProjectionReadOptions,
+): ProjectionReading {
+  if ('@context' in projection) return readParts(readJsonLd(projection), options);
+  return readParts(
+    {
+      header: projection.header,
+      manifest: projection.manifest,
+      records: projection.records,
+      entities: projection.entities,
+    },
+    options,
+  );
 }
 
 /* ── emit ────────────────────────────────────────────────────────────────────────────── */
@@ -470,12 +511,13 @@ interface ProjectionParts {
   readonly entities: readonly Json[];
 }
 
-function readParts(parts: ProjectionParts): ProjectionReading {
+function readParts(parts: ProjectionParts, options: ProjectionReadOptions): ProjectionReading {
   const assertions: PackAssertion[] = [];
   const links: PackAssertion[] = [];
   const unrecognised: UnrecognisedAnnotation[] = [];
   for (const record of parts.records) {
     const { claim, recordKind } = readRecord(record, unrecognised);
+    rederiveClaimId(claim, options.relations);
     (recordKind === 'link' ? links : assertions).push(claim);
   }
   const pack: GroundingPack = {
@@ -538,6 +580,67 @@ function readRecord(
     throw new ProjectionError(`record kind ${recordKind} is neither an assertion nor a link`, 'unreadable-projection');
   }
   return { claim: claim as unknown as PackAssertion, recordKind };
+}
+
+/**
+ * §4.1 rule 2, on the recovered canonical: re-derive the §3 id and reject any disagreement.
+ *
+ * The derivation runs over `claim.world`, `claim.relation` and `claim.args` **as recovered from
+ * the graph**, under the registry's published signature. It deliberately does not touch the
+ * carried `hash_input`: re-hashing that would compare an annotation against itself and would pass
+ * on a projection whose subject, object, world or relation had been rewritten. The carried
+ * `hash_input` is instead *checked against* the derivation, because pack.ts's contract is that it
+ * holds "the exact §3.1 `HASH_INPUT` the id was taken over" — a copy that disagrees with the bytes
+ * the id re-derives from is the same defect one layer down.
+ */
+function rederiveClaimId(claim: PackAssertion, relations: RelationLookup): void {
+  const row = relations(claim.relation);
+  if (row === undefined) {
+    throw new ProjectionError(
+      `claim ${claim.claim} names the relation ${claim.relation}, which the registry does not ` +
+        `publish, so its id cannot be re-derived. KGP §3.2 rule 1 puts arity and argument order ` +
+        `in the registry's hands and §4.1 rule 2 makes the re-derivation an obligation — an id ` +
+        `nobody can check is not one to carry`,
+      'unknown-relation',
+    );
+  }
+  // `args` is `Json[]` on the record and `ClaimArgument[]` in §3.2's vocabulary; the reader
+  // rebuilt each one as a CURIE string or a literal envelope, which is exactly that union.
+  const recovered = {
+    world: claim.world,
+    relation: claim.relation,
+    args: claim.args as readonly ClaimArgument[],
+  };
+  let canonical: string;
+  try {
+    canonical = canonicalClaim(recovered, row);
+  } catch (error) {
+    if (!(error instanceof ClaimError)) throw error;
+    throw new ProjectionError(
+      `claim ${claim.claim} does not canonicalize back under ${row.relation}'s published ` +
+        `signature, so §4.1 rule 2's re-derivation cannot be performed: ${error.message}`,
+      'claim-id-mismatch',
+    );
+  }
+  const derived = hashClaimInput(canonical);
+  if (derived !== claim.claim) {
+    throw new ProjectionError(
+      `the projection annotates this claim ${claim.claim}, but the recovered canonical ` +
+        `${JSON.stringify(canonical)} re-derives ${derived} (KGP §3.1). §4.1 rule 2 rejects the ` +
+        `claim rather than carrying it: the id is content-addressed, so a disagreement means the ` +
+        `graph and the annotation describe two different facts`,
+      'claim-id-mismatch',
+    );
+  }
+  if (canonical !== claim.hash_input) {
+    throw new ProjectionError(
+      `claim ${claim.claim} carries the HASH_INPUT ${JSON.stringify(claim.hash_input)} but the ` +
+        `recovered canonical is ${JSON.stringify(canonical)} — a record must carry the exact ` +
+        `bytes its id was taken over (KGP §3.1), or a consumer re-verifying the cheap way gets a ` +
+        `different answer than one re-deriving per §3.2`,
+      'claim-id-mismatch',
+    );
+  }
 }
 
 function readProvenance(records: readonly ProvRecord[], claimId: string): PackProvenance {
