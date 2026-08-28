@@ -1,0 +1,62 @@
+{
+  "project": "agora",
+  "category": "unblock",
+  "branchName": "chief/84-kgp-projection-reader-and-roundtrip",
+  "dependsOn": [],
+  "crossRepo": [
+    "koine"
+  ],
+  "touches": [
+    "knowledge",
+    "docs"
+  ],
+  "iters": 6,
+  "warmup": [
+    "sed -n '/## 4.1/,/## 4.2/p' ~/Development/koine/specs/grounding-pack.md",
+    "sed -n '/## 1. What the gate requires/,/## 4/p' ~/Development/koine/docs/reference/kgp-projection-gate-verification.md",
+    "wc -l knowledge/src/projection.ts knowledge/src/projection.test.ts knowledge/src/claim.ts",
+    "grep -n 'export' knowledge/src/index.ts | head -20",
+    "grep -n 'canonicalClaim\\|claimId\\|convergence' knowledge/src/claim.ts | head -12"
+  ],
+  "description": "The OPEN REMAINDER of KGP §4.1's round-trip gate. Authored 2026-08-28 from the koine marker `87-kgp-projection-reader-and-roundtrip`, which was parked with the instruction 'unpark only to author the agora-side tasklist from it'. Owned here per ADR-0001: conformance fixtures and validators live with the implementing runtime.\n\nWHAT ALREADY LANDED, AND IS NOT RE-LITIGATED. `77-kgp-projection-and-roundtrip-fixture` merged at 85eb207 and delivered the EMITTER: `knowledge/src/projection.ts`, 223 lines, one mapping core with RDF-star / PROV / JSON-LD views using §4.1's normative annotation terms. Keep it. Extend it where §4.1 names something it does not yet emit; do not rewrite it.\n\nWHAT DID NOT LAND. That branch carries two commits, both US-1. US-2 (round-trip) and US-3 (evidence) were flipped to `passes: true` with `notes: null` by the retire commit `a73b967` — bookkeeping, not work. `projectPack` is still the module's only entry point and no reader for any of the three encodings exists anywhere in the repository. So §4.1 rule 2 has never executed.\n\nTHE GATE, OBLIGATION BY OBLIGATION, is tabulated in koine `docs/reference/kgp-projection-gate-verification.md` §1 and §3: G1 emit (met narrowly), G2 read back (NOT met), G3 re-derive-and-reject (NOT met, vacuous without G2), G4 complete-or-reported (NOT met as specified — an arity>2 claim throws `ProjectionError('unsupported-arity')` and aborts the whole pack, which is neither reification nor omitted-with-a-report). This tasklist closes G2, G3 and G4 and widens G1 past its single hand-written binary claim.\n\nWHY IT MATTERS. This is the ONLY thing holding KGP 0.5.2 at Candidate. A claim id carried as an annotation and never parsed back proves nothing about losslessness — the id is just a string that rode along.\n\nNO koine FILE IS EDITED HERE. The evidence flows back by citation, per ADR-0001. koine closes its own gate by reading the committed artifact this tasklist produces — that is what `crossRepo: [koine]` declares, and koine's own tasklist `87` depends on this one.",
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "A reader: a §4.1 projection back to a canonical pack",
+      "passes": false,
+      "notes": null,
+      "acceptanceCriteria": [
+        "`knowledge/src` parses an RDF-star, a PROV and a JSON-LD projection back to a `GroundingPack` — three encodings, three readers or one reader over three inputs — exported from `knowledge/src/index.ts` alongside `projectPack`.",
+        "The recovered pack is compared to the original and the comparison is BYTE-IDENTICAL, not equivalent-after-normalisation. A normalisation step on the comparison path is where losslessness quietly goes to die; if the canonical form genuinely requires one, it belongs in `canonicalClaim` and must be applied to BOTH sides before the round trip, never to the recovered side alone.",
+        "An annotation the reader does not recognise is carried through or reported, never silently dropped. §4.1 rule 1's complete-or-reported obligation runs in BOTH directions (G4), and the arity>2 case is the named instance: an unsupported claim is omitted WITH a report, not thrown as a whole-pack abort.",
+        "GATES: `make check` exits 0."
+      ]
+    },
+    {
+      "id": "US-2",
+      "title": "Rule 2 enforced: every recovered claim id is re-derived and disagreement is rejected",
+      "passes": false,
+      "notes": null,
+      "acceptanceCriteria": [
+        "For every claim in the recovered canonical, the §3 claim id is re-derived with the repo's existing `claimId()` from `knowledge/src/claim.ts` and checked against the `kgp:claimId` annotation. Re-derive it — never read the annotation and compare it to itself.",
+        "A disagreement is REJECTED with a named error, not reported and carried. §4.1 rule 2 says reject; a reported-but-accepted mismatch is the same failure with a log line in front of it.",
+        "A mutation test per encoding proves the check bites: perturb one field of the projection, the round trip must FAIL. Three mutations, three failures, zero false passes. A checker that has only ever seen conformant input is indistinguishable from `return true`.",
+        "GATES: `make check` exits 0."
+      ]
+    },
+    {
+      "id": "US-3",
+      "title": "A corpus wider than one binary claim, and the evidence artifact",
+      "passes": false,
+      "notes": null,
+      "acceptanceCriteria": [
+        "§3.3 claim-id convergence survives every encoding: the same fact from two producers still mints one id and merges, and BOTH provenance records survive the round trip.",
+        "The §7 confidence, license and local-only filters are asserted PER ENCODING. A local-only claim that round-trips into a shareable one is a containment breach, so proving it once is not enough.",
+        "`valid_time` round-trips through the OWL-Time shape §4.1's vocabulary table names (`time:hasTime` → `ProperInterval`). The emitter declares it in its context but never emits it — G1's narrowest gap.",
+        "A committed artifact records the packs used, the encodings, the per-encoding result and the ONE command that regenerates it, and it runs in agora's standing checks — so losslessness stays proven rather than having been proven once.",
+        "No koine file is edited by this tasklist. The evidence flows back by citation per ADR-0001; koine closes its own gate by reading this artifact, not by trusting a `passes` flag. That is the mistake this tasklist exists to end.",
+        "GATES: `make check` exits 0."
+      ]
+    }
+  ]
+}
