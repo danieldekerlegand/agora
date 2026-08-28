@@ -10,6 +10,17 @@ This module declares only the **general** surface agora advertises. A *specializ
 registry routes between them (KFT §8/§9, FT-K) — that discrimination is US-5's concern, and it
 works precisely because this surface is the broad, general one.
 
+**A row here is a token this build RECOGNISES, not a promise that it runs.** Whether a
+``modality × method`` pair actually runs is the engine ladder's answer and is published per
+method by :func:`agora_trainer.manifest.availability` — a row with no rung behind it reports
+``state: unavailable`` and refuses each method ``out-of-envelope``. That distinction is
+normative: KFT §8.1 grades a refusal on whether *another* provider could take the job, so an
+unknown token (``invalid``, terminal, no ``route_to[]``) and a known-but-unserved one
+(``out-of-envelope``, re-routable) are different answers to a caller. Omitting a published
+token collapses the second into the first, which is why the audio rows below are declared
+though no rung serves them (koine ``docs/reference/generative-audio-modalities-downstream.md``
+AUD-4/AUD-5).
+
 `modality` and `method` are **not** independent: an incompatible combination (e.g. `dpo` on
 `text-to-image`) MUST be rejected at admission with a report, before any compute is committed
 (KFT §3.1, FT-F). That admission check lands in US-2; this module is the source of truth it
@@ -58,9 +69,10 @@ class Modality:
         return DataPlane.MEDIA in self.planes
 
 
-#: The full modality catalog, in KFT §3.1 table order. The general trainer serves every row;
-#: the engine ladder (LLaMA-Factory / Unsloth / Axolotl / diffusers) that actually runs each is
-#: producer-internal (KFT §9) and lands in US-2 / US-4.
+#: The full modality catalog, in KFT §3.1 table order — every token koine publishes in
+#: ``registry/enums/modality.tsv``, additive-only and immutable once published. Which rows the
+#: engine ladder (LLaMA-Factory / Unsloth / Axolotl / diffusers) actually runs is
+#: producer-internal (KFT §9) and is published per method, not asserted here.
 MODALITIES: tuple[Modality, ...] = (
     Modality(
         "text-generation",
@@ -91,6 +103,22 @@ MODALITIES: tuple[Modality, ...] = (
         planes=(DataPlane.MEDIA,),
         media_types=("video/*",),
         methods=("lora",),
+    ),
+    # The two KFT 0.7.0 audio rows. Declared so a conformant audio job is refused
+    # `out-of-envelope` (re-routable) rather than `invalid` (terminal) — see the module note.
+    # No rung serves either, so `manifest.availability` publishes them `unavailable` with the
+    # §8.1 code on every method row; nothing here claims agora trains audio.
+    Modality(
+        "text-to-audio",
+        planes=(DataPlane.MEDIA,),
+        media_types=("audio/*",),
+        methods=("lora", "full"),
+    ),
+    Modality(
+        "audio-to-audio",
+        planes=(DataPlane.MEDIA,),
+        media_types=("audio/*",),
+        methods=("full", "lora"),
     ),
 )
 

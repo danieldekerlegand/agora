@@ -135,6 +135,12 @@ PARTIAL_DETAIL = (
 
 #: What each capability's nominal ``est_units`` is priced against — a single reference run per
 #: modality, fixed so two providers' figures are comparable (the real gate is FT-E, US-3).
+#:
+#: A modality absent from this table has **no reference run to price**, and is published
+#: ``unpriced`` rather than given an invented figure — KCB §2.1's own field for "the provider
+#: could not price this route", explicitly "not the same as free". The two KFT 0.7.0 audio rows
+#: are exactly that: recognised so an audio job is refused re-routably (§8.1), with no rung
+#: behind them and therefore no run this deployment has ever measured.
 NOMINAL_GPU_SECONDS: dict[str, int] = {
     "text-generation": 1_800_000,
     "image-text-to-text": 1_200_000,
@@ -145,6 +151,13 @@ NOMINAL_GPU_SECONDS: dict[str, int] = {
 
 #: Human-readable statement of the reference run, published as ``cost.basis``.
 COST_BASIS = "nominal single run; admission recomputes per job (KFT §7, FT-E)"
+
+#: The ``basis`` of a modality with no reference run — said in words, beside the ``unpriced`` flag.
+UNPRICED_BASIS = (
+    "no reference run: this deployment serves no rung for this modality, so it quotes no "
+    "estimate rather than an invented one (KCB §2.1 `unpriced`; the per-method `envelope` "
+    "carries the KFT §8.1 refusal)"
+)
 
 #: The cost meter for the whole capability class (KFT §2).
 COST_METER = "gpu-seconds"
@@ -329,13 +342,35 @@ def capability(
         **availability(modality, ladder),
         "inputs": [base_model_port(modality), *training_set_ports(modality)],
         "outputs": [finetuned_model_port(modality), weights_port()],
-        "cost": {
+        "cost": nominal_cost(modality),
+    }
+
+
+def nominal_cost(modality: Modality) -> dict[str, Any]:
+    """The capability's nominal ``cost`` block (KCB §2.1 delta K, KFT §2/§7).
+
+    Priced from :data:`NOMINAL_GPU_SECONDS` where this deployment has a reference run, and
+    ``unpriced`` where it has none — a figure invented for a rung nobody runs is worse than an
+    honest refusal to quote, because ``est_units`` is what a caller gates spend on.
+    """
+    nominal = NOMINAL_GPU_SECONDS.get(modality.name)
+    if nominal is None:
+        return {
             "tier": "local",
             "meter": COST_METER,
-            "est_units": NOMINAL_GPU_SECONDS[modality.name],
-            "basis": COST_BASIS,
-            "unpriced": False,
-        },
+            # `unpriced` is the load-bearing field; `est_units` is required by the shape, and 0
+            # here means "no estimate", which is why the flag must be read first (§2.1: an
+            # unpriced capability is never preferred over a known-zero-cost one).
+            "est_units": 0,
+            "basis": UNPRICED_BASIS,
+            "unpriced": True,
+        }
+    return {
+        "tier": "local",
+        "meter": COST_METER,
+        "est_units": nominal,
+        "basis": COST_BASIS,
+        "unpriced": False,
     }
 
 
