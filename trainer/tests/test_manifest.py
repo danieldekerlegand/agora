@@ -158,6 +158,10 @@ class TestPorts:
             assert out["types"] == ["model", m.name]
 
 
+#: The two `modality` tokens KFT 0.7.0 added, which this build recognises and runs no rung for.
+AUDIO_MODALITIES = frozenset({"text-to-audio", "audio-to-audio"})
+
+
 class TestEngineState:
     """agora ADR-0001: an advertised capability that always refuses is a routing lie."""
 
@@ -170,7 +174,36 @@ class TestEngineState:
             assert "engine" not in entry
             assert not any(row["runs"] for row in entry["envelope"])
             served = [row for row in entry["envelope"] if row.get("engine")]
-            assert served and all(row["reason"] == NO_ENGINE_REASON for row in served)
+            if served:
+                assert all(row["reason"] == NO_ENGINE_REASON for row in served)
+            else:
+                # A modality NO rung on the ladder claims — the two KFT 0.7.0 audio rows today.
+                # Still `out-of-envelope` and still re-routable: the point of carrying a token
+                # this build does not run is that the refusal is graded, not terminal.
+                assert entry["modality"] in AUDIO_MODALITIES, entry["modality"]
+                assert all(row["reason"] == "unsupported-modality" for row in entry["envelope"])
+
+    def test_the_audio_rows_are_carried_though_no_rung_runs_them(self) -> None:
+        """KFT 0.7.0's two tokens, and why omitting one would be the wrong answer.
+
+        §8.1 grades a refusal on whether *another* provider could take the job. An unknown
+        token is `invalid` — terminal, no `route_to[]`, and a lie about a coherent job. A
+        known-but-unserved one is `out-of-envelope`, re-routable. So the rows are published
+        (koine `docs/reference/generative-audio-modalities-downstream.md`, AUD-4/AUD-5) and
+        every one of their methods refuses, which claims nothing about training audio.
+        """
+        manifest = capability_manifest(config_for(), recorded_ladder())
+        advertised = {entry["modality"] for entry in manifest["capabilities"]}
+        assert advertised >= AUDIO_MODALITIES
+        for name in AUDIO_MODALITIES:
+            entry = caps_for_modality(manifest, name)
+            assert entry["state"] == STATE_UNAVAILABLE
+            assert entry["unavailable"]["code"] == "out-of-envelope"
+            assert not any(row["runs"] for row in entry["envelope"])
+            # The media port a coherent audio job would arrive on, so the refusal is about the
+            # engine rather than about a plane the capability could not name.
+            media = [port for port in entry["inputs"] if port.get("shape") == "training-set"]
+            assert any("audio/*" in port.get("media_types", []) for port in media)
 
     def test_with_no_ladder_at_all_nothing_is_even_claimed(self) -> None:
         """The under-promising default: a caller that forgets the ladder advertises no runs."""
@@ -275,8 +308,15 @@ class TestCost:
         """Fine-tuning's natural unit — the KCB cost/grant machinery is load-bearing (KFT §2/§7)."""
         for entry in manifest_for()["capabilities"]:
             assert entry["cost"]["meter"] == "gpu-seconds"
-            assert entry["cost"]["est_units"] > 0
-            assert entry["cost"]["unpriced"] is False
+            if entry["modality"] in AUDIO_MODALITIES:
+                # No rung, so no reference run, so no quote — KCB §2.1's `unpriced`, which is
+                # explicitly NOT "free". Inventing a figure here would be a number a caller gates
+                # spend on that nothing ever measured.
+                assert entry["cost"]["unpriced"] is True
+                assert "no reference run" in entry["cost"]["basis"]
+            else:
+                assert entry["cost"]["est_units"] > 0
+                assert entry["cost"]["unpriced"] is False
 
     def test_it_advertises_only_the_general_methods_it_serves(self) -> None:
         """US-5 leans on this: the general surface is broad, distinguishable from a specialist."""

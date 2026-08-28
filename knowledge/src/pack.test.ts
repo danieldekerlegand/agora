@@ -95,6 +95,51 @@ describe('buildPack (KGP §2)', () => {
   });
 });
 
+describe('the §3.3 merge (KGP §3.3, §7)', () => {
+  /** The same fact, from two sources — §3.3's "identical HASH_INPUT → identical claim_id". */
+  const CONVERGENT: readonly Claim[] = [
+    { ...(CLAIMS[1] as Claim), prov: { source: 'herbarium', confidence: 0.7 } },
+    { ...(CLAIMS[1] as Claim), prov: { source: 'refkb', confidence: 0.99 } },
+  ];
+
+  it('merges records that mint one claim id, and retains the provenance of BOTH', () => {
+    const pack = packOf(CONVERGENT);
+    expect(pack.assertions).toHaveLength(1);
+    const record = pack.assertions[0];
+    expect(record?.provenance.source).toBeDefined();
+    expect(record?.merged_provenance).toHaveLength(1);
+    const sources = [
+      record?.provenance.source,
+      ...(record?.merged_provenance ?? []).map((entry) => entry.source),
+    ].sort();
+    expect(sources).toEqual(['herbarium', 'refkb']);
+    // The ledger counts the merged record once — one claim id, one record (§7.1).
+    expect(pack.manifest.counts.assertions).toBe(1);
+    expect(pack.manifest.license_policy).toEqual({ 'CC0-1.0': 1 });
+  });
+
+  it('merges the same way whichever order the claims arrived in (§2.1)', () => {
+    expect(packOf([...CONVERGENT].reverse()).pack_id).toBe(packOf(CONVERGENT).pack_id);
+  });
+
+  it('keeps two identical prov records as one — that is one report, not two', () => {
+    const twice = [CLAIMS[1] as Claim, CLAIMS[1] as Claim];
+    expect(packOf(twice).assertions[0]?.merged_provenance).toBeUndefined();
+  });
+
+  it('refuses a merge that would silently drop a license or a filter axis', () => {
+    // §3.3 merges the PROVENANCE of a shared claim id; it says nothing about which license wins.
+    const disagreeing: Claim[] = [
+      { ...(CLAIMS[1] as Claim), license: 'CC0-1.0', prov: { source: 'herbarium', confidence: 1 } },
+      { ...(CLAIMS[1] as Claim), license: 'CC-BY-4.0', prov: { source: 'refkb', confidence: 1 } },
+    ];
+    const { admitted } = admitClaims(disagreeing, { relations });
+    expect(() => buildPack(admitted, { producer: 'herbarium', created: CREATED })).toThrow(
+      PackError,
+    );
+  });
+});
+
 describe('pack_id (KGP §2.1)', () => {
   it('is content-addressed: the same claims in any order give the same pack', () => {
     const forward = packOf(CLAIMS);

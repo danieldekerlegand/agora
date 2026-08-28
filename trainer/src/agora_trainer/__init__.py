@@ -59,4 +59,4 @@ TRAINER_IDENTITY = os.environ.get(TRAINER_IDENTITY_ENV_VAR, "").strip() or _DEFA
 KCB_VERSION = "0.4.9"
 
 #: The koine fine-tuning profile version this trainer implements (``koine/specs/fine-tuning.md``).
-KFT_VERSION = "0.6.0"
+KFT_VERSION = "0.7.0"

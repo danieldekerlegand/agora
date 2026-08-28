@@ -119,7 +119,7 @@ function renderFixtureTs(tsvByConst) {
  * To refresh after a koine bump: run the regenerator. \`--check\` mode (\`npm run -w @agora/schemas
  * regen:koine-fixture:check\`) fails when the committed snapshot has drifted from koine.
  */
-import mapping from './koine-registry/predicate-mapping.json';
+import mapping from './koine-registry/predicate-mapping.json' with { type: 'json' };
 import type { VocabularyFile } from '../registry-schema.ts';
 
 /** \`koine/registry/predicate-mapping.json\` verbatim, typed as what it arrives as: unknown. */

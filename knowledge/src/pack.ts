@@ -51,6 +51,16 @@ export interface PackAssertion {
   readonly confidence?: number;
   readonly valid_time?: Json;
   readonly embedding_model?: string;
+  /**
+   * The **other** `prov` records merged onto this claim id (§3.3, §7).
+   *
+   * §7 is normative that "merges preserve **all** provenance for a shared `claim` id (multiple
+   * `prov` records per claim)", and §3.3's worked example ends `→ MERGE, provenance from both
+   * retained`. koine's `grounding-pack.schema.json` requires exactly one `provenance` **object**
+   * on a record, so the first record stays there and the rest ride here: absent on an unmerged
+   * record, so a single-source pack is byte-identical to what it was before merging existed.
+   */
+  readonly merged_provenance?: readonly PackProvenance[];
 }
 
 /**
@@ -145,11 +155,13 @@ export function buildPack(
     throw new PackError('a snapshot has no basis (KGP §6) — only a delta applies against one');
   }
 
-  const assertions: PackAssertion[] = [];
-  const links: PackAssertion[] = [];
+  const rawAssertions: PackAssertion[] = [];
+  const rawLinks: PackAssertion[] = [];
   for (const entry of admitted) {
-    (entry.link ? links : assertions).push(recordFor(entry, options.producer));
+    (entry.link ? rawLinks : rawAssertions).push(recordFor(entry, options.producer));
   }
+  const assertions = mergeConverged(rawAssertions);
+  const links = mergeConverged(rawLinks);
   assertions.sort(byId);
   links.sort(byId);
 
@@ -180,7 +192,11 @@ export function buildPack(
     provenance: [] as readonly PackAgent[],
     manifest,
   };
-  return { ...body, pack_id: packId(body) };
+  // Written in the §2 envelope's own order (`kgp_version / pack_id / producer / …`), which is
+  // also the order {@link GroundingPack} declares. `{ ...body, pack_id }` would put the address
+  // last, and a pack is compared byte for byte through the §4.1 round trip — key order included.
+  const { kgp_version, ...rest } = body;
+  return { kgp_version, pack_id: packId(body), ...rest };
 }
 
 /**
@@ -236,6 +252,86 @@ function recordFor(entry: AdmittedClaim, producer: string): PackAssertion {
     ...(claim.valid_time === undefined ? {} : { valid_time: claim.valid_time }),
     ...(claim.embedding_model === undefined ? {} : { embedding_model: claim.embedding_model }),
   };
+}
+
+/**
+ * §3.3's merge: records that minted the **same** claim id become one record retaining **all**
+ * their provenance.
+ *
+ * This is the property the whole protocol is built on, one level up from the hash. Two producers
+ * that reduced the same fact to the same bytes mint the same id (§3.1) — §3.3's worked example
+ * ends `→ identical HASH_INPUT → identical claim_id → MERGE, provenance from both retained` —
+ * and §7 makes the retention normative: "merges preserve **all** provenance for a shared `claim`
+ * id". Emitting the two records side by side instead would hand a consumer two rows keyed by one
+ * id and leave the merge (and its provenance) to them.
+ *
+ * **Deterministic, because §2.1 is a content address.** The surviving record is chosen by
+ * canonical bytes rather than by arrival order, so the same claims in any order still build the
+ * same pack — the property `pack.test.ts` pins.
+ *
+ * **Loud where §3.3 is silent.** §3.3 says provenance merges; it says nothing about which
+ * `license`, `confidence` or `valid_time` wins when two records carrying one claim id disagree
+ * on them. Picking one silently would drop a §7.1 ledger entry or a §7 filter axis on the floor,
+ * so a disagreement outside `provenance` is a {@link PackError} naming the field.
+ */
+function mergeConverged(records: readonly PackAssertion[]): PackAssertion[] {
+  const groups = new Map<string, PackAssertion[]>();
+  for (const record of records) {
+    const group = groups.get(record.claim);
+    if (group === undefined) groups.set(record.claim, [record]);
+    else group.push(record);
+  }
+  const merged: PackAssertion[] = [];
+  for (const group of groups.values()) {
+    const first = group[0];
+    if (first === undefined) continue;
+    if (group.length === 1) {
+      merged.push(first);
+      continue;
+    }
+    // Sorted by the record's FULL canonical bytes, provenance included: within a group the rest
+    // of the record is identical by construction (see below), so provenance is the only thing
+    // that can order them — and it has to, or which `prov` record survives as the primary would
+    // depend on arrival order and §2.1's address would stop being one.
+    const sorted = [...group].sort((a, b) =>
+      byBytes(canonicalJson(a as unknown as Json), canonicalJson(b as unknown as Json)),
+    );
+    const base = sorted[0] as PackAssertion;
+    const rest = sorted.slice(1);
+    for (const other of rest) assertOnlyProvenanceDiffers(base, other);
+    // Deduped by canonical bytes: two producers that reported *identically* are one record of
+    // "who told us this", not two. A different confidence or source is a different record.
+    const seen = new Set([canonicalJson(base.provenance as unknown as Json)]);
+    const also: PackProvenance[] = [];
+    for (const other of rest) {
+      const bytes = canonicalJson(other.provenance as unknown as Json);
+      if (seen.has(bytes)) continue;
+      seen.add(bytes);
+      also.push(other.provenance);
+    }
+    // Spread-then-add, so `merged_provenance` lands last: a pack is compared byte for byte
+    // through the §4.1 round trip, and key order is part of what round-trips.
+    merged.push(also.length === 0 ? base : { ...base, merged_provenance: also });
+  }
+  return merged;
+}
+
+/** A record's canonical bytes without its provenance — what a merge must agree on. */
+function recordBytes(record: PackAssertion): string {
+  const rest: Record<string, Json> = { ...(record as unknown as Record<string, Json>) };
+  delete rest.provenance;
+  delete rest.merged_provenance;
+  return canonicalJson(rest as unknown as Json);
+}
+
+function assertOnlyProvenanceDiffers(base: PackAssertion, other: PackAssertion): void {
+  if (recordBytes(base) === recordBytes(other)) return;
+  throw new PackError(
+    `two records mint the claim id ${base.claim} but disagree outside their provenance: ` +
+      `${recordBytes(base)} vs ${recordBytes(other)}. KGP §3.3 merges the provenance of a shared ` +
+      `claim id and §7 keeps all of it, but neither says which license, confidence or valid_time ` +
+      `wins — so this build refuses rather than dropping one of them silently`,
+  );
 }
 
 /** license id → record count, covering every record in the pack (§7.1). */
