@@ -30,7 +30,7 @@ FIXTURES  := $(CURDIR)/schemas/src/conformance/fixtures
         check-router-erl check-trainer check-ts \
         check-schemas check-koine-pins check-gated-ships check-clients check-examples check-registry check-resolver check-console \
         check-knowledge check-grants check-studio check-service-http \
-        check-conformance check-translation build fmt clean
+        check-conformance check-translation check-tasklist-categories build fmt clean
 
 # The Erlang provider-router (agora:80, ADR-0004) — supersedes provider-router/ (agora:50).
 ROUTER_ERL_DIR := provider-router-erl
@@ -49,7 +49,7 @@ install-trainer:  ## Install the trainer's Python deps
 install-ts:  ## Install the TypeScript workspace deps
 	npm install
 
-check: check-koine-pins check-gated-ships check-provider-router check-router-erl check-trainer check-ts check-conformance check-translation  ## Run every area's gate (what CI runs)
+check: check-tasklist-categories check-koine-pins check-gated-ships check-provider-router check-router-erl check-trainer check-ts check-conformance check-translation  ## Run every area's gate (what CI runs)
 
 # --- provider-router (Python / uv) ---
 # Superseded by provider-router-erl (see below), and kept green: it is the executable
@@ -149,6 +149,17 @@ check-koine-pins:  ## Gate: agora's koine spec pins vs koine's own spec headers
 .PHONY: check-gated-ships
 check-gated-ships:  ## Gate: koine gates agora's tasklists declared, vs koine's own documents
 	@node schemas/src/conformance/gated-ship-report.ts
+
+# The tasklist-category guard (agora:900 US-2 wired it in; it was written, documented and then
+# run by nothing — the one outcome US-1 said was wrong for a governance check). Two checks with
+# different teeth: COVERAGE is a hard failure, because an active tasklist with no `category`
+# lands outside the execution-order rule silently, which is the only way this guard can be wrong
+# without saying so. The FEATURE GATE is reported and exits 0 — the decision to run feature work
+# while a fix is outstanding belongs to the operator, and `--strict` is there for a CI job that
+# wants it enforced. Node builtins only; reads tasks/chief/ from the repo root.
+.PHONY: check-tasklist-categories
+check-tasklist-categories:  ## Gate: every active tasklist declares its kind (fix|unblock|replace|feature)
+	@node scripts/check-tasklist-categories.mjs
 
 check-clients:  ## Gate: the client SDK only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/sdk

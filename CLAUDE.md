@@ -36,6 +36,7 @@ more than one. Zero errors, exit 0. `make help` lists everything.
 | Area | Gate |
 |---|---|
 | everything | `make check` (what CI and `.chief/verify.sh` run) |
+| `tasks/chief/` | `make check-tasklist-categories` — every active tasklist declares its kind; a missing `category` fails, the feature gate only reports |
 | `provider-router-erl/` | `make check-router-erl` — **the router's gate** (Erlang/OTP, canonical since agora:80 / ADR-0004) |
 | `provider-router/` | `make check-provider-router` (the superseded Python router — keep green until the cutover completes) |
 | `trainer/` | `make check-trainer` |
