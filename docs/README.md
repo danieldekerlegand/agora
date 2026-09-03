@@ -58,6 +58,7 @@ because a relative path out of this repository resolves for nobody reading it he
 
 - [The LiteLLM dispatch adapter — what agora delegated, and what it kept](archive/litellm-dispatch-adapter.md)
 - [Which provider-router behaviours must remain hand-built](archive/router-hand-built-behaviours.md)
+- [The two client-package READMEs — `@agora/kcb-client` and `@agora/relation-registry-client`](archive/client-package-readmes-kcb-and-relation-registry.md) — deleted at the SDK consolidation, recovered here 2026-09-03
 
 ## This tree against the standard
 
@@ -148,3 +149,105 @@ portfolio-wide on 2026-09-02/03 under their own evidence standard) and were not 
 `DESIGN.md` moved those lines. Completed tasklists are the work record and are not repointed (see
 the root-files note above), so those ranges are now historical rather than runnable. They were
 already drifting; this is recorded here rather than silently left.
+
+## Archived, not deleted — 2026-09-03
+
+`901-docs-tell-the-truth` US-3. The standard's rule is that a superseded document **moves to
+[`archive/`](archive/) with a note naming what replaced it and when** — it is never deleted. This
+section is the record of applying that rule: what moved, what was deliberately left where it is,
+and where the method stops.
+
+### What moved
+
+**One document, and it was a recovery rather than a demotion.** The whole commit history was
+audited for deletions —
+
+```sh
+git log --diff-filter=D --no-renames --name-only        # every file ever deleted, 26 of them
+git log --diff-filter=D --name-only -- '*.md'           # the documentation half
+```
+
+— and **exactly two documentation files have ever been deleted outright** in this repository:
+`clients/kcb-client/README.md` and `clients/relation-registry-client/README.md`, at `a4825ea`
+(2026-08-02), when `agora:20-client-sdk-and-starter` consolidated both packages into
+`clients/sdk`. Git recorded the *code* as a rename into the new package; the prose it deleted.
+Both are recovered, verbatim, in
+[the archived client READMEs](archive/client-package-readmes-kcb-and-relation-registry.md), with a
+note naming `clients/sdk/README.md` as the replacement and a table of the six facts that have
+moved since — so the file cannot be mistaken for current.
+
+**Nothing moved out of the live tree**, and that is a finding rather than an absence of work. Every
+document under `docs/` was tested for supersession — *is there a newer document that replaces this
+one, or a contract that has overtaken it?* — and none passed. What each one is instead is below,
+because "we found nothing" is only worth reading if it says what was looked for.
+
+### The rest of the deletion audit
+
+| Deleted | When | Verdict |
+|---|---|---|
+| `tasks/chief/58-kgp-version-pin-advance.json` | `8b34134`, 2026-08-13 | **The only tasklist deleted without a copy under `completed/`** — the other seven deletions of a `tasks/chief/*.json` are the retire step's *move* into `completed/`, which `--no-renames` shows as a delete. It was **parked and subsumed**: its own description read *"SUBSUMED (2026-08-11) by `chief/70-spec-pin-repin-and-drift-gate`, and PARKED … Retire this file when `70` merges"*, and `70` merged. Left deleted, because the decision it was waiting for is written where a reader will look for it — the candidate-version policy in `schemas/src/versions.ts` — and the file is one command away: `git show 8b34134^:tasks/chief/58-kgp-version-pin-advance.json` |
+| 12 files under `console/src/fixtures/` and `console/src/scenarios/` | `e82b7ce`, 2026-07-31 | A **move, not a loss** — the five-actor scenarios and fixtures went to the operator's `rosetta` repository and a neutral sample was left in their place, which is the commit's own subject line and the reason no project name is a literal in this tree (`CLAUDE.md`) |
+| `clients/*/package.json`, `clients/relation-registry-client/tsconfig.json`, `provider-router-erl/src/apr_stub_handler.erl` | `a4825ea`, `79a8286` | Build files and code, not documentation. The stub handler was replaced by the real one in the same commit |
+
+`agora:900-dead-code-paydown`, the sweep this tasklist depends on, **deleted no files at all** — it
+removed unreferenced symbols and exports, so it orphaned no document. Verified the same way: no
+deletion in the audit above is dated after 2026-08-13.
+
+### What was left alone, and why
+
+A document that records a closed question looks stale and is not. This portfolio keeps those
+deliberately, so each one is named with the test that was applied to it.
+
+| Document | Why it looks stale | Why it stays |
+|---|---|---|
+| [`explanation/spike-litellm-leaf.md`](explanation/spike-litellm-leaf.md) | a completed spike, and it says so: *"one finding superseded"* | It is the **evidence** both archived LiteLLM records cite, and it is under a standing re-check: `ROADMAP.md`'s *Ongoing* block re-dates or retires every comparison in it **every 90 days, next due 2026-11-11**. The overtaken finding (N4) is marked in place with its date. A superseded *finding* inside a live evidence record is not a superseded *document* |
+| [`reference/dead-code-inventory.md`](reference/dead-code-inventory.md), [`reference/dead-code-undecidable.md`](reference/dead-code-undecidable.md) | the record of `agora:900`, which merged (`d3e17c7`) the day before this sweep; the tables are a snapshot at `0c4c0a3` with removed rows marked | The load-bearing half is the **survivors** — the reason each apparently-dead thing was kept is the answer the next sweep needs before it deletes one, and `make dead-code-sweep` re-runs the method on demand. Archiving a one-day-old record whose verdicts are still operative would hide it |
+| [`reference/pack-record-identifier-sweep.md`](reference/pack-record-identifier-sweep.md) | the record of a sweep that closed (`agora:83`) | It states the **guard that closes the class**, so it is reference as well as record: the invariant is still enforced |
+| [`reference/kft-findings-for-koine.md`](reference/kft-findings-for-koine.md) | a register of questions raised months ago | **Checked against koine** (checkout `513e721`, clean, 2026-09-03): KFT is at **0.7.0** and carries **none** of the proposed folds — no method → required-plane binding in §3.1, no requirements slot on §8.1's routing refusal, no §6 convergence signal, no home for DPO's β, no fixed preference-pair row shape. The register is **open**, so the document is current |
+| [`reference/koine-adr-kcs-emitted-telemetry.md`](reference/koine-adr-kcs-emitted-telemetry.md) and its tasklist half | a draft ADR proposed to koine in August | Its banner says `Proposed (a draft for koine, not filed there)` and that is still exactly true: `make check-gated-ships`, run 2026-09-03, reports that `koine/specs/conformance-scenario.md` still contains none of *emitted telemetry, emitted-telemetry, observability, observed span, ObservedSpan* |
+| [`decisions/adr-0001-trainer-engine-out-of-process.md`](decisions/adr-0001-trainer-engine-out-of-process.md) | — | An ADR is immutable and superseded rather than edited; this one reads **Superseded by: nothing**, and nothing here supersedes it |
+| the two documents already in [`archive/`](archive/) | — | Already archived, in 2026-08. Not re-read line by line this pass (see below) |
+| the remaining live documents | — | Current: each is the standing answer to a question the tree still poses (`live-modalities.md`, `local-backend-posture.md`, `reference-dpo-engine-gap.md`, `uncontracted-surfaces.md`, `refusal-handoff-lugh-to-agora.md`, `prior-art.md`, the quickstart, the walkthrough) |
+
+### Found, not corrected — and why not
+
+Three things this audit turned up that a later story should hold, recorded here rather than
+edited, because each fix would replace a *checkable* wrong claim with an *uncheckable* plausible
+one:
+
+1. **`reference/kft-findings-for-koine.md` says each finding was "raised **in koine**".** Nothing
+   in koine's `specs/`, `decisions/` or `tasks/` (checkout `513e721`) names this document or any
+   `K-n` id. Left as written: koine carries no in-repo issue tracker, so "raised" may have
+   happened somewhere this search cannot see, and an edit asserting the opposite would be a
+   second unverified claim rather than a correction.
+2. **`registry/path-index/README.md` cites `70-registry-resolver-services` twice** — as the
+   justification for the Rust engine existing at all — and **no tasklist of that name exists in
+   this repository**, active or completed (`70-` here is `70-spec-pin-repin-and-drift-gate`).
+   Chief's numbers are reused across repositories, so this plausibly names a record in a private
+   sibling. Repointing it would be a guess.
+3. **`archive/router-hand-built-behaviours.md` cites `../koine/decisions/ADR-0004`, and koine has
+   no such file** — its `decisions/` runs 0001 then 0005+, because 0002–0004 are deployment
+   records in the private integration repository. `agora:901` US-2 corrected exactly this citation
+   in `provider-router-erl/README.md`; the copy in the archived document is left standing, because
+   an archive is a record of what was written and the live statement of the same fact is one
+   directory away. The link checker cannot see it either — it skips `archive/` as a citer.
+
+### What this sweep did NOT verify
+
+The US-2 statement above stands unchanged; US-3 adds four limits of its own.
+
+- **Supersession is a judgement, and only three of the checks behind it are machine-made**: the
+  deletion audit (`git log --diff-filter=D`), the gated-ship report, and the greps against koine's
+  checkout. Everything else in the "left alone" table is a reading, and a reading can be wrong in
+  the direction that keeps a document alive.
+- **The koine cross-check covers one checkout at one moment** — `513e721`, clean, 2026-09-03,
+  `specs/` + `decisions/` + `tasks/` — and nothing outside that tree. A fold that landed in koine
+  after that commit, or a discussion held anywhere else, is invisible to it.
+- **The recovered client READMEs were verified as a recovery, not as content.** Both were
+  round-tripped against `git show a4825ea^:…` and are **byte-identical** once the two-level heading
+  shift is undone. That says they are what was deleted; it says nothing about whether their August
+  prose is true today, and only the six rows in that file's own table were re-checked against the
+  tree.
+- **No claim is made that the archived documents are accurate.** An archive is kept for the
+  reasoning, dated; the two pre-existing archived documents were checked for supersession and for
+  the citation in point 3 above, and were not otherwise re-read line by line.
