@@ -175,10 +175,12 @@ Every component above is implemented and gated — `make check` runs each area's
 what CI runs — but a few edges are honestly still in progress: the conformance console's
 control-plane telemetry reader is provisional, so a conformance predicate that needs emitted
 telemetry currently reports `pending` rather than passing; the trainer implements everything KFT
-asks of a `finetune` provider **except the training itself** — it has no engine, so it refuses
-every job it is sent (honestly, with a graded, re-routable KFT §8.1 code) until a deployment wires
-a launcher behind the §9 engine seam, and its live endpoints for training telemetry (KFT §6),
-model export (§5.3) and the model registry (§8) are not yet served; and the Erlang-router cutover keeps the
+asks of a `finetune` provider and now **trains the small end** — one `modality × method` pair
+(`text-generation` × `dpo`) runs on a bound engine out of process, inside an envelope the manifest
+publishes, while every job outside that pair or past that bound is still refused honestly with a
+graded, re-routable KFT §8.1 code (`engine-not-configured` where no engine is wired, `out-of-scale`
+where one is and the job outruns it); the **large-scale** tier is what still needs a funded GPU
+deployment, not the capability. And the Erlang-router cutover keeps the
 Python router in the tree as the executable specification until its preconditions land. The full
 picture — what is done, what is in flight, and the phased plan — is [`ROADMAP.md`](ROADMAP.md).
 Also on that roadmap (Phase G) is **Agora Studio**, the planned topology/observability UI: a live

@@ -1,6 +1,6 @@
 # agora ADR-0001: The trainer dispatches a real engine, out of process — and refuses until one is configured
 
-> **Status:** Current · **Updated:** 2026-08-18 · **Owner:** agora
+> **Status:** Current · **Updated:** 2026-09-03 · **Owner:** agora
 
 - **Status:** accepted; the question is closed until one of the stated reversal conditions holds
 - **Date:** 2026-08-18
@@ -121,6 +121,17 @@ The cost is real and is not conjured away by the out-of-process rule:
 1. **Completion:** a funded GPU deployment and a maintained training image — then the launcher lands
    behind `run_source`, and a configured deployment stops refusing. The refusal is the *unconfigured*
    state, not a permanent verdict.
+
+   > **Partially met, 2026-09-03 (`agora:81`, `agora:85`).** This condition conflated two scales.
+   > The launcher landed behind `run_source` *without* a GPU or an image: `agora-reference-dpo`
+   > (standard library only, a separate process) runs `text-generation` × `dpo` inside a stated
+   > bound, `agora_trainer.scale.SMALL_JOB`, and a stock deployment stops refusing for jobs inside
+   > it. What still needs the funded deployment is the **large-scale** tier — the LLaMA-Factory and
+   > diffusers rungs, and FT-J placement acted on. So the remaining half of this condition is
+   > scoped to that tier, and the refusal it governs narrowed rather than disappeared: a wired rung
+   > refuses an oversized job `out-of-scale`, not `engine-not-configured`. See
+   > [`docs/reference/reference-dpo-engine-gap.md`](../reference/reference-dpo-engine-gap.md) and
+   > ROADMAP Phase A.
 2. **Reversal:** if the ecosystem hands the general-trainer role to another provider, this record is
    **superseded by a new ADR**, not edited — and the superseding record must name what happens to
    D9's routing target.
