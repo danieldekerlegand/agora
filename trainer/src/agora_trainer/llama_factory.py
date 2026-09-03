@@ -41,6 +41,7 @@ from .engine import (
 )
 from .modality import BY_NAME
 from .pairing import AssetFetch, default_fetch, fetch_all, paired_samples
+from .scale import ScaleBound
 from .telemetry import TelemetryEvent
 
 #: The engine name, surfaced in telemetry / provenance.
@@ -121,6 +122,10 @@ class LlamaFactoryAdapter:
         #: KFT §3.4: no LLaMA-Factory launcher is wired here, so it resumes nothing — a job
         #: carrying ``resume`` is refused ``resumption-unsupported`` rather than run cold.
         self.resumes = False
+        #: No scale bound: this rung has no engine of its own to size a job against, and a bound
+        #: stated for an engine nobody wired would advertise a limit on a run that cannot happen.
+        #: A deployment that wires LLaMA-Factory states the bound its compute actually holds.
+        self.scale: ScaleBound | None = None
         #: Injected dataset-jsonl-header training records (the FT-I join); ``None`` → the fixture.
         self._records_source = records_source
         #: The KMI ``fetch:asset`` seam for lazy media pulls (KMI §7).

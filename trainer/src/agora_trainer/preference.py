@@ -19,6 +19,14 @@ the ladder's one seam — driven by :class:`agora_trainer.launcher.ReferenceLaun
 only that it yields step records, exactly as the LLaMA-Factory rung holds one it does not import.
 Unwired, it refuses like every other rung (agora ADR-0001).
 
+**How big a job it takes.** The wired engine is pure Python on one CPU, so the rung carries the
+size of job that engine will finish (:data:`agora_trainer.scale.SMALL_JOB`) rather than accepting
+whatever arrives. The bound is a constructor argument, not a constant in the engine: the same
+engine behind a launcher with an accelerator under it takes a different size of job and says so.
+It is published on this rung's method row and enforced against every job that reaches it — a job
+past it is refused :class:`~agora_trainer.engine.OutOfScale`, which is the refusal that took over
+the part of ``engine-not-configured``'s job that survived the engine being wired.
+
 What this engine does **not** do — and what a full general trainer would — is written down in
 ``docs/reference/reference-dpo-engine-gap.md`` rather than left for a caller to discover.
 """
@@ -36,10 +44,12 @@ from .engine import (
     RunResult,
     RunSource,
     StepRecord,
+    enforce_scale,
     step_records,
 )
 from .pairing import preference_pairs
 from .records import records_of
+from .scale import SMALL_JOB, ScaleBound
 from .telemetry import TelemetryEvent
 
 #: The engine name, surfaced in telemetry / provenance and in the manifest's ``engine`` field.
@@ -107,6 +117,7 @@ class PreferenceAdapter:
         run_source: RunSource | None = None,
         *,
         records_fetch: RecordsFetch = no_records,
+        scale: ScaleBound | None = SMALL_JOB,
     ) -> None:
         #: The engine behind this rung (agora ADR-0001) — a launcher that runs the preference
         #: engine out of process, or the step records of one run. ``None`` means no engine is
@@ -119,6 +130,13 @@ class PreferenceAdapter:
         #: resume FROM — a job carrying ``resume`` is refused ``resumption-unsupported``
         #: rather than run cold.
         self.resumes = False
+        #: The size of job the wired engine will take (:mod:`agora_trainer.scale`). Held by the
+        #: rung, not by the engine module, because it is a statement about *this deployment's*
+        #: compute: the same engine behind a launcher with an accelerator under it takes a
+        #: different size of job, and says so by constructing its rung with a different bound.
+        #: ``None`` states no bound at all — the right answer only where the wired engine really
+        #: has none, since an unstated bound is a promise to run whatever arrives.
+        self.scale = scale
         #: The `fetch:asset` seam for the job's ``dataset.records[]`` files (KMI §7).
         self._records_fetch = records_fetch
 
@@ -154,10 +172,14 @@ class PreferenceAdapter:
     def launch(self, job: dict[str, Any], prepared: PreparedData) -> Iterator[StepRecord]:
         """Run the preference optimization, yielding the engine's step records in order.
 
-        Both guards are backstops for a caller driving the adapter directly — the runner has raised
-        by here — and they name different facts: no engine is wired
-        (:class:`~agora_trainer.engine.EngineNotConfigured`), or one is and the job carries no
-        preference pairs for it (:class:`PreferenceDataUnavailable`).
+        All three guards are backstops for a caller driving the adapter directly — the runner has
+        raised by here — and they name different facts: no engine is wired
+        (:class:`~agora_trainer.engine.EngineNotConfigured`), one is and the job carries no
+        preference pairs for it (:class:`PreferenceDataUnavailable`), or one is and the job is
+        bigger than the size it runs (:class:`~agora_trainer.engine.OutOfScale`). The order is the
+        order the facts are discovered in, and the last is checked before the subprocess starts:
+        the whole point of a stated bound is that a job past it never reaches the engine, so
+        finding out by watching a pure-Python trainer not finish would defeat it.
         """
         if self._run_source is None:
             raise EngineNotConfigured(
@@ -165,6 +187,7 @@ class PreferenceAdapter:
             )
         if not prepared.pairs:
             raise PreferenceDataUnavailable(_no_pairs_message(self.name, job))
+        enforce_scale(self, job, rows=prepared.cardinality)
         yield from step_records(self._run_source, job, prepared)
 
     def emit_telemetry(self, job: dict[str, Any], record: StepRecord) -> TelemetryEvent:

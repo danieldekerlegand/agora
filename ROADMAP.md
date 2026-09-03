@@ -118,19 +118,29 @@ is the Chief tasklist that delivered a row (✅ merged), the pre-Chief bootstrap
 | ✅ | **KMI** media-interchange — `translation/` engine over OpenTimelineIO, additive koine layer preserved | `30-translation-otio` |
 | ✅ | Model gateway (leaf) — `provider-router-erl/` **canonical** (ADR-0004) + `provider-router/` as byte-for-byte spec-of-record | US-AG1–4 + ADR-0004 |
 | 🚧 | **KCS** conformance — `console/` scenario runner + UI; data plane covered, control-plane telemetry reader (`spans.ts`) provisional and future-KCS predicates report `pending` | closed by Phase D |
-| 🚧 | **KFT** fine-tune — `trainer/`'s **general** provider implements and gates every KFT surface *except the engine*: it has **no trainer behind the §9 seam**, so it advertises every modality `unavailable` and refuses jobs with a graded §8.1 code ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md)) until a deployment wires an out-of-process launcher. The schema validator + the live §6/§5.3/§8 endpoints are also still pending | closed by Phase A + `74-trainer-engine-or-honest-refusal` |
+| 🚧 | **KFT** fine-tune — `trainer/`'s **general** provider implements and gates every KFT surface, and now **trains** behind the §9 seam: one `modality × method` pair (`text-generation` × `dpo`) on the bound out-of-process engine `agora-reference-dpo`, inside a stated small envelope ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md); `81`, `85`). Every other pair still refuses in a graded §8.1 code that says which gap it is, and the **large-scale tier** is the engine work that remains (Phase A) | closed by Phase A + `74-trainer-engine-or-honest-refusal` |
 
-> **The general trainer does not train (yet).** `trainer/` is a complete KFT *provider* — admission
-> (§3.1/FT-F), the normative §4.2 egress gate, §4.3 licensing, FT-J placement, the §7 estimate and
-> ceiling, §6 telemetry with a journal and `subscribe`, the §5.3 export matrix with §5.4
-> inheritance, §8 registration, FT-K selection — with **nothing behind the §9 engine seam**. agora
-> imports no training framework by decision
-> ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md)); the engine runs out of
-> process behind a configured launcher. Until one is configured the manifest advertises each
-> modality as `unavailable` and `invoke` refuses with the §8.1 grade `out-of-envelope` (reason
-> `engine-not-configured`), which a caller can re-route on. It does **not** replay a recorded run:
-> a fixture that reads as a completed training run is indistinguishable from success, and lugh's
-> refusal codes name this provider as a destination.
+> **The general trainer trains the small end — and the refusal that remains says so.** `trainer/`
+> is a complete KFT *provider* — admission (§3.1/FT-F), the normative §4.2 egress gate, §4.3
+> licensing, FT-J placement, the §7 estimate and ceiling, §6 telemetry with a journal and
+> `subscribe`, the §5.3 export matrix with §5.4 inheritance, §8 registration, FT-K selection — and
+> behind the §9 engine seam it now runs **one** pair at **one** scale: `text-generation` × `dpo` on
+> `agora-reference-dpo`, out of process (`python -m agora_trainer.reference_dpo`), inside a bound
+> the capability publishes rather than implies — local tier, ≤ 100 gradient steps, ≤ 256 preference
+> rows, ≤ 2048 tokens per response, ≤ 65 536 trained parameters (`agora_trainer.scale.SMALL_JOB`).
+> agora still imports no training framework by decision
+> ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md)); the engine is a separate
+> process behind a configured launcher, and a deployment that wires a larger one declares its own
+> bound.
+>
+> Everything outside that pair and that bound still refuses, in a code that names *which* it is:
+> `engine-not-configured` where no rung is wired (the manifest also advertises that modality
+> `unavailable`), `out-of-scale` where a rung **is** wired and the job outruns its envelope — the
+> report naming the axis that overran. Both are re-routable §8.1 `out-of-envelope` grades. Neither
+> replays a recorded run: a fixture that reads as a completed training run is indistinguishable
+> from success, and lugh's refusal codes name this provider as a destination. What the shipped
+> engine does **not** do is written down gap by gap in
+> [`docs/reference/reference-dpo-engine-gap.md`](docs/reference/reference-dpo-engine-gap.md).
 
 > **Reality reconciliation.** The ecosystem overview still describes the "Rust data-translation
 > engine + Erlang provider-router" as *in progress / planned*. That framing is **superseded**: both
@@ -138,17 +148,43 @@ is the Chief tasklist that delivered a row (✅ merged), the pre-Chief bootstrap
 > router is the **canonical** implementation (ADR-0004). What actually remains is the *cutover tail*
 > (Phase E) — retiring the Python router once deployments have moved — not building either surface.
 
-### Phase A — KFT finetune completion — ⬜ planned (scale: M)
+### Phase A — KFT finetune completion — 🚧 in progress, 3/4 (scale: M)
 
-Finish the fine-tuning capability: a standalone conformance validator for the job schema, and turn
-the trainer's still-404 output endpoints into a live stream. The second row is cross-repo — it
-cannot close until an orchestrator-side KCB *client* replaces the `Runner::Stub`.
+Finish the fine-tuning capability: a standalone conformance validator for the job schema, the
+trainer's still-404 output endpoints turned into a live stream, and an engine behind the §9 seam.
+The second row was cross-repo — it could not close until an orchestrator-side KCB *client* replaced
+the `Runner::Stub`, and that client is merged. The engine row is **split by scale**, because only
+one of its two halves ever needed a GPU: the launcher and a bound small-scale engine are done, and
+what is deferred is the large-scale tier, not the capability.
 
 | Status | Milestone | Tasklist |
 |---|---|---|
 | ✅ | ajv/jsonschema validator + conformance CI for `finetune-job.schema.json` (KFT §3); semantic admission (modality×method, egress) stays in the providers — a named-but-unbuilt agora tasklist · S/M | `chief/41-finetune-job-validator` *(proposed)* |
 | ✅ | Un-404 the trainer's real §6 telemetry stream / §5.3 export / §8 registry, driven by the orchestrator-side KCB finetune **client** that replaces `Runner::Stub` (discover → invoke → subscribe → issue `invoke:finetune` grants) · M, cross-repo | `chief/50-finetune-live-endpoints` *(proposed)* |
-| ⬜ | Give the general trainer an engine: the out-of-process launcher behind `run_source` — a maintained training image, a config derived from the job's `hyperparams`, per-step logs streamed back — which is what turns today's honest refusal into a run ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md) completion condition; needs a funded GPU deployment) · L | *(unscheduled)* |
+| ✅ | Give the general trainer an engine at the **small** scale: the out-of-process launcher behind `run_source`, one bound engine (`agora-reference-dpo`, `text-generation` × `dpo`, standard library only) wired into the shipped ladder, per-step records streamed back on the §6 journal, and a stated envelope (`agora_trainer.scale.SMALL_JOB`) the manifest publishes per method. A job inside it **runs**; a job past it refuses `out-of-scale`, naming the axis that overran — so the refusal narrowed rather than vanished ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md); no training framework was added as a dependency) · L | `81-the-trainer-has-no-engine` + `85-a-small-job-gets-a-real-engine` |
+| ⬜ | The **large-scale** tier behind the same `run_source` seam: a maintained training image, a config derived from the job's `hyperparams` at transformer scale, and FT-J placement actually acted on (gaps 1, 2 and 5 of [the engine gap page](docs/reference/reference-dpo-engine-gap.md)) — which is what turns the remaining `modality × method` refusals into runs. **This** is the row that needs a funded GPU deployment; the deferral is scoped to it and no longer to the capability · L | *(unscheduled)* |
+
+> **What the small-scale row deliberately did NOT attempt**, written down so the next reader does
+> not re-derive the boundary:
+>
+> - **A maintained training image**, and with it gaps 1, 2 and 5 of the engine gap page. Binding a
+>   real framework (TRL/transformers/PEFT, LLaMA-Factory, Unsloth) would be a **new dependency** of
+>   the commons, which ADR-0001 rejects by name; spawning one out of process as an optional extra
+>   would honour the process boundary but leave `make check` unable to verify a run without an
+>   accelerator in CI, turning the demonstration into a skipped gate. It belongs to the large-scale
+>   row, with the image and the credentials that make it checkable.
+> - **GPU-scale hyperparameter derivation.** Gap 4: `hyperparams.lr` is read on the reference
+>   engine's own parameter scale, so a job authored for a 3B transformer (`2e-4`) trains here and
+>   barely moves. Deriving a portable config across scales is either an engine at that scale or a
+>   **koine** clause — agora does not invent a portability table for a contract it does not own
+>   (`CLAUDE.md`: propose contract changes as edits to koine). The hand-back is already written up
+>   in [the engine gap page](docs/reference/reference-dpo-engine-gap.md) §4.
+> - **A supervised (`sft`/`lora`/`qlora`) engine at the small end.** Same reason as the image: there
+>   is nothing in agora's dependency set that trains, so this cannot be closed by *binding*, and
+>   US-1's own terms forbid writing a training loop instead.
+> - **Reading lugh's local-trainer envelope at runtime.** lugh is a sibling checkout, never a
+>   dependency (`trainer/pyproject.toml` says so). Its envelope informed the numbers; it is a
+>   reference point, not a source the bound is loaded from.
 
 *Depends on:* the KFT contract (`koine/specs/fine-tuning.md`; the previously-cited `koine:20-kft-finetune-profile` stem never existed — koine's `chief/20` is `20-kgp-standards-alignment`, and the KFT profile is the spec itself). The cross-repo runtime the trainer's stream dials is now **merged**: the orchestrator-side client is `cuneiform:90-finetune-client` (merged, `Runner::Kcb`), and the specialized provider is **lugh** (`lugh:30-kft-provider-manifest`, merged) — the previously-cited `pinakes:90-finetune-provider` was never authored (pinakes `90` became `90-extract-lugh`; cuneiform `102-retarget-finetune-provider-to-lugh` records the retarget). `chief/50`'s `dependsOn` encodes both. Source: `trainer/README.md` follow-up table.
 

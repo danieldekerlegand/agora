@@ -29,7 +29,10 @@ Two choices mirror the provider-router's manifest discipline:
   `invoke` refuses it with (``engine-not-configured``, ``unsupported-method``,
   ``unsupported-modality``). A row that runs also says whether it takes a KFT §3.4 continuation
   leg (``resumes``); the shipped ladder answers ``false`` everywhere, so a caller holding a
-  checkpoint learns that here rather than by dispatching.
+  checkpoint learns that here rather than by dispatching. It also says **how big** a job it takes
+  (``scale``): the engine agora ships is a small one, so a row stating only ``runs: true`` would
+  advertise a deployment that takes any `dpo` job at any size, and a job past those figures is
+  refused ``out-of-scale`` — about size, not about wiring, and repaired differently.
   Per method rather than per modality because a modality is a *set* of
   methods: agora's shipped ladder trains `text-generation` × `dpo` — the pair the ecosystem's
   specialized trainer refuses and routes here — and no other method on that modality, so a single
@@ -275,6 +278,14 @@ def envelope_row(row: MethodEnvelope) -> dict[str, Any]:
         # two refusals for one dispatch. `False` here is a promise a caller can act on — bring a
         # cold job, or take the leg elsewhere — and it is what the shipped ladder answers.
         entry["resumes"] = row.resumes
+        if row.scale is not None:
+            # And how big a job it takes. Same rule, same reason: a `runs: true` with no size on
+            # it advertises a deployment that will take any job of this shape, which the engine
+            # agora ships will not — that is the advertise-then-refuse failure the envelope is
+            # published to prevent. The figures here are the ones `invoke` measures a job against
+            # and the ones its `out-of-scale` refusal quotes back, so a caller can size its own
+            # job before dispatching instead of discovering the ceiling by hitting it.
+            entry["scale"] = row.scale.describe()
     return entry
 
 

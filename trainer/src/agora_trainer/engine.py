@@ -33,6 +33,14 @@ engine (:mod:`agora_trainer.reference_dpo`, driven by
 deployment trains `text-generation` × `dpo` for real, and every rung with nothing behind it still
 refuses.
 
+A wired rung also says **how big a job it will take** (:attr:`EngineAdapter.scale`,
+:mod:`agora_trainer.scale`). The engine agora ships is a small one, so "no engine" stopped being
+the only honest refusal the moment it was wired: a job this deployment has no compute for is
+outside the envelope for its **size**, which is a different fact from an unwired rung and a
+different repair. The bound is declared per rung, published with the method row, and quoted back by
+:class:`OutOfScale` — the refusal that *narrows* ``engine-not-configured`` rather than replacing it:
+an unwired rung still answers "no engine", a wired one answers "not at this size".
+
 A rung also says whether it can pick up a KFT §3.4 **continuation leg** (:attr:`EngineAdapter
 .resumes`). None of the rungs agora ships can, so a job carrying ``resume`` is refused with
 :class:`ResumptionUnsupported` — never run cold with the field dropped, which would answer a
@@ -63,6 +71,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from .modality import BY_NAME, METHODS
 from .pairing import PairedSample, PreferencePair
+from .scale import Overrun, ScaleBound, measure
 from .telemetry import TelemetryEvent
 
 
@@ -228,6 +237,13 @@ class EngineAdapter(Protocol):
     #: unconfigured rung runs nothing, a non-resuming rung runs cold jobs fine and refuses this
     #: one. Published per method by :func:`envelope`, refused by :class:`ResumptionUnsupported`.
     resumes: bool
+    #: The size of job the wired engine will take (:mod:`agora_trainer.scale`), or ``None`` where
+    #: this rung states no bound. Orthogonal to :attr:`configured` in the same way :attr:`resumes`
+    #: is — it is a fact about the engine that *is* there, so it is an axis a refusal can speak
+    #: about only once something is wired. A rung that runs and declares a bound advertises it,
+    #: and what exceeds it is refused for **scale** rather than for configuration: a different
+    #: repair, and per KFT §8.1 a different route.
+    scale: ScaleBound | None
 
     def supports(self, modality: str, method: str) -> bool:
         """True when this engine serves the ``modality`` × ``method`` pair (§9)."""
@@ -303,6 +319,65 @@ class ResumptionUnsupported(EngineRefusal):
             "Drop `resume` to start from the base model instead, or take the leg to a provider "
             "whose published envelope says `resumes`"
         )
+
+
+class OutOfScale(EngineRefusal):
+    """The rung's engine is wired and serves this pair — the job is simply bigger than it (§8.1).
+
+    The refusal ``engine-not-configured`` used to cover, and no longer does. While nothing was
+    wired every job was refused for the same reason at every size, so one code was the whole truth;
+    with an engine behind the rung that code would be a lie for a job this deployment declines
+    purely because of its size, and it would send a caller to fix the one thing that is already
+    fixed. So the two facts are two codes, and they are repaired differently: wire an engine, or
+    shrink the job / take it to a deployment whose published ``scale`` covers it.
+
+    §8.1's own table names **scale** as an ``out-of-envelope`` case ("outside *this* provider's
+    advertised ports, modality, or scale"), so the grade is unchanged and the job stays re-routable
+    — which is the whole point of narrowing rather than dropping the refusal. The report points at
+    the axis that overran (:attr:`Overrun.path`) rather than at a fixed field, because "too big" is
+    only actionable when it says *along which dimension*, and the bound it is measured against is
+    the one the manifest published on that method row before the job was ever dispatched.
+    """
+
+    problem_code = "out-of-scale"
+
+    def __init__(self, engine: str, bound: ScaleBound, overrun: Overrun) -> None:
+        self.engine = engine
+        #: The bound the job was measured against — the figures the method row advertises.
+        self.bound = bound
+        #: Which axis overran, by how much, and where in the job it is stated.
+        self.overrun = overrun
+        #: §8.1 asks for the offending field path; here it varies by axis, so it is per-instance.
+        self.problem_path = overrun.path
+        super().__init__(
+            f"the {engine!r} engine is wired and runs this job's `modality` × `method`, but the "
+            f"job is outside the size it runs: {overrun}. This is a refusal about SIZE, not about "
+            "configuration — nothing here is unwired, so wiring changes nothing. Bring the job "
+            f"inside the bound this deployment publishes on the method row ({bound.describe()}), "
+            "or take it to a provider whose published `scale` covers it (KFT §8.1 grades this "
+            "re-routable for exactly that reason)"
+        )
+
+
+def enforce_scale(adapter: EngineAdapter, job: dict[str, Any], *, rows: int | None) -> None:
+    """Refuse ``job`` when it outgrows the bound ``adapter`` declares — or do nothing.
+
+    Generic over the ladder rather than written into one rung: :attr:`EngineAdapter.scale` is part
+    of the protocol, so any rung that states a bound is held to it by the same code, and a rung
+    that states none (``scale is None``) is unaffected — an unstated bound is a promise to run
+    whatever arrives, and this function is not the place to invent one.
+
+    Called **twice** per run (:func:`agora_trainer.runner.run`): once with ``rows=None`` before the
+    corpus is fetched, for the axes the job states about itself, and once with the resolved
+    cardinality afterwards. See :func:`agora_trainer.scale.measure` for why the split is not an
+    optimization.
+    """
+    bound = adapter.scale
+    if bound is None:
+        return
+    overrun = measure(bound, job, rows=rows)
+    if overrun is not None:
+        raise OutOfScale(adapter.name, bound, overrun)
 
 
 def served_methods(modality: str, ladder: Iterable[EngineAdapter]) -> tuple[str, ...]:
@@ -382,6 +457,14 @@ class MethodEnvelope:
     #: to :attr:`runs`: a pair that runs may still refuse a resumed job
     #: (:class:`ResumptionUnsupported`), which is the shipped ladder's answer for every pair.
     resumes: bool = False
+    #: How big a job the serving rung will take (:class:`~agora_trainer.scale.ScaleBound`), or
+    #: ``None`` where it states no bound. Carried only on a row that :attr:`runs` — the size a
+    #: refused method would have taken is not a fact, and publishing one would read as a promise.
+    #: This is the field that keeps ``runs: true`` from over-promising: a row saying a method runs,
+    #: with no size on it, advertises a deployment that will take any job of that shape, and the
+    #: engine agora ships will not. A caller measures its own job against these figures and knows
+    #: before dispatching (:class:`OutOfScale` is what it gets if it does not).
+    scale: ScaleBound | None = None
 
 
 def envelope(
@@ -394,6 +477,9 @@ def envelope(
     :class:`UnsupportedModality`), so the manifest cannot promise what admission would decline.
     ``resumes`` carries the same discipline to KFT §3.4: a row that runs can still refuse a
     continuation leg, and a caller holding a checkpoint reads that here rather than at dispatch.
+    ``scale`` carries it to size: a row that runs states how big a job it takes, so the envelope
+    advertises exactly what runs rather than the shape of what runs at unstated scale — and a job
+    outside it is refused :class:`OutOfScale`, in the figures published here.
     """
     rungs = tuple(ladder)
     modality_served = bool(served_methods(modality, rungs))
@@ -412,7 +498,9 @@ def envelope(
                 MethodEnvelope(method, serving.name, False, EngineNotConfigured.problem_code)
             )
         else:
-            rows.append(MethodEnvelope(method, serving.name, True, None, serving.resumes))
+            rows.append(
+                MethodEnvelope(method, serving.name, True, None, serving.resumes, serving.scale)
+            )
     return tuple(rows)
 
 

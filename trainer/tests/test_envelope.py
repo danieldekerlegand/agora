@@ -34,6 +34,7 @@ from agora_trainer.app import app, get_ladder
 from agora_trainer.engine import REFUSAL_GRADE
 from agora_trainer.manifest import EXPORTS_PATH, INVOKE_PATH, MANIFEST_PATH, STATE_PARTIAL
 from agora_trainer.preference import PreferenceAdapter
+from agora_trainer.scale import SMALL_JOB
 from conftest import preference_job, shipped_ladder, valid_text_job
 
 client = TestClient(app)
@@ -44,6 +45,10 @@ MODALITY = "text-generation"
 
 #: Nothing in a refusal may read as a completed run — the failure shape agora ADR-0001 is about.
 RUN_MARKERS = ("terminal", "train_loss", "agora:model:ft-")
+
+#: The published size axes that are figures rather than a tier list — each one a number a caller
+#: can measure its own job against without dispatching it.
+SIZE_AXES = ("max_parameters", "max_steps", "max_rows", "max_seq_len")
 
 
 @pytest.fixture
@@ -93,6 +98,22 @@ class TestTheEnvelopeIsPublishedPerMethod:
                 assert row["code"] == REFUSAL_GRADE
                 assert row["reason"] in {"engine-not-configured", "unsupported-method"}
 
+    def test_the_method_that_runs_says_how_big_a_job_it_takes(self, shipped: None) -> None:
+        """`runs: true` on its own is an over-promise once the wired engine is a small one.
+
+        The engine agora ships is pure Python on one CPU. A row saying only that `dpo` runs here
+        advertises a `dpo` trainer at whatever size the caller has in mind, and the first thing
+        that caller would learn otherwise is a job that never finishes — which is the
+        advertise-then-refuse failure KFT §2/§8.1 make the envelope carry figures to prevent.
+        """
+        rows = envelope_for()
+        running = [row for row in rows if row["runs"]]
+        assert [row["method"] for row in running] == ["dpo"]
+        assert running[0]["scale"] == SMALL_JOB.describe()
+        assert all(isinstance(running[0]["scale"][axis], int) for axis in SIZE_AXES)
+        # And nowhere else: the size a refused method would have taken is not a fact.
+        assert all("scale" not in row for row in rows if not row["runs"])
+
 
 class TestDispatchAnswersWithWhatWasAdvertised:
     """The pairing. A published envelope nothing enforces is a second story, not a declaration."""
@@ -133,6 +154,73 @@ class TestDispatchAnswersWithWhatWasAdvertised:
         job_id = job_for(method)["job"]
         exports = client.get(EXPORTS_PATH, params={"job": job_id})
         assert exports.json()["ok"] is False  # no run happened, so there is nothing to export
+
+
+class TestAJobPastTheBoundIsRefusedForScaleNotForWiring:
+    """The narrowing, at the HTTP surface a caller actually meets.
+
+    The whole risk of binding an engine is that a refusal disappears without the capability
+    arriving: `dpo` starts answering 200 for every job, and a caller that sends a real-world corpus
+    gets a stream that never terminates instead of a report it can route on. So the boundary is
+    asserted from both sides through one deployment — the job the envelope's figures cover runs,
+    the job one axis past them is refused — and the refusal carries the code for the fact that is
+    true *here*: an engine is wired, and this job is too big for it.
+    """
+
+    def oversized(self) -> dict[str, Any]:
+        """The `dpo` job that runs, with its step count one past the published ceiling."""
+        job = job_for("dpo")
+        job["job"] = "orchestrator:activity:ft-run/oversized"
+        job["hyperparams"] = {**job["hyperparams"], "epochs": SMALL_JOB.max_steps + 1}
+        return job
+
+    def test_the_same_deployment_runs_the_job_inside_the_bound(self, shipped: None) -> None:
+        """The control, and half of the pair: one axis is the only difference below."""
+        response = client.post(INVOKE_PATH, json=job_for("dpo"))
+        assert response.status_code == 200, response.text
+        assert json.loads(response.text.splitlines()[-1])["terminal"] is True
+
+    def test_a_job_past_the_bound_is_refused_with_the_code_for_scale(self, shipped: None) -> None:
+        response = client.post(INVOKE_PATH, json=self.oversized())
+        assert response.status_code == 501, response.text
+        body = response.json()
+        assert body["code"] == REFUSAL_GRADE  # re-routable: §8.1 lists scale in this grade
+        problem = body["problems"][0]
+        assert problem["code"] == "out-of-scale"
+        assert problem["path"] == "/hyperparams/epochs"  # the axis, not a fixed field
+
+    def test_it_is_not_the_answer_a_deployment_with_no_engine_gives(self, shipped: None) -> None:
+        """`engine-not-configured` stays the honest answer for the state it describes, and only it.
+
+        Same job, two deployments. Unwired: nothing runs here at any size, wire an engine. Wired:
+        an engine runs this pair and this job is too big for it, so "configure one" would send the
+        caller to fix what is already fixed. Neither runs it — the refusal narrowed, it did not go.
+        """
+        wired = client.post(INVOKE_PATH, json=self.oversized()).json()["problems"][0]
+        app.dependency_overrides[get_ladder] = lambda: (PreferenceAdapter(),)
+        try:
+            unwired = client.post(INVOKE_PATH, json=self.oversized()).json()["problems"][0]
+        finally:
+            app.dependency_overrides[get_ladder] = shipped_ladder
+        assert wired["code"] == "out-of-scale"
+        assert unwired["code"] == "engine-not-configured"
+        assert "not about configuration" in wired["message"]
+        assert "run_source" in unwired["message"]  # what to wire — the repair that fits its fact
+
+    def test_the_refusal_quotes_the_figures_the_envelope_published(self, shipped: None) -> None:
+        """Manifest and dispatch, one fact stated twice — the cross-gate this file is about."""
+        advertised = next(row for row in envelope_for() if row["method"] == "dpo")["scale"]
+        message = client.post(INVOKE_PATH, json=self.oversized()).json()["problems"][0]["message"]
+        assert str(advertised["max_steps"]) in message
+        assert str(SMALL_JOB.max_steps + 1) in message  # and what the job asked for
+
+    def test_it_is_never_degraded_into_a_run_that_would_not_finish(self, shipped: None) -> None:
+        """The failure this whole class guards, as a negative: no stream, no model, no exports."""
+        response = client.post(INVOKE_PATH, json=self.oversized())
+        assert not response.headers["content-type"].startswith("application/x-ndjson")
+        assert not any(marker in json.dumps(response.json()) for marker in RUN_MARKERS)
+        exports = client.get(EXPORTS_PATH, params={"job": self.oversized()["job"]})
+        assert exports.json()["ok"] is False
 
 
 class TestTheTwoRefusalsAreRepairedDifferently:

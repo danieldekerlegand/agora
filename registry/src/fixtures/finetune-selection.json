@@ -386,7 +386,16 @@
                     "method": "dpo",
                     "runs": true,
                     "engine": "agora-reference-dpo",
-                    "resumes": false
+                    "resumes": false,
+                    "scale": {
+                      "max_parameters": 65536,
+                      "max_steps": 100,
+                      "max_rows": 256,
+                      "max_seq_len": 2048,
+                      "tiers": [
+                        "local"
+                      ]
+                    }
                   }
                 ],
                 "engine": "agora-reference-dpo",

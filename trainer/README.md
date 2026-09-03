@@ -21,8 +21,12 @@ a new model entity (KINP) plus weight assets (KMI), advertised as the `finetune`
 > per §3.1 method saying whether a job of that shape `runs`, on which engine, and otherwise the
 > KFT §8.1 grade (`"code": "out-of-envelope"`) plus the exact problem code `invoke` refuses it with
 > (`engine-not-configured` — wire something; `unsupported-method` / `unsupported-modality` — take it
-> elsewhere). A `text-generation` capability whose ladder runs only `dpo` says `"state": "partial"`,
-> never `available`. What the shipped engine does **not** cover is written down in
+> elsewhere; `out-of-scale` — the rung *is* wired and the job outruns its bound). A
+> `text-generation` capability whose ladder runs only `dpo` says `"state": "partial"`, never
+> `available`. A row that `runs` also publishes the `scale` it runs at, so the bound is a figure a
+> caller can read rather than an adjective: the shipped engine's is local tier only, ≤ 100 gradient
+> steps, ≤ 256 preference rows, ≤ 2048 tokens per response, ≤ 65 536 trained parameters
+> (`agora_trainer.scale.SMALL_JOB`). What the shipped engine does **not** cover is written down in
 > [the engine gap](../docs/reference/reference-dpo-engine-gap.md).
 >
 > A refused job is **never** answered with a recorded run: a recording reads exactly like a
@@ -73,7 +77,9 @@ training-telemetry over the same request:
   [the engine gap](../docs/reference/reference-dpo-engine-gap.md) for what it does not cover). Each rung reports whether an engine is actually `configured` behind it, and three
   outcomes stay distinct: an incompatible pair is a `422` rejection, a pair no rung serves is a
   `501` (`unsupported-method` / `unsupported-modality`, by which half of the pair is outside the
-  envelope), and a rung with no engine wired is a `501` (`engine-not-configured`). Which each
+  envelope), and a rung with no engine wired is a `501` (`engine-not-configured`). A wired rung adds
+  a fourth: a job past that rung's declared `scale` is a `501` (`out-of-scale`, naming the axis
+  that overran), so "no engine" and "not at this size" never read the same. Which each
   method gets is **published per method** on the capability (`envelope[]`), so a caller reads it
   off the manifest before dispatching rather than discovering it by sending a job.
 - **Telemetry** (KFT §6): one event per training step in monotonic order, content-addressed by

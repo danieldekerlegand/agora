@@ -13,7 +13,9 @@ engine-agnostic. It composes the pieces US-2 / US-3 build:
    :class:`~agora_trainer.engine.UnsupportedJob`, and a rung with no engine configured behind it
    raises :class:`~agora_trainer.engine.EngineNotConfigured` — both KFT §8.1 graded refusals. A
    job carrying KFT §3.4 ``resume`` that the selected rung cannot continue raises
-   :class:`~agora_trainer.engine.ResumptionUnsupported`, the third.
+   :class:`~agora_trainer.engine.ResumptionUnsupported`, the third. A job bigger than the bound
+   the selected rung declares (``scale``) raises :class:`~agora_trainer.engine.OutOfScale`, the
+   fourth — the refusal a *wired* rung gives where an unwired one gives ``engine-not-configured``.
 3. **Stream** — the returned generator yields one §6 telemetry event per training step, in
    monotonic ``step`` order, then exactly one terminal event announcing the finetuned-model id
    (§5.1) and its weight/export asset ids (§5.3).
@@ -30,7 +32,13 @@ from typing import Any
 from . import KFT_VERSION, lineage
 from .admission import AdmissionPlan, admit
 from .diffusers import DiffusersAdapter
-from .engine import EngineAdapter, EngineNotConfigured, ResumptionUnsupported, select_adapter
+from .engine import (
+    EngineAdapter,
+    EngineNotConfigured,
+    ResumptionUnsupported,
+    enforce_scale,
+    select_adapter,
+)
 from .grant import UNGATED, Grant
 from .launcher import ReferenceLauncher
 from .llama_factory import LlamaFactoryAdapter
@@ -142,7 +150,8 @@ def run(
     serves the pair), :class:`~agora_trainer.engine.EngineNotConfigured` (the rung exists but
     has no engine wired — the default ``ladder``, agora ADR-0001),
     :class:`~agora_trainer.engine.ResumptionUnsupported` (the job is a KFT §3.4 continuation leg
-    and this rung cannot pick one up), or any refusal a rung raises
+    and this rung cannot pick one up), :class:`~agora_trainer.engine.OutOfScale` (an engine IS
+    wired for the pair and the job is bigger than the size it runs), or any refusal a rung raises
     while preparing data (e.g.
     :class:`~agora_trainer.preference.PreferenceDataUnavailable`) — **all eagerly**, so every
     refusal reaches the caller at dispatch rather than part-way through a stream. Iterating the
@@ -165,7 +174,16 @@ def run(
         # claiming a chain it does not have. §3.4's own slot rules ran one gate earlier, in
         # `admit`; this is the envelope question, and it is graded re-routable.
         raise ResumptionUnsupported(adapter.name, modality, method)
+    # The rung's declared bound, in the two passes `enforce_scale` documents: the axes the job
+    # states about itself first — placement, steps, sequence length — so a job this deployment has
+    # no compute for is refused before its corpus is fetched, and a fetch failure cannot stand in
+    # front of the real reason. Both passes raise `OutOfScale`, which is what
+    # `engine-not-configured` narrowed to the moment an engine was actually wired behind the rung.
+    enforce_scale(adapter, job, rows=None)
     prepared = adapter.prepare_data(job)
+    # And again on the resolved corpus: `dataset.records[]`'s header states a count, `cardinality`
+    # is how many complete rows came back, and the ceiling is enforced on what will be trained on.
+    enforce_scale(adapter, job, rows=prepared.cardinality)
 
     def _events() -> Iterator[TelemetryEvent]:
         # Step records are tiny (a step index + a few floats), never the weights — buffering

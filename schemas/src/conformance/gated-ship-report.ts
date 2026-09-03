@@ -205,6 +205,24 @@ export const GATE_DECLARATIONS: GateDeclaration[] = [
       'to the implementer exactly as it leaves the §7 ceiling’s.',
   },
   {
+    tasklist: '84-kgp-projection-reader-and-roundtrip',
+    declared:
+      'Authored 2026-08-28 from the koine marker `87-kgp-projection-reader-and-roundtrip`, which ' +
+      "was parked with the instruction 'unpark only to author the agora-side tasklist from it'.",
+    doc: 'specs/grounding-pack.md',
+    clause: ['round-trip losslessly', 'kgp:claimId'],
+    verdict: 'ratified',
+    note:
+      'The sentence names koine, but what it describes is authorship, not a wait: KGP §4.1 was ' +
+      'already normative when this tasklist was written, and the tasklist implements it rather ' +
+      'than anticipating it. §4.1 fixes the RDF-star / PROV / JSON-LD mapping, requires it to ' +
+      '“round-trip losslessly” back to the canonical pack, requires a consumer to re-derive the ' +
+      'claim id per §3 from the `kgp:claimId` annotation, and requires an arity > 2 relation to ' +
+      'be reified or omitted **with a report**. `knowledge/src/projection.ts`’s reader closes ' +
+      'exactly those obligations (G2/G3/G4), and koine’s own `87` depends on the evidence this ' +
+      'produced — the citation runs agora → koine, so nothing here shipped ahead of a clause.',
+  },
+  {
     tasklist: '82-take-the-span-vocabulary-back-to-koine',
     declared: 'Quotes 55: "gated on a koine clause that does not exist".',
     doc: null,
