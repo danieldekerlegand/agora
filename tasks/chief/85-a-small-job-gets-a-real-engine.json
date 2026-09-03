@@ -3,8 +3,14 @@
   "category": "feature",
   "branchName": "chief/85-a-small-job-gets-a-real-engine",
   "dependsOn": [],
-  "crossRepo": ["lugh", "koine"],
-  "touches": ["trainer", "docs"],
+  "crossRepo": [
+    "lugh",
+    "koine"
+  ],
+  "touches": [
+    "trainer",
+    "docs"
+  ],
   "iters": 7,
   "warmup": [
     "sed -n '100,180p' trainer/src/agora_trainer/engine.py",
@@ -13,16 +19,16 @@
     "grep -rn 'run_source' trainer/src/agora_trainer/ | head -12",
     "grep -n 'narrow\\|envelope\\|refuse' ~/Development/lugh/README.md | head -8"
   ],
-  "description": "Narrow the trainer's refusal from 'no engine' to 'no engine AT THIS SCALE', by giving small jobs a real local one.\n\nWHY NOW. The ROADMAP row 'Give the general trainer an engine' ends '(needs a funded GPU deployment)', and that is true of the GPU-scale case and only that case. `81-the-trainer-has-no-engine` already built the hard part: the out-of-process launcher behind `run_source`, a reference DPO engine, the `dpo` ladder rung, per-method envelopes and graded refusal codes, with `TestTheSplitSurvivesContactWithARealEngine` closing the round trip. What is missing is not a mechanism — it is a bound engine for jobs that do not need a funded GPU.\n\nTHE SHAPE. agora is the GENERAL trainer; lugh is the SPECIALIZED local-only one that refuses out-of-envelope jobs and names agora. That routing already exists in the KFT contract. This tasklist makes the general trainer able to actually run the small end itself rather than advertising a capability whose every path ends in `engine-not-configured`.\n\nWHAT THIS IS NOT. Not a GPU deployment, not a serving stack, and not a second trainer. agora's own roadmap says model serving lives on the provider-router and, for pooled capacity, tessera — never a stack agora grows. The same restraint applies here: bind an engine, do not build one.\n\nTHE REFUSAL MUST SURVIVE, NARROWED. `engine.py:265`'s `engine-not-configured` is honest today and must stay honest for the scales it still cannot serve. A refusal that disappears without the capability arriving is the failure `81` was written to end.",
+  "description": "Narrow the trainer's refusal from 'no engine' to 'no engine AT THIS SCALE', by giving small jobs a real local one.\n\nWHY NOW. The ROADMAP row 'Give the general trainer an engine' ends '(needs a funded GPU deployment)', and that is true of the GPU-scale case and only that case. `81-the-trainer-has-no-engine` already built the hard part: the out-of-process launcher behind `run_source`, a reference DPO engine, the `dpo` ladder rung, per-method envelopes and graded refusal codes, with `TestTheSplitSurvivesContactWithARealEngine` closing the round trip. What is missing is not a mechanism \u2014 it is a bound engine for jobs that do not need a funded GPU.\n\nTHE SHAPE. agora is the GENERAL trainer; lugh is the SPECIALIZED local-only one that refuses out-of-envelope jobs and names agora. That routing already exists in the KFT contract. This tasklist makes the general trainer able to actually run the small end itself rather than advertising a capability whose every path ends in `engine-not-configured`.\n\nWHAT THIS IS NOT. Not a GPU deployment, not a serving stack, and not a second trainer. agora's own roadmap says model serving lives on the provider-router and, for pooled capacity, tessera \u2014 never a stack agora grows. The same restraint applies here: bind an engine, do not build one.\n\nTHE REFUSAL MUST SURVIVE, NARROWED. `engine.py:265`'s `engine-not-configured` is honest today and must stay honest for the scales it still cannot serve. A refusal that disappears without the capability arriving is the failure `81` was written to end.",
   "userStories": [
     {
       "id": "US-1",
       "title": "A small job runs end to end on a bound local engine",
-      "passes": false,
-      "notes": null,
+      "passes": true,
+      "notes": "make check: exit 0 (trainer 417 passed; full suite green \u2014 schemas/registry/resolver/knowledge/grants/console/studio/clients 443 passed 20 skipped, router-erl on OTP 27.3.4.16 all 133 eunit + ct ok, translation gate OK). New trainer/tests/test_scale.py: 14 tests, all pass. The bound is stated in agora_trainer.scale.SMALL_JOB \u2014 local tier only, <=100 gradient steps, <=256 preference rows, <=2048 tokens/response, <=65,536 trained parameters \u2014 and carried by the rung the shipped ladder wires, not by the engine module. A job inside it (conftest.preference_job(), 8 rows x 12 steps) runs end to end through the existing ReferenceLauncher run_source to a terminal event, with computed per-step metrics (train_loss/reward_margin/reward_accuracy/grad_norm/lr, 12 distinct losses) that the replayed LLaMA-Factory fixture provably cannot produce. The model-size ceiling is checked against the safetensors file the engine wrote, not against the arithmetic that predicted it. NOTHING NEW WAS WRITTEN as an engine and no training framework was added as a dependency: the bound became a constructor value on the rung so a bigger deployment states its own. Also fixed an inherited standing red on main (5fa1708): check-gated-ships had no GATE_DECLARATIONS entry for agora:84, so `make check` was failing before this branch touched anything.",
       "acceptanceCriteria": [
-        "A finetune job inside a stated small envelope — name the bound: model size, method, step count — completes through the existing `run_source` launcher and returns real per-step records, not a replayed fixture. `81` left `run_source` resolving either a callable or an iterable; use it rather than adding a path beside it.",
-        "The engine is BOUND, not written. Prefer what the ecosystem already runs — lugh's local trainer envelope, or a maintained library agora already depends on. A new training loop authored here would contradict ADR-0005's 'adopt a trainer, never write one', which lugh holds and agora inherits by symmetry.",
+        "A finetune job inside a stated small envelope \u2014 name the bound: model size, method, step count \u2014 completes through the existing `run_source` launcher and returns real per-step records, not a replayed fixture. `81` left `run_source` resolving either a callable or an iterable; use it rather than adding a path beside it.",
+        "The engine is BOUND, not written. Prefer what the ecosystem already runs \u2014 lugh's local trainer envelope, or a maintained library agora already depends on. A new training loop authored here would contradict ADR-0005's 'adopt a trainer, never write one', which lugh holds and agora inherits by symmetry.",
         "GATES: `make check` exits 0."
       ]
     },
@@ -32,7 +38,7 @@
       "passes": false,
       "notes": null,
       "acceptanceCriteria": [
-        "A job OUTSIDE the small envelope still refuses, with a code that says WHY — scale, not configuration. `engine-not-configured` was the honest answer when nothing was bound; it is the wrong answer once something is, and a refusal that reads the same in both states tells a caller nothing.",
+        "A job OUTSIDE the small envelope still refuses, with a code that says WHY \u2014 scale, not configuration. `engine-not-configured` was the honest answer when nothing was bound; it is the wrong answer once something is, and a refusal that reads the same in both states tells a caller nothing.",
         "The capability's per-method envelope (`engine.envelope()`, shipped by `81`) advertises exactly what now runs. An envelope that widens past what US-1 demonstrated is the advertise-then-refuse failure the KFT contract exists to prevent.",
         "A test drives both sides: one job inside the envelope that RUNS, one outside that REFUSES with the scale code. Two assertions, because a change that only proves the happy path has not shown the boundary moved rather than vanished.",
         "GATES: `make check` exits 0."
@@ -45,7 +51,7 @@
       "notes": null,
       "acceptanceCriteria": [
         "The Phase A row is rewritten: the launcher and a small-scale engine are done; what needs a funded GPU deployment is the large-scale tier, stated as its own row so the deferral is scoped to what is actually deferred.",
-        "Record what was NOT attempted and why — a maintained training image and GPU-scale hyperparameter derivation stay out, and saying so keeps the next reader from re-deriving the boundary.",
+        "Record what was NOT attempted and why \u2014 a maintained training image and GPU-scale hyperparameter derivation stay out, and saying so keeps the next reader from re-deriving the boundary.",
         "GATES: `make check` exits 0."
       ]
     }

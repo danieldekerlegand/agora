@@ -1,185 +1,96 @@
-# Chief Progress — 84-kgp-projection-reader-and-roundtrip
-Started: Fri Aug 28 02:06:30 CDT 2026
+# Chief Progress — 85-a-small-job-gets-a-real-engine
+Started: Thu Sep  3 05:25:56 CDT 2026
 ---
 
 ## Codebase Patterns
 
-- **`knowledge/src/projection.ts` is bidirectional now.** `projectPack()` emits, `readProjection()`
-  reads back. One mapping core, three views: RDF-star and PROV are two views of the same
-  `RdfStarRecord[]`, JSON-LD is that list in its JSON spelling and parses back to the same records
-  before rejoining the shared reconstruction (`readParts`). Add a field to the mapping and BOTH
-  directions must move, or the byte-identical round-trip test in `projection.test.ts` goes red.
-- **Two namespaces, and the split is load-bearing.** `KGP_VOCABULARY.kgp` is koine's, reserved to
-  KGP §4.1 ("holds annotation terms only"), so nothing agora invents may go there.
-  `AGORA_PROJECTION_NS` carries what §4.1's mapping table does not name — `hash_input`, the KINP
-  assertion-envelope id, assertion-vs-link, the §2 envelope, JSON residuals. Extending the
-  projection means picking the right one of those two, never widening `kgp:`.
-- **Byte-identical means `JSON.stringify`, key order included.** `canonicalJson` sorts keys, so it
-  would hide exactly the loss the gate is about. The reader therefore rebuilds a `PackAssertion` in
-  `pack.ts` `recordFor`'s field order on purpose — if you reorder the fields there, reorder them in
-  `readRecord` too.
-- **`readProjection` needs the registry, and rule 2 is why.** §4.1 rule 2 re-derives every recovered
-  claim id per §3, and §3.2 rule 1 puts arity and argument order in the registry's hands (a
-  symmetric relation sorts its operands before hashing), so `ProjectionReadOptions.relations` is
-  required rather than optional. A disagreement THROWS `ProjectionError('claim-id-mismatch')` — the
-  report is for what the projection declined to carry, never for a claim whose id will not
-  re-derive. Adding a claim to `projection.test.ts`'s pack therefore means adding its relation to
-  `ROWS` and letting `identify()` mint the ids from a hand-written `hash_input`; a hand-typed id
-  cannot re-derive and the reader will refuse it.
-
-- **The pin/mirror gates fail on koine's clock, not yours.** `check-koine-pins`,
-  `trainer/tests/test_schema_drift.py` and `schemas/scripts/regen-koine-schemas.mjs --check` all
-  compare against `~/Development/koine` HEAD, so a koine merge can turn `make check` red on a branch
-  that has not been touched. Check `cd ~/Development/koine && git log --oneline -5` before assuming
-  you broke something.
+- **`make check` on this branch inherited a red from main.** `check-gated-ships` fails when a
+  SHIPPED tasklist under `tasks/chief/completed/` contains a sentence the detector reads as a koine
+  gate and `schemas/src/conformance/gated-ship-report.ts`'s `GATE_DECLARATIONS` has no entry for it.
+  The retire step does not add the entry, so every tasklist that names koine in its description
+  leaves this red behind for the next branch. Fixed here for `84` (5fa1708). If you retire a
+  tasklist whose description says "koine … ratified/landed/merged", add the entry in the same change.
+- **The trainer's ladder rungs are the place a per-deployment fact lives.** `configured`, `resumes`
+  and now `scale` are all per-rung values a deployment CONSTRUCTS the adapter with — not constants
+  in the engine module. The pattern: a fact about the wired engine goes on the rung, is published
+  by `engine.envelope()` → `manifest.availability()`, and is quoted back by the refusal, so the
+  manifest and `invoke` cannot tell different stories.
+- **The provider never imports the engine (ADR-0001), so anything the provider needs to know about
+  the engine is mirrored BY VALUE and pinned by a test.** `scale.DEFAULT_SEQ_LEN` mirrors
+  `reference_dpo.DEFAULT_MAX_SEQ_LEN`; `launcher.ENGINE_MODULE`/`STEP_RECORD` mirror the engine's
+  own constants. Each mirror needs an assertion or it rots silently.
 
 ---
 
-## US-1 — A reader: a §4.1 projection back to a canonical pack (commit 9b558ea)
+## Iteration 1 — US-1 "A small job runs end to end on a bound local engine"
 
-Files: `knowledge/src/projection.ts` (223 -> ~700), `knowledge/src/projection.test.ts` (55 -> ~230),
-`knowledge/src/index.ts` (+ `readProjection`, `AGORA_PROJECTION_NS`, the new types, `PackAgent` /
-`PackEntity`, and a `projection.ts` line in the module header).
+**What the map got wrong, and future iterations should know.** The tasklist description says `81`
+"already built the hard part … What is missing is not a mechanism — it is a bound engine for jobs
+that do not need a funded GPU." That is half right. `81` built the mechanism AND bound an engine:
+`runner.reference_ladder()` wires `ReferenceLauncher` → `python -m agora_trainer.reference_dpo` into
+the preference rung, `app.get_ladder()` serves exactly that ladder by default, and
+`test_refusal_handoff.py::TestTheSplitSurvivesContactWithARealEngine` already ran a real `dpo` job
+end to end over the HTTP surface. So a small job was ALREADY running on a bound local engine before
+this iteration.
 
-What landed, against the gate koine tabulates in
-`docs/reference/kgp-projection-gate-verification.md` §1:
+What was genuinely missing is the word "small". The `dpo` envelope row said `runs: true` with no
+size on it, so the provider promised to take a 100k-row, 10k-epoch job it would never finish. US-1
+therefore delivers the **stated bound** and the demonstration that a job inside it trains.
 
-- **G2 (read back) — closed.** `readProjection(view)` takes any of `RdfStarProjection`,
-  `ProvProjection` or `JsonLdProjection` and returns `{ pack, report }`. The tests serialise the
-  projection through JSON first (`overTheWire`), so nothing in the round trip rides on object
-  identity, then assert `JSON.stringify(recovered) === JSON.stringify(pack)`. No normalisation on
-  either side.
-- **G4 (complete-or-reported) — closed, both directions.** An arity>2 claim is omitted from the
-  graph and named in `report.omitted` instead of throwing `ProjectionError` and aborting the whole
-  pack (which is what the audit called out). An annotation the reader has no home for lands in
-  `report.unrecognised`.
-- **G1 widened where losslessness demanded it** (not a rewrite — the mapping core, the term names
-  and `licenseClass`/`curieToIri` are the originals):
-  - `valid_time` now emits through §4.1's OWL-Time shape, `time:hasTime` -> `ProperInterval` with
-    `time:hasBeginning` / `time:hasEnd` instants carrying `time:inXSDDateTimeStamp`. This was the
-    audit's named G1 gap. US-3 still owns asserting it across the corpus per encoding.
-  - literal arguments and `prov` fields carry their datatype, so integer / decimal / boolean /
-    datetime / §3.2 `typed` literals come back as themselves instead of as the string `String()`
-    made of them. Non-scalar `prov` values ride as a JSON literal rather than throwing
-    `unsupported-field`.
-  - the §2 envelope travels as `PackHeader`, beside the manifest the projection already carried.
-  - entities carry their `provenance` and keep `egress` optional.
+**What was NOT attempted, and why** (US-3 asks for this in writing; recording it here first):
 
-**G3 is NOT closed and is US-2's.** Nothing yet re-derives a claim id: `hash_input` is *carried*, so
-US-2 must call `claimId(claim, row)` from `claim.ts` over the recovered args and reject a
-disagreement — reading the carried `hash_input` back and re-hashing it would be comparing the
-annotation to itself, which is the exact failure the audit names.
+- *Binding a supervised (`sft`/`lora`/`qlora`) engine for the small end.* This is gap 1 in
+  `docs/reference/reference-dpo-engine-gap.md` and it cannot be closed by BINDING. There is nothing
+  in agora's dependency set that trains, and the only candidates — TRL/transformers/PEFT (what lugh
+  drives), LLaMA-Factory, Unsloth — would be a NEW dependency. ADR-0001 rejects exactly that
+  ("Import LLaMA-Factory or Axolotl in process … makes the commons' default install and gate depend
+  on an accelerator matrix agora does not have"), and US-1's own second criterion forbids writing a
+  loop instead. An optional extra spawned out of process would technically satisfy ADR-0001's
+  process boundary, but `make check` could not then verify the run without torch in CI, which turns
+  the demonstration into a skipped gate. Left out deliberately.
+- *Reading lugh's local trainer envelope.* `configs/kft-base-models.json` is lugh's data and lugh is
+  a sibling checkout, never a dependency (`trainer/pyproject.toml` says so explicitly). agora cannot
+  read it at runtime, so its envelope is a reference point, not a source.
 
-### Verification observed
+**Files changed**
+- `trainer/src/agora_trainer/scale.py` — NEW. `ScaleBound` (engine, methods, max_parameters,
+  max_steps, max_rows, max_seq_len, tiers), `SMALL_JOB`, `Overrun`, `measure()`, `seq_len_of()`,
+  `compute_class_of()`. `measure()` returns the FIRST axis a job overruns, ordered
+  placement → steps → sequence length → rows → model size.
+- `trainer/src/agora_trainer/engine.py` — `scale: ScaleBound | None` on the `EngineAdapter` protocol.
+- `trainer/src/agora_trainer/preference.py` — the wired rung takes `scale=SMALL_JOB` as a keyword.
+- `trainer/src/agora_trainer/{llama_factory,diffusers}.py` — `scale = None` (no engine, no bound).
+- `trainer/tests/test_scale.py` — NEW, 14 tests.
+- `docs/reference/reference-dpo-engine-gap.md` — a **Bound** row in §1 plus the sizing rationale.
+- `schemas/src/conformance/gated-ship-report.ts` — the inherited-red fix, committed separately.
 
-`make check-knowledge` green — 83 passed / 6 files, `projection.test.ts` 15 passed. Probed that the
-byte-identical assertion actually bites by disabling `valid_time` recovery: 3 tests failed, restored.
-Also green: `check-gated-ships`, `check-clients`, `check-registry`, `check-resolver`, `check-console`,
-`check-studio`, `check-grants` (137), `check-router-erl` (107 passed, 1 skipped — the live-vendor
-case, so the canonical router really was checked), `check-conformance`, `check-translation` (20
-passed, 1 skipped).
+**Verification.** `make check` exit 0. trainer 417 passed. TS suite 443 passed / 20 skipped.
+`check-router-erl` ran for real on the un-activated OTP 27.3.4.16 (133 eunit + ct, no skip).
+`check-koine-pins` ENFORCED against `../koine` with the one declared `kcb` lag.
+`check-gated-ships` ENFORCED, 8 accounted for.
 
-### `make check` is RED, and not on this branch's account
+**Learnings for future iterations**
 
-koine merged `88-generative-audio-modalities` (KFT 0.7.0 — two new §3.1 modality tokens,
-`text-to-audio` / `audio-to-audio`) after this branch was cut. Three gates went red as a result, none
-of them touched by anything here:
-
-1. `check-koine-pins` — `SPEC_VERSIONS.kft` is `0.6.0`, `koine/specs/fine-tuning.md` states `0.7.0`.
-2. `check-trainer` — `tests/test_schema_drift.py` 1 failed / 402 passed: the vendored
-   `trainer/src/agora_trainer/schemas/finetune-job.schema.json` no longer matches koine's.
-3. the same mirror in `schemas/` — `node schemas/scripts/regen-koine-schemas.mjs --check` reports
-   `src/koine-schemas/finetune-job.schema.json` stale.
-
-Adopting KFT 0.7.0 is one lockstep change across `trainer/` (the modality x method ladder), the two
-vendored schema mirrors, `schemas/src/versions.ts` + the Python/Erlang constants, and the
-`registry/` fixtures regenerated in two languages. CLAUDE.md is explicit that it lands whole or not
-at all, and it belongs to an agora-side counterpart of koine:88, not to a KGP reader story. Left
-undone deliberately, not overlooked.
-
-### Learnings for future iterations
-
-- The `notes`/`passes` bookkeeping this whole tasklist exists to correct is easy to repeat: do not
-  write "make check green" unless you ran it and saw exit 0. It currently does not.
-- `tasks/chief/84-*.json` does not exist in this worktree, so `.chief/state/prd.json` is the only
-  place US-1..US-3 are flipped.
-- `noUncheckedIndexedAccess` is on: any `record[key]` is `T | undefined`, so reader helpers that
-  take a value out of a `Record<string, Json>` want a `Json | undefined` parameter rather than a
-  cast at every call site.
-- The projection is emitted with full IRIs as JSON-LD keys (the `@context` is for readers, not for
-  the parser). That keeps `readProjection` free of prefix expansion, which would be a normalisation
-  step on the comparison path.
-
----
-
-## US-2 — Rule 2 enforced: re-derive every recovered claim id, reject disagreement (commit 8c73813)
-
-Files: `knowledge/src/projection.ts` (+123/-9), `knowledge/src/projection.test.ts` (+230/-50),
-`knowledge/src/index.ts` (+1, `ProjectionReadOptions`).
-
-**G3 is closed.** `readProjection(view, { relations })` re-derives every recovered claim's §3 id
-with `canonicalClaim()` + `hashClaimInput()` from `claim.ts`, over the `world` / `relation` / `args`
-**as read back out of the graph**. It never re-hashes the carried `hash_input` — that is the
-"comparing the annotation to itself" failure the koine audit names, and it would pass on a
-projection whose subject, object, world or relation had been rewritten. `hash_input` is instead
-checked *against* the derivation, because `pack.ts` promises it holds the exact §3.1 bytes.
-
-Three design calls worth keeping:
-
-- **A mismatch THROWS, coded `claim-id-mismatch`.** Rule 1's report is for what the projection
-  *declined to carry*; a claim whose id will not re-derive is a projection that cannot be trusted at
-  all, and "reported but carried" is the same failure with a log line in front of it.
-- **`relations` is REQUIRED, not an option.** §3.2 rule 1 puts arity and argument order in the
-  registry's hands — a symmetric relation sorts its operands before hashing — so a reader with no
-  registry *cannot* perform the re-derivation. An optional check is one nobody runs. A relation the
-  registry does not publish is refused `unknown-relation` rather than skipped.
-- **The fixture's ids are DERIVED now.** `sha256-bbbb…` could never re-derive, so US-1's hand-typed
-  placeholders had to go. `identify()` takes SHA-256 over the record's `hash_input`; the
-  `hash_input` strings themselves stay **hand-written**, deliberately, so the reader's own
-  `canonicalClaim` has something independent to be checked against. `identify` returns
-  `{ id, claim, ...record }` — that key order is load-bearing for the byte-identical comparison.
-
-### Verification observed
-
-`make check-knowledge` GREEN — 93 passed / 6 files, `projection.test.ts` 25 passed (15 before).
-Probed that the new checks bite by deleting the `rederiveClaimId` call: **7 tests went red**
-(3 mutation + 4 in the rule-2 describe), restored to 93. `check-gated-ships`, `check-conformance`
-also green.
-
-### `make check` is STILL RED, on US-1's three, and this is now the branch's blocker
-
-Unchanged and untouched by this story (the diff is confined to `knowledge/src/*.ts`):
-`check-koine-pins` (kft pinned 0.6.0 vs koine 0.7.0), `schemas/src/koine-schema-drift.test.ts`
-(→ `check-ts` 3 failed / 234 passed / 2 skipped, all three inside the two koine-drift files),
-`check-trainer` (1 failed / 402 passed, same vendored `finetune-job.schema.json`).
-
-**US-3 carries the same `make check` criterion, so the next iteration inherits this.** koine has
-since published the remedy as **AUD-5** in
-`~/Development/koine/docs/reference/generative-audio-modalities-downstream.md`: re-vendor
-`finetune-job.schema.json` at 0.7.0 and *recognise* the two new modality tokens (`text-to-audio`,
-`audio-to-audio`) so an unimplemented one refuses **`out-of-envelope`** (re-routable) rather than
-**`invalid`** (terminal) — AUD-4's "a token you do not implement is not a token you may omit". That
-touches `trainer/`'s modality × method ladder, both vendored mirrors, `schemas/src/versions.ts` plus
-the Python/Erlang constants, and the `registry/` fixtures regenerated in two languages. It was left
-undone here on purpose: deciding which audio rungs agora's *general* trainer serves is a capability
-claim that will be published in a manifest, and it is not a call a KGP-projection story should make.
-It is its own tasklist (an agora-side counterpart of koine:88), or — if it must clear on this branch
-— note that CLAUDE.md's sanctioned alternative exists: a `DECLARED_LAGS` entry beside
-`SPEC_VERSIONS` holding the `kft` row at 0.6.0 against koine 0.7.0, with the register column set to
-`no`. That is honest and in-contract, but it clears only `check-koine-pins`; the two mirror-rot
-gates need the re-vendor either way.
-
-### Learnings for future iterations
-
-- **A round-trip fixture with hand-typed ids cannot survive rule 2.** If a future story adds a claim
-  to `projection.test.ts`'s pack, write its `hash_input` by hand and let `identify()` mint the ids —
-  and add the relation to `ROWS`, or the reader refuses it `unknown-relation`.
-- **`ROWS`/`signature()` in `projection.test.ts` is the registry the round trip runs under.** The
-  `same_as` row is `symmetric: true` on purpose: it is the one row whose absence a reader could not
-  paper over by guessing, and there is a test that flips it to prove the signature is doing work.
-- Mutations must stay *legal-looking* — a well-formed IRI under the placeholder authority — or they
-  fail as `unreadable-projection` before the §3 re-derivation is ever reached, and the test would be
-  proving the wrong thing.
-- `ClaimError` escaping `canonicalClaim` is wrapped into `ProjectionError('claim-id-mismatch')`: a
-  recovered claim that will not canonicalize is a claim whose id cannot be *shown* to agree, which
-  is the same rejection.
+1. **Sizing the bound is constrained by the fixtures, and that is a feature.** `conftest.
+   preference_job()` states `max_seq_len: 2048` and the lugh handoff job states `epochs: 4` /
+   `max_seq_len: 1024`, so any bound tighter than those turns green tests red. Check
+   `tests/data/lugh-refusal-handoff.json` and `conftest.py` BEFORE picking numbers.
+2. **`measure()` is the seam US-2 needs.** It already returns a structured `Overrun` (axis, job path,
+   requested, allowed). US-2's `OutOfScale(EngineRefusal)` should be raised from
+   `PreferenceAdapter.prepare_data` (eagerly, next to `PreferenceDataUnavailable`, so a caller learns
+   it at dispatch and not mid-stream) with a backstop in `launch()`, and `problem_path` taken from
+   `Overrun.path` rather than fixed on the class — the existing refusals all fix one path, this one
+   points at whichever axis overran.
+3. **Publishing the bound touches more than `engine.py`.** `MethodEnvelope` gains a `scale` field,
+   `envelope()` fills it only on rows where `runs` (same rule `resumes` already follows),
+   `manifest.envelope_row()` serializes `ScaleBound.describe()`, and then — per CLAUDE.md —
+   `registry/src/fixtures/trainer.manifest.json` must be regenerated from `app.get_ladder()` and
+   `registry/src/fixtures/finetune-selection.json` rewritten with
+   `AGORA_CAPTURE=1 npx vite-node registry/src/fixtures/generate-finetune-selection.ts`, or two
+   gates go red in two languages. The §3 example block in
+   `docs/reference/reference-dpo-engine-gap.md` needs the new field too.
+4. **`ruff` here has `SIM` on:** `assert ROWS <= SMALL_JOB.max_rows` is flagged SIM300 (Yoda
+   condition) when the constant is on the right of a name it considers literal-ish. Write the bound
+   first: `assert SMALL_JOB.max_rows >= ROWS`.
+5. **`mypy --strict` reads `TelemetryEvent.model` as `str | None`.** `events[-1].model.startswith(…)`
+   fails; use `(events[-1].model or "").startswith(…)`.
