@@ -32,7 +32,7 @@ from urllib.parse import urlsplit
 from pydantic import SecretStr
 
 from .config import RouterConfig
-from .ladder import MODALITIES, PLACEHOLDER
+from .ladder import PLACEHOLDER
 from .litellm_dispatch import dialable as litellm_dialable
 from .litellm_dispatch import enabled as litellm_enabled
 
@@ -432,7 +432,3 @@ def _remote_local_reason(provider: str, base_url: str | None) -> str:
         f"{provider} is configured at a non-loopback address ({base_url}) — a local backend "
         "reached over a network, which is an explicit operator choice and not a default"
     )
-
-
-def known_modality(modality: str) -> bool:
-    return modality in MODALITIES
