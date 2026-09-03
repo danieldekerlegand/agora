@@ -37,10 +37,10 @@ import { parseFixture, Standin, type StandinFixture } from '../kcs/standin.ts';
 import { eventsFrom, type FabricEvent } from './feed.ts';
 
 /** The monitor's own KINP identity — it is a participant on the bus like any consumer. */
-export const MONITOR_IDENTITY = 'agora:agent:monitor';
+const MONITOR_IDENTITY = 'agora:agent:monitor';
 
 /** The log `step` every monitored frame is recorded under. */
-export const MONITOR_STEP = 'monitor';
+const MONITOR_STEP = 'monitor';
 
 /** One stream the monitor is registered on. */
 export interface MonitorSource {
