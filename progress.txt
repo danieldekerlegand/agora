@@ -1529,3 +1529,61 @@ console/src/live/evidence.ts --check` → "is current
 - **Verify a "0 findings" check with a positive control.** Section F printed 0 twice for two
   different reasons (a scope bug, then a parse bug) before it printed 0 because the tree is
   clean. Feeding it a name that cannot exist and watching it come back is the cheap proof.
+
+## agora:900 US-2 — Removal, with the tree still green and the reason recorded
+
+Eight commits on `chief/900-dead-code-paydown`, each gated before the next. `make check` EXIT 0
+at the end: provider-router 443 passed / 20 skipped, trainer 433 passed, Erlang dialyzer clean +
+eunit 133 + ct 107 passed / 1 skipped by design, cargo build + clippy -D warnings + test green,
+PyO3 20 passed / 1 skipped, 1483 vitest passed across ELEVEN TS areas. doc-links 2 dead vs 2 on
+main.
+
+1. **The sweep was reading its own report.** Re-running `make dead-code-sweep` at the branch head
+   printed A=0 B=0: US-1's inventory names every candidate it discusses, `progress.txt` records
+   them, and the script's own comments name entry points by path — so each candidate was
+   "referenced" by the document reporting it. Two rules, both strictly stricter: PROSE IS NOT
+   USAGE for a *symbol* (prose mentions are now reported beside a candidate as `namedInProse`,
+   never counted as a reference; for a *path* prose still counts — a README command is real
+   evidence), and THE SEARCHER AND ITS LOGS leave the corpus. Section B then reproduced US-1's
+   fifteen exactly, which is the check that mattered: the list deleted from is the list approved.
+2. `describeScenario`, `CONSENSUS_REALITY_A`, `known_modality` — plus `CONSENSUS_A`, which the
+   alias was the only reader of. The inventory's stated basis for that row ("an alias of
+   `CONSENSUS_A`, **which is used**") was wrong; the verdict held. Corrected in the doc.
+3. Six exports with no importer stop being exports (`live/peer.ts` ×4, `monitor/monitor.ts` ×2).
+4. `console/src/kcs/` → `verdict.ts` (`sightingsNamed`/`unseenVerdict`/`supportFor`) and
+   `json.ts` (`readString`/`strings`/`digestFromUri`). Seven groups, −137/+63.
+5. resolver `union` ×2 → one; the divergent `strings` → `stringOrList`; studio's single-call-site
+   `reasonOf` inlined; `_truthy` ×2 → one `truthy` in ladder.py.
+6. **New private workspace `@agora/service-http`** — the four services' `parsePort` / `readJson` /
+   `sendJson` / `requireObject` / `HttpError`, one copy, 13 tests, `make check-service-http`.
+7. `scripts/check-tasklist-categories.mjs` → `make check-tasklist-categories`, a step of `check`.
+8. The record: `docs/reference/dead-code-inventory.md` gains "What US-2 did, and what it left" —
+   13 survivor rows with the reason each is staying.
+
+Sections before → after: A 5→5, B 15→12, C 228→223, D 36→27, E 2→1, F 0→0.
+
+### Learnings for future iterations
+
+* **A checked-in report poisons the search that produced it.** Any tool that writes findings into
+  the tree and then searches the tree must exclude its own output AND the progress log — this is
+  now `SELF_REPORT` in `scripts/dead-code-sweep.mjs`. Re-derive before you delete, or you are
+  deleting on memory.
+* **Prose naming a symbol is not a reference; prose naming a path is.** Two different rules, and
+  conflating them is how a dead-code report silently empties out.
+* **`node <path>.ts` binds the strip-only loader to the whole import graph, including across a
+  workspace edge.** npm symlinks resolve to the real path, so a new private workspace package
+  works — but verify it by *booting* the service, not by typechecking. `HttpError` assigns its
+  field in the constructor body because parameter properties are rejected.
+* **"Consolidate" is not one move.** Of the four multi-copy helpers in step 5 the right answers
+  were: share it (resolver `union`), rename it (`stringOrList`), *inline* it (studio `reasonOf`,
+  a language idiom spelled inline at 22 sites in 8 packages), and hoist it (`truthy`). A count of
+  duplicate groups does not tell you which.
+* **A shared helper must not learn a protocol.** `@agora/service-http`'s `readJson` takes the
+  error to reject with as an argument, because the status a bad body earns is the service's call
+  (grants 422, registry/resolver 400, knowledge its own `SyncError`). Defaulting it would have
+  been the one place this consolidation changed behaviour.
+* **`ruff format --check` fails after a Python deletion.** Removing a function leaves the blank
+  lines around it; run `cd provider-router && uv run ruff format .` before the gate.
+* **Deleting an export strands its private dependencies.** eslint's `no-unused-vars` caught
+  `CONSENSUS_A`, `tsc`'s `noUnusedLocals` caught four now-unused type imports. Run the gate after
+  each deletion rather than after all of them, or you cannot tell which removal did what.
