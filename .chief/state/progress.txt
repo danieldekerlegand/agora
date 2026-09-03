@@ -79,3 +79,71 @@ Python 443 passed / 20 skipped. translation: 22 wasm byte-identity checks + 20 p
   (`grants`, `knowledge`, `resolver`, `trainer`) and `docs/reference/pack-record-identifier-sweep.md`
   escape the repo and are invisible to the gate (it skips `..` paths). The standard says a path
   into a private sibling should be **prose, not a link**. That is content drift — **US-2's**.
+
+---
+
+## 2026-09-03 — US-2: Content that describes a tree that moved
+
+**Commit** 48acc5d. 21 files: `README.md`, `DESIGN.md`, `CLAUDE.md`, `.chief/agent-context.md`,
+`docs/README.md`, `docs/tutorials/quickstart.md`, `docs/guides/walkthrough-wiring-a-project.md`,
+four `docs/reference/*`, and seven package READMEs (`console`, `studio`, `clients/sdk`,
+`provider-router`, `provider-router-erl`, `trainer`, plus `grants`/`knowledge`/`resolver` link
+repairs).
+
+**The method, since the criterion is "the half a link-checker cannot do".** Four throwaway
+scripts, each over every tracked `.md`: (1) every backticked repo-path-shaped token resolved
+against `git ls-files`, relative to the citing file AND to the root; (2) every `file.ext:NN`
+citation opened and the line PRINTED, so a citation that still resolved but had slid was visible;
+(3) every `make <target>` matched against the Makefile; (4) every backticked identifier ≥4 chars
+grepped across all source. Plus `curl` against PyPI and npm, because "can a reader run this"
+is checkable and nobody had checked.
+
+**The find that justified the whole sweep: six documents told a reader to install a package that
+does not exist.** `pip install agora-provider-router` was the *first command in the README's
+"best first success"*. PyPI 404, npm 404 for `@agora/sdk`, 0 tags. `docs/README.md` (US-1) had
+already written down "nothing has shipped from it" one directory away — the fact was in the tree
+and six files disagreed with it. Replaced with `uv run --project provider-router
+agora-provider-router`, which was **started and observed answering `/doctor`** before it was
+written down.
+
+**Claims the code no longer supports.**
+- `DESIGN.md` called the KCS emitted-telemetry contract **"ratified"** — `make check-gated-ships`
+  prints the refutation on every run. `chief/82` fixed this exact sentence in `console/README.md`
+  and `studio/README.md`, and its own record says *"wherever agora documents it"*. It missed one.
+  **A sweep that claims completeness is a claim to re-check, not to trust.**
+- `README.md` called Studio "planned" twelve lines below its own Layout table listing `studio/`
+  as a gated area. `studio/README.md` headed a section "What lands here next" over
+  `MessageViewer.tsx` and `Analytics.tsx`, which exist, and its module table omitted all four of
+  their files.
+- "koine's **seven** pressure tests" ×3 in `console/README.md`; `coverage.test.ts` count-gates
+  **12**, and `timing.ts`'s own comment already said twelve — the file disagreed with its own
+  package.
+
+**Duplication → one home.** install status (6 → `docs/tutorials/quickstart.md`), the
+shipped-scenario list (3 → `console/README.md`), the area↔gate map (`make help` named
+authoritative in both copies rather than deleting either), `.chief/agent-context.md` → a pointer
+at `CLAUDE.md`.
+
+**Gates.** `make check` **EXIT=0**. Erlang ct ran for real: **107 passed, 1 skipped**
+(live-vendor). TS **1483 passed / 2 skipped across 119 files**. Python router 443/20, trainer 433.
+translation: 22 wasm byte-identity + 20 pytest. `check-doc-links --ratchet`: 0 dead vs 2 on main.
+
+**Learnings for future iterations.**
+- **A doc gate that only checks `docs/` misses the docs that mislead most.** Every finding above
+  is in a file the link checker never opens as a citer (`README.md`, `DESIGN.md`, a package
+  README) or is a claim no link checker can hold (a package that 404s, a count that moved).
+- **Print the cited line, do not just check the file exists.** Six `file:line` citations still
+  resolved and pointed at the wrong line, because 900's edits grew the files above them.
+- **`> **Correction (date) — …**` at the claim + a table in `docs/README.md`** is the portfolio's
+  house style (see `tessera/docs/README.md`, same tasklist, same day). Follow it; do not invent
+  a second shape.
+- **Chief's tasklist numbers are REUSED.** `chief/80` names both `80-erlang-provider-router`
+  (merged `915c07f`) and `80-autonomy-posture-enforcement` (the only `80-` under `completed/`);
+  same for `10` and `50`. A bare `agora:80` in a doc is ambiguous — spell the branch name.
+- **`Updated:` is a record of change, not of attention.** Only `quickstart.md` moved its stamp,
+  because only it was re-read and re-run end to end (its AgentCard JSON still matches a live
+  starter byte for byte).
+- For **US-3**: `docs/archive/` holds 2 files, both with banners. `git log --diff-filter=D -- '*.md'`
+  is the check for "nothing was ever deleted". US-3 also owes the "what was NOT verified"
+  statement — **US-2 already wrote one** at the end of `docs/README.md`; extend it rather than
+  starting a second.
