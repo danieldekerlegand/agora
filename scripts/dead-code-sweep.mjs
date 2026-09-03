@@ -105,16 +105,33 @@ for (const [f, src] of text) {
  */
 const PROSE = /\.(?:md|txt)$/;
 
+/**
+ * THE CHIEF RECORDS — the tasklists under `tasks/chief/` and the runtime state under `.chief/`
+ * — are prose that happens to be JSON, and they are the SAME trap as the inventory: a story's
+ * `notes` field records what the sweep found, candidate by candidate, so the moment US-3's
+ * findings were written down section B fell from 12 to 9 and section E from 1 to 0. A record of
+ * a search is not a consumer. They are therefore evidence of nothing — not a reference, not a
+ * root, not a caller — while staying CANDIDATES themselves, because "no tracked file names this
+ * tasklist" is a true finding about a directory nothing addresses by name.
+ *
+ * Scoped to the RECORDS themselves — the tasklist JSON and `.chief/state/`. `.chief/verify.sh`
+ * stays in the corpus and stays evidence: it is the hook CI runs, and a script it invokes is
+ * run by it, which is exactly what section E asks.
+ */
+const RECORD = /^tasks\/chief\/.*\.json$|^\.chief\/state\//;
+/** Neither code nor a call site: prose about the tree, or the record of work done to it. */
+const isTalk = (f) => PROSE.test(f) || RECORD.test(f);
+
 /** The same corpus minus prose, for the searches that ask "does any CODE say this". */
-const codeText = [...text].filter(([f]) => !PROSE.test(f)).map(([, src]) => src);
+const codeText = [...text].filter(([f]) => !isTalk(f)).map(([, src]) => src);
 
 /** Files other than `self` that use `name`, and how often `self` uses it. */
 function usage(name, self) {
   const per = index.get(name) ?? new Map();
   const others = [...per.keys()].filter((f) => f !== self);
   return {
-    elsewhere: others.filter((f) => !PROSE.test(f)),
-    prose: others.filter((f) => PROSE.test(f)),
+    elsewhere: others.filter((f) => !isTalk(f)),
+    prose: others.filter((f) => isTalk(f)),
     own: per.get(self) ?? 0,
   };
 }
@@ -156,9 +173,21 @@ for (const f of tsFiles) {
 // it is excluded from `usage`: a document that mentions `studio/src/main.tsx` is describing the
 // entry point, not being the thing that loads it, and this sweep's own inventory mentions all
 // four of them.
-const nonTs = files.filter((f) => !isTs(f) && !PROSE.test(f)).map((f) => text.get(f) ?? '');
+// A path in a manifest is written RELATIVE TO THE FILE THAT WRITES IT: `clients/sdk`'s exports
+// entry says `./src/index.ts`, and `console/index.html` says `/src/main.tsx`. Both are resolved
+// here against the naming file's own directory, because a rule that only stripped one leading
+// segment saw the first of those as unrooted and the second not at all — and both were being
+// held up instead by a chief tasklist that happened to quote the full path.
+const nonTs = files.filter((f) => !isTs(f) && !isTalk(f));
+function namesModule(namer, module) {
+  const src = text.get(namer) ?? '';
+  if (src.includes(module)) return true;
+  const dir = path.dirname(namer);
+  const rel = dir === '.' ? module : path.relative(dir, module);
+  return !rel.startsWith('..') && (src.includes(`./${rel}`) || src.includes(`/${rel}`));
+}
 const roots = tsFiles.filter(
-  (f) => /\.test\.tsx?$/.test(f) || nonTs.some((c) => c.includes(f) || c.includes(f.replace(/^[^/]+\//, './'))),
+  (f) => /\.test\.tsx?$/.test(f) || nonTs.some((g) => namesModule(g, f)),
 );
 const reached = new Set();
 for (const stack = [...roots]; stack.length; ) {
@@ -326,7 +355,7 @@ findings.D.sort((a, b) => b.copies - a.copies || b.lines - a.lines);
 const RUNNABLE = /\.(sh|mjs|js|bash)$/;
 for (const f of files.filter((x) => RUNNABLE.test(x) && !x.includes('node_modules'))) {
   const base = path.basename(f);
-  const namedBy = files.filter((g) => g !== f && (text.get(g) ?? '').includes(base));
+  const namedBy = files.filter((g) => g !== f && !RECORD.test(g) && (text.get(g) ?? '').includes(base));
   if (namedBy.length === 0) findings.E.push({ file: f, note: 'no other tracked file names it' });
 }
 
@@ -595,7 +624,7 @@ for (const f of files) {
   const stem = base.replace(/\.[^.]+$/, '');
   let named = false;
   for (const [g, src] of text) {
-    if (g === f) continue;
+    if (g === f || RECORD.test(g)) continue;
     if (src.includes(base) || src.includes(stem)) {
       named = true;
       break;

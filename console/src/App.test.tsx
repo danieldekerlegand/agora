@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createRegistry } from '@agora/registry';
 import type { ScenarioDocument } from '@agora/schemas';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -193,10 +193,24 @@ const watchStandins = (): Promise<FabricMonitor> =>
     }),
   );
 
+/**
+ * The fabric feed, once the sweep that fills it has landed. Opening the monitor renders the
+ * table as soon as the monitor exists — `App` sets it before `sweep()` resolves — so awaiting
+ * the TABLE and then asserting on its CONTENTS is a race, and one that only loses when the host
+ * is busy: it turned `make check` red twice in four runs while the same suite passed six times
+ * out of six on its own. Wait for the sweep's own evidence instead, which is the count.
+ */
+async function sweptFeed(): Promise<HTMLElement> {
+  await waitFor(() => {
+    expect(screen.getByTestId('feed-count').textContent).toMatch(/^[1-9]\d* of /);
+  });
+  return screen.getByRole('table', { name: 'fabric events' });
+}
+
 describe('the live fabric monitor (passive mode)', () => {
   it('shows events crossing the fabric that the console did not initiate', async () => {
     render(<App mode="monitor" run={replay} observe={watchStandins} />);
-    const feed = await screen.findByRole('table', { name: 'fabric events' });
+    const feed = await sweptFeed();
     // A KGP delta and a media event, from two platforms, neither of them asked for here.
     expect(within(feed).getAllByText('claim').length).toBeGreaterThan(0);
     expect(within(feed).getAllByText('asset').length).toBeGreaterThan(0);
@@ -208,7 +222,7 @@ describe('the live fabric monitor (passive mode)', () => {
 
   it('renders every emitted control-plane field and leaves a silent provider absent', async () => {
     render(<App mode="monitor" run={replay} observe={watchStandins} />);
-    const feed = await screen.findByRole('table', { name: 'fabric events' });
+    const feed = await sweptFeed();
     expect(within(feed).getAllByText('processor:agent:ingest').length).toBeGreaterThan(0);
     expect(within(feed).getAllByText('consumer:agent:composer').length).toBeGreaterThan(0);
     expect(within(feed).getAllByText('invoke').length).toBeGreaterThan(0);
@@ -223,6 +237,7 @@ describe('the live fabric monitor (passive mode)', () => {
 
   it('says out loud how much of the control plane it can see', async () => {
     render(<App mode="monitor" run={replay} observe={watchStandins} />);
+    await sweptFeed();
     const limitation = await screen.findByTestId('monitor-limitation');
     expect(limitation.textContent).toMatch(/absent at the invoke level/);
     // Which peers are invisible at the invoke level is on screen per source, not just in prose.
@@ -236,8 +251,8 @@ describe('the live fabric monitor (passive mode)', () => {
 
   it('filters the feed by plane, world and participant', async () => {
     render(<App mode="monitor" run={replay} observe={watchStandins} />);
-    const total = (await screen.findByTestId('feed-count')).textContent;
-    expect(total).toMatch(/^4 of 4 events$/);
+    await sweptFeed();
+    expect(screen.getByTestId('feed-count').textContent).toMatch(/^4 of 4 events$/);
 
     fireEvent.change(screen.getByRole('combobox', { name: /plane/ }), {
       target: { value: 'media' },
@@ -262,9 +277,11 @@ describe('the live fabric monitor (passive mode)', () => {
 
   it('accumulates across sweeps rather than replacing what is on screen', async () => {
     render(<App mode="monitor" run={replay} observe={watchStandins} />);
-    await screen.findByRole('table', { name: 'fabric events' });
+    await sweptFeed();
     fireEvent.click(screen.getByRole('button', { name: 'sweep again' }));
-    expect((await screen.findByTestId('feed-count')).textContent).toBe('8 of 8 events');
+    await waitFor(() => {
+      expect(screen.getByTestId('feed-count').textContent).toBe('8 of 8 events');
+    });
   });
 });
 

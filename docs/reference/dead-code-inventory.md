@@ -34,10 +34,28 @@ legitimate inhabitants and a red build over any of them would be wrong.
 | **Excluded as candidates** | pytest files (collected by filename), TypeScript `*.test.ts(x)` (they are the roots), OTP behaviour callbacks (reached by the behaviour, never by name) |
 | **Annotated, not dropped** | a declaration whose preceding line is a decorator or attribute (`@app.post(...)`, `#[napi]`) is printed **with that line**, so a route handler is never silently listed as dead |
 | **Prose is not usage** | for a *symbol*, a `.md` or `.txt` naming it is talking about it, not calling it — those mentions are reported beside the candidate, never as a reference. For a *path*, prose still counts: a README command is real evidence a script is run |
-| **The searcher is not a consumer** | this file, `scripts/dead-code-sweep.mjs` and the two `progress.txt` logs are excluded from the corpus outright — each names every candidate it discusses, so counting them would empty the report out one iteration after it was first written down |
+| **The searcher is not a consumer** | this file, its US-3 companion, `scripts/dead-code-sweep.mjs` and the two `progress.txt` logs are excluded from the corpus outright — each names every candidate it discusses, so counting them would empty the report out one iteration after it was first written down |
+| **A record of work is not a caller** | added by US-3: `tasks/chief/*.json` and `.chief/state/` are records — a story's `notes` field quotes the candidates it found — so they are evidence of nothing, while staying candidates themselves. `.chief/verify.sh` is NOT a record: it is the hook CI runs |
 
-The last two rows were added by US-2 and are **why the counts below moved**: at US-1 the report
-was read back with itself in the corpus, so it under-counted. Re-running it now prints A=5 (not
+**US-3 corrected the method twice more, and the counts below moved again** — the current run
+prints **A=2, B=12, C=230, D=27, E=1, F=0**. First, the *chief records* joined the searcher's own
+report as evidence of nothing: a tasklist's `notes` field records what each story found, so
+committing US-3's findings into `tasks/chief/900-dead-code-paydown.json` took B from 12 to 9 and
+E from 1 to 0 in one commit. `tasks/chief/*.json` and `.chief/state/` are now read as records
+rather than callers (`.chief/verify.sh` stays evidence — it is the hook CI runs). Second, and
+only visible once that accidental evidence was gone: section A's root detection stripped a single
+leading path segment, so `./src/index.ts` in a package two directories deep and `/src/main.tsx`
+in an `index.html` were invisible to it, and three of the five rows below were being held up only
+by a tasklist quoting their paths. Manifest paths now resolve against the naming file's own
+directory. **Section A is 2** — `console/vite.config.ts` and `studio/vite.config.ts` — and the
+other three rows below are now correctly rooted, with the same verdicts they were given here.
+Section C rose 223 → 230 for the same reason B was restored: seven exports whose only outside
+mention was a tasklist's prose. Both fixes are argued in
+[**What the sweep could not decide**](dead-code-undecidable.md#7-the-trap-this-document-walked-into).
+
+The two rows before them were added by US-2 and are **why the counts moved the first time**: at
+US-1 the report was read back with itself in the corpus, so it under-counted. That run printed
+A=5 (not
 4 — `studio/vite.config.ts` joins the other tool configs, having previously been "referenced" by
 `studio/README.md`), C=228 (not 221) and E=2 (not 1 — `eslint.config.js` joins, found by
 convention like the vite configs). No verdict below changed; the method got stricter, and every
