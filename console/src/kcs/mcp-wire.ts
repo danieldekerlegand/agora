@@ -23,6 +23,7 @@ import {
   LATEST_PROTOCOL_VERSION,
 } from '@modelcontextprotocol/sdk/types.js';
 
+import { digestFromUri, readString } from './json.ts';
 import { RefusedError } from './link.ts';
 import {
   budgetHeaderName,
@@ -231,13 +232,6 @@ function contentOf(result: JsonObject): JsonObject[] {
   return content.filter(isJsonObject);
 }
 
-/** A content-addressed digest embedded in a resource uri (`sha256:…`, `blake3-…`), if any. */
-function digestFromUri(uri: string | undefined): string | undefined {
-  if (uri === undefined) return undefined;
-  const match = /(sha256|sha512|blake3)[-:]([0-9a-fA-F]{8,})/.exec(uri);
-  return match === null ? undefined : `${match[1]}:${match[2]}`;
-}
-
 /** A response-leg summary for a `tools/call`: what came back, by reference. */
 function summariseCall(result: JsonObject): Record<string, Json | undefined> {
   return {
@@ -245,8 +239,4 @@ function summariseCall(result: JsonObject): Record<string, Json | undefined> {
     text: callText(result) !== undefined ? true : undefined,
     assets: callAssets(result).map((asset) => asset.media_type),
   };
-}
-
-function readString(value: Json | undefined): string | undefined {
-  return typeof value === 'string' ? value : undefined;
 }

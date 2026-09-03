@@ -19,6 +19,8 @@
  */
 import { isJsonObject, worldOf, type Json, type JsonObject } from '@agora/schemas';
 
+import { strings } from './json.ts';
+
 /**
  * KINP's reserved equivalence/lifecycle relations (§4.2/§4.3) plus KMI's asset-lineage
  * set (§3). A claim using one of these is *also* a link: it says how two ids relate,
@@ -523,11 +525,6 @@ function attributeConstituents(facts: Facts): void {
       }
     }
   }
-}
-
-function strings(value: Json | undefined): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((entry): entry is string => typeof entry === 'string');
 }
 
 /**

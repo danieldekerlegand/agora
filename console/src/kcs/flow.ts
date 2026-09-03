@@ -46,11 +46,10 @@
  * absent `volume` reads **unknown**, never *low*. BP-1 is the record of what a default
  * costs — a firehose and a trickle indistinguishable on every field the registry indexes.
  */
-import type { Json } from '@agora/schemas';
-
-import type { AssertionContext, AssertionVerdict, Evaluator } from './assertions.ts';
+import type { Evaluator } from './assertions.ts';
 import type { ObservedCapability, ObservedControlFrame, ObservedVolume } from './facts.ts';
-import type { Observation, Sighting } from './log.ts';
+import type { Sighting } from './log.ts';
+import { sightingsNamed, supportFor, unseenVerdict } from './verdict.ts';
 
 /**
  * The extension vocabulary, by the KCB §4.2 clause and the koine delta each one discharges.
@@ -96,8 +95,8 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
    */
   subscription_volume_declared(args, context) {
     const [name] = args;
-    const seen = named(name, context);
-    if (seen.length === 0) return unseen(name, context);
+    const seen = sightingsNamed(name, context);
+    if (seen.length === 0) return unseenVerdict(name, context);
     const silent = seen.filter((sighting) => !states(sighting.value.volume));
     return {
       ok: silent.length === 0,
@@ -106,7 +105,7 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
           ? `${String(name)} declares ${describe(volumeOf(seen[0] as Sighting<ObservedCapability>))}`
           : `${silent.length} of ${seen.length} declaration(s) of ${String(name)} state no ` +
             `volume envelope — KCB §4.2a reads an absent one as UNKNOWN, never as low`,
-      support: entries(silent.length === 0 ? seen : silent),
+      support: supportFor(silent.length === 0 ? seen : silent),
     };
   },
 
@@ -121,10 +120,10 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
    */
   volume_distinguishes(args, context) {
     const [first, second] = args;
-    const left = named(first, context);
-    const right = named(second, context);
-    if (left.length === 0) return unseen(first, context);
-    if (right.length === 0) return unseen(second, context);
+    const left = sightingsNamed(first, context);
+    const right = sightingsNamed(second, context);
+    if (left.length === 0) return unseenVerdict(first, context);
+    if (right.length === 0) return unseenVerdict(second, context);
     const a = volumeOf(left[0] as Sighting<ObservedCapability>);
     const b = volumeOf(right[0] as Sighting<ObservedCapability>);
     if (!states(a) || !states(b)) {
@@ -133,7 +132,7 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
         detail:
           `${String(!states(a) ? first : second)} states no volume envelope — two ports one ` +
           `of which is UNKNOWN are not distinguished, they are undecided (KCB §4.2a)`,
-        support: entries([...left, ...right]),
+        support: supportFor([...left, ...right]),
       };
     }
     const differs = (['rate', 'bytes', 'references', 'cost'] as const).filter(
@@ -147,7 +146,7 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
             `on ${differs.join(', ')}, so the choice is made before binding`
           : `${String(first)} and ${String(second)} declare the same envelope ${describe(a)} — ` +
             `nothing in the declaration tells a firehose from a trickle`,
-      support: entries([...left, ...right]),
+      support: supportFor([...left, ...right]),
     };
   },
 
@@ -178,7 +177,7 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
         detail:
           `${String(id)} carried ${onStep.length} control frame(s), none of them toward the ` +
           `producer — a brake the subscriber cannot pull is BP-5 again`,
-        support: entries(onStep),
+        support: supportFor(onStep),
       };
     }
     const answers = onStep.filter((sighting) => sighting.value.answer !== undefined);
@@ -188,7 +187,7 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
         detail:
           `${String(id)} asked ${describeFrames(asked)} and the producer answered nothing — ` +
           `KCB §4.2c forbids silence`,
-        support: entries(onStep),
+        support: supportFor(onStep),
       };
     }
     if (expected === undefined) {
@@ -200,7 +199,7 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
             ? `${String(id)} asked ${describeFrames(asked)} and was answered ${describeFrames(answers)}`
             : `${String(id)} was answered ${describeFrames(answers)} — KCB §4.2c permits only ` +
               `${ANSWERS.join(' / ')}`,
-        support: entries(onStep),
+        support: supportFor(onStep),
       };
     }
     const matched = answers.filter((sighting) => sighting.value.answer === expected);
@@ -210,7 +209,7 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
         matched.length > 0
           ? `${String(id)} asked ${describeFrames(asked)} and was answered ${String(expected)}`
           : `${String(id)} was answered ${describeFrames(answers)}, not ${String(expected)}`,
-      support: entries(matched.length > 0 ? matched : onStep),
+      support: supportFor(matched.length > 0 ? matched : onStep),
     };
   },
 
@@ -233,7 +232,7 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
         detail:
           `${String(id)} reported no adaptation as lossless or lossy — KCB §4.2b makes that ` +
           `the governing question, so an unstated one is not an unremarkable one`,
-        support: onStep.length === 0 ? context.log.forStep(String(id)) : entries(onStep),
+        support: onStep.length === 0 ? context.log.forStep(String(id)) : supportFor(onStep),
       };
     }
     const lossy = reported.filter((sighting) => sighting.value.lossless !== true);
@@ -250,7 +249,7 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
             `${shed.length} retraction(s) on the stream survived it`
           : `${String(id)} reported ${lossy.length} lossy adaptation(s) — KCB §4.2b never ` +
             `permits shedding a retraction, and a merge past one leaves no hole to find`,
-      support: entries(lossy.length === 0 ? reported : lossy),
+      support: supportFor(lossy.length === 0 ? reported : lossy),
     };
   },
 
@@ -265,8 +264,8 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
    */
   fanout_bounded(args, context) {
     const [name, ceiling] = args;
-    const seen = named(name, context);
-    if (seen.length === 0) return unseen(name, context);
+    const seen = sightingsNamed(name, context);
+    if (seen.length === 0) return unseenVerdict(name, context);
     const volume = volumeOf(seen[0] as Sighting<ObservedCapability>);
     if (volume?.references === undefined) {
       return {
@@ -274,14 +273,14 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
         detail:
           `${String(name)} declares no volume.references — the fetch fan-out onto a third ` +
           `participant is discoverable only by running (KCB §4.2f)`,
-        support: entries(seen),
+        support: supportFor(seen),
       };
     }
     if (typeof ceiling !== 'number') {
       return {
         ok: true,
         detail: `${String(name)} declares ${volume.references} reference(s) per delivery`,
-        support: entries(seen),
+        support: supportFor(seen),
       };
     }
     const perSecond = volume.references * (volume.rate ?? 1);
@@ -290,7 +289,7 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
       detail:
         `${String(name)} declares ${volume.references} reference(s) per delivery at ` +
         `${volume.rate ?? 1}/s = ${perSecond} fetch/s against a bound of ${ceiling}`,
-      support: entries(seen),
+      support: supportFor(seen),
     };
   },
 };
@@ -298,9 +297,6 @@ export const FLOW_EVALUATORS: Record<string, Evaluator> = {
 /** §4.2c's closed set of answers. Anything else is the silence the clause forbids. */
 const ANSWERS = ['resumed', 'gap-unavailable', 'resume-unsupported'];
 
-function named(name: Json | undefined, context: AssertionContext): Sighting<ObservedCapability>[] {
-  return context.log.capabilitiesSeen().filter((sighting) => sighting.value.name === name);
-}
 
 function volumeOf(sighting: Sighting<ObservedCapability>): ObservedVolume | undefined {
   return sighting.value.volume;
@@ -328,17 +324,4 @@ function describeFrames(sightings: Sighting<ObservedControlFrame>[]): string {
     .join(', ');
 }
 
-function unseen(name: Json | undefined, context: AssertionContext): AssertionVerdict {
-  return {
-    ok: false,
-    detail: `no declaration of ${String(name)} was observed`,
-    support: context.log.entries().slice(),
-  };
-}
 
-/** The log slice behind a verdict, deduplicated and in observation order. */
-function entries(sightings: Sighting<unknown>[]): Observation[] {
-  const found = new Map<number, Observation>();
-  for (const sighting of sightings) found.set(sighting.entry.seq, sighting.entry);
-  return [...found.values()].sort((a, b) => a.seq - b.seq);
-}
