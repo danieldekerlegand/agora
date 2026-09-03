@@ -30,7 +30,17 @@
         "A finetune job inside a stated small envelope — name the bound: model size, method, step count — completes through the existing `run_source` launcher and returns real per-step records, not a replayed fixture. `81` left `run_source` resolving either a callable or an iterable; use it rather than adding a path beside it.",
         "The engine is BOUND, not written. Prefer what the ecosystem already runs — lugh's local trainer envelope, or a maintained library agora already depends on. A new training loop authored here would contradict ADR-0005's 'adopt a trainer, never write one', which lugh holds and agora inherits by symmetry.",
         "GATES: `make check` exits 0."
-      ]
+      ],
+      "diffSize": {
+        "files": 7,
+        "lines": 426,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": true
+      }
     },
     {
       "id": "US-2",
@@ -42,7 +52,17 @@
         "The capability's per-method envelope (`engine.envelope()`, shipped by `81`) advertises exactly what now runs. An envelope that widens past what US-1 demonstrated is the advertise-then-refuse failure the KFT contract exists to prevent.",
         "A test drives both sides: one job inside the envelope that RUNS, one outside that REFUSES with the scale code. Two assertions, because a change that only proves the happy path has not shown the boundary moved rather than vanished.",
         "GATES: `make check` exits 0."
-      ]
+      ],
+      "diffSize": {
+        "files": 10,
+        "lines": 494,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": true
+      }
     },
     {
       "id": "US-3",
@@ -53,7 +73,31 @@
         "The Phase A row is rewritten: the launcher and a small-scale engine are done; what needs a funded GPU deployment is the large-scale tier, stated as its own row so the deferral is scoped to what is actually deferred.",
         "Record what was NOT attempted and why — a maintained training image and GPU-scale hyperparameter derivation stay out, and saying so keeps the next reader from re-deriving the boundary.",
         "GATES: `make check` exits 0."
-      ]
+      ],
+      "diffSize": {
+        "files": 4,
+        "lines": 107,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": false
+      }
     }
-  ]
+  ],
+  "mergedToMain": "42e2b2e",
+  "gates": {
+    "local": {
+      "state": "passed",
+      "detail": "the project verify hook (verify.sh) ran and exited 0"
+    },
+    "ci": [
+      {
+        "workflow": "check",
+        "state": "unknown",
+        "detail": "a push of main can start it; whether it RAN for 42e2b2e is not recorded here — chief makes no network call on the merge path. `chief cigate` is what asks GitHub."
+      }
+    ]
+  }
 }
