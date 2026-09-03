@@ -27,6 +27,15 @@ legitimate inhabitants and a red build over any of them would be wrong.
 | **"Unreferenced"** | the token index says no file other than the declaring one says this name |
 | **Excluded as candidates** | pytest files (collected by filename), TypeScript `*.test.ts(x)` (they are the roots), OTP behaviour callbacks (reached by the behaviour, never by name) |
 | **Annotated, not dropped** | a declaration whose preceding line is a decorator or attribute (`@app.post(...)`, `#[napi]`) is printed **with that line**, so a route handler is never silently listed as dead |
+| **Prose is not usage** | for a *symbol*, a `.md` or `.txt` naming it is talking about it, not calling it — those mentions are reported beside the candidate, never as a reference. For a *path*, prose still counts: a README command is real evidence a script is run |
+| **The searcher is not a consumer** | this file, `scripts/dead-code-sweep.mjs` and the two `progress.txt` logs are excluded from the corpus outright — each names every candidate it discusses, so counting them would empty the report out one iteration after it was first written down |
+
+The last two rows were added by US-2 and are **why the counts below moved**: at US-1 the report
+was read back with itself in the corpus, so it under-counted. Re-running it now prints A=5 (not
+4 — `studio/vite.config.ts` joins the other tool configs, having previously been "referenced" by
+`studio/README.md`), C=228 (not 221) and E=2 (not 1 — `eslint.config.js` joins, found by
+convention like the vite configs). No verdict below changed; the method got stricter, and every
+addition is another config located by convention rather than by name.
 
 Two properties of this tree make the TypeScript half exact rather than heuristic, and both are
 themselves searches that returned nothing:

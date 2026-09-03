@@ -40,7 +40,29 @@ const only = (() => {
 })();
 
 const root = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).trim();
-const files = execSync('git ls-files', { cwd: root, encoding: 'utf8' }).trim().split('\n');
+
+/**
+ * THE SEARCHER AND ITS REPORT, excluded from the corpus — otherwise the sweep poisons the
+ * search that produced it. The inventory names every candidate it lists, so once it is
+ * committed the token index sees each name in a second file and section B empties out; section
+ * A's root detection goes the same way, because a table naming an entry point by path makes it
+ * a root. This file's own comments do it too: an example path written down to explain the
+ * method is not a call site. A record of a search is not a consumer, and that is the difference.
+ */
+const SELF_REPORT = new Set([
+  'docs/reference/dead-code-inventory.md',
+  'scripts/dead-code-sweep.mjs',
+  // The running logs. Each iteration writes down what it found, candidate by candidate, so a
+  // finding recorded here becomes "referenced" the moment it is reported — including under
+  // section E, which asks whether any tracked file names a script and would otherwise read
+  // "the sweep said this script is orphaned" as proof that it is not.
+  'progress.txt',
+  '.chief/state/progress.txt',
+]);
+const files = execSync('git ls-files', { cwd: root, encoding: 'utf8' })
+  .trim()
+  .split('\n')
+  .filter((f) => !SELF_REPORT.has(f));
 
 /** Every tracked file's text, read once. Binary-ish reads fail and are simply skipped. */
 const text = new Map();
@@ -67,11 +89,32 @@ for (const [f, src] of text) {
     per.set(f, (per.get(f) ?? 0) + 1);
   }
 }
+/**
+ * PROSE IS NOT USAGE. A `.md` or `.txt` that says a symbol's name is talking *about* it, not
+ * calling it — and this repo's own records (`progress.txt`, a design note, this sweep's
+ * inventory) name every candidate they discuss, so counting prose would empty section B out
+ * one iteration after it was first written down. Prose mentions are therefore kept OUT of the
+ * "who else says this name" answer and reported ALONGSIDE the candidate instead, because
+ * "declared, no code calls it, and three documents describe it" is a finding a reviewer needs
+ * to see rather than one either verdict should swallow.
+ *
+ * The rule is about SYMBOLS only. A prose file naming a *path* — a README command, a docs
+ * citation — is real evidence that a file is reached, and sections A and E still read it.
+ */
+const PROSE = /\.(?:md|txt)$/;
+
+/** The same corpus minus prose, for the searches that ask "does any CODE say this". */
+const codeText = [...text].filter(([f]) => !PROSE.test(f)).map(([, src]) => src);
+
 /** Files other than `self` that use `name`, and how often `self` uses it. */
 function usage(name, self) {
   const per = index.get(name) ?? new Map();
-  const elsewhere = [...per.keys()].filter((f) => f !== self);
-  return { elsewhere, own: per.get(self) ?? 0 };
+  const others = [...per.keys()].filter((f) => f !== self);
+  return {
+    elsewhere: others.filter((f) => !PROSE.test(f)),
+    prose: others.filter((f) => PROSE.test(f)),
+    own: per.get(self) ?? 0,
+  };
 }
 
 const TEST = /\.test\.tsx?$|(^|\/)tests?\//;
@@ -106,7 +149,12 @@ for (const f of tsFiles) {
   }
   edges.set(f, out);
 }
-const nonTs = files.filter((f) => !isTs(f)).map((f) => text.get(f) ?? '');
+// A file declares an entry point by NAMING it somewhere executable — a package.json `exports`,
+// an index.html, a Makefile recipe, a workflow step. Prose is excluded here for the same reason
+// it is excluded from `usage`: a document that mentions `studio/src/main.tsx` is describing the
+// entry point, not being the thing that loads it, and this sweep's own inventory mentions all
+// four of them.
+const nonTs = files.filter((f) => !isTs(f) && !PROSE.test(f)).map((f) => text.get(f) ?? '');
 const roots = tsFiles.filter(
   (f) => /\.test\.tsx?$/.test(f) || nonTs.some((c) => c.includes(f) || c.includes(f.replace(/^[^/]+\//, './'))),
 );
@@ -173,11 +221,12 @@ for (const spec of DECLS) {
     while ((m = spec.re.exec(src))) {
       const name = spec.name(m);
       if (name === undefined || name.startsWith('_')) continue;
-      const { elsewhere, own } = usage(name, f);
+      const { elsewhere, prose, own } = usage(name, f);
       if (elsewhere.length > 0) continue;
       const registration = registeredBy(src, m.index);
       const row = { file: f, lang: spec.lang, symbol: `${spec.kind(m)} ${name}`, ownUses: own };
       if (registration !== null) row.registeredBy = registration;
+      if (prose.length > 0) row.namedInProse = prose;
       if (own <= 1) findings.B.push(row);
       else findings.C.push(row);
     }
@@ -199,7 +248,7 @@ for (const f of files.filter((x) => x.endsWith('.erl') && !x.includes('/test/'))
       const m = /'?([a-zA-Z_0-9]+)'?\/(\d+)/.exec(item.trim());
       if (m === null || CALLBACKS.has(`${m[1]}/${m[2]}`)) continue;
       const qualified = new RegExp(`\\b${mod}:${m[1]}\\b`);
-      if ([...text.values()].some((c) => qualified.test(c))) continue;
+      if (codeText.some((c) => qualified.test(c))) continue;
       const calls = (src.match(new RegExp(`\\b${m[1]}\\s*\\(`, 'g')) ?? []).length;
       const defs = (src.match(new RegExp(`^${m[1]}\\s*\\(`, 'gm')) ?? []).length;
       const row = { file: f, lang: 'erl', symbol: `${mod}:${m[1]}/${m[2]}`, ownUses: calls - defs };
