@@ -1,7 +1,11 @@
 # The dead-code inventory — every candidate, and the search that found it
 
-**Swept at `0c4c0a3` (agora:900 US-1). Nothing is removed here.** This is the artifact a human
-approves *before* deletion; the removals are agora:900 US-2 and the undecidables are US-3.
+**Swept at `0c4c0a3` (agora:900 US-1); removed by US-2 in eight reviewable steps.** The tables
+below are the list as it was approved — kept verbatim, with each removed row marked, because a
+verdict is only checkable against the evidence that was in front of it. What actually happened
+to each one, and the reason every survivor survived, is
+[**What US-2 did, and what it left**](#what-us-2-did-and-what-it-left) at the end. The
+undecidables are US-3.
 
 This portfolio has repeatedly found things that LOOKED dead and were not — a Prolog corpus
 reached by a path nobody found, a `content_qa` declared callerless that had a caller, a docs
@@ -60,7 +64,7 @@ git grep -nE '\b(TODO|FIXME|XXX|HACK)\b' -- '*.ts' '*.tsx' '*.py' '*.erl' '*.rs'
 # → empty
 ```
 
-## A. Modules no import graph reaches — 4 candidates, 0 dead
+## A. Modules no import graph reaches — 5 candidates, 0 dead
 
 `node scripts/dead-code-sweep.mjs --section A` — resolve every relative specifier in every
 tracked `.ts`/`.tsx`; roots are the test files plus any module a **non-TypeScript** file names
@@ -71,13 +75,14 @@ by path (a `package.json` `exports`, an `index.html`, a Makefile recipe, a READM
 | `console/src/main.tsx` | **KEEP** | the Vite entry — `console/index.html:10` names it as `/src/main.tsx`, which is an absolute-from-root spelling the resolver does not follow |
 | `studio/src/main.tsx` | **KEEP** | same, `studio/index.html:10` |
 | `console/vite.config.ts` | **KEEP** | a tool config, loaded by Vite by convention, never imported |
+| `studio/vite.config.ts` | **KEEP** | the same, and only visible once US-2 stopped counting prose: `studio/README.md` had been standing in for a reference |
 | `examples/local-inference/src/index.ts` | **KEEP** | the package's declared `exports` entry (`examples/local-inference/package.json`), and it says in its own header that nothing in this repo depends on it — that is the rule, not a symptom |
 
 **Zero dead modules.** No `.ts`, `.tsx`, `.erl` or `.rs` file in this tree is unreachable:
 the Erlang and Rust module checks (`git grep -lw <module>`, per file) return at least one other
 naming file for every one of the 39 `provider-router-erl/src/*.erl` modules and every crate module.
 
-## B. Symbols declared once and referenced nowhere — 15 candidates, 4 dead
+## B. Symbols declared once and referenced nowhere — 15 candidates, 3 dead (removed)
 
 `node scripts/dead-code-sweep.mjs --section B` — the strongest signal a search over one tree can
 give: declared, and the token index finds the name nowhere else, in no language, in no test.
@@ -87,14 +92,14 @@ give: declared, and the token index finds the name nowhere else, in no language,
 | `provider-router/src/agora_provider_router/app.py` — `mcp_endpoint`, `mcp_stream`, `a2a_endpoint`, `chat_completions`, `image_generations`, `audio_music`, `video_generations` | **KEEP** ×7 | FastAPI routes; the sweep prints each one's `@app.post(...)` / `@app.get(...)` line. Reached by the decorator, and every one is dialled by `provider-router/tests/test_app.py` over HTTP |
 | `trainer/src/agora_trainer/app.py` — `a2a_agent_card` | **KEEP** | same — `@app.get(AGENT_CARD_PATH)` |
 | `registry/path-index/src/binding.rs` — `search_path` | **KEEP** | `#[napi]`; it is the N-API addon's only export, called from JS as `searchPath` (`registry/src/path-index.ts:91`). The rename across the boundary is exactly why a name search cannot see it |
-| `console/src/kcs/outcome.ts` — `describeScenario` | **DEAD** | "The scenario's identity line, for a report header" — no report header calls it. `@agora/console` is `private: true`, so no external consumer is possible |
-| `console/src/kcs/scenarios/multi-authority.ts` — `CONSENSUS_REALITY_A` | **DEAD** | its own doc comment says "Exported for tests" and no test names it; it is a one-line alias of `CONSENSUS_A`, which is used |
-| `provider-router/src/agora_provider_router/backends.py` — `known_modality` | **DEAD** | a `modality in MODALITIES` wrapper with no caller. Not part of the router's external contract: it is on no route and no read surface, and the Erlang router has no counterpart — `apr_ladder` spells the same test inline as `lists:member(Modality, modalities())` |
+| `console/src/kcs/outcome.ts` — `describeScenario` | **DEAD — REMOVED** | "The scenario's identity line, for a report header" — no report header calls it. `@agora/console` is `private: true`, so no external consumer is possible |
+| `console/src/kcs/scenarios/multi-authority.ts` — `CONSENSUS_REALITY_A` | **DEAD — REMOVED** | its own doc comment says "Exported for tests" and no test names it; it is a one-line alias of `CONSENSUS_A`. **This basis was wrong** — `CONSENSUS_A` was not used either, the alias was its only reader, and removing the alias stranded it. The verdict held; both are gone (US-2 step 2) |
+| `provider-router/src/agora_provider_router/backends.py` — `known_modality` | **DEAD — REMOVED** | a `modality in MODALITIES` wrapper with no caller. Not part of the router's external contract: it is on no route and no read surface, and the Erlang router has no counterpart — `apr_ladder` spells the same test inline as `lists:member(Modality, modalities())` |
 | `trainer/src/agora_trainer/lineage.py` — `facts_of` | **UNDECIDABLE → US-3** | its docstring names a consumer — "used by tests/deployments" — that does not exist in this tree. `agora-trainer` builds as a wheel (`make build`), so a deployment outside this repo could import it |
 | `trainer/src/agora_trainer/records.py` — `HEADER_RECORD` | **UNDECIDABLE → US-3** | same wheel surface. The literal it documents (`"header"`) is written out at 6 other sites, so this is also a **duplication** finding: the constant exists and nothing uses it |
 | `trainer/src/agora_trainer/schemas/__init__.py` — `FINETUNE_JOB_ID` | **UNDECIDABLE → US-3** | same wheel surface; documents the schema `$id` the admission validator resolves against, and the validator does not read it |
 
-## C. Exports used only inside their own file — 221 candidates, 0 dead
+## C. Exports used only inside their own file — 228 candidates, 0 dead (6 narrowed)
 
 `node scripts/dead-code-sweep.mjs --section C`. **This is not a deletion list.** Narrowing an
 export removes a *name* from a surface, never a behaviour, and on this tree most of the 221 are
@@ -173,7 +178,7 @@ a sibling script all do.
 
 | Candidate | Verdict | Basis |
 |---|---|---|
-| `scripts/check-tasklist-categories.mjs` | **ORPHANED, not dead** | 109 lines implementing the execution-order rule over `tasks/chief/`, with a documented `Usage:` line — and no Makefile target, no CI step, no README, no `.chief/verify.sh` step names it. It runs and passes today. US-2's choice is to **wire it in or delete it**; leaving a governance check that nothing runs is the one outcome that is wrong |
+| `scripts/check-tasklist-categories.mjs` | **ORPHANED — WIRED IN** | 109 lines implementing the execution-order rule over `tasks/chief/`, with a documented `Usage:` line — and no Makefile target, no CI step, no README, no `.chief/verify.sh` step names it. It runs and passes today. US-2's choice is to **wire it in or delete it**; leaving a governance check that nothing runs is the one outcome that is wrong |
 
 Every other script is named by something: `provider-router/scripts/standalone-test.sh` by
 `provider-router/README.md`, `scripts/check-doc-links.mjs` by `.chief/verify.sh`,
@@ -214,3 +219,57 @@ data reached by directory traversal rather than by name — `tasks/chief/*.json`
 `translation/crates/core/fixtures/golden/datalog/facts/*.facts` and
 `examples/local-inference/configs/*.studio.json` are all named by **no** tracked file and all read
 by every run.
+
+## What US-2 did, and what it left
+
+Eight commits, each its own gate run, on branch `chief/900-dead-code-paydown`. The full
+`make check` after the last one: **exit 0** — provider-router 443 passed / 20 skipped, trainer
+433 passed, Erlang dialyzer clean + eunit 133 passed + ct 107 passed / 1 skipped by design,
+Rust build + `clippy -D warnings` + test green, PyO3 20 passed / 1 skipped, and **1483 vitest
+tests across eleven TypeScript areas against US-1's 1470 across ten** — the difference is
+exactly the 13 tests the new `service-http` package brought with it. **No test was deleted, and
+no test was adjusted, to keep any step green.** That was the bar the story set, and the
+arithmetic above is what makes it checkable rather than asserted.
+
+| Step | What it did |
+|---|---|
+| 1 | the sweep stops reading its own report — prose is not usage for a symbol, and the searcher and its logs leave the corpus |
+| 2 | the three symbols nothing calls: `describeScenario`, `CONSENSUS_REALITY_A` (+ the `CONSENSUS_A` it stranded), `known_modality` |
+| 3 | six exports with no importer stop being exports (`live/peer.ts` ×4, `monitor/monitor.ts` ×2) |
+| 4 | `console/src/kcs/` keeps one copy: new `verdict.ts` + `json.ts`, seven groups gone, −137/+63 lines |
+| 5 | `union` ×2 → one; the divergent `strings` renamed `stringOrList`; studio's single-use `reasonOf` inlined; `_truthy` ×2 → one `truthy` |
+| 6 | `@agora/service-http` — the four services' `parsePort` / `readJson` / `sendJson` / `requireObject` / `HttpError`, one copy, private |
+| 7 | `scripts/check-tasklist-categories.mjs` becomes `make check-tasklist-categories`, a step of `make check` |
+| 8 | this record |
+
+Section by section, before → after: **A** 5 → 5, **B** 15 → 12, **C** 228 → 223, **D** 36 → 27,
+**E** 2 → 1, **F** 0 → 0.
+
+### What survived, and why — the part worth more than the deletions
+
+This is here so the next sweep does not re-litigate the same files. Every row below **looked**
+like a finding and is staying.
+
+| Survivor | Why it is not going |
+|---|---|
+| the 12 remaining section-B rows | 8 are decorator- or attribute-registered (7 FastAPI routes, `a2a_agent_card`, `#[napi] search_path`) and reached by a mechanism no name search can follow; 3 are US-3's undecidables (`facts_of`, `HEADER_RECORD`, `FINETUNE_JOB_ID`, all on a wheel's surface); the sweep prints the registration line for each of the first group, so none is silently listed as dead |
+| the 223 remaining section-C rows | narrowing an export removes a *name*, never a behaviour, and on this tree most are not even that: a Python module constant has no private spelling that is not also a rename of a wheel's surface, an exported `interface` is the declared shape of an exported function's parameter, and **all 32 Erlang rows are that language's spelling of a module constant** — `apr_ladder:placeholder/0` IS the constant |
+| all 5 section-A modules | two Vite entries named from `index.html` in a spelling the resolver does not follow, two `vite.config.ts` loaded by convention, and `examples/local-inference/src/index.ts`, whose own header says nothing in this repo depends on it — the rule, not a symptom |
+| `eslint.config.js` (section E) | found by convention like the vite configs; no file names it and none should |
+| the five generation routes in `app.py` (D, 5×) | identical bodies behind five decorators, and **the route table is external contract** — `apr_conformance_SUITE` pins the five paths byte for byte. A shared body behind five decorators is the safe form; one handler is not |
+| `console/src/live/peer.ts`'s `send` / `asObject` / `accept` vs `examples/`, and the examples' own `readJson` / `promptOf` / `getJson` pair (D, 4× / 3× / 2× / 2× each) | the examples' copies are a **stated rule** — published-SDK-only, runnable under Node's strip-only loader, and a shared helper would make the starter un-copyable, which is its whole purpose. Consolidating only the console's fourth copy would lower the count without ending the duplication, and the console's stand-in peer is deliberately built like an arbitrary outside participant rather than out of agora's internals |
+| `studio`'s remaining `reasonOf`, and 22 inline `err instanceof Error ? err.message : String(err)` across 8 packages | a two-token language idiom, not an implementation. A cross-package import for it costs more than the duplication, and drift in it is harmless. The one copy with a *single* call site was inlined (step 5) so the package is consistent with itself; the two-call-site one stays local |
+| the test-local helpers in D (`statusOf` ×4, `indexed` ×4, `loadFixture` ×2, `client_for` ×2, `_dispatch` ×2, `getJson` ×2, `runs` ×2, `at` ×2, `_clean_overrides` ×2, `schema_and_graph` ×3, `complete` ×2) | US-1's consolidate list did not include them, and deliberately: a three-line fixture helper beside the assertions it serves is what lets a test file be read on its own. A shared test-utils module trades that for a count |
+| `provider-router/` ⇔ `provider-router-erl/`, `provider-router/` ⇔ `trainer/`, `registry/path-index/` ⇔ `registry/src/path.ts`, `artifact_validator.py` ⇔ `validator.ts`, `translation/crates/core` ⇔ its facades | US-1's *do NOT consolidate* table, unchanged. Each is a contract held by two implementations on purpose; merging any of them defeats the gate that compares them |
+| the whole *deliberately unexercised* table (the dual-accept legacy URI, `DECLARED_LAGS`, `GATE_DECLARATIONS`, the parked Python router, the KCS refusal paths, the toolchain-optional translation crates, the attributed litellm spike) | unexercised **and says so**. Deleting any of it removes a stated contract, and every row names the event that ends it |
+| `resolver/src/authority.ts` `types` ⇔ `ids`, `trainer/src/agora_trainer/posture.py` `problem` ⇔ `refusal`, the two `__init__` pairs | same body, different meaning — two accessors over different fields, and two constructors for different adapters. Merging on body identity here would couple things that are alike only by accident, which is the failure mode a *name*-blind duplicate search has |
+
+### One correction, and one method defect, both found by doing the removals
+
+* The inventory said `CONSENSUS_REALITY_A` was "a one-line alias of `CONSENSUS_A`, **which is
+  used**". It was not used; the alias was its only reader. The verdict survived, the stated
+  basis did not — recorded in the row itself above.
+* Re-running `make dead-code-sweep` at the head of this branch printed **A=0, B=0**: US-1's own
+  artifacts had landed in the corpus and every candidate was now "referenced" by the document
+  that reported it. Step 1 fixed that before anything was deleted, which is the only order in
+  which the fix means anything. Both rules it added are in the method table at the top.
