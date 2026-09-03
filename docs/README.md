@@ -32,6 +32,7 @@ The map. Structured per the ecosystem
 - [`record.id` vs `csid` — every site that reads a pack record's identifier](reference/pack-record-identifier-sweep.md)
 - [The emitted-exchange record — a draft ADR proposed to koine](reference/koine-adr-kcs-emitted-telemetry.md)
 - [The dead-code inventory — every candidate, and the search that found it](reference/dead-code-inventory.md)
+- [What the sweep could not decide — the undecidable list, and the limits of the method](reference/dead-code-undecidable.md)
 
 ## Explanation
 

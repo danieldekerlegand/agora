@@ -5,7 +5,9 @@ below are the list as it was approved — kept verbatim, with each removed row m
 verdict is only checkable against the evidence that was in front of it. What actually happened
 to each one, and the reason every survivor survived, is
 [**What US-2 did, and what it left**](#what-us-2-did-and-what-it-left) at the end. The
-undecidables are US-3.
+undecidables — the rows no search over one tree can settle — are US-3, and they are written out
+with the limits of the method in
+[**What the sweep could not decide**](dead-code-undecidable.md).
 
 This portfolio has repeatedly found things that LOOKED dead and were not — a Prolog corpus
 reached by a path nobody found, a `content_qa` declared callerless that had a caller, a docs
@@ -211,8 +213,10 @@ contract. Each of these is unreached today by design, and each names the event t
 
 ## What this sweep cannot see
 
-Stated in full by agora:900 US-3. In short, and it is the reason no row above says "delete,
-obviously": a static search over **one tree** cannot see a consumer in another. `@agora/sdk` and
+Stated in full, with the eleven rows it leaves in place, by
+[**What the sweep could not decide**](dead-code-undecidable.md) (agora:900 US-3) — and
+re-derivable as `node scripts/dead-code-sweep.mjs --section U`. In short, and it is the reason no
+row above says "delete, obviously": a static search over **one tree** cannot see a consumer in another. `@agora/sdk` and
 `@agora/schemas` are published, `provider-router` and `agora-trainer` build as wheels, and the
 three `trainer/` rows in section B are marked UNDECIDABLE for exactly that reason. Nor can it see
 data reached by directory traversal rather than by name — `tasks/chief/*.json`,

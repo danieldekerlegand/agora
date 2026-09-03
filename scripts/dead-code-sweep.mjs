@@ -27,6 +27,7 @@
  *   D  byte-identical implementations of one behaviour, after normalising whitespace
  *   E  scripts and data files no other tracked file names
  *   F  declared dependencies nothing imports
+ *   U  what none of the above can decide — left in place, and why (agora:900 US-3)
  */
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -51,6 +52,7 @@ const root = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).tri
  */
 const SELF_REPORT = new Set([
   'docs/reference/dead-code-inventory.md',
+  'docs/reference/dead-code-undecidable.md',
   'scripts/dead-code-sweep.mjs',
   // The running logs. Each iteration writes down what it found, candidate by candidate, so a
   // finding recorded here becomes "referenced" the moment it is reported — including under
@@ -119,7 +121,7 @@ function usage(name, self) {
 
 const TEST = /\.test\.tsx?$|(^|\/)tests?\//;
 const isTs = (f) => /\.tsx?$/.test(f);
-const findings = { A: [], B: [], C: [], D: [], E: [], F: [] };
+const findings = { A: [], B: [], C: [], D: [], E: [], F: [], U: [] };
 
 // --- A: TypeScript modules no import graph reaches -----------------------------------------
 // Resolves every relative specifier (the tree has no `export *` and no dynamic `import()`, so
@@ -404,6 +406,230 @@ for (const f of files.filter((x) => /(^|\/)pyproject\.toml$/.test(x))) {
   for (const n of unusedDeps(f, [...new Set(names)])) findings.F.push({ manifest: f, dep: n });
 }
 
+// --- U: what this method cannot decide -----------------------------------------------------
+// Every section above answers one question — "does any tracked file say this name". U is the
+// register of the places where that question is the WRONG one: where "nothing says it" is not
+// evidence of death, because the caller is outside this tree, or the name it calls is emitted
+// by a macro, or is assembled at runtime, or the file is reached by a directory listing that
+// names nothing at all. NOTHING HERE IS A REMOVAL CANDIDATE — the honest verdict is
+// UNDECIDABLE and the row stays. Written out, with what would decide each one, in
+// docs/reference/dead-code-undecidable.md.
+//
+// Six bases. Two of them list CANDIDATES (a `?` marks the rows this tree cannot settle); four
+// list the SITES where the method is blind, which is a register of the blindness rather than
+// of anything suspected. A basis prints AT ZERO, because a search that found nothing is a
+// finding — "this tree has no reflection" is why section B can be read as strongly as it is,
+// and a basis that only appears when non-empty cannot be told from one nobody ran.
+
+/**
+ * The units that leave this tree: a `package.json` that is not `private`, and a `pyproject.toml`
+ * that declares a build backend. Anything they publish is callable by code no search here can
+ * reach. Rust is absent on purpose — every crate in this workspace carries `publish = false`,
+ * so a crate leaves only through a wheel or an addon, which is what the pyproject rule and the
+ * `#[napi]` / `#[pyfunction]` / `#[wasm_bindgen]` attributes below find.
+ */
+const distributable = [];
+for (const f of files.filter((x) => x.endsWith('package.json') && !x.includes('node_modules'))) {
+  let pkg;
+  try {
+    pkg = JSON.parse(text.get(f) ?? '{}');
+  } catch {
+    continue;
+  }
+  if (pkg.private === true) continue;
+  distributable.push({ dir: path.dirname(f), how: `npm ${pkg.name ?? path.dirname(f)}` });
+}
+for (const f of files.filter((x) => /(^|\/)pyproject\.toml$/.test(x))) {
+  const tables = tomlTables(text.get(f) ?? '');
+  if (!tables.has('build-system')) continue;
+  const named = /name\s*=\s*"([^"]+)"/.exec((tables.get('project') ?? []).join('\n'));
+  distributable.push({ dir: path.dirname(f), how: `wheel ${named?.[1] ?? path.dirname(f)}` });
+}
+/** The innermost distributable unit containing `file`, or null. */
+function unitOf(file) {
+  const containing = distributable.filter((u) => u.dir === '.' || file.startsWith(`${u.dir}/`));
+  containing.sort((a, b) => b.dir.length - a.dir.length);
+  return containing[0] ?? null;
+}
+// A section-B row on a published surface is the core undecidable: declared, said nowhere in
+// this tree, and reachable by a consumer this tree does not contain. Where the declaration
+// also carries a registration line, that line decides it — a route is dialled by its decorator
+// whoever imports the package — so the row is reported without a `?`.
+for (const row of findings.B) {
+  const unit = unitOf(row.file);
+  if (unit === null) continue;
+  const out = {
+    basis: 'a consumer outside this tree',
+    file: row.file,
+    symbol: row.symbol,
+    published: unit.how,
+    undecided: row.registeredBy === undefined,
+  };
+  if (row.registeredBy !== undefined) out.note = `registered by ${row.registeredBy}`;
+  findings.U.push(out);
+}
+// Section C is not a deletion list, but narrowing an export on a published surface is still a
+// change to that surface, so the count belongs here rather than reading as free.
+findings.U.push({
+  basis: 'a consumer outside this tree',
+  file: '(section C)',
+  note: `${String(findings.C.filter((r) => unitOf(r.file) !== null).length)} of ${String(findings.C.length)} file-local exports sit on a distributable surface — narrowing one renames a published name`,
+  undecided: false,
+});
+
+/**
+ * Bindings a macro emits. `#[napi] fn search_path` is called from JavaScript as `searchPath`:
+ * the name a caller writes is invented by the macro and appears nowhere in the Rust. The same
+ * holds for PyO3 and wasm-bindgen, whose glue is generated at build time and is not tracked.
+ * A row is decided when SOME tracked file says the name under one of its spellings — that is a
+ * caller in this tree — and `?` when none does, which is the case a name search cannot close.
+ */
+const FFI = /#\[(napi|pyfunction|pymodule|wasm_bindgen)[\]( ]/;
+const camel = (name) => name.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
+const fileSet = new Set(files);
+/** The crate a Rust file belongs to — a caller inside it beats a homonym in a sibling facade. */
+function crateOf(file) {
+  let dir = path.dirname(file);
+  while (dir !== '.' && dir !== '/' && !fileSet.has(`${dir}/Cargo.toml`)) dir = path.dirname(dir);
+  return dir;
+}
+for (const f of files.filter((x) => x.endsWith('.rs'))) {
+  const lines = (text.get(f) ?? '').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const m = FFI.exec(lines[i]);
+    if (m === null) continue;
+    const decl = lines.slice(i + 1, i + 5).find((l) => /\b(fn|struct|impl)\s/.test(l));
+    const name = /\b(?:fn|struct)\s+([A-Za-z0-9_]+)/.exec(decl ?? '')?.[1];
+    // A file that DECLARES its own symbol of the same name is a homonym, not a caller: the
+    // four facades over one translation core each spell `to_tsv`, and a token search cannot
+    // tell those apart from a call. Declarations are therefore struck out of the evidence.
+    const callers =
+      name === undefined
+        ? []
+        : [name, camel(name)].flatMap((spelling) =>
+            usage(spelling, f).elsewhere.filter(
+              (g) =>
+                !new RegExp(String.raw`\b(?:fn|def|function|const|let)\s+${spelling}\b`).test(
+                  text.get(g) ?? '',
+                ),
+            ),
+          );
+    const crate = crateOf(f);
+    callers.sort(
+      (a, b) =>
+        (b.startsWith(`${crate}/`) ? 1 : 0) - (a.startsWith(`${crate}/`) ? 1 : 0) ||
+        a.length - b.length,
+    );
+    findings.U.push({
+      basis: 'a name a macro emits',
+      file: f,
+      line: i + 1,
+      symbol: (decl ?? lines[i]).trim().replace(/\s*\{.*$/, ''),
+      note:
+        callers.length === 0
+          ? `#[${m[1]}] — no tracked file says the name`
+          : `#[${m[1]}] — said in ${callers[0]}`,
+      undecided: callers.length === 0,
+    });
+  }
+}
+
+/**
+ * Reflection — a call whose target is assembled or looked up at runtime, so no name is written
+ * down for the index to find. A REGISTER OF SITES, not of suspects: what it says is "these are
+ * the places a symbol could be reached without being named", and its usefulness is mostly in
+ * how short it is. Comment lines are skipped; a comment describing `require()` is not one.
+ */
+const REFLECTION = [
+  { lang: 'py', files: /\.py$/, re: /\b(?:getattr|setattr|globals|locals|__import__|importlib|eval|exec)\s*[(.]/ },
+  { lang: 'ts/js', files: /\.tsx?$|\.mjs$|\.js$/, re: /\b(?:eval|new Function|require|import)\s*\(/ },
+  { lang: 'erl', files: /\.erl$/, re: /\b(?:apply|list_to_atom|binary_to_atom|list_to_existing_atom)\s*\(/ },
+  { lang: 'rs', files: /\.rs$/, re: /\bmacro_rules!/ },
+];
+const COMMENT = /^\s*(?:\/\/|\/\*|\*|#|%)/;
+for (const spec of REFLECTION) {
+  for (const f of files.filter((x) => spec.files.test(x))) {
+    (text.get(f) ?? '').split('\n').forEach((line, i) => {
+      if (COMMENT.test(line) || !spec.re.test(line)) return;
+      findings.U.push({
+        basis: 'a name assembled at runtime',
+        file: f,
+        line: i + 1,
+        symbol: line.trim().slice(0, 88),
+        note: spec.lang,
+        undecided: false,
+      });
+    });
+  }
+}
+
+/**
+ * Directory traversal reaches a file without naming it, so section E's "does any tracked file
+ * name this" is blind to everything read that way. The sites are the register; the files that
+ * fall through the gap are the next basis.
+ */
+const TRAVERSAL = /\b(?:readdirSync|readdir|readDir|read_dir|iterdir|listdir|globSync|glob|walkdir)\s*\(/;
+for (const f of files.filter((x) => /\.(?:tsx?|mjs|js|py|erl|rs)$/.test(x))) {
+  (text.get(f) ?? '').split('\n').forEach((line, i) => {
+    if (COMMENT.test(line) || !TRAVERSAL.test(line)) return;
+    findings.U.push({
+      basis: 'reached by traversal, never by name',
+      file: f,
+      line: i + 1,
+      symbol: line.trim().slice(0, 88),
+      undecided: false,
+    });
+  });
+}
+/**
+ * The files no tracked file names, by path or by stem. Every one is reached by a traversal
+ * above or by a tool's own convention, and none of them can be decided by a search: the search
+ * is looking for a reference that, by construction, does not exist. Files collected BY
+ * CONVENTION — pytest modules, vitest `*.test.ts`, Common Test suites — are excluded, or the
+ * list is 200 rows of test files and the handful that matter are buried.
+ */
+const BY_CONVENTION = /\.test\.tsx?$|(^|\/)tests?\/|_SUITE\.erl$|_tests\.erl$/;
+for (const f of files) {
+  if (BY_CONVENTION.test(f)) continue;
+  const base = path.basename(f);
+  const stem = base.replace(/\.[^.]+$/, '');
+  let named = false;
+  for (const [g, src] of text) {
+    if (g === f) continue;
+    if (src.includes(base) || src.includes(stem)) {
+      named = true;
+      break;
+    }
+  }
+  if (!named)
+    findings.U.push({
+      basis: 'named by no tracked file, at all',
+      file: f,
+      note: 'nothing names it, or its stem',
+      undecided: true,
+    });
+}
+
+/**
+ * Generated artifacts — a file that says in its first lines that a generator wrote it. Its
+ * contents are decided by that generator: a symbol appearing only here is not evidence of use,
+ * and a symbol the generator emits is not evidence of death in the template that emits it.
+ */
+const GENERATED = /\b(?:@generated|generated by)\b|do not edit/i;
+for (const f of files) {
+  const marker = (text.get(f) ?? '')
+    .split('\n')
+    .slice(0, 10)
+    .find((l) => GENERATED.test(l));
+  if (marker === undefined) continue;
+  findings.U.push({
+    basis: 'written by a generator',
+    file: f,
+    note: marker.trim().slice(0, 88),
+    undecided: false,
+  });
+}
+
 // --- report --------------------------------------------------------------------------------
 const TITLES = {
   A: 'modules no import graph reaches',
@@ -412,7 +638,22 @@ const TITLES = {
   D: 'byte-identical implementations of one behaviour',
   E: 'scripts no other tracked file names',
   F: 'declared dependencies nothing imports',
+  U: 'candidates this method cannot decide — LEFT IN PLACE',
 };
+/**
+ * U's bases, printed in this order and printed AT ZERO. A search that found nothing is a
+ * finding — "this tree has no reflection" is the reason section B can be read as strongly as
+ * it is — and a basis that only appears when it is non-empty cannot be told apart from a
+ * basis nobody searched.
+ */
+const U_BASES = [
+  { name: 'a consumer outside this tree', of: 'candidates' },
+  { name: 'a name a macro emits', of: 'candidates' },
+  { name: 'a name assembled at runtime', of: 'sites' },
+  { name: 'reached by traversal, never by name', of: 'sites' },
+  { name: 'named by no tracked file, at all', of: 'candidates' },
+  { name: 'written by a generator', of: 'sites' },
+];
 if (asJson) {
   console.log(JSON.stringify(findings, null, 2));
 } else {
@@ -420,6 +661,22 @@ if (asJson) {
     if (only !== null && only !== key) continue;
     const rows = findings[key];
     console.log(`\n== ${key}. ${TITLES[key]} — ${rows.length}`);
+    if (key === 'U') {
+      for (const basis of U_BASES) {
+        const group = rows.filter((row) => row.basis === basis.name);
+        const open = group.filter((row) => row.undecided === true).length;
+        console.log(
+          `   -- ${basis.name} — ${group.length} ${basis.of}` +
+            (basis.of === 'sites' ? '' : `, ${open} UNDECIDABLE`),
+        );
+        for (const row of group) {
+          const where = row.file + (row.line === undefined ? '' : `:${String(row.line)}`);
+          const what = [row.symbol, row.note, row.published].filter((x) => x !== undefined);
+          console.log(`      ${row.undecided === true ? '?' : ' '} ${where}\t${what.join('  ')}`);
+        }
+      }
+      continue;
+    }
     for (const row of rows) {
       if (key === 'D') console.log(`   ${row.copies}×  ${row.sites.join('  ')}`);
       else if (key === 'F') console.log(`   ${row.manifest}: ${row.dep}`);
