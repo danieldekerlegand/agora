@@ -1476,3 +1476,56 @@ console/src/live/evidence.ts --check` → "is current
 - Next: US-2 — draft the koine ADR proposing the span vocabulary as a KCS extension (the ADR must
   admit the divergences, and finding 1 above is the honest frame: agora specified an emitter it
   never built).
+
+---
+## 900/US-1 — An inventory, measured before anything is removed
+- **The sweep is a COMMAND, not a memory.** New `scripts/dead-code-sweep.mjs` + `make
+  dead-code-sweep`, and `docs/reference/dead-code-inventory.md` records what it printed at
+  `0c4c0a3` with a verdict per candidate. Corpus is exactly `git ls-files`; it builds one
+  identifier→(file,count) index over every tracked file and answers every "who else says this
+  name" from that, so the whole report is seconds rather than a grep per candidate.
+- **It REPORTS and exits 0, and is deliberately not a step of `make check`.** Every section has
+  legitimate inhabitants — OTP behaviour callbacks, the deliberately duplicated Python router, an
+  export a consumer outside this tree calls — so a red build over any of them would be wrong.
+- **What it found.** Zero dead modules in any language. Zero unused dependencies across all 22
+  manifests. Zero commented-out code and zero TODO markers (both searches are recorded in the doc
+  precisely *because* they were empty). 15 declared-once-referenced-nowhere candidates, of which
+  only 4 are dead (`console` `describeScenario` + `CONSENSUS_REALITY_A`, provider-router
+  `known_modality`, trainer `HEADER_RECORD`), 8 are decorator/addon-registered, and 3 are
+  UNDECIDABLE and handed to US-3. 221 exports used only inside their own file — narrowable, NOT
+  deletable. 36 byte-identical duplicate groups. 1 orphaned script.
+- **The orphan for US-2 to decide:** `scripts/check-tasklist-categories.mjs` runs and passes but
+  NOTHING names it — no Makefile target, no CI step, no README, no `.chief/verify.sh` step. Wire
+  it in or delete it; a governance check nothing runs is the one wrong outcome.
+- **Duplication worth consolidating in US-2:** `parsePort` byte-identical in all four of
+  `grants`/`knowledge`/`registry`/`resolver` `src/main.ts`; `readJson`, `sendJson`,
+  `requireObject` and `class HttpError` across the same four `src/server.ts`; `entries`, `unseen`
+  and `named` three times each inside `console/src/kcs/` (flow/posture/versioning); `_truthy`
+  twice inside `provider-router`. Do NOT touch the deliberate duplicates — they are tabled
+  separately in the doc with the reason each stays.
+
+### Learnings for future iterations
+- **`-export` is NOT public surface in Erlang.** The language has no module-level constant, so
+  `apr_ladder:placeholder/0` and `apr:default_identity/0` *are* the constants — 32 of the 221
+  file-local-only rows are exactly that. Ask for a QUALIFIED caller (`mod:fun`) and treat the OTP
+  behaviour callbacks (`init/1`, `handle_call/3`, `start_link/*`, …) as reached by the behaviour,
+  or the report is 90% noise. Also: `\bapr_config:env\b` correctly does not match
+  `apr_config:env_file(` — `_` is a word character, so the word boundary does the right thing.
+- **A search that finds nothing is a finding, and belongs in the artifact.** `git grep 'export \*'`
+  and `git grep 'import('` over the TS tree are both empty, which is what makes section A
+  *reachability* rather than a guess; the commented-out-code and TODO searches are empty too. An
+  inventory that only lists hits cannot be distinguished from one whose method was too weak.
+- **Print the registration, never drop the row.** A decorated `def` and a `#[napi] pub fn` are
+  referenced by a mechanism no name search can follow. Excluding them hides them; listing them as
+  dead is a lie. The sweep prints the `@app.post(...)` / `#[napi]` line beside the symbol, which
+  is also how the `search_path` → `searchPath` rename across the N-API boundary shows up as a
+  *reason*, not an anomaly.
+- **zsh eats `===`.** `echo ===` triggers zsh's `=` filename expansion and dies `== not found`,
+  killing the rest of a compound command. Use `echo ---` in throwaway shell one-liners.
+- **`uvicorn[standard]` breaks a naive TOML dependency regex.** `dependencies\s*=\s*\[([^\]]*)\]`
+  stops at the `]` inside the extra and silently reads half the list — the check then passes
+  because it checked almost nothing. Parse dependency arrays line by line, and read
+  `[project.optional-dependencies]`'s arrays too or the dev toolchain is never checked.
+- **Verify a "0 findings" check with a positive control.** Section F printed 0 twice for two
+  different reasons (a scope bug, then a parse bug) before it printed 0 because the tree is
+  clean. Feeding it a name that cannot exist and watching it come back is the cheap proof.
