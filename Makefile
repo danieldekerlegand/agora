@@ -247,6 +247,15 @@ build-sdk: install-ts  ## Emit + stage the publishable @agora/sdk and @agora/sch
 publish-dry-run: build-sdk  ## Show exactly what `npm publish` would ship for the SDK and its dependency
 	npm publish --dry-run ./schemas/.publish ./clients/sdk/.publish
 
+# The dead-code sweep (agora:900) — the SEARCH behind docs/reference/dead-code-inventory.md.
+# Deliberately NOT a step of `check`: every section it prints has legitimate inhabitants (OTP
+# behaviour callbacks, the deliberately duplicated Python router, an export a consumer outside
+# this tree calls), so a red build over any of them would be wrong. It is a report you re-run
+# before deleting anything, so nobody deletes on memory.
+.PHONY: dead-code-sweep
+dead-code-sweep:  ## Report unreferenced modules/symbols, duplicated implementations and unused deps
+	node scripts/dead-code-sweep.mjs
+
 fmt:  ## Auto-format the Python areas (the TS areas are lint-only)
 	$(UV) run ruff format .
 	$(UV) run ruff check --fix .

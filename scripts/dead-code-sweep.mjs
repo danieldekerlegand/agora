@@ -1,0 +1,386 @@
+#!/usr/bin/env node
+/**
+ * The dead-code sweep — the SEARCH behind `docs/reference/dead-code-inventory.md`.
+ *
+ * A candidate list without its method is unreviewable, and a method that only ran once is a
+ * claim nobody can re-check. So the searches live here, as one command, and the inventory
+ * records what they printed at a named commit. Re-run it before deleting anything:
+ *
+ *   node scripts/dead-code-sweep.mjs            # the whole report
+ *   node scripts/dead-code-sweep.mjs --json     # the same findings, machine-readable
+ *   node scripts/dead-code-sweep.mjs --section D
+ *
+ * It REPORTS and always exits 0. It is not a gate: every section below has legitimate
+ * inhabitants (OTP behaviour callbacks, a deliberately duplicated contract of record, an
+ * export a consumer outside this repo calls), so a red build over any of them would be wrong.
+ * What it does is make the list cheap enough to re-derive that nobody deletes on memory.
+ *
+ * SCOPE. Everything `git ls-files` reports, which is the whole tracked tree and nothing else —
+ * no node_modules, no build output, no sibling repo. See the inventory's "Limits of the method"
+ * for what that cannot see; the short version is that a consumer outside this tree is invisible
+ * to every search here.
+ *
+ * SECTIONS
+ *   A  modules no import graph reaches (TypeScript; entry points are roots)
+ *   B  symbols declared once and referenced nowhere — the strongest signal
+ *   C  exports used only inside their own file — narrowable, NOT deletable
+ *   D  byte-identical implementations of one behaviour, after normalising whitespace
+ *   E  scripts and data files no other tracked file names
+ *   F  declared dependencies nothing imports
+ */
+import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const args = process.argv.slice(2);
+const asJson = args.includes('--json');
+const only = (() => {
+  const i = args.indexOf('--section');
+  return i >= 0 ? (args[i + 1] ?? '').toUpperCase() : null;
+})();
+
+const root = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).trim();
+const files = execSync('git ls-files', { cwd: root, encoding: 'utf8' }).trim().split('\n');
+
+/** Every tracked file's text, read once. Binary-ish reads fail and are simply skipped. */
+const text = new Map();
+for (const f of files) {
+  try {
+    text.set(f, fs.readFileSync(path.join(root, f), 'utf8'));
+  } catch {
+    /* unreadable (binary) — nothing here searches it */
+  }
+}
+
+/**
+ * token → per-file occurrence count. Every search below is "who else says this name", so it is
+ * asked of an index built once rather than by re-scanning the tree per candidate.
+ */
+const index = new Map();
+const IDENT = /[A-Za-z_$][A-Za-z0-9_$]*/g;
+for (const [f, src] of text) {
+  IDENT.lastIndex = 0;
+  let m;
+  while ((m = IDENT.exec(src))) {
+    let per = index.get(m[0]);
+    if (per === undefined) index.set(m[0], (per = new Map()));
+    per.set(f, (per.get(f) ?? 0) + 1);
+  }
+}
+/** Files other than `self` that use `name`, and how often `self` uses it. */
+function usage(name, self) {
+  const per = index.get(name) ?? new Map();
+  const elsewhere = [...per.keys()].filter((f) => f !== self);
+  return { elsewhere, own: per.get(self) ?? 0 };
+}
+
+const TEST = /\.test\.tsx?$|(^|\/)tests?\//;
+const isTs = (f) => /\.tsx?$/.test(f);
+const findings = { A: [], B: [], C: [], D: [], E: [], F: [] };
+
+// --- A: TypeScript modules no import graph reaches -----------------------------------------
+// Resolves every relative specifier (the tree has no `export *` and no dynamic `import()`, so
+// the graph is fully static — verified by `git grep -n 'export \*' -- '*.ts' '*.tsx'` and
+// `git grep -n 'import(' -- '*.ts' '*.tsx'`, both empty). Roots are the test files plus any
+// module a NON-TypeScript file names by path (package.json `exports`, index.html, a Makefile
+// recipe, a README command) — which is how an entry point declares itself here.
+const tsFiles = files.filter(isTs);
+const tsSet = new Set(tsFiles);
+const SPEC = /(?:from\s*|import\s*\(\s*)['"]([^'"]+)['"]/g;
+function resolveSpec(from, spec) {
+  if (!spec.startsWith('.')) return null;
+  const base = path.normalize(path.join(path.dirname(from), spec));
+  for (const c of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]) {
+    if (tsSet.has(c)) return c;
+  }
+  return null;
+}
+const edges = new Map();
+for (const f of tsFiles) {
+  const out = [];
+  SPEC.lastIndex = 0;
+  let m;
+  while ((m = SPEC.exec(text.get(f) ?? ''))) {
+    const r = resolveSpec(f, m[1]);
+    if (r !== null) out.push(r);
+  }
+  edges.set(f, out);
+}
+const nonTs = files.filter((f) => !isTs(f)).map((f) => text.get(f) ?? '');
+const roots = tsFiles.filter(
+  (f) => /\.test\.tsx?$/.test(f) || nonTs.some((c) => c.includes(f) || c.includes(f.replace(/^[^/]+\//, './'))),
+);
+const reached = new Set();
+for (const stack = [...roots]; stack.length; ) {
+  const f = stack.pop();
+  if (reached.has(f)) continue;
+  reached.add(f);
+  for (const d of edges.get(f) ?? []) if (!reached.has(d)) stack.push(d);
+}
+for (const f of tsFiles) if (!reached.has(f)) findings.A.push({ file: f, note: 'no root reaches it' });
+
+// --- B/C: declared symbols nothing uses ----------------------------------------------------
+// One pass per language over the DECLARATION sites, asking the token index who else says the
+// name. B is "declared once, said nowhere else" — the strongest signal a search over one tree
+// can give. C is "said only inside its own file", which narrows an export rather than deleting
+// a behaviour, so it is reported separately and is never on its own grounds for removal.
+const DECLS = [
+  {
+    lang: 'ts',
+    match: (f) => isTs(f) && !/\.test\.tsx?$/.test(f),
+    re: /^export\s+(?:declare\s+)?(?:async\s+)?(const|let|var|function|class|interface|type|enum|abstract class)\s+([A-Za-z0-9_$]+)/gm,
+    name: (m) => m[2],
+    kind: (m) => m[1],
+  },
+  {
+    lang: 'py',
+    // pytest collects by filename, so nothing under tests/ is a candidate at all.
+    match: (f) => f.endsWith('.py') && !TEST.test(f),
+    re: /^(?:class|def|async def)\s+([A-Za-z0-9_]+)|^([A-Z][A-Z0-9_]+)\s*(?::[^=\n]+)?=/gm,
+    name: (m) => m[1] ?? m[2],
+    kind: (m) => (m[2] !== undefined ? 'const' : 'def'),
+  },
+  {
+    lang: 'rs',
+    match: (f) => f.endsWith('.rs') && !/tests?\.rs$|\/tests\//.test(f),
+    re: /^[ \t]*pub(?:\([^)]*\))?\s+(?:async\s+)?(fn|struct|enum|trait|const|static|type)\s+([A-Za-z0-9_]+)/gm,
+    name: (m) => m[2],
+    kind: (m) => m[1],
+  },
+];
+
+/**
+ * The line above a declaration, when it registers the declaration somewhere a name search
+ * cannot follow: a FastAPI route, a napi/PyO3/wasm export, a pytest fixture. Such a symbol is
+ * NOT unreferenced — it is referenced by a mechanism this method cannot see — so it is reported
+ * with the mechanism named rather than silently dropped or silently listed as dead.
+ */
+function registeredBy(src, at) {
+  const before = src.slice(0, at).trimEnd().split('\n');
+  for (let i = before.length - 1; i >= 0; i--) {
+    const line = before[i].trim();
+    if (line.startsWith('@') || line.startsWith('#[')) return line;
+    if (line === '' || line.startsWith('#') || line.startsWith('//')) continue;
+    return null;
+  }
+  return null;
+}
+for (const spec of DECLS) {
+  for (const f of files.filter(spec.match)) {
+    const src = text.get(f) ?? '';
+    spec.re.lastIndex = 0;
+    let m;
+    while ((m = spec.re.exec(src))) {
+      const name = spec.name(m);
+      if (name === undefined || name.startsWith('_')) continue;
+      const { elsewhere, own } = usage(name, f);
+      if (elsewhere.length > 0) continue;
+      const registration = registeredBy(src, m.index);
+      const row = { file: f, lang: spec.lang, symbol: `${spec.kind(m)} ${name}`, ownUses: own };
+      if (registration !== null) row.registeredBy = registration;
+      if (own <= 1) findings.B.push(row);
+      else findings.C.push(row);
+    }
+  }
+}
+// Erlang has no module constants: a nullary exported accessor IS one, so `-export` is a poor
+// proxy for public surface. Ask instead for a qualified caller (`mod:fun`) anywhere, and treat
+// the OTP behaviour callbacks as reached — they are, by the behaviour, never by name.
+const CALLBACKS = new Set([
+  'init/1','init/2','start/2','stop/1','handle_call/3','handle_cast/2','handle_info/2',
+  'terminate/2','terminate/3','code_change/3','info/3',
+  'start_link/0','start_link/1','start_link/2','start_link/3','start_link/4',
+]);
+for (const f of files.filter((x) => x.endsWith('.erl') && !x.includes('/test/'))) {
+  const src = text.get(f) ?? '';
+  const mod = path.basename(f, '.erl');
+  for (const block of src.matchAll(/-export\(\[(.*?)\]\)/gs)) {
+    for (const item of block[1].split(',')) {
+      const m = /'?([a-zA-Z_0-9]+)'?\/(\d+)/.exec(item.trim());
+      if (m === null || CALLBACKS.has(`${m[1]}/${m[2]}`)) continue;
+      const qualified = new RegExp(`\\b${mod}:${m[1]}\\b`);
+      if ([...text.values()].some((c) => qualified.test(c))) continue;
+      const calls = (src.match(new RegExp(`\\b${m[1]}\\s*\\(`, 'g')) ?? []).length;
+      const defs = (src.match(new RegExp(`^${m[1]}\\s*\\(`, 'gm')) ?? []).length;
+      const row = { file: f, lang: 'erl', symbol: `${mod}:${m[1]}/${m[2]}`, ownUses: calls - defs };
+      if (calls <= defs) findings.B.push(row);
+      else findings.C.push(row);
+    }
+  }
+}
+
+// --- D: two implementations of one behaviour -----------------------------------------------
+// Function bodies, normalised to one line of collapsed whitespace and grouped by that text. Two
+// entries in a group are the same code twice however far apart they live; drift between them is
+// then a question of when, not whether. Bodies under 3 lines are dropped as noise.
+function bodies(f, src) {
+  const out = [];
+  if (isTs(f) || f.endsWith('.rs')) {
+    const head = isTs(f)
+      ? /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*[<(]/gm
+      : /^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z0-9_]+)\s*[<(]/gm;
+    let m;
+    while ((m = head.exec(src))) {
+      const open = src.indexOf('{', m.index);
+      if (open < 0) continue;
+      let depth = 0;
+      let end = open;
+      for (; end < src.length; end++) {
+        if (src[end] === '{') depth++;
+        else if (src[end] === '}' && --depth === 0) break;
+      }
+      out.push({ name: m[1], body: src.slice(open + 1, end) });
+    }
+  } else if (f.endsWith('.py')) {
+    const lines = src.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const m = /^(\s*)(?:async )?def ([A-Za-z0-9_]+)\s*\(/.exec(lines[i]);
+      if (m === null) continue;
+      const indent = m[1].length;
+      let j = i + 1;
+      for (; j < lines.length; j++) {
+        const line = lines[j];
+        if (line.trim() === '') continue;
+        if (line.search(/\S/) <= indent) break;
+      }
+      out.push({ name: m[2], body: lines.slice(i + 1, j).join('\n') });
+    }
+  }
+  return out;
+}
+const groups = new Map();
+for (const [f, src] of text) {
+  for (const { name, body } of bodies(f, src)) {
+    // Two statements is the floor: a single-line helper duplicated is cheaper to repeat than to
+    // share, and reporting every one of those would bury the groups that actually drift.
+    if (body.split('\n').filter((l) => l.trim() !== '').length < 2) continue;
+    const key = body.replace(/\s+/g, ' ').trim();
+    if (key === '') continue;
+    let g = groups.get(key);
+    if (g === undefined) groups.set(key, (g = []));
+    g.push(`${f}:${name}`);
+  }
+}
+for (const [key, sites] of groups) {
+  if (sites.length < 2) continue;
+  findings.D.push({ copies: sites.length, sites, lines: key.length });
+}
+findings.D.sort((a, b) => b.copies - a.copies || b.lines - a.lines);
+
+// --- E: files nothing else names -----------------------------------------------------------
+// Runnable-but-unrun scripts are the target. A basename search is deliberately generous: a
+// script invoked from a Makefile recipe, a README command or a CI step all name it as text,
+// and only a file NOTHING names is reported. Data read by directory traversal is invisible to
+// this search by construction — see the inventory's limits section.
+const RUNNABLE = /\.(sh|mjs|js|bash)$/;
+for (const f of files.filter((x) => RUNNABLE.test(x) && !x.includes('node_modules'))) {
+  const base = path.basename(f);
+  const namedBy = files.filter((g) => g !== f && (text.get(g) ?? '').includes(base));
+  if (namedBy.length === 0) findings.E.push({ file: f, note: 'no other tracked file names it' });
+}
+
+// --- F: declared dependencies nothing imports ----------------------------------------------
+// Per manifest, over that package's own subtree: a dependency is the package's claim about what
+// its own code needs. The ROOT package.json is the shared toolchain for every workspace, so its
+// scope is the whole tree. `@types/*` are consumed by the typechecker and never by an import,
+// so they are not candidates.
+function unusedDeps(manifest, names) {
+  const dir = path.dirname(manifest);
+  const scope =
+    dir === '.' ? files.filter((f) => f !== manifest) : files.filter((f) => f.startsWith(`${dir}/`));
+  const corpus = scope.map((f) => text.get(f) ?? '').join('\n');
+  return names.filter((n) => !corpus.includes(n) && !corpus.includes(n.replace(/-/g, '_')));
+}
+for (const f of files.filter((x) => x.endsWith('package.json') && !x.includes('node_modules'))) {
+  let pkg;
+  try {
+    pkg = JSON.parse(text.get(f) ?? '{}');
+  } catch {
+    continue;
+  }
+  const names = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter(
+    (n) => !n.startsWith('@types/'),
+  );
+  for (const n of unusedDeps(f, names)) findings.F.push({ manifest: f, dep: n });
+}
+/** The named tables of a TOML manifest, so only DEPENDENCY tables are read as dependencies. */
+function tomlTables(src) {
+  const tables = new Map();
+  let current = '';
+  for (const line of src.split('\n')) {
+    const header = /^\s*\[([^\]]+)\]/.exec(line);
+    if (header !== null) {
+      current = header[1];
+      tables.set(current, []);
+      continue;
+    }
+    tables.get(current)?.push(line);
+  }
+  return tables;
+}
+for (const f of files.filter((x) => /(^|\/)Cargo\.toml$/.test(x))) {
+  const tables = tomlTables(text.get(f) ?? '');
+  const names = [];
+  for (const [name, lines] of tables) {
+    if (!/(^|\.)(dependencies|dev-dependencies|build-dependencies)$/.test(name)) continue;
+    for (const line of lines) {
+      const m = /^\s*([A-Za-z0-9_-]+)\s*=/.exec(line);
+      if (m !== null) names.push(m[1]);
+    }
+  }
+  for (const n of unusedDeps(f, [...new Set(names)])) findings.F.push({ manifest: f, dep: n });
+}
+for (const f of files.filter((x) => /(^|\/)pyproject\.toml$/.test(x))) {
+  // Line-based, not one regex: an extra like `uvicorn[standard]` carries a `]` of its own, and a
+  // regex that stopped at the first one would silently read half the dependency list. Both
+  // `[project] dependencies` and every array under `[project.optional-dependencies]` count.
+  const names = [];
+  for (const [table, lines] of tomlTables(text.get(f) ?? '')) {
+    const optional = table === 'project.optional-dependencies';
+    let inList = false;
+    for (const line of lines) {
+      if (inList === false) {
+        const opens = optional ? /=\s*\[/.test(line) : /dependencies\s*=\s*\[/.test(line);
+        if (opens) inList = true;
+        continue;
+      }
+      if (/^\s*\]/.test(line)) {
+        inList = false;
+        continue;
+      }
+      const m = /"([A-Za-z0-9_.-]+)/.exec(line);
+      if (m !== null) names.push(m[1]);
+    }
+  }
+  for (const n of unusedDeps(f, [...new Set(names)])) findings.F.push({ manifest: f, dep: n });
+}
+
+// --- report --------------------------------------------------------------------------------
+const TITLES = {
+  A: 'modules no import graph reaches',
+  B: 'symbols declared once and referenced nowhere',
+  C: 'exports used only inside their own file (narrowable, not deletable)',
+  D: 'byte-identical implementations of one behaviour',
+  E: 'scripts no other tracked file names',
+  F: 'declared dependencies nothing imports',
+};
+if (asJson) {
+  console.log(JSON.stringify(findings, null, 2));
+} else {
+  for (const key of Object.keys(TITLES)) {
+    if (only !== null && only !== key) continue;
+    const rows = findings[key];
+    console.log(`\n== ${key}. ${TITLES[key]} — ${rows.length}`);
+    for (const row of rows) {
+      if (key === 'D') console.log(`   ${row.copies}×  ${row.sites.join('  ')}`);
+      else if (key === 'F') console.log(`   ${row.manifest}: ${row.dep}`);
+      else if (row.symbol !== undefined)
+        console.log(
+          `   ${row.file}\t${row.symbol}` +
+            (row.registeredBy === undefined ? '' : `\t[registered by ${row.registeredBy}]`),
+        );
+      else console.log(`   ${row.file}\t${row.note}`);
+    }
+  }
+  console.log('\ndead-code-sweep: a REPORT, not a gate — every section has legitimate inhabitants.');
+}
