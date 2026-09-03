@@ -147,3 +147,64 @@ translation: 22 wasm byte-identity + 20 pytest. `check-doc-links --ratchet`: 0 d
   is the check for "nothing was ever deleted". US-3 also owes the "what was NOT verified"
   statement — **US-2 already wrote one** at the end of `docs/README.md`; extend it rather than
   starting a second.
+
+---
+
+## 2026-09-03 — US-3: Archived, not deleted — and the record says why
+
+**Commit** a52c388. 2 files: `docs/archive/client-package-readmes-kcb-and-relation-registry.md`
+(new) and `docs/README.md` (a new `## Archived, not deleted — 2026-09-03` section).
+
+**The method: audit the history, not the tree.** "Nothing is deleted" is a claim about the past,
+so the check is over every commit rather than over the working copy:
+
+```sh
+git log --diff-filter=D --no-renames --name-only     # 26 files ever deleted
+git log --diff-filter=D --name-only -- '*.md'        # the documentation half: TWO
+```
+
+`--no-renames` matters in both directions. **Without** it the SDK consolidation hides its two
+deleted READMEs behind the renamed `.ts` files; **with** it, the Chief retire step (moving a
+finished tasklist into `completed/`) shows up as seven false deletions. Run both, then existence-
+check each hit against `completed/`.
+
+**The one real finding: two READMEs were deleted, not archived.** `clients/kcb-client/README.md`
+and `clients/relation-registry-client/README.md`, at `a4825ea` (2026-08-02, `agora:20`). Recovered
+verbatim into the archive with the replacement (`clients/sdk/README.md`), the date, the commit, and
+a six-row table of what has moved since — `KCB_CLIENT_VERSION` 0.2.0 → 0.4.9, `make check-clients`
+now the SDK only, `RegistryFetchError` rewritten as a declared field so the strip-loader accepts it.
+**Verified as a recovery, by script:** undo the two-level heading shift and diff against
+`git show a4825ea^:<path>` → byte-identical, both files.
+
+**Nothing moved out of the live tree, and that is the finding.** Every `docs/` document was tested
+for supersession; the reasons are a table in `docs/README.md`. Two of those tests are machine-made
+rather than asserted, which is the difference between a survey and an opinion:
+- `kft-findings-for-koine.md` — koine KFT is **0.7.0** (checkout `513e721`, clean, 2026-09-03) and
+  carries **none** of its six proposed folds (no method→plane binding, no §8.1 requirements slot,
+  no §6 convergence signal, no β, no fixed pair row). Register open ⇒ document current.
+- `koine-adr-kcs-emitted-telemetry.md` — `make check-gated-ships` still prints that koine's
+  `conformance-scenario.md` contains none of its five terms. `Proposed` is still true.
+
+**Reported, not corrected — 3.** The `kft-findings` header says each finding was "raised **in
+koine**" and nothing in koine's `specs/`/`decisions/`/`tasks/` names the document or any `K-n` id;
+`registry/path-index/README.md` cites `70-registry-resolver-services` **twice** and no tasklist of
+that name exists in this repo (`70-` here is `70-spec-pin-repin-and-drift-gate`); and
+`archive/router-hand-built-behaviours.md` still cites `../koine/decisions/ADR-0004`, the same
+nonexistent file US-2 corrected in the live `provider-router-erl/README.md`. Each was left because
+the fix would replace a *checkable wrong* claim with an *uncheckable plausible* one.
+
+**Gates.** `make check` **EXIT=0**. Erlang ct ran for real (OTP 27 via mise): **107 passed, 1
+skipped** (live-vendor). TS **1483 passed across 119 files**. Python router 443/20, trainer 433.
+translation: 22 wasm byte-identity + 20 pytest. `check-doc-links --ratchet`: 0 dead vs 2 on main.
+
+**Learnings for future iterations.**
+- **koine IS reachable from inside a worktree**, at the absolute path `check-gated-ships` resolves
+  (`/Users/dldekerlegand/Development/koine`) — the gate printed `ENFORCED`. So "has koine folded
+  this yet?" is a grep, not a guess. Read it only; never write outside the worktree.
+- **A supersession sweep's honest output is often zero moves.** What makes it work rather than
+  skipped is naming the test each document survived. `git log --diff-filter=D` is the one part
+  that is mechanical — do that first, because it is where the actual defect was.
+- **`--no-renames` is the whole trick.** Chief's retire step and any package consolidation both
+  lie to the default rename detector, in opposite directions.
+- The `Makefile` line numbers cited in the new archive note (`Makefile:164`) will drift the same
+  way US-2's six `file:line` citations did. Re-measure rather than trust on the next docs pass.
