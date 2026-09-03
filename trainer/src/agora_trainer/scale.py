@@ -165,13 +165,18 @@ def compute_class_of(job: dict[str, Any]) -> str:
     return str(compute.get("class", ""))
 
 
-def measure(bound: ScaleBound, job: dict[str, Any], *, rows: int) -> Overrun | None:
+def measure(bound: ScaleBound, job: dict[str, Any], *, rows: int | None) -> Overrun | None:
     """The first axis on which ``job`` outgrows ``bound``, or ``None`` when it fits.
 
     ``rows`` is the **resolved** training-row count — what
     :attr:`agora_trainer.engine.PreparedData.cardinality` holds after the rung fetched the job's
     record files — because the header's declared count is a claim and the ceiling is enforced on
-    the rows that will actually be trained on.
+    the rows that will actually be trained on. ``None`` means *not resolved yet*, and the two
+    row-dependent axes are then skipped rather than guessed: that is the **first** of the two
+    passes a run makes. The job states its own placement, step count and sequence length, so those
+    are measurable before a byte of corpus is fetched — and a job refused on one of them is refused
+    without the provider reading data it was never going to train on, and without the fetch's own
+    failure (``preference-pairs-unavailable``) standing in front of the real reason.
 
     First rather than all: §8.1 asks a refusal to name a problem a caller can repair, and the axes
     are ordered so the structural one (a placement this engine has no compute for) is reported
@@ -189,6 +194,8 @@ def measure(bound: ScaleBound, job: dict[str, Any], *, rows: int) -> Overrun | N
     seq_len = seq_len_of(job)
     if seq_len > bound.max_seq_len:
         return Overrun("sequence length", "/hyperparams/max_seq_len", seq_len, bound.max_seq_len)
+    if rows is None:
+        return None  # first pass: the row-dependent axes wait for the resolved corpus.
     if rows > bound.max_rows:
         return Overrun("training rows", "/dataset/records", rows, bound.max_rows)
     parameters = rows * TEXTS_PER_ROW * seq_len

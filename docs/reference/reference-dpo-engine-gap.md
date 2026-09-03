@@ -76,21 +76,38 @@ problem `reason` `invoke` refuses it with. A stock deployment publishes, for `te
   "envelope": [
     { "method": "sft",   "runs": false, "engine": "llama-factory", "code": "out-of-envelope", "reason": "engine-not-configured" },
     { "method": "full",  "runs": false, "code": "out-of-envelope", "reason": "unsupported-method" },
-    { "method": "dpo",   "runs": true,  "engine": "agora-reference-dpo", "resumes": false }
+    { "method": "dpo",   "runs": true,  "engine": "agora-reference-dpo", "resumes": false,
+      "scale": { "max_parameters": 65536, "max_steps": 100, "max_rows": 256,
+                 "max_seq_len": 2048, "tiers": ["local"] } }
   ] }
 ```
 
-`resumes` rides the rows that **do** run, and it is the same declaration made about a different
+`scale` rides the rows that **do** run, and it is what keeps `runs: true` from being an
+over-promise: the wired engine is a small one (§1's Bound row), so a row saying only that `dpo`
+runs here advertises a `dpo` trainer at whatever size the caller has in mind. The figures are the
+ones `invoke` measures a job against, so a caller can size its own job against them without
+dispatching it — and a job past them is refused `out-of-scale`, quoting the same numbers back.
+A row that refuses carries no `scale`, because the size a refused method would have taken is not a
+fact about this deployment.
+
+`resumes` rides those same rows, and it is the same declaration made about a different
 axis: KFT §3.4 (0.6.0) makes `resume` a *gating* input, so a provider that cannot continue a leg
 must refuse the job rather than drop the field and train from step zero — that would answer a
 continuation request with a different training, under a §5.2 lineage claiming a chain it never
 walked. `false` here says so before a caller dispatches, and `invoke` repeats it (gap 6).
 
-The refusal codes are each a different repair, and keeping them distinct is the point:
+The refusal codes are each a different repair, and keeping them distinct is the point. The pair to
+read together is `engine-not-configured` and `out-of-scale`: before an engine was wired the first
+was the whole truth at every size, and the risk in binding one is that it silently becomes *no*
+refusal at all. It did not — it **narrowed**. An unwired deployment still answers
+`engine-not-configured`, a wired one answers `out-of-scale` for a job past its bound, and the same
+job is refused either way. Both are graded `out-of-envelope`, which KFT §8.1 defines to include
+scale, so both stay re-routable:
 
 | `reason` | What it says | What repairs it |
 |---|---|---|
 | `engine-not-configured` | a rung serves this pair and has nothing wired behind it | wire a `run_source` (gaps 1, 2) |
+| `out-of-scale` | an engine **is** wired for this pair and the job is bigger than the size it runs (§1's Bound row) | shrink the job on the axis the report names, or take it to a deployment whose published `scale` covers it |
 | `unsupported-method` | this ladder trains the modality, but not this way | repair `method`, or take the job to another provider |
 | `unsupported-modality` | no rung here trains this at all | take the job elsewhere |
 | `preference-pairs-unavailable` | the engine is wired and the *job's data* resolved to no complete pairs | fix `dataset.records[]` — this one is about the job, not the provider |
