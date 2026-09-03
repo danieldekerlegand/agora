@@ -8,6 +8,7 @@
   "workspaces": [
     "schemas",
     "clients/*",
+    "service-http",
     "registry",
     "resolver",
     "knowledge",

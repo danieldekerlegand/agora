@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@agora/sdk": "*",
-    "@agora/schemas": "*"
+    "@agora/schemas": "*",
+    "@agora/service-http": "*"
   },
   "devDependencies": {
     "@agora/resolver": "*"

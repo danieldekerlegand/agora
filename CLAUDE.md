@@ -46,6 +46,7 @@ more than one. Zero errors, exit 0. `make help` lists everything.
 | `knowledge/` | `make check-knowledge` |
 | `grants/` | `make check-grants` |
 | `console/` | `make check-console` |
+| `service-http/` | `make check-service-http` |
 | `studio/` | `make check-studio` |
 | `translation/` | `make check-translation` |
 
@@ -157,9 +158,19 @@ console/           TS + React — conformance scenario runner + UI (observer, no
 studio/            TS + React — the topology/observability UI shell (observer; ships with NO cast)
 schemas/           TS — @agora/schemas, shared manifest schemas / protocol types
 clients/sdk/       TS — @agora/sdk, THE published client SDK; returns ADDRESSES, never relays
+service-http/      TS — the four services' shared node:http plumbing (PRIVATE; transport, no protocol)
 examples/          TS — copy-and-run sample code; consumes the SDK, is never imported by it
 translation/       Rust — the KMI/KGP translation engine (one core, several facades)
 ```
+
+`service-http/` is the one package the four control-plane services (`grants`, `knowledge`,
+`registry`, `resolver`) share, and it is **transport only** — `parsePort`, `readJson`, `sendJson`,
+`requireObject`, `HttpError`, nothing that a caller could observe as protocol. Routes, verbs,
+domain errors and refusal semantics stay in each service. A shared helper that starts knowing a
+KCB verb belongs back in its service; `readJson` takes the error to reject with as an argument
+for exactly that reason, since the status a bad body earns is the service's call (grants 422,
+registry 400, knowledge its own `SyncError`). The `examples/` deliberately keep their own copies —
+see the strip-loader rule below.
 
 `clients/sdk/` is the one **publishable** TypeScript surface (with `@agora/schemas`, its only
 dependency): `src/kcb.ts` is the address projection, `src/relation-registry.ts` the registry

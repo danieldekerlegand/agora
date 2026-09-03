@@ -20,6 +20,8 @@
  */
 import { pathToFileURL } from 'node:url';
 
+import { parsePort } from '@agora/service-http';
+
 import { loadRelationRegistry } from '@agora/sdk';
 import { DIALECT_TIERS, type DialectTier } from '@agora/schemas';
 
@@ -135,15 +137,6 @@ function parseList(raw: string): string[] {
     .filter((entry) => entry.length > 0);
 }
 
-function parsePort(raw: string | undefined, fallback: number, name: string): number {
-  const trimmed = raw?.trim();
-  if (trimmed === undefined || trimmed === '') return fallback;
-  const port = Number(trimmed);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error(`${name} must be a valid TCP port (0-65535), got ${JSON.stringify(raw)}`);
-  }
-  return port;
-}
 
 // When run directly (`node src/main.ts`), boot the service; when imported, export only.
 const argv1 = process.argv[1];

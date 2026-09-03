@@ -15,6 +15,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 
 import { SPEC_VERSIONS } from '@agora/schemas';
+import { readJson, sendJson } from '@agora/service-http';
 
 import { PackError } from './pack.ts';
 import {
@@ -108,7 +109,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, sync: Knowledge
     }
 
     if (method === 'POST' && path === '/claims') {
-      const submission = parseSubmission(await readJson(req));
+      const submission = parseSubmission(await readJson(req, malformedBody));
       const receipt = await sync.submit(submission);
       // A pack that was built but not delivered means the CONSUMER refused it — an upstream
       // failure, reported as one, with its own words on the receipt. Nothing admitted is not a
@@ -128,24 +129,12 @@ async function handle(req: IncomingMessage, res: ServerResponse, sync: Knowledge
   }
 }
 
-function readJson(req: IncomingMessage): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => chunks.push(chunk));
-    req.on('end', () => {
-      const raw = Buffer.concat(chunks).toString('utf8').trim();
-      if (raw === '') return resolve(undefined);
-      try {
-        resolve(JSON.parse(raw));
-      } catch {
-        reject(new SyncError('request body is not valid JSON'));
-      }
-    });
-    req.on('error', reject);
-  });
+/**
+ * The bridge's own answer to a body it cannot parse. A `SyncError` and not the transport's
+ * default, so an unreadable submission comes back through the same arm — and with the same
+ * shape — as every other admission refusal this bridge makes.
+ */
+function malformedBody(): Error {
+  return new SyncError('request body is not valid JSON');
 }
 
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { 'content-type': 'application/json' });
-  res.end(JSON.stringify(body));
-}

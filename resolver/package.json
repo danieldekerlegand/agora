@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@agora/knowledge": "*",
-    "@agora/schemas": "*"
+    "@agora/schemas": "*",
+    "@agora/service-http": "*"
   },
   "scripts": {
     "start": "node src/main.ts",

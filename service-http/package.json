@@ -1,0 +1,15 @@
+{
+  "name": "@agora/service-http",
+  "license": "Apache-2.0",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The node:http plumbing every agora control-plane service repeats — port parsing, JSON in, JSON out. Private: it carries no protocol, only transport.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

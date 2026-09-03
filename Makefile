@@ -29,7 +29,7 @@ FIXTURES  := $(CURDIR)/schemas/src/conformance/fixtures
 .PHONY: help install install-py install-trainer install-ts check check-provider-router \
         check-router-erl check-trainer check-ts \
         check-schemas check-koine-pins check-gated-ships check-clients check-examples check-registry check-resolver check-console \
-        check-knowledge check-grants check-studio \
+        check-knowledge check-grants check-studio check-service-http \
         check-conformance check-translation build fmt clean
 
 # The Erlang provider-router (agora:80, ADR-0004) — supersedes provider-router/ (agora:50).
@@ -175,6 +175,11 @@ check-path-index:  ## Gate: the Rust path-index crate (cargo test + clippy)
 	fi
 check-resolver:  ## Gate: the resolver only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/resolver
+# The services' shared node:http plumbing (agora:900 US-2). Transport only — a port out of an
+# env var, a JSON body in, a JSON body out — and private, because it carries no protocol: the
+# published surface is still @agora/sdk and @agora/schemas alone.
+check-service-http:  ## Gate: the shared service HTTP plumbing only
+	@$(MAKE) --no-print-directory ts-area PKG=@agora/service-http
 check-knowledge:  ## Gate: the KGP knowledge-sync bridge only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/knowledge
 # The KCB §5 grant issuer — the issuance half of the grants the router and the trainer already

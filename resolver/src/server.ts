@@ -25,6 +25,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 
 import type { KinpKind } from '@agora/schemas';
+import { HttpError, readJson, requireObject, sendJson } from '@agora/service-http';
 
 import { createMemoryCache, type ResolverCache } from './cache.ts';
 import { createLocalResolver, describeResolver } from './index.ts';
@@ -96,16 +97,6 @@ export interface ResolverService {
   close(): Promise<void>;
 }
 
-/** A 4xx the handler raises for a malformed request; distinct from a resolver refusal. */
-class HttpError extends Error {
-  readonly status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.name = 'HttpError';
-    this.status = status;
-  }
-}
 
 /**
  * Build the resolver an {@link ResolverServerOptions} describes, and wrap it so grounding packs
@@ -295,32 +286,3 @@ function reconciliationQueryFromBody(body: unknown): ReconciliationQuery {
   return query;
 }
 
-function requireObject(body: unknown): Record<string, unknown> {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw new HttpError(400, 'expected a JSON object body');
-  }
-  return body as Record<string, unknown>;
-}
-
-function readJson(req: IncomingMessage): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => chunks.push(chunk));
-    req.on('end', () => {
-      const raw = Buffer.concat(chunks).toString('utf8').trim();
-      if (raw === '') return resolve(undefined);
-      try {
-        resolve(JSON.parse(raw));
-      } catch {
-        reject(new HttpError(400, 'request body is not valid JSON'));
-      }
-    });
-    req.on('error', reject);
-  });
-}
-
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  const payload = body === undefined ? '' : JSON.stringify(body);
-  res.writeHead(status, { 'content-type': 'application/json' });
-  res.end(payload);
-}
