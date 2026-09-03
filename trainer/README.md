@@ -221,7 +221,7 @@ The engine ladder gains its media-plane rung and the run gains its full KFT §5 
   (§5.4, FT-A). The bundle rides the terminal telemetry event out of band from the id-only §6 wire.
 - **Output-egress enforcement at registration** (`registration.py`, §5.4/FT-A): a
   `local-only`-inheriting model is **refused** a cross-boundary registration and reported
-  (`egress-output`) — the model-artifact twin of `schemas/axes.ts::assertPackEgress`, and the
+  (`egress-output`) — the model-artifact twin of `schemas/src/axes.ts::assertPackEgress`, and the
   trainer-side stand-in for the discovery registry's (§8) refusal. An in-tier registration admits
   any class — `local-only` output stays in-tier, which is exactly what §5.4 permits.
 
@@ -312,7 +312,7 @@ reads them. Regenerate with
 
 ## Autonomy posture across an ownership boundary (`80:US-1`)
 
-KCB **0.4.8 §4.3**, applying koine [ADR-0013](../../koine/decisions/ADR-0013-autonomy-posture-boundary-clause.md).
+KCB **0.4.8 §4.3**, applying koine [ADR-0013](https://github.com/danieldekerlegand/koine/blob/main/decisions/ADR-0013-autonomy-posture-boundary-clause.md).
 A posture gates two things — **spend** and **irreversibility**. Spend was expressed across an
 ownership boundary already (§5 grants, the ceiling, the §7 estimate); irreversibility was expressed
 **nowhere**, so a caller's posture at a cross-owner edge was not weak, it was *inapplicable*.
@@ -352,17 +352,24 @@ walks all of it, including the cross-org case ADR-0013 was decided against.
 
 ## Run it
 
-Standalone — no repo-root Makefile, no sibling areas. Install the package and launch the console
-entry point (or the module runner); both boot the FastAPI app under uvicorn, reading
-`AGORA_TRAINER_HOST` (default `0.0.0.0`) and `AGORA_TRAINER_PORT` (default `8001`, one above the
-provider-router's) from the environment:
+Standalone — no repo-root Makefile, no sibling areas. From a checkout, `uv` runs it against the
+source tree; either the console entry point or the module runner boots the FastAPI app under
+uvicorn, reading `AGORA_TRAINER_HOST` (default `0.0.0.0`) and `AGORA_TRAINER_PORT` (default
+`8001`, one above the provider-router's) from the environment:
 
 ```sh
-pip install agora-trainer            # or: uv pip install agora-trainer
-agora-trainer                        # the [project.scripts] console entry point
+uv run agora-trainer                 # from trainer/ — the [project.scripts] entry point
 # equivalently:
-python -m agora_trainer
+uv run python -m agora_trainer
 ```
+
+Once a release is cut, `pip install agora-trainer` installs the same two entry points and they
+are on `PATH` unqualified.
+
+> **Correction (2026-09-03) — this section opened with `pip install agora-trainer`.** The
+> distribution name is real (`pyproject.toml` declares it, `uv build` writes it) but nothing has
+> been published: PyPI answers 404 and the repository carries 0 tags. Same defect, same day, as
+> `provider-router/README.md`'s.
 
 It serves `/health`, the A2A agent card at `/.well-known/agent-card.json`, the KCB manifest at
 `/.well-known/kcb-manifest.json`, and the `finetune` task surface at `/invoke` — exactly the

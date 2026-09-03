@@ -33,7 +33,7 @@ entry is in the first class today.
 | 1 | The emitted-exchange (span) vocabulary | `console/src/kcs/spans.ts` | No — but it has already crossed a package boundary *inside* agora |
 | 2 | The KCS run-evidence document and its content address | `console/evidence/kcs-live-run.json`, `console/src/live/evidence.ts`, `console/src/kcs/archive.ts` | **YES — koine's ratification gate cites the path and quotes the `sha256-…`** |
 | 3 | The §5 vocabulary drift: `media_map_complete` in, `structure_matches` out | `console/src/kcs/assertions.ts:58` | **YES — koine wrote it down as finding DR-10 and named the fix as downstream work** |
-| 4 | How a spend ceiling travels, and how spend is reported back | `clients/sdk/src/openai.ts:33`, `schemas/src/manifest.ts:97`, `provider-router/src/agora_provider_router/router.py:110` | Exported on the one publishable SDK surface; no known external consumer |
+| 4 | How a spend ceiling travels, and how spend is reported back | `clients/sdk/src/openai.ts:40`, `schemas/src/manifest.ts:97`, `provider-router/src/agora_provider_router/router.py:110` | Exported on the one publishable SDK surface; no known external consumer |
 | 5 | The minted-grant wire document | `grants/src/grant.ts:219` | No — the three relying parties are all agora's |
 | 6 | Which key identifies a **provenance** record in a KGP §2 pack | `schemas/src/axes.ts` (`PACK_ID_KEYS.provenance`), `knowledge/src/pack.ts` (`PackAgent.id`) | No known external reader — but any peer's pack is read through it |
 
@@ -55,12 +55,12 @@ the three words. The tasklist shipped anyway.
 
 What shipped:
 
-- **`ObservedSpan`** (`spans.ts:26`) — thirteen fields: `id`, `provider`, `caller`, `verb`,
+- **`ObservedSpan`** (`spans.ts:27`) — thirteen fields: `id`, `provider`, `caller`, `verb`,
   `capability`, `world`, `tier`, `status`, `budget_units`, `actual_units`, `started_at`,
   `duration_ms`, `entities[]`.
 - **A recognition rule** — a frame is an exchange record iff it carries `kind: "exchange"`
-  (`SPAN_KINDS`, `spans.ts:51`) or nests its fields under a `span` key (`SPAN_CONTAINERS`,
-  `spans.ts:54`), *and* names a `verb` or a `capability`.
+  (`SPAN_KINDS`, `spans.ts:53`) or nests its fields under a `span` key (`SPAN_CONTAINERS`,
+  `spans.ts:56`), *and* names a `verb` or a `capability`.
 - **Three of KCS §5's five control-plane predicates evaluated off it.** `tier_resolved`,
   `cost_within_ceiling` and `refused` call `context.log.spansForStep(id)`
   (`assertions.ts:112`, `:142`, `:183`). §5 is ratified text and its predicates are koine's.
@@ -147,7 +147,7 @@ reports what the call actually cost. agora answered both:
 
 - **Request side.** `auth.budget_units.{supported, header, request_key}` — a sub-block agora hangs off KCB §2's
   `auth`, which `schemas/src/manifest.ts:97` leaves open (`[key: string]: unknown`). The default
-  header name is `X-Agora-Budget-Units` (`clients/sdk/src/openai.ts:33`), and a provider that
+  header name is `X-Agora-Budget-Units` (`clients/sdk/src/openai.ts:40`), and a provider that
   publishes its own wins. This is the *good* version of an invention — self-describing, defaulted,
   and `honorsBudgetUnits` tells a caller the ceiling will be ignored *before* it spends. It is still
   a shape koine does not define, on agora's one publishable surface.

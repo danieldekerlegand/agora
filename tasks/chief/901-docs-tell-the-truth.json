@@ -16,8 +16,8 @@
     {
       "id": "US-1",
       "title": "Every document is reachable, banner-stamped, and in the right place",
-      "passes": false,
-      "notes": null,
+      "passes": true,
+      "notes": "make check: EXIT=0, green end to end. Erlang router gate RAN (not skipped): 107 ct tests passed, 1 skipped (live-vendor, needs AGORA_LIVE_VENDOR_TEST). TS 1483 tests passed across 119 files, 2 skipped; Python 443 passed, 20 skipped; translation gate OK (22 wasm byte-identity checks, 20 pytest passed). doc-links: 0 dead vs 2 on main -- retired 2, 7 references, 0 remain. Banners: all 19 .md under docs/ carry Status/Updated/Owner (2 added). docs/README.md now links all 22 files under docs/ (was 18). 0 directories outside the standard's seven; DESIGN.md declared as a written root-file exception, progress.txt and the absent CHANGELOG.md disclosed.",
       "acceptanceCriteria": [
         "Dead internal links are repaired or the target is archived with a pointer. A link to a document that no longer exists is worse than no link: it asserts the document is current.",
         "Every `docs/` file carries a `Status · Updated · Owner` banner. Where a doc is stale rather than current, the banner is where that gets SAID — `Status: Superseded` with what replaced it beats a silent edit.",
@@ -29,8 +29,8 @@
     {
       "id": "US-2",
       "title": "Content that describes a tree that moved",
-      "passes": false,
-      "notes": null,
+      "passes": true,
+      "notes": "make check: EXIT=0, green end to end. Erlang router gate RAN (not skipped): 107 ct tests passed, 1 skipped (live-vendor, needs AGORA_LIVE_VENDOR_TEST). TS 1483 passed across 119 files, 2 skipped; Python router 443 passed / 20 skipped, trainer 433 passed; translation OK (22 wasm byte-identity checks + 20 pytest). check-doc-links --ratchet --base main: 0 dead vs 2 on main. Custom sweeps re-run clean after the edits: 0 broken file:line citations (was 6 drifted), 0 links resolving outside the repo (was 7), 0 unresolvable backticked repo paths, 0 missing make targets. CORRECTED: 6 install commands that 404 on PyPI/npm (0 tags in the repo) -> checkout commands, one of which was started and observed answering /doctor; DESIGN.md's \"ratified\" KCS telemetry claim (check-gated-ships says otherwise on every run); Studio described as \"planned\" in README.md and its 2 shipped views as \"what lands here next\" in studio/README.md, plus 4 modules missing from its table; \"seven\" koine pressure tests x3 -> twelve (coverage.test.ts count-gates 12; 14 scenarios ship); make build's artifact list; provider-router-erl's ADR-0004 koine path (koine has no such file); media_map_complete as \"the koine follow-up\" (chief/56 built it); 3 citations of a tasklist now under completed/; schemas/axes.ts -> schemas/src/axes.ts. DEDUPED to one home: install status (6 sites -> quickstart), shipped-scenario list (3 -> console/README.md), area-gate map (make help named authoritative in both copies), .chief/agent-context.md reduced to a pointer at CLAUDE.md with its 5 wrong facts recorded. All corrections dated in the portfolio's `> **Correction (date) - ...**` style and indexed in docs/README.md, which also states what this sweep did NOT verify.",
       "acceptanceCriteria": [
         "Read the docs against the tree and correct what has drifted — paths, commands, module names, counts, and any claim the code no longer supports. This is the half a link-checker cannot do and the half that actually misleads.",
         "Anything the code sweep removed is reflected here. A doc describing deleted code is the most confidently wrong kind.",
@@ -42,8 +42,8 @@
     {
       "id": "US-3",
       "title": "Archived, not deleted — and the record says why",
-      "passes": false,
-      "notes": null,
+      "passes": true,
+      "notes": "make check: EXIT=0, green end to end. Erlang router gate RAN (not skipped, OTP 27 via mise): 107 ct tests passed, 1 skipped (live-vendor, needs AGORA_LIVE_VENDOR_TEST). TS 1483 passed across 119 files; Python router 443 passed / 20 skipped, trainer 433 passed; translation OK (22 wasm byte-identity + 20 pytest). check-doc-links --ratchet --base main: 0 dead vs 2 on main. ARCHIVED: the full history was audited with `git log --diff-filter=D --no-renames` -- 26 files ever deleted, exactly 2 of them documentation (clients/kcb-client/README.md, clients/relation-registry-client/README.md, a4825ea 2026-08-02, the SDK consolidation). Both recovered verbatim into docs/archive/client-package-readmes-kcb-and-relation-registry.md with a note naming clients/sdk/README.md as the replacement, the date and the commit, plus a 6-row table of what has moved since. Verified as a recovery: unshifting the 2-level heading shift makes both byte-identical to `git show a4825ea^:<path>`. NOTHING moved out of the live tree: every docs/ file was tested for supersession and none passed -- two of those tests are machine-made rather than asserted (koine KFT 0.7.0 at checkout 513e721 carries none of kft-findings-for-koine.md's 6 proposed folds; check-gated-ships confirms the KCS telemetry draft is still unratified). Rest of the deletion audit recorded with verdicts: 58-kgp-version-pin-advance.json is the 1 tasklist deleted with no copy under completed/ (parked, subsumed by chief/70, its own text said to retire it) -- left deleted with the recovery command; the 12 console fixtures were a move to rosetta; agora:900 deleted 0 files so orphaned no doc. REPORTED, NOT CORRECTED (3): the \"raised in koine\" claim no koine artifact supports, registry/path-index/README.md's 2 citations of a `70-registry-resolver-services` that exists in no repo here, and the archived ../koine/decisions/ADR-0004 path US-2 corrected in the live copy. NOT VERIFIED, stated in docs/README.md as an extension of US-2's statement: supersession is a judgement and only 3 checks are machine-made; the koine cross-check is one checkout at one moment; the recovered READMEs are verified as a recovery, not as content; no claim is made that archived documents are accurate.",
       "acceptanceCriteria": [
         "Superseded documents move to `docs/archive/` with a note naming what replaced them and when. Nothing is deleted outright.",
         "Report what was left alone and why — a doc that looks stale but is the record of a decision is not stale, it is history, and this portfolio keeps those deliberately.",

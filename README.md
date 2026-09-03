@@ -69,17 +69,26 @@ Otherwise, clone the repo and install every area's dependencies:
 ```sh
 make install    # uv sync + npm install (the Erlang toolchain is optional; its gate skips cleanly)
 make check      # run every area's quality gate — this is what CI runs
-make help       # list all targets; `make build` produces the console bundle + router wheel
+make help       # list all targets — the authoritative list; `make build` produces the SDK +
+                # schemas dists, the console bundle, and the router + trainer wheels
 ```
 
-The best first success is the zero-spend model gateway. Install and start it, then point any
-OpenAI client at it:
+The best first success is the zero-spend model gateway. Start it from the checkout, then point
+any OpenAI client at it:
 
 ```sh
-pip install agora-provider-router          # or: uv pip install agora-provider-router
-agora-provider-router                       # binds AGORA_HOST:AGORA_PORT (default 0.0.0.0:8000)
-curl localhost:8000/doctor                  # shows the resolved fallback chain per modality — dials nothing
+uv run --project provider-router agora-provider-router   # binds AGORA_HOST:AGORA_PORT (default 0.0.0.0:8000)
+curl localhost:8000/doctor                               # shows the resolved fallback chain per modality — dials nothing
 ```
+
+> **Correction (2026-09-03) — nothing here is published yet, so this is a checkout command.**
+> This block used to read `pip install agora-provider-router`. That package does not exist:
+> `https://pypi.org/pypi/agora-provider-router/json` answers **404**, as does
+> `https://registry.npmjs.org/@agora/sdk`, and the repository carries **0 tags**. The
+> distribution names are real — they are what `pyproject.toml` and `package.json` declare, and
+> what `make build` writes — but no release has been cut. **[The quickstart](docs/tutorials/quickstart.md)
+> is the one home for how to install agora today**; every other install instruction in this
+> tree points at it.
 
 ```python
 from openai import OpenAI
@@ -96,8 +105,9 @@ print(resp.choices[0].message.content)
 Enable a paid or local tier with one environment variable per setting:
 
 ```sh
-AGORA_PROVIDER_OPENAI_API_KEY=sk-...  agora-provider-router     # enable the paid OpenAI tier
-OLLAMA_BASE_URL=http://localhost:11434  agora-provider-router    # enable a local ollama tier
+run() { uv run --project provider-router agora-provider-router; }
+AGORA_PROVIDER_OPENAI_API_KEY=sk-...      run    # enable the paid OpenAI tier
+OLLAMA_BASE_URL=http://localhost:11434    run    # enable a local ollama tier
 ```
 
 ## Learn by example
@@ -135,6 +145,7 @@ Each component is an independent service you can run on its own.
 | **grant issuer** | [`grants/`](grants/README.md) | The KCB §5 capability-grant issuer: mints, signs and publishes the verification material for the `<verb>:<scope>` grants (with their `budget_units` ceiling) that the router and the trainer already enforce. It issues credentials — it stands in nobody's path. |
 | **translation engine** | [`translation/`](translation/README.md) | Translates knowledge and media between a canonical graph shape and the formats on either side of a bridge. One core, several front-ends (WebAssembly, native Python binding, HTTP service). |
 | **conformance console** | [`console/`](console/README.md) | A scenario runner + UI that drives real connections between services and asserts the guarantees held. An observer, not a hub. |
+| **Studio** | [`studio/`](studio/README.md) | The topology/observability UI shell: a live graph of participants and their MCP/A2A connections, per-connection health, a spec viewer, an animated message viewer and analytics dashboards. Ships with **no** cast — you hand it a config. An observer, not a hub. |
 | **trainer** | [`trainer/`](trainer/README.md) | The general-purpose model fine-tuning capability: KFT admission, the egress/license gates, placement, spend metering, telemetry, lineage and registration — **but no training engine**. agora imports no training framework and runs one out of process behind a configured launcher ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md)); with none configured it advertises every modality as `unavailable` and refuses jobs in the KFT §8.1 vocabulary rather than pretending to train. Specialized, corpus-specific finetuners run as their own services. |
 | **client SDK** | [`clients/sdk/`](clients/sdk/README.md) | `@agora/sdk` — one install for a participant: serve an AgentCard carrying a KCB manifest, find a peer, get an **address** you dial yourself. |
 | **schemas** | [`schemas/`](schemas/README.md) | `@agora/schemas` — the shared manifest schemas and protocol types every area (and the SDK) is built on. |
@@ -184,9 +195,17 @@ where one is and the job outruns it); the **large-scale** tier is what still nee
 deployment, not the capability. And the Erlang-router cutover keeps the
 Python router in the tree as the executable specification until its preconditions land. The full
 picture — what is done, what is in flight, and the phased plan — is [`ROADMAP.md`](ROADMAP.md).
-Also on that roadmap (Phase G) is **Agora Studio**, the planned topology/observability UI: a live
-graph of participants and their MCP/A2A connections, with on-the-wire message viewing, built over
-the registry and resolver surfaces.
+**Agora Studio** — the topology/observability UI listed in the table above — is **built**: a live
+graph of participants and their MCP/A2A connections, a per-connection health panel, a spec viewer,
+an animated on-the-wire message viewer and the analytics dashboards, all over the registry and
+resolver surfaces. It ships with **no** cast; you hand it a config. See
+[`studio/README.md`](studio/README.md).
+
+> **Correction (2026-09-03) — Studio was described here as "planned".** It was Phase G on the
+> roadmap when this paragraph was written and shipped across `chief/60`–`66`; the last two views
+> it named as future work, the message viewer and the analytics dashboards, are
+> `studio/src/MessageViewer.tsx` and `studio/src/Analytics.tsx`. The Layout table twelve lines
+> above already listed `studio/` as a gated area, so this file disagreed with itself.
 
 ## Going deeper
 
@@ -209,6 +228,7 @@ the registry and resolver surfaces.
   | [Capability-Bus](https://github.com/danieldekerlegand/koine/blob/main/specs/capability-bus.md) (KCB) | How a service advertises a capability and another discovers and calls it |
   | [Media-Interchange](https://github.com/danieldekerlegand/koine/blob/main/specs/media-interchange.md) (KMI) | How media (assets, edit lists, metadata) is exchanged |
   | [Conformance-Scenario](https://github.com/danieldekerlegand/koine/blob/main/specs/conformance-scenario.md) (KCS) | The test format for proving an implementation is correct |
+  | [Fine-Tuning](https://github.com/danieldekerlegand/koine/blob/main/specs/fine-tuning.md) (KFT) | How a fine-tuning job is described, admitted, refused and reported |
 
   The design decision that created this repo — a thin shared commons with direct-dial peers and a
   registry that returns addresses — is

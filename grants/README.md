@@ -114,7 +114,7 @@ current key first, then any key still inside its overlap, each carrying the inst
 counting — with a `max-age` short enough that a poller sees a rotation long before the window it
 opened could close. A relying party polls it and verifies **locally**; nothing dials the issuer
 per request, which is what asymmetric signing is for, and an issuer that had to be reachable to
-authorize anything would be the hub [ADR-0001](../../koine/decisions/ADR-0001-control-plane-topology.md)
+authorize anything would be the hub [ADR-0001](https://github.com/danieldekerlegand/koine/blob/main/decisions/ADR-0001-control-plane-topology.md)
 decision 3 rules out for the registry and which is no better here.
 
 There is no rotation route, on purpose. Minting is open to whoever the host puts in front of this
@@ -237,7 +237,7 @@ registry.find({ capability: 'grant.issue' })[0].capabilities[0].endpoint  // →
 ```
 
 What comes back is an **address**, and the caller mints directly against it
-([ADR-0001](../../koine/decisions/ADR-0001-control-plane-topology.md) decision 3). A credential
+([ADR-0001](https://github.com/danieldekerlegand/koine/blob/main/decisions/ADR-0001-control-plane-topology.md) decision 3). A credential
 that travelled through the registry would make the registry a party to every authorization on the
 fabric, and this service is not in anybody's data path either: it hands back a grant and forgets
 it.

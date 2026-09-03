@@ -1,3 +1,210 @@
-# Chief Progress — 900-dead-code-paydown
-Started: Thu Sep  3 06:01:23 CDT 2026
+# Chief Progress — 901-docs-tell-the-truth
+Started: Thu Sep  3 07:21:51 CDT 2026
 ---
+
+## Codebase Patterns
+
+- **The doc gate is `node scripts/check-doc-links.mjs`** (`--list`, `--json`,
+  `--ratchet --base main`). `.chief/verify.sh` runs the ratchet form and blocks only on a
+  REGRESSION, then runs `make check`. So a docs story's real bar is: ratchet not worse, and
+  `make check` exit 0.
+- **`docs/.linkignore` exists now** (created by 901 US-1) — prefix match on the CITING file's
+  path, `#` comments. Use it only when the `docs/…` path is correct in ANOTHER repo and
+  rewriting it would corrupt the artifact. Every entry carries its reasoning inline; a suppressed
+  reference with no written reason is rot wearing a disguise.
+- The link checker already skips `docs/archive/` and `tasks/chief/completed/` **as citers**, by
+  design. That means a dead link inside an archived doc is invisible to the gate — check it by
+  hand (the 901 US-1 fix was exactly one of these).
+- **Do not repoint `tasks/chief/completed/`.** Completed tasklists are the work record. Three of
+  them cite `DESIGN.md` by name, one as a literal `sed -n '195,205p' DESIGN.md`, which is why
+  DESIGN.md stays at the root as a declared exception rather than moving into `docs/explanation/`.
+- Banner is line 3: `# Title`, blank, `> **Status:** … · **Updated:** … · **Owner:** agora`. The
+  separator is U+00B7 — `perl -pi` will write it as raw 0xB7 (latin-1, mojibake). Write banners
+  with a Python heredoc using explicit UTF-8, or copy an existing banner line.
+- The Erlang router gate is NOT skipped on this host: `make check` ran `apr_*_SUITE` for real
+  (107 ct tests). If a future run reports a skip, the suite has not been checked — say so.
+
+---
+
+## 2026-09-03 — US-1: Every document is reachable, banner-stamped, and in the right place
+
+**Commit** 87dc866. Files: `docs/.linkignore` (new), `docs/README.md`,
+`docs/archive/litellm-dispatch-adapter.md`, `docs/reference/dead-code-{inventory,undecidable}.md`.
+
+**Links — 2 distinct dead targets / 7 references retired, 0 remain.**
+1. `docs/archive/litellm-dispatch-adapter.md` cited `prior-art.md` twice; the 2026-08 restructure
+   repointed line 245 and missed line 76, which resolved to `docs/archive/prior-art.md` (never
+   existed). Repaired to `../explanation/prior-art.md`. Invisible to the gate because archive is
+   exempt as a citer — this was found by scanning every `.md` by hand, and that is the only way
+   to find the next one.
+2. `docs/data-model.md` (6 citers) and `docs/canonical-schema.md` (1) are **pinakes** paths —
+   verified present there as `engine/docs/data-model.md` and
+   `docs/reference/canonical-schema.md`. They sit inside the byte-exact `culture-scrape` Datalog
+   header emitted by `translation/crates/core/src/datalog/{souffle,prolog,problog}.rs` and
+   compared verbatim against `fixtures/golden/datalog/*`. Editing the path would make the
+   projection stop matching the reference implementation it exists to reproduce, so the seven
+   citers went into `docs/.linkignore` with the reasoning, and `docs/README.md` says so out loud.
+
+**Banners.** All 19 `.md` under `docs/` now carry `Status · Updated · Owner`. The two missing were
+agora:900's own output (`dead-code-inventory.md`, `dead-code-undecidable.md`), landed the day
+before — a fresh doc is the likeliest one to miss the banner.
+
+**Reachability.** `docs/README.md` linked 18 prose docs but not the 4 non-`.md` files under
+`docs/`. Three are now on the map (the koine draft ADR's tasklist half; the LiteLLM spike's
+`spike_litellm.py` + `run.sh`) — all 22 files reachable.
+
+**Structure.** New `## This tree against the standard` section. Zero directories outside the
+standard's seven (`reference/spikes/` is a subdirectory of `reference/`, not an eighth category);
+no `runbooks/` because there is no operational procedure yet and the set is a ceiling. Root:
+`DESIGN.md` declared as a written exception (see Codebase Patterns), `progress.txt` disclosed as
+harness state, and the absent `CHANGELOG.md` disclosed with the fact that makes it correct —
+**0 tags**, `clients/sdk` still `0.1.0`. Writing a changelog for releases that have not happened
+would be fiction.
+
+**Gates.** `make check` **EXIT=0**. Erlang router gate ran for real: 107 ct passed, 1 skipped
+(live-vendor, needs `AGORA_LIVE_VENDOR_TEST`). TS 1483 passed / 2 skipped across 119 files.
+Python 443 passed / 20 skipped. translation: 22 wasm byte-identity checks + 20 pytest passed.
+`check-doc-links --ratchet --base main` → `0 dead vs 2 on main — retired 2`.
+
+**Learnings for future iterations.**
+- The PRD's "1 dead internal `.md` link" counted only markdown links from `.md` files. The gate
+  also checks **bare `docs/…` paths in any tracked file** — that is where the other 6 lived. Run
+  `--list`, do not trust the headline number.
+- `docs/README.md` is now the place where structural claims are written down. US-2 and US-3
+  should extend that section rather than starting a new register — a second home for the same
+  fact is the defect US-2 exists to remove.
+- The gated-ship report prints `1 shipped surface AHEAD of the koine clause it declared` on every
+  run, at exit 0, by design. That is not a failure and not this tasklist's to close.
+- Not attempted, on purpose: `../../koine/...` relative links in the package READMEs
+  (`grants`, `knowledge`, `resolver`, `trainer`) and `docs/reference/pack-record-identifier-sweep.md`
+  escape the repo and are invisible to the gate (it skips `..` paths). The standard says a path
+  into a private sibling should be **prose, not a link**. That is content drift — **US-2's**.
+
+---
+
+## 2026-09-03 — US-2: Content that describes a tree that moved
+
+**Commit** 48acc5d. 21 files: `README.md`, `DESIGN.md`, `CLAUDE.md`, `.chief/agent-context.md`,
+`docs/README.md`, `docs/tutorials/quickstart.md`, `docs/guides/walkthrough-wiring-a-project.md`,
+four `docs/reference/*`, and seven package READMEs (`console`, `studio`, `clients/sdk`,
+`provider-router`, `provider-router-erl`, `trainer`, plus `grants`/`knowledge`/`resolver` link
+repairs).
+
+**The method, since the criterion is "the half a link-checker cannot do".** Four throwaway
+scripts, each over every tracked `.md`: (1) every backticked repo-path-shaped token resolved
+against `git ls-files`, relative to the citing file AND to the root; (2) every `file.ext:NN`
+citation opened and the line PRINTED, so a citation that still resolved but had slid was visible;
+(3) every `make <target>` matched against the Makefile; (4) every backticked identifier ≥4 chars
+grepped across all source. Plus `curl` against PyPI and npm, because "can a reader run this"
+is checkable and nobody had checked.
+
+**The find that justified the whole sweep: six documents told a reader to install a package that
+does not exist.** `pip install agora-provider-router` was the *first command in the README's
+"best first success"*. PyPI 404, npm 404 for `@agora/sdk`, 0 tags. `docs/README.md` (US-1) had
+already written down "nothing has shipped from it" one directory away — the fact was in the tree
+and six files disagreed with it. Replaced with `uv run --project provider-router
+agora-provider-router`, which was **started and observed answering `/doctor`** before it was
+written down.
+
+**Claims the code no longer supports.**
+- `DESIGN.md` called the KCS emitted-telemetry contract **"ratified"** — `make check-gated-ships`
+  prints the refutation on every run. `chief/82` fixed this exact sentence in `console/README.md`
+  and `studio/README.md`, and its own record says *"wherever agora documents it"*. It missed one.
+  **A sweep that claims completeness is a claim to re-check, not to trust.**
+- `README.md` called Studio "planned" twelve lines below its own Layout table listing `studio/`
+  as a gated area. `studio/README.md` headed a section "What lands here next" over
+  `MessageViewer.tsx` and `Analytics.tsx`, which exist, and its module table omitted all four of
+  their files.
+- "koine's **seven** pressure tests" ×3 in `console/README.md`; `coverage.test.ts` count-gates
+  **12**, and `timing.ts`'s own comment already said twelve — the file disagreed with its own
+  package.
+
+**Duplication → one home.** install status (6 → `docs/tutorials/quickstart.md`), the
+shipped-scenario list (3 → `console/README.md`), the area↔gate map (`make help` named
+authoritative in both copies rather than deleting either), `.chief/agent-context.md` → a pointer
+at `CLAUDE.md`.
+
+**Gates.** `make check` **EXIT=0**. Erlang ct ran for real: **107 passed, 1 skipped**
+(live-vendor). TS **1483 passed / 2 skipped across 119 files**. Python router 443/20, trainer 433.
+translation: 22 wasm byte-identity + 20 pytest. `check-doc-links --ratchet`: 0 dead vs 2 on main.
+
+**Learnings for future iterations.**
+- **A doc gate that only checks `docs/` misses the docs that mislead most.** Every finding above
+  is in a file the link checker never opens as a citer (`README.md`, `DESIGN.md`, a package
+  README) or is a claim no link checker can hold (a package that 404s, a count that moved).
+- **Print the cited line, do not just check the file exists.** Six `file:line` citations still
+  resolved and pointed at the wrong line, because 900's edits grew the files above them.
+- **`> **Correction (date) — …**` at the claim + a table in `docs/README.md`** is the portfolio's
+  house style (see `tessera/docs/README.md`, same tasklist, same day). Follow it; do not invent
+  a second shape.
+- **Chief's tasklist numbers are REUSED.** `chief/80` names both `80-erlang-provider-router`
+  (merged `915c07f`) and `80-autonomy-posture-enforcement` (the only `80-` under `completed/`);
+  same for `10` and `50`. A bare `agora:80` in a doc is ambiguous — spell the branch name.
+- **`Updated:` is a record of change, not of attention.** Only `quickstart.md` moved its stamp,
+  because only it was re-read and re-run end to end (its AgentCard JSON still matches a live
+  starter byte for byte).
+- For **US-3**: `docs/archive/` holds 2 files, both with banners. `git log --diff-filter=D -- '*.md'`
+  is the check for "nothing was ever deleted". US-3 also owes the "what was NOT verified"
+  statement — **US-2 already wrote one** at the end of `docs/README.md`; extend it rather than
+  starting a second.
+
+---
+
+## 2026-09-03 — US-3: Archived, not deleted — and the record says why
+
+**Commit** a52c388. 2 files: `docs/archive/client-package-readmes-kcb-and-relation-registry.md`
+(new) and `docs/README.md` (a new `## Archived, not deleted — 2026-09-03` section).
+
+**The method: audit the history, not the tree.** "Nothing is deleted" is a claim about the past,
+so the check is over every commit rather than over the working copy:
+
+```sh
+git log --diff-filter=D --no-renames --name-only     # 26 files ever deleted
+git log --diff-filter=D --name-only -- '*.md'        # the documentation half: TWO
+```
+
+`--no-renames` matters in both directions. **Without** it the SDK consolidation hides its two
+deleted READMEs behind the renamed `.ts` files; **with** it, the Chief retire step (moving a
+finished tasklist into `completed/`) shows up as seven false deletions. Run both, then existence-
+check each hit against `completed/`.
+
+**The one real finding: two READMEs were deleted, not archived.** `clients/kcb-client/README.md`
+and `clients/relation-registry-client/README.md`, at `a4825ea` (2026-08-02, `agora:20`). Recovered
+verbatim into the archive with the replacement (`clients/sdk/README.md`), the date, the commit, and
+a six-row table of what has moved since — `KCB_CLIENT_VERSION` 0.2.0 → 0.4.9, `make check-clients`
+now the SDK only, `RegistryFetchError` rewritten as a declared field so the strip-loader accepts it.
+**Verified as a recovery, by script:** undo the two-level heading shift and diff against
+`git show a4825ea^:<path>` → byte-identical, both files.
+
+**Nothing moved out of the live tree, and that is the finding.** Every `docs/` document was tested
+for supersession; the reasons are a table in `docs/README.md`. Two of those tests are machine-made
+rather than asserted, which is the difference between a survey and an opinion:
+- `kft-findings-for-koine.md` — koine KFT is **0.7.0** (checkout `513e721`, clean, 2026-09-03) and
+  carries **none** of its six proposed folds (no method→plane binding, no §8.1 requirements slot,
+  no §6 convergence signal, no β, no fixed pair row). Register open ⇒ document current.
+- `koine-adr-kcs-emitted-telemetry.md` — `make check-gated-ships` still prints that koine's
+  `conformance-scenario.md` contains none of its five terms. `Proposed` is still true.
+
+**Reported, not corrected — 3.** The `kft-findings` header says each finding was "raised **in
+koine**" and nothing in koine's `specs/`/`decisions/`/`tasks/` names the document or any `K-n` id;
+`registry/path-index/README.md` cites `70-registry-resolver-services` **twice** and no tasklist of
+that name exists in this repo (`70-` here is `70-spec-pin-repin-and-drift-gate`); and
+`archive/router-hand-built-behaviours.md` still cites `../koine/decisions/ADR-0004`, the same
+nonexistent file US-2 corrected in the live `provider-router-erl/README.md`. Each was left because
+the fix would replace a *checkable wrong* claim with an *uncheckable plausible* one.
+
+**Gates.** `make check` **EXIT=0**. Erlang ct ran for real (OTP 27 via mise): **107 passed, 1
+skipped** (live-vendor). TS **1483 passed across 119 files**. Python router 443/20, trainer 433.
+translation: 22 wasm byte-identity + 20 pytest. `check-doc-links --ratchet`: 0 dead vs 2 on main.
+
+**Learnings for future iterations.**
+- **koine IS reachable from inside a worktree**, at the absolute path `check-gated-ships` resolves
+  (`/Users/dldekerlegand/Development/koine`) — the gate printed `ENFORCED`. So "has koine folded
+  this yet?" is a grep, not a guess. Read it only; never write outside the worktree.
+- **A supersession sweep's honest output is often zero moves.** What makes it work rather than
+  skipped is naming the test each document survived. `git log --diff-filter=D` is the one part
+  that is mechanical — do that first, because it is where the actual defect was.
+- **`--no-renames` is the whole trick.** Chief's retire step and any package consolidation both
+  lie to the default rename detector, in opposite directions.
+- The `Makefile` line numbers cited in the new archive note (`Makefile:164`) will drift the same
+  way US-2's six `file:line` citations did. Re-measure rather than trust on the next docs pass.

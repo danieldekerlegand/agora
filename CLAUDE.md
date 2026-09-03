@@ -14,7 +14,9 @@ attributed historical reference, marked as such.
 
 ## Your task (per iteration)
 
-1. Read the active tasklist in `tasks/chief/` (start with `10-agora-bootstrap.json`).
+1. Read the active tasklist in `tasks/chief/` — the one the runtime PRD names. (Finished
+   tasklists move to `tasks/chief/completed/`; `10-agora-bootstrap.json`, which this line used to
+   name, merged and retired long ago.)
 2. Read `progress.txt` (check the `## Codebase Patterns` section first).
 3. Check out the tasklist's `branchName` from `main` (create it if missing). Keep `main` clean.
 4. Pick the **highest-priority** user story where `passes: false`, honoring `dependsOn`.
@@ -37,7 +39,7 @@ more than one. Zero errors, exit 0. `make help` lists everything.
 |---|---|
 | everything | `make check` (what CI and `.chief/verify.sh` run) |
 | `tasks/chief/` | `make check-tasklist-categories` — every active tasklist declares its kind; a missing `category` fails, the feature gate only reports |
-| `provider-router-erl/` | `make check-router-erl` — **the router's gate** (Erlang/OTP, canonical since agora:80 / ADR-0004) |
+| `provider-router-erl/` | `make check-router-erl` — **the router's gate** (Erlang/OTP, canonical since `chief/80-erlang-provider-router` / ADR-0004 — **not** the `80-` under `completed/`, which is a reused number) |
 | `provider-router/` | `make check-provider-router` (the superseded Python router — keep green until the cutover completes) |
 | `trainer/` | `make check-trainer` |
 | `schemas/` | `make check-schemas` |
@@ -49,9 +51,12 @@ more than one. Zero errors, exit 0. `make help` lists everything.
 | `console/` | `make check-console` |
 | `service-http/` | `make check-service-http` |
 | `studio/` | `make check-studio` |
+| `examples/*` | `make check-examples` — the participant starter + the thin local-inference cast |
 | `translation/` | `make check-translation` |
 
-Dependencies install themselves (`make install`, or implicitly via any `check-*` target).
+`make help` is the authoritative list; `README.md`'s Layout table is the one home for what each
+area *is*. Dependencies install themselves (`make install`, or implicitly via any `check-*`
+target).
 
 **Except Erlang**, which `make install` does not provide. Do NOT fight Homebrew (`brew install
 erlang` fails on `/opt/homebrew` ownership and wants a `sudo chown -R`). Use the prebuilt OTP

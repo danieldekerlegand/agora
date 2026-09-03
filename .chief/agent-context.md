@@ -1,47 +1,57 @@
 # Project context for Chief agents
 
 `agora` is the **runtime commons** — sibling to `../koine` (koine specifies, agora implements).
-Read `CLAUDE.md` and `README.md` first; the contracts live in `../koine/specs/` and
-`../koine/decisions/ADR-0001-control-plane-topology.md`.
+
+**`CLAUDE.md` is the one home for everything below.** Read it and `README.md` first. This file
+carries only what is specific to the Chief loop; anything a Chief agent needs about the tree —
+the quality-gate table, the stack, the layout, the koine pin rules — is in `CLAUDE.md`, and is
+deliberately not restated here.
+
+The contracts live in koine: `specs/` and
+`decisions/ADR-0001-control-plane-topology.md`, public at
+<https://github.com/danieldekerlegand/koine>.
 
 ## Quality checks (loop step 5 — how to verify a story)
 
-Run the gate for the area you touched; `make check` if you touched more than one.
+Run the gate for the area you touched; `make check` if you touched more than one. The full
+area-to-gate table is in **`CLAUDE.md` → "Quality gates"**, and `make help` is authoritative.
+Two things that table says and that a Chief run must not miss:
 
-- Everything: `make check` (also what CI and `.chief/verify.sh` run)
-- `provider-router/`: `make check-provider-router` — ruff + ruff format --check + mypy + pytest
-- `schemas/`: `make check-schemas`
-- `clients/*`: `make check-clients`
-- `registry/`: `make check-registry`
-- `resolver/`: `make check-resolver`
-- `console/`: `make check-console`
+- `make check` is what CI and `.chief/verify.sh` run. Only mark a story done on a green one.
+- **The Erlang gate can SKIP.** `make check-router-erl` exits 0 and says so when neither
+  `rebar3` nor `escript` is reachable. A run that skipped it has not checked the canonical
+  router — report the skip rather than calling the suite green.
 
-Each TypeScript gate is eslint + `tsc` typecheck + `vitest run`. Deps install themselves.
-Only mark a story done when the relevant checks are green.
+`.chief/verify.sh` also runs `node scripts/check-doc-links.mjs --ratchet --base main`, which
+blocks a merge on a **regression** in dead documentation links, not on the standing count.
 
 ## Conventions
 
-- Polyglot: Python (uv) for `provider-router/` only, TypeScript (npm workspaces at the repo
-  root) for every other area. Nothing is shared as cross-language source — the router is a
-  service over the wire.
-- TS packages are **source-first**: `exports` points at `src/index.ts`, `tsc` emits nothing.
-  Add a new package by listing it in the root `package.json` `workspaces` and giving it a
-  `tsconfig.json` extending `../tsconfig.base.json`, plus `typecheck` + `test` scripts.
-- Tests sit next to their subject (`src/foo.test.ts`); Python tests live in
-  `provider-router/tests/`.
 - Commits: `feat: [Story ID] - [Story Title]`, body ending with
   `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
+- Tests sit next to their subject (`src/foo.test.ts`); the Python areas keep theirs in
+  `provider-router/tests/` and `trainer/tests/`.
+- Only work the tasklist the runtime PRD names.
 
-## Gotchas
+---
 
-- The koine spec versions are pinned in `schemas/src/index.ts` (`SPEC_VERSIONS`) AND in
-  `provider-router/src/agora_provider_router/__init__.py` (`KCB_VERSION`). A test asserts they
-  match — bump both together.
-- Architectural invariants that gates enforce, don't weaken them to make a test pass:
-  the registry returns **addresses and never proxies traffic** (ADR-0001 decision 3), and the
-  console **observes real direct A2A/MCP connections** rather than acting as a hub (decision 7).
-- The Python tools read config from `provider-router/pyproject.toml`, so the Makefile runs them
-  with `cd provider-router` — `uv --project provider-router run mypy` alone leaves them
-  unconfigured.
-- Two tasklists are staged behind this one (`tasks/chief/20-*`, `30-*`). Only work the tasklist
-  the runtime PRD names.
+> **Correction (2026-09-03) — this file was bootstrap-era and had drifted in five ways, each of
+> which would have misled a fresh agent.** It is now a pointer rather than a second copy, which
+> is why the corrections are recorded here instead of applied in place.
+>
+> 1. Its gate list named six areas. There are **twenty-two** `check-*` targets, and the areas it
+>    omitted include `trainer/`, `grants/`, `knowledge/`, `studio/`, `service-http/`,
+>    `translation/`, `examples/` and — the canonical router — `provider-router-erl/`.
+> 2. *"Polyglot: Python (uv) for `provider-router/` only, TypeScript for every other area."*
+>    False in three directions: `trainer/` is a second Python area, `provider-router-erl/` is
+>    Erlang/OTP and is the canonical router, and `translation/` and `registry/path-index/` are
+>    Rust.
+> 3. *"the koine spec versions are pinned in `schemas/src/index.ts` (`SPEC_VERSIONS`) AND in
+>    `provider-router/…/__init__.py` (`KCB_VERSION`) … bump both together."* The table is defined
+>    in **`schemas/src/versions.ts`** (`index.ts` only re-exports it), and there are **four**
+>    languages holding pins, not two: add `agora_trainer.KCB_VERSION` + `KFT_VERSION`,
+>    `apr:kcb_version/0` in Erlang, and `KMI_VERSION` in `translation-core`. "Bump both" would
+>    have left two of them red.
+> 4. *"Two tasklists are staged behind this one (`tasks/chief/20-*`, `30-*`)."* Both merged; they
+>    are in `tasks/chief/completed/`.
+> 5. The koine links were `../koine/…` relative paths. koine is public; they are now a URL.

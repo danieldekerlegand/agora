@@ -73,7 +73,7 @@ capability — LiteLLM had a mechanism for none **as measured against `litellm==
 dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`, so a hard ceiling is
 not a differentiator. It is still hand-built here, and the borrow below is still the same borrow
 — see §"Which vendors actually became dialable" and
-[`prior-art.md`](prior-art.md) for the narrower claims that survive.) What LiteLLM does own is
+[`prior-art.md`](../explanation/prior-art.md) for the narrower claims that survive.) What LiteLLM does own is
 **vendor wire adapters**, which is precisely the one thing this router punts on.
 
 So US-2 is not a swap. It is a **borrow**, kept behind a boundary that already existed: the
