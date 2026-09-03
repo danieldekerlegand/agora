@@ -4,9 +4,10 @@
 
 **agora** is the runtime commons implementing koine's contracts — the provider-router (LLM gateway, which dials for itself and fronts no gateway), the KCB discovery registry, the KINP resolver, the conformance console, and a Rust data-translation engine. The Erlang router is canonical; the Python one remains as its executable spec.
 
-The map. Structured per the ecosystem
-[documentation standard](../../rosetta/docs/reference/documentation-standard.md) —
-**a document not linked here does not exist**.
+The map. Structured per the ecosystem documentation standard, held in the operator's private
+`rosetta` repository at `docs/reference/documentation-standard.md` — named rather than linked,
+because a relative path out of this repository resolves for nobody reading it here.
+**A document not linked here does not exist.**
 
 ## Tutorials
 
@@ -97,3 +98,53 @@ surface — `@agora/sdk` and its one dependency `@agora/schemas`, staged by
 `scripts/stage-publish.mjs` — but nothing has shipped from it: the repo carries **0 tags**, and
 `clients/sdk` still reads `0.1.0`. A changelog for releases that have not happened would be
 fiction. It lands with the first one.
+
+## Corrections of record — 2026-09-03
+
+`901-docs-tell-the-truth` US-2 read the tree against the docs. What it changed, and what was
+wrong, so a reader can tell a fix from a rewrite. Substantive corrections are also stamped *in
+place*, at the claim, in the portfolio's dated `> **Correction (date) — …**` style; this is the
+index of them.
+
+| What was wrong | Where | What it is now |
+| --- | --- | --- |
+| **Six documents told a reader to install a package that does not exist.** `pip install agora-provider-router`, `pip install agora-trainer` and `npm install @agora/sdk` were the lead command in each. Verified 2026-09-03: PyPI and npm answer **404** for all three names, the repository carries **0 tags** | `README.md`, `docs/guides/walkthrough-wiring-a-project.md`, `provider-router/README.md`, `trainer/README.md`, `clients/sdk/README.md` | working checkout commands (`uv run --project …`, `make build-sdk` + `npm pack`), with `docs/tutorials/quickstart.md` as the **one home** for install status and every other site pointing at it |
+| `DESIGN.md` called the KCS emitted-telemetry contract **"ratified"**. `make check-gated-ships` reports on every run that koine's `conformance-scenario.md` contains none of its terms. `chief/82` fixed exactly this sentence in `console/README.md` and `studio/README.md` and recorded that it had done so *"wherever agora documents it"* — this was the line it missed | `DESIGN.md` | corrected at the claim, pointed at the draft ADR and at `reference/uncontracted-surfaces.md` §1.1 |
+| **Studio was described as "planned"** — while `README.md`'s own Layout table twelve lines above listed `studio/` as a gated area. `studio/README.md` went further: a section headed *"What lands here next"* named the message viewer and the analytics dashboards as future work, and its module table omitted all four of their files | `README.md`, `studio/README.md` | Studio is described as built, with a Components row of its own; the four modules are in the table; the section keeps the part that was still true (the telemetry shape is un-ratified) |
+| **"koine's seven pressure tests"**, in three places in one file, plus a two-row table and a *"the two scenarios that ship"* sentence elsewhere. `coverage.test.ts` count-gates **12** encodings and `timing.ts`'s own comment already said twelve; fourteen scenarios ship | `console/README.md` ×3, `DESIGN.md`, `docs/guides/walkthrough-wiring-a-project.md` | corrected to twelve / fourteen; `console/README.md` is the **one home** for the enumeration and the other two point at it rather than keeping a third copy |
+| `DESIGN.md` called `media_map_complete` *"the koine follow-up"*. `chief/56` built it; it is in `ASSERTION_PLANES`. What is still owed is the vocabulary reconciliation (koine's DR-10) | `DESIGN.md` | corrected at the claim, pointed at `reference/uncontracted-surfaces.md` §1.3 |
+| `make build`'s output was described as *"the console's Vite bundle and the router's wheel"* — the trainer wheel and the two publishable `dist/`s had landed since | `DESIGN.md`, `README.md` | corrected in both; `make help` named as the authoritative list |
+| `provider-router-erl/README.md` cited ADR-0004 as `../../koine/decisions/ADR-0004`. **koine holds no such file** — its `decisions/` runs 0001 then 0005+, because 0002–0004 are deployment records in the private integration repo, which `README.md` and `DESIGN.md` both already said | `provider-router-erl/README.md` | prose naming the private record, with the tasklist ids spelled out — Chief's numbering is **reused**, so bare `agora:80` names two different tasklists |
+| **`.chief/agent-context.md` was bootstrap-era and wrong in five ways**: a six-area gate list (there are 22 targets, and it omitted the canonical Erlang router), *"Python for `provider-router/` only"*, the spec pins located in `schemas/src/index.ts` and said to be two where they are **four** languages, and two tasklists called "staged" that had merged | `.chief/agent-context.md` | reduced to a pointer at `CLAUDE.md`, with the five corrections recorded in it |
+| `CLAUDE.md` told a fresh agent to *"start with `10-agora-bootstrap.json`"* — a tasklist that merged and was retired — and its gate table omitted `examples/` (`make check-examples`) | `CLAUDE.md` | corrected; `make help` and `README.md`'s Layout table named as the homes |
+| Seven links resolved **outside the repository** (`../../koine/…`, `../../rosetta/…`) — broken for every reader not on the author's disk | `grants/README.md` ×2, `knowledge/README.md`, `resolver/README.md`, `trainer/README.md`, `reference/pack-record-identifier-sweep.md`, this file | koine is public, so its six became GitHub URLs; `rosetta` is private (404), so the standard is named in prose, matching what US-1 did inside `docs/` |
+| Three citations named `tasks/chief/900-dead-code-paydown.json` after it moved to `completed/` | `reference/dead-code-inventory.md`, `reference/dead-code-undecidable.md` ×2 | repointed |
+| Six `file:line` citations had drifted 1–7 lines as the files they cite grew | `reference/uncontracted-surfaces.md` ×5, `reference/koine-adr-kcs-emitted-telemetry.md` | re-measured and repointed |
+
+**`Updated` stamps moved only where the document was actually re-read.**
+`tutorials/quickstart.md` carries 2026-09-03: every command and every output in it was re-run
+against the tree this day, including the AgentCard JSON, which still matches byte for byte.
+`guides/walkthrough-wiring-a-project.md` keeps its old stamp deliberately — its Step 1 and Step 3
+were corrected, but Step 2's registry code was not re-run, so a fresh stamp would advertise a
+currency review this sweep did not do. The files that got nothing but a repointed path or line
+number keep their stamps for the same reason: a stamp is a record of change, not of attention.
+
+**What this sweep did NOT verify.** It checked what is checkable, by script: every backticked
+repository path, every `file.ext:NN` citation, every `make` target, every `AGORA_*` environment
+variable and every backticked identifier in every tracked `.md` file, against the tree — plus,
+over the network, whether the three distributions the docs told a reader to install actually
+exist. Behavioural prose was spot-checked only where a number or a name made it falsifiable: the
+scenario counts against `coverage.test.ts`, the §5 predicate count against `assertions.test.ts`,
+the spec pins against `versions.ts`, the ratification claims against `make check-gated-ships`, and
+the starter's AgentCard against a running starter. **Everything else is unverified.** A document
+can be entirely well-formed, cite only real paths, and still describe the system wrongly; no gate
+in this repository can tell, and this sweep did not read every sentence of every file. In
+particular `ROADMAP.md` and the roadmap plans were **out of scope by instruction** (reconciled
+portfolio-wide on 2026-09-02/03 under their own evidence standard) and were not re-checked here.
+
+**One knock-on, disclosed.** Two completed tasklists cite `DESIGN.md` by literal line range —
+`56-kmi-media-map-complete-predicate.json` as `sed -n '195,205p' DESIGN.md` and
+`55-kcs-observability-rewrite.json` as `sed -n '146,205p'` — and this sweep's edits to
+`DESIGN.md` moved those lines. Completed tasklists are the work record and are not repointed (see
+the root-files note above), so those ranges are now historical rather than runnable. They were
+already drifting; this is recorded here rather than silently left.

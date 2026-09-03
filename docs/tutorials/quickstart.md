@@ -1,6 +1,6 @@
 # Quickstart: install to first call
 
-> **Status:** Current · **Updated:** 2026-08-14 · **Owner:** agora
+> **Status:** Current · **Updated:** 2026-09-03 · **Owner:** agora
 
 From nothing to a peer that other systems can find and dial — in three steps and about five
 minutes. You will install the client SDK, run the ~20-line participant starter so it serves an
@@ -61,6 +61,16 @@ That is the whole install. The two tarballs are exactly what `npm publish` would
 `@agora/sdk` is on a public registry the same install is one line, `npm install @agora/sdk`, and
 nothing else in this guide changes. (Working *inside* the clone, you need none of this: the
 workspace already links the SDK, so `npm install` at the root is enough.)
+
+> **Nothing has been released from this repository yet, and this page is where that is
+> recorded.** Verified 2026-09-03: `https://registry.npmjs.org/@agora/sdk` → **404**,
+> `https://pypi.org/pypi/agora-provider-router/json` → **404**, same for `agora-trainer`; the
+> repository carries **0 tags** and `clients/sdk/package.json` still reads `0.1.0`. The
+> distribution names are real — they are what the manifests declare and what `make build` writes
+> — but a registry install of any of them fails today. So: **TypeScript, pack it** (above);
+> **Python, run it from the checkout** —
+> `uv run --project provider-router agora-provider-router`, or `--project trainer agora-trainer`.
+> Every other install instruction in this tree points here rather than restating it.
 
 ## Step 2 — Run the participant starter
 

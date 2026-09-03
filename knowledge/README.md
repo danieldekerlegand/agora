@@ -2,7 +2,7 @@
 
 The data-plane bridge for knowledge: **any** producer submits claims in the shared relation
 vocabulary, and they arrive at a KGP consumer as a gated, content-addressed
-[GroundingPack](../../koine/specs/grounding-pack.md) — with a receipt naming every claim that did
+[GroundingPack](https://github.com/danieldekerlegand/koine/blob/main/specs/grounding-pack.md) — with a receipt naming every claim that did
 not cross and why.
 
 ```

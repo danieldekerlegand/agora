@@ -42,7 +42,7 @@ legitimate inhabitants and a red build over any of them would be wrong.
 **US-3 corrected the method twice more, and the counts below moved again** — the current run
 prints **A=2, B=12, C=230, D=27, E=1, F=0**. First, the *chief records* joined the searcher's own
 report as evidence of nothing: a tasklist's `notes` field records what each story found, so
-committing US-3's findings into `tasks/chief/900-dead-code-paydown.json` took B from 12 to 9 and
+committing US-3's findings into `tasks/chief/completed/900-dead-code-paydown.json` took B from 12 to 9 and
 E from 1 to 0 in one commit. `tasks/chief/*.json` and `.chief/state/` are now read as records
 rather than callers (`.chief/verify.sh` stays evidence — it is the hook CI runs). Second, and
 only visible once that accidental evidence was gone: section A's root detection stripped a single

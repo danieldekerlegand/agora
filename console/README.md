@@ -23,7 +23,7 @@ neither does anything else, because the console only ever dials on its own behal
 | `src/kcs/bindings.ts` | `${step.path}` (delta M) |
 | `src/kcs/outcome.ts` | step outcomes and the conformance report |
 | `src/kcs/archive.ts` | the report's content address + the archive envelope (§4.4) |
-| `src/kcs/scenarios/` | koine's seven pressure tests, encoded — replayed offline and deterministically by the gate |
+| `src/kcs/scenarios/` | koine's twelve pressure tests, encoded — replayed offline and deterministically by the gate |
 | `src/live/peer.ts` | a stand-in recording **served** over a real socket: manifest, MCP and A2A surfaces, CAS/subscribe/emit |
 | `src/live/run.ts` | the same encoded documents run over live links — crawl, dial, and the live-vs-standin record |
 | `src/live/summary.ts` | how much of a suite was real: the live-vs-stand-in ratio, per scenario and over the suite |
@@ -117,11 +117,22 @@ dialed for real either way, because the runner prefers a live registration over 
   the runner prefers a live registration over a fixture, so adoption deletes fixtures rather
   than rewriting the scenario.
 
-Both are in the library and runnable on demand from the UI.
+Both are in the library and runnable on demand from the UI, alongside the twelve koine
+encodings below — **fourteen scenarios in total**. `SCENARIO_LIBRARY`
+(`src/scenarios/library.ts`) is the enumeration of record: it spreads the encodings rather than
+restating them, so the menu and the count gate cannot disagree.
+
+> **Correction (2026-09-03) — this file said koine's pressure tests numbered "seven", in three
+> places.** They numbered seven when `chief/75` encoded the first batch; `coverage.test.ts` now
+> asserts `KOINE_SCENARIOS.length` is **12**, and `timing.ts`'s own doc comment already said
+> twelve. The measured ~10 ms figure was re-read against `timing.ts` and is unchanged — it is
+> the cost of the whole suite, not of seven of it. `DESIGN.md` and
+> `docs/guides/walkthrough-wiring-a-project.md` each carried a second copy of the shipped-scenario
+> list; both now point here.
 
 ### The encoded koine pressure tests — `src/kcs/scenarios/`
 
-koine's seven hand-walked pressure tests (`koine/scenarios/*.md`) are encoded here as KCS
+koine's twelve hand-walked pressure tests (`koine/scenarios/*.md`) are encoded here as KCS
 documents, one file each, and **replayed by the gate**. koine holds the prose and stays the
 source of truth; this half is the encoding, which cites it and never edits it.
 
@@ -138,7 +149,7 @@ Replay is offline by construction (`replay.ts`): the fixtures are handed to the 
 directly and the HTTP seam throws, so a stand-in that went missing fails loudly instead of
 dialling somebody. The clock is injected too — a fixed stamp and a counter — which is what
 makes two runs of one document byte-identical and its report content-addressable (§4.4).
-**Measured cost: ~10 ms for all seven, one sequential pass** (~90 ms cold or under load),
+**Measured cost: ~10 ms for all twelve, one sequential pass** (~90 ms cold or under load),
 against a 2 s budget `gate.test.ts` prints on every run and fails on. That is why the suite
 sits in the default gate rather than behind a flag: a conformance suite somebody has to
 remember to run is prose again, with extra steps.

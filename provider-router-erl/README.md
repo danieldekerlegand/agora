@@ -1,13 +1,24 @@
 # provider-router-erl
 
-The **Erlang/OTP re-implementation** of the agora provider-router (agora:80, ratified in
-`../../koine/decisions/ADR-0004`). It supersedes the Python router in `../provider-router/`
-(agora:50) while preserving its external contract byte-for-byte — the OpenAI-compatible HTTP
+The **Erlang/OTP re-implementation** of the agora provider-router (`chief/80-erlang-provider-router`,
+ratified in **ADR-0004**). It supersedes the Python router in `../provider-router/`
+(`chief/50-provider-router-extract`) while preserving its external contract byte-for-byte — the OpenAI-compatible HTTP
 surface, the KCB capability manifest, the `budget_units` spend ceilings (KCB §5), and the
 always-completes / ZERO-SPEND invariant.
 
 Language is internal (ADR-0001): this is a service over the wire, never shared as
 cross-language source — which is why a third toolchain costs nothing to any caller.
+
+> **Correction (2026-09-03) — this paragraph cited ADR-0004 as `../../koine/decisions/ADR-0004`.**
+> koine holds no such file: its `decisions/` runs ADR-0001 and then ADR-0005 onward, because
+> ADR-0002/0003/0004 are **deployment** records moved to the operator's private integration
+> repository, which continues koine's numbering. `README.md` and `DESIGN.md` both already said
+> so; this line was the one that still pointed at a path outside the repo that resolves nowhere.
+>
+> The tasklist ids were also ambiguous. Chief's numbering has been **reused**: `chief/80` names
+> both `80-erlang-provider-router` (this app, merged `915c07f`) and `80-autonomy-posture-enforcement`
+> (the only `80-` under `tasks/chief/completed/`), and `chief/50` and `chief/10` are each two
+> tasklists the same way. Bare `agora:80` / `agora:50` are therefore spelled out in full here.
 
 **This is now the canonical provider-router.** `../provider-router/` stays in the tree as the
 executable specification: `test/apr_conformance_SUITE.erl` replays a corpus captured from it

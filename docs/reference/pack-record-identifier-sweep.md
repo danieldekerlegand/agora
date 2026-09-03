@@ -115,7 +115,7 @@ the same operator-facing failure agora:83 fixed, arriving from the other directi
 
 That is a contract gap, not an agora bug, so it is **recorded, not patched**:
 [the uncontracted-surfaces register](uncontracted-surfaces.md) §1.6, under BELONGS IN KOINE. koine
-specifies, agora implements ([ADR-0001](../../../koine/decisions/ADR-0001-control-plane-topology.md));
+specifies, agora implements ([ADR-0001](https://github.com/danieldekerlegand/koine/blob/main/decisions/ADR-0001-control-plane-topology.md));
 an implementation that repairs a contract gap locally has forked the contract and told nobody.
 
 ---

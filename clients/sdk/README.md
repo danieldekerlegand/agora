@@ -5,13 +5,18 @@ carrying a KCB manifest extension) and to **find another peer** (turn a manifest
 it dials directly).
 
 ```sh
-npm install @agora/sdk
+make build-sdk                                       # emits dist/ and stages the two packages
+npm pack ./schemas/.publish ./clients/sdk/.publish    # → agora-schemas-0.1.0.tgz, agora-sdk-0.1.0.tgz
+npm install /path/to/agora/agora-*.tgz                # in your project
 ```
 
-That is the whole dependency list — `@agora/schemas` comes with it, and nothing else does. Until
-that package is on a public registry, `make build-sdk` + `npm pack` produces the identical
-tarballs to install from a path; [`docs/tutorials/quickstart.md`](../../docs/tutorials/quickstart.md) walks that
-through to a first call.
+`@agora/schemas` comes with it, and nothing else does — that is the whole dependency list. **The
+package is not on a public registry yet** (`https://registry.npmjs.org/@agora/sdk` answers 404;
+the repository carries 0 tags), so the packed tarballs above are the install, and they are
+byte-for-byte what `npm publish` would ship. Once it is published the same install is one line,
+`npm install @agora/sdk`, and nothing else changes.
+[`docs/tutorials/quickstart.md`](../../docs/tutorials/quickstart.md) — the one home for installing
+agora — walks this through to a first call.
 
 ## Addresses, never a relay
 

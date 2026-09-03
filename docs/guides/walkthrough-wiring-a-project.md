@@ -10,9 +10,9 @@ surface — the gateway, the discovery registry, and the conformance console —
 integration does.
 
 Every command, port, and variable below is real; nothing here is a placeholder. The examples use
-the Python provider-router because it is the easiest to install with one `pip` command. The
-canonical Erlang router answers the byte-identical contract on the same wire, so anything you
-learn here transfers unchanged — see [`../DESIGN.md`](../../DESIGN.md) for why there are two.
+the Python provider-router because `uv` starts it from a fresh clone with no toolchain to install
+first. The canonical Erlang router answers the byte-identical contract on the same wire, so
+anything you learn here transfers unchanged — see [`../DESIGN.md`](../../DESIGN.md) for why there are two.
 
 > **Before you start**, it helps to know two terms this walkthrough leans on. A **capability** is
 > something a service can do, described by what it consumes and produces (for example,
@@ -28,10 +28,15 @@ can talk to it with no change beyond the base URL. Start it — with no API keys
 install answers immediately and costs nothing:
 
 ```sh
-pip install agora-provider-router          # or: uv pip install agora-provider-router
-agora-provider-router                       # binds AGORA_HOST:AGORA_PORT (default 0.0.0.0:8000)
-curl localhost:8000/doctor                  # shows the resolved fallback chain per modality — dials nothing
+uv run --project provider-router agora-provider-router   # binds AGORA_HOST:AGORA_PORT (default 0.0.0.0:8000)
+curl localhost:8000/doctor                               # shows the resolved fallback chain per modality — dials nothing
 ```
+
+> **Correction (2026-09-03) — this block read `pip install agora-provider-router`.** No release
+> has been cut from this repository (0 tags; PyPI answers 404 for the name), so that command
+> could not work for anyone. Run it from the checkout instead. See
+> [the quickstart](../tutorials/quickstart.md#step-1--install-the-sdk), the one home for how to
+> install agora today.
 
 Now point any OpenAI SDK at `http://localhost:8000/v1`:
 
@@ -59,9 +64,10 @@ To enable a paid or local tier, set one environment variable per setting. The ro
 namespace `AGORA_PROVIDER_<NAME>_<FIELD>`:
 
 ```sh
-AGORA_PROVIDER_OPENAI_API_KEY=sk-...  agora-provider-router     # enable the paid OpenAI tier
-MLX_SERVE_BASE_URL=http://localhost:8080  agora-provider-router  # enable the local mlx-serve tier
-OLLAMA_BASE_URL=http://localhost:11434  agora-provider-router    # enable the local ollama tier
+run() { uv run --project provider-router agora-provider-router; }
+AGORA_PROVIDER_OPENAI_API_KEY=sk-...      run    # enable the paid OpenAI tier
+MLX_SERVE_BASE_URL=http://localhost:8080  run    # enable the local mlx-serve tier
+OLLAMA_BASE_URL=http://localhost:11434    run    # enable the local ollama tier
 ```
 
 The chain order is a *preference*; the per-request budget ceiling is a *constraint*. Send
@@ -154,10 +160,17 @@ const run = await runConformance(findScenario('kcs:provider-router-roundtrip')!)
 console.log(run.report.address, run.report.verdict);   // a citable sha256-… report
 ```
 
-The two scenarios that ship (`kcs:provider-router-roundtrip` and `kcs:sample-pipeline`) are
-**illustrative, not normative** — they demonstrate the machinery. You write your own scenarios
-against your own services, naming each participant by its identity. Details in
-[`../console/README.md`](../../console/README.md).
+The scenarios that ship are **illustrative, not normative** — they demonstrate the machinery.
+Fourteen do: the two the commons authored (`kcs:provider-router-roundtrip` and
+`kcs:sample-pipeline`, used above) plus twelve encodings of koine's hand-walked pressure tests.
+You write your own scenarios against your own services, naming each participant by its identity.
+The enumeration and what each one proves are in
+[`../console/README.md`](../../console/README.md#what-ships-and-what-is-next).
+
+> **Correction (2026-09-03) — this paragraph said "the two scenarios that ship".** That was true
+> before `chief/75` encoded koine's pressure tests; `console/src/kcs/scenarios/coverage.test.ts`
+> now count-gates twelve more. The list is not restated here — `console/README.md` is its one
+> home.
 
 ## That's the whole loop
 

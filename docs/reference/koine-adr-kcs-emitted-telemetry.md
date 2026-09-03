@@ -52,7 +52,7 @@ the predicates do not report `pending`: three of them pass, or fail, on this sha
 
 ### 1.2 What is on the wire, exactly
 
-**The record** (`console/src/kcs/spans.ts:26`) — thirteen fields, all optional but `entities`:
+**The record** (`console/src/kcs/spans.ts:27`) — thirteen fields, all optional but `entities`:
 
 | Field | Type | As implemented |
 |---|---|---|

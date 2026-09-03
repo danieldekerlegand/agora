@@ -32,7 +32,7 @@ payloads**. It computes the merged view, it does not own it.
   merged entity.
 
 **Grounding a mention is a `same_as`, and there is no `mentions` relation**
-([koine ADR-0008](../../koine/decisions/ADR-0008-fabric-producer-adapter.md) decision 5). A
+([koine ADR-0008](https://github.com/danieldekerlegand/koine/blob/main/decisions/ADR-0008-fabric-producer-adapter.md) decision 5). A
 producer saying "my record refers to that canonical entity" is asserting equivalence between two
 ids — its own source-local id (`<ns>:local:ent:…`, KINP §3.4) and the canonical one — hedged by
 `confidence`, crossed to `based_on` over a world boundary that does not inherit identity (§4.3),

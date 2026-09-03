@@ -18,30 +18,38 @@ the placeholder, that nothing is dialed, and that no call raises.
 
 ## Run it
 
-Standalone — no repo-root Makefile, no sibling areas. Install the package and launch the
-console entry point (or the module runner); both boot the FastAPI app under uvicorn, reading
-`AGORA_HOST` (default `0.0.0.0`) and `AGORA_PORT` (default `8000`) from the environment:
+Standalone — no repo-root Makefile, no sibling areas. From a checkout, `uv` runs it against the
+source tree; either the console entry point or the module runner boots the FastAPI app under
+uvicorn, reading `AGORA_HOST` (default `0.0.0.0`) and `AGORA_PORT` (default `8000`) from the
+environment:
 
 ```sh
-pip install agora-provider-router          # or: uv pip install agora-provider-router
-agora-provider-router                       # the [project.scripts] console entry point
+uv run agora-provider-router                # from provider-router/ — the [project.scripts] entry point
 # equivalently:
-python -m agora_provider_router
+uv run python -m agora_provider_router
 ```
+
+Once a release is cut, `pip install agora-provider-router` installs the same two entry points
+and they are on `PATH` unqualified.
+
+> **Correction (2026-09-03) — this section opened with `pip install agora-provider-router`.**
+> The distribution name is real (it is what `pyproject.toml` declares and what `uv build`
+> writes) but **no release has been published**: PyPI answers 404 and the repository carries 0
+> tags. Presenting it as the install path made the one command a new reader would run the one
+> command that cannot work. The `uv run` form below the fold was always the working one and is
+> now the lead.
 
 **A fresh install is safe to run immediately.** With no API keys and no local servers
 configured, every modality resolves to the deterministic placeholder tier — the
 always-completes / ZERO-SPEND default. It answers requests and spends nothing; add a key
 (below) only when you want a paid tier.
 
-From a checkout, uv runs it against the source tree instead:
+For development, uvicorn's reloader is one step further:
 
 ```sh
-uv run agora-provider-router                             # from provider-router/
-# or the app directly under uvicorn with reload:
-uv run uvicorn agora_provider_router.app:app --reload
-curl localhost:8000/doctor                               # the resolved ladder per modality
-curl localhost:8000/health                               # liveness + identity + kcb_version
+uv run uvicorn agora_provider_router.app:app --reload   # from provider-router/
+curl localhost:8000/doctor                             # the resolved ladder per modality
+curl localhost:8000/health                             # liveness + identity + kcb_version
 ```
 
 ### Build the wheel
@@ -129,7 +137,7 @@ them a wire format they do not speak. Some of those adapters can be **borrowed**
 [LiteLLM](https://github.com/BerriAI/litellm) instead of written:
 
 ```sh
-pip install 'agora-provider-router[litellm]'
+uv sync --extra litellm                    # from provider-router/; `pip install 'agora-provider-router[litellm]'` once published
 export AGORA_LITELLM=1
 export ANTHROPIC_API_KEY=sk-ant-...        # or GEMINI_API_KEY / GOOGLE_API_KEY
 export RUNWAY_API_KEY=key-...              # video, through LiteLLM's `runwayml` provider

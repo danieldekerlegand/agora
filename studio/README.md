@@ -80,6 +80,10 @@ keeps them examples, which is that with no config Studio is still empty.
 | `src/history.ts` | the connection log — the pure fold that turns a sequence of passes into uptime and a bounded list of recent failures |
 | `src/useConnections.ts` | `useConnections` — one monitoring pass per graph, folded into that log; the health half of the churn seam |
 | `src/Connections.tsx` | the health panel: one row per connection, with its status, its uptime and what the far end said when it broke |
+| `src/messages.ts` | emitted exchange telemetry projected onto the topology's already-known connections — a span is drawable only when both its ends identify an edge, and an unknown participant is omitted rather than invented |
+| `src/MessageViewer.tsx` | the animated message viewer: those projected exchanges played back along their edges, on the host's clock |
+| `src/analytics.ts` | the analytics folds over the same spans — cost, latency (min/max/mean/p50/p95), traffic and capability usage |
+| `src/Analytics.tsx` | the dashboards those folds draw; `spans` is a prop, so no spans means empty panels rather than wrong ones |
 | `src/specs.ts` | the spec reading: which koine contracts a participant advertises, read off its own AgentCard / KCB manifest and cited to the path in it that says so |
 | `src/checks.ts` | the spec ruling: every advertised document handed to `@agora/schemas` (`parseManifest` / `parseManifestBody`, versions per `schemas/src/versions.ts`), verdict plus the checker's own reason back |
 | `src/SpecViewer.tsx` | the spec viewer: pick a participant, see the contracts it advertises, the documents it advertised them in verbatim, and what validating each concluded |
@@ -184,15 +188,24 @@ stage. That is what the standalone bundle does: it has no registry to ask.
 `make check-studio` — the root eslint config, `tsc -p tsconfig.json` (`--noEmit`), and
 `vitest run`. Covered by `make check` through `check-ts`.
 
-## What lands here next
+## The two views that read telemetry
 
-The roadmap's Phase G, in order: the animated on-the-wire message viewer and the analytics
-dashboards. Both read `chief/55`'s telemetry shape, which is **agora's and un-ratified** — koine has
-no emitted-telemetry extension, and the shape is
+The animated on-the-wire message viewer and the analytics dashboards both read `chief/55`'s
+telemetry shape, which is **agora's and un-ratified** — koine has no emitted-telemetry extension,
+and the shape is
 [proposed to koine as a draft ADR](../docs/reference/koine-adr-kcs-emitted-telemetry.md) rather than
-extended here. Each mounts into the
-stage this shell provides, and the example setups above populate them the same way they populate
-everything else here — they describe a fabric, and every view reads that description.
+extended here. Studio takes `spans` as a **prop supplied by its host**, so it demands nothing of a
+participant that emits nothing: with no records the panels are empty rather than wrong. Each
+mounts into the stage this shell provides, and the example setups above populate them the same way
+they populate everything else here — they describe a fabric, and every view reads that description.
+
+> **Correction (2026-09-03) — this section was headed "What lands here next" and described both
+> views as future work.** They shipped as `chief/63` and `chief/64` (`tasks/chief/completed/`);
+> the files are `src/messages.ts` + `src/MessageViewer.tsx` and `src/analytics.ts` +
+> `src/Analytics.tsx`, and all four were also missing from the module table above. The
+> un-ratified-telemetry caveat was the part of this section that was still true, so it is what
+> the section now says. `README.md` carried the same stale "planned" reading of Studio as a whole
+> and is corrected in the same change.
 
 ## What a participant says it is
 

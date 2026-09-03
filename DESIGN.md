@@ -98,8 +98,17 @@ Erlang one (`apr_conformance_SUITE`), so drift fails a gate instead of failing i
   registry's types directly.
 
 The TypeScript areas are a **source-first workspace**: each package's `exports` points at
-`src/index.ts` and `tsc` emits nothing, so there is no cross-package build ordering. The console's
-Vite bundle and the router's wheel are the only build artifacts (`make build`).
+`src/index.ts` and `tsc` emits nothing, so there is no cross-package build ordering. Build
+artifacts exist only where something leaves the repo: the console's Vite bundle, the
+provider-router and trainer wheels, and the emitted `dist/` for the two publishable packages
+(`@agora/sdk` and `@agora/schemas`). `make help` is the authoritative list of what each target
+produces.
+
+> **Correction (2026-09-03) — this sentence read "the console's Vite bundle and the router's
+> wheel are the only build artifacts".** Two more had landed since: `make build` also runs
+> `uv build` for `trainer/`, and `make build-sdk` emits and stages the SDK's and schemas'
+> `dist/`. `README.md`'s `make help` comment carried the same stale pair and is corrected in
+> the same change.
 
 ## Training is multi-provider
 
@@ -183,18 +192,35 @@ so a re-run over the same fabric dedups and an id that *moved* is itself the fin
    a live feed. Decision 7 bounds it: an observer may register as a consumer but may not read the
    wire between two other peers. So the **data plane is covered today** while the **control plane
    is visible only where a provider emits exchange telemetry** — the monitor says so per source.
-   The ratified KCS emitted-telemetry contract defines the exchange record;
-   `console/src/kcs/spans.ts` is the strict reader for that contract. A provider that emits nothing
-   remains absent at the invoke level, rather than being inferred from another plane.
+   `console/src/kcs/spans.ts` is the strict reader for the emitted exchange record — a shape that is
+   **agora's own and un-ratified**, proposed to koine as a
+   [draft ADR](docs/reference/koine-adr-kcs-emitted-telemetry.md) rather than extended here. A
+   provider that emits nothing remains absent at the invoke level, rather than being inferred from
+   another plane.
+
+   > **Correction (2026-09-03) — this paragraph called the contract "ratified". It is not.**
+   > `make check-gated-ships` reports on every run that `koine/specs/conformance-scenario.md`
+   > contains none of *emitted telemetry*, *emitted-telemetry*, *observability*, *observed span*
+   > or *ObservedSpan*, and `chief/55` shipped the vocabulary anyway. `chief/82` corrected the
+   > same false claim in `console/README.md` and `studio/README.md` and its own record says it
+   > was fixed *"wherever agora documents it"* — this line is the place that was missed. The
+   > argument is in [`docs/reference/uncontracted-surfaces.md`](docs/reference/uncontracted-surfaces.md) §1.1.
 
 **The scenarios that ship are illustrative, not normative.** The runner knows nothing about any
 particular cast — a scenario names its participants by KINP identity, and you write your own
 against your own peers.
 
-| Scenario | What it proves |
-|---|---|
-| `kcs:provider-router-roundtrip` | discover the provider-router through the registry, dial its own address, ask for a completion with a **zero**-unit budget ceiling, and assert the zero-spend tier served it for nothing (`tier_resolved`, `cost_within_ceiling`, `capability_path_exists`, `always_completes`) |
-| `kcs:sample-pipeline` (neutral sample) | the identity firewall across a media→knowledge bridge over three generic peers — a `producer` publishes a world-scoped claim + a `based_on` link, a `processor` extracts knowledge from a recording, a `curator` reconciles both — asserting facts about the baseline entity stay out of the scoped world (`firewall_holds`, `claim_in_world`, `no_sameas_across_worlds`) |
+Fourteen ship: the two the commons authored — `kcs:provider-router-roundtrip` (the ladder
+completes under a zero-unit ceiling) and `kcs:sample-pipeline` (the identity firewall across a
+media→knowledge bridge) — plus the twelve encodings of koine's hand-walked pressure tests. The
+enumeration with what each one proves lives in
+[`console/README.md`](console/README.md#what-ships-and-what-is-next), which is its one home; it is
+not restated here, because a second hand-written copy is how a menu and a gate drift apart.
+
+> **Correction (2026-09-03) — a two-row table here listed the shipped scenarios.** It had not
+> learned the twelve koine encodings (`console/src/kcs/scenarios/`, count-gated at 12 by
+> `coverage.test.ts`), so it understated the suite by six-sevenths. Replaced by a pointer rather
+> than a longer copy.
 
 A deployment's *real* conformance scenarios — its participants, worlds and fixtures — live in the
 private integration repo under `scenarios/`, and run against this same runner unchanged.
@@ -212,5 +238,13 @@ adds reports as *pending*, which never counts as a pass. Assertions are evaluate
 a KGP assertion, not when a model described it.
 
 One known gap is KCS's, not this console's: KMI delta I gives every NLE projection an
-asset-id ↔ path media map, and §5 has no predicate to read one. A `media_map_complete(projection)`
-predicate is the koine follow-up.
+asset-id ↔ path media map, and §5 names no predicate that reads one. agora implements it anyway —
+`media_map_complete` is in `ASSERTION_PLANES` and reads exactly KMI §4.3's map — so what is still
+owed is the *reconciliation*: either §5 adopts the name or agora demotes it to a declared console
+extension. That is koine's finding DR-10, registered in
+[`docs/reference/uncontracted-surfaces.md`](docs/reference/uncontracted-surfaces.md) §1.3 and
+unowned in both repos.
+
+> **Correction (2026-09-03) — this paragraph called the predicate "the koine follow-up".** It was
+> written before `chief/56` built it; the predicate has shipped since, and only the vocabulary
+> question is still open.
