@@ -1,46 +1,53 @@
 {
   "project": "agora",
   "category": "fix",
-  "branchName": "chief/900-dead-code-paydown",
-  "dependsOn": [],
+  "branchName": "chief/901-docs-tell-the-truth",
+  "dependsOn": [
+    "900-dead-code-paydown"
+  ],
   "touches": [
-    "."
+    "docs",
+    "README.md",
+    "CLAUDE.md"
   ],
   "iters": 8,
-  "description": "Find and remove dead, stale and duplicated CODE, so the tree is what it claims to be.\n\nRUN THIS LAST, DELIBERATELY. It carries a high number because a cleanup that runs before the work is finished deletes scaffolding that was about to be used, and then the next tasklist re-adds it. The roadmap should be substantially complete before this executes.\n\nWHAT COUNTS AS DEAD. Unreferenced modules, functions and files; duplicated implementations of one behaviour; code behind flags that can no longer be set; scripts nothing runs; dependencies nothing imports; commented-out blocks kept 'just in case'. What does NOT count: code a test exercises, code an external consumer calls, and code that is deliberately unexercised and says so.\n\nTHE STANDARD OF PROOF, AND IT IS THE WHOLE TASKLIST. This portfolio has repeatedly found things that LOOKED dead and were not — a Prolog corpus reached by a path nobody found, `content_qa` declared callerless when it had a caller, `docs/studioos` cited by 93 files. Deletion is irreversible in effect even when git remembers, because nobody re-reads a deleted file. Every removal names the search that found nothing.\n\nPAIRED WITH THE DOCS SWEEP, WHICH RUNS AFTER. Removing code changes what the docs should say, so the docs tasklist depends on this one. Do not fix docs here beyond what a removal strands.",
+  "description": "Make the docs describe the repo as it IS. Stale, dead and duplicated documentation is archived or corrected \u2014 never silently deleted.\n\nMEASURED IN THIS REPO ON 2026-09-03: **1 dead internal `.md` link(s)** measured on 2026-09-03.\n\nDEPENDS ON THE CODE SWEEP, DELIBERATELY. Removing dead code changes what the docs should say, so documenting first means documenting twice.\n\nTHE STANDARD IS ALREADY WRITTEN AND IS NOT THIS TASKLIST'S TO INVENT: five root files, seven directories under `docs/` (`tutorials` `guides` `reference` `explanation` `decisions` `runbooks` `archive`), `docs/README.md` links every document, every file opens with a `Status \u00b7 Updated \u00b7 Owner` banner, and **nothing is deleted \u2014 it is archived** with a note saying what replaced it. Spec: `rosetta/docs/reference/documentation-standard.md`.\n\nROADMAPS ARE OUT OF SCOPE. `ROADMAP.md` and the roadmap plans under `docs/*/roadmap/` were reconciled portfolio-wide on 2026-09-02/03 and state their own evidence standard. Do not re-mark them here.\n\nARCHIVE, DO NOT DELETE. The standard says so and this portfolio has paid for the alternative: five consolidated strategy documents were unrecoverable except through one paragraph of prose. An archived doc with a note saying what replaced it costs nothing and answers the question a reader will actually have.",
   "userStories": [
     {
       "id": "US-1",
-      "title": "An inventory, measured before anything is removed",
+      "title": "Every document is reachable, banner-stamped, and in the right place",
       "passes": true,
-      "notes": "make check exit 0 — provider-router 443 passed, trainer 433 passed, vitest 1470 passed across ten TS areas, Erlang gate ran for real (dialyzer clean over 39 files, eunit 133 passed, ct 107 passed / 1 live-vendor case skipped by design), cargo build + clippy -D warnings + test green, PyO3 20 passed / 1 skipped; doc-link ratchet 2 dead vs 2 on main (no regression). Inventory checked in at docs/reference/dead-code-inventory.md, re-derivable with `make dead-code-sweep` (scripts/dead-code-sweep.mjs): 4 unreached modules (all 4 real entry points), 15 declared-once-referenced-nowhere candidates of which 4 dead / 8 decorator- or addon-registered / 3 UNDECIDABLE and handed to US-3, 221 file-local-only exports (narrowable, not deletable), 36 byte-identical duplicate groups, 1 orphaned script, 0 unused dependencies in 22 manifests. Deliberately-unexercised class tabled separately (the parked Python router, the KCB dual-accept legacy URI, DECLARED_LAGS/GATE_DECLARATIONS, the refusal paths), as is deliberate duplication that must NOT be consolidated.",
+      "notes": "make check: EXIT=0, green end to end. Erlang router gate RAN (not skipped): 107 ct tests passed, 1 skipped (live-vendor, needs AGORA_LIVE_VENDOR_TEST). TS 1483 tests passed across 119 files, 2 skipped; Python 443 passed, 20 skipped; translation gate OK (22 wasm byte-identity checks, 20 pytest passed). doc-links: 0 dead vs 2 on main -- retired 2, 7 references, 0 remain. Banners: all 19 .md under docs/ carry Status/Updated/Owner (2 added). docs/README.md now links all 22 files under docs/ (was 18). 0 directories outside the standard's seven; DESIGN.md declared as a written root-file exception, progress.txt and the absent CHANGELOG.md disclosed.",
       "acceptanceCriteria": [
-        "Produce a checked-in inventory of candidates with, for each, the SEARCH that found it unreferenced — the command and its scope. A candidate list without its method is unreviewable, and this is the artifact a human approves before deletion.",
-        "Separate genuinely-dead from deliberately-unexercised. The second class exists here on purpose (refusal paths, guards, unreached tiers that say so) and deleting it removes a stated contract.",
-        "Include duplicated implementations as first-class findings, not just unused ones — two implementations of one behaviour is the failure mode that costs most later, because they drift.",
+        "Dead internal links are repaired or the target is archived with a pointer. A link to a document that no longer exists is worse than no link: it asserts the document is current.",
+        "Every `docs/` file carries a `Status \u00b7 Updated \u00b7 Owner` banner. Where a doc is stale rather than current, the banner is where that gets SAID \u2014 `Status: Superseded` with what replaced it beats a silent edit.",
+        "`docs/README.md` links every document. Unlinked is unreachable, and unreachable documentation still greps as current \u2014 which is how a reader finds it and believes it.",
+        "Directories outside the standard's seven are either justified in writing as declared exceptions or their contents are moved. Do not move a directory other files cite without repointing them.",
         "GATES: the repo's own verify green."
       ]
     },
     {
       "id": "US-2",
-      "title": "Removal, with the tree still green and the reason recorded",
-      "passes": true,
-      "notes": "make check EXIT 0 after the last of 8 steps — provider-router 443 passed / 20 skipped, trainer 433 passed, Erlang gate ran for real (dialyzer clean, eunit 133 passed, ct 107 passed / 1 live-vendor case skipped by design), cargo build + clippy -D warnings + test green, PyO3 20 passed / 1 skipped, and 1483 vitest passed across ELEVEN TS areas vs US-1's 1470 across ten — the difference is exactly the 13 tests the new @agora/service-http package brought, so no test was deleted or adjusted to keep a step green. Each step gated separately before commit. doc-link ratchet 2 dead vs 2 on main (no regression). Removed: 3 dead symbols (describeScenario, CONSENSUS_REALITY_A + the CONSENSUS_A it stranded, known_modality); 6 exports with no importer narrowed; 7 duplicate groups in console/src/kcs consolidated into verdict.ts + json.ts (-137/+63); resolver union x2 -> 1 and the divergent `strings` renamed stringOrList; studio's single-use reasonOf inlined; _truthy x2 -> one truthy; the four services' parsePort/readJson/sendJson/requireObject/HttpError into a new private @agora/service-http (13 tests of its own, make check-service-http); scripts/check-tasklist-categories.mjs wired into make check. Sweep sections before -> after: A 5->5, B 15->12, C 228->223, D 36->27, E 2->1, F 0->0. Step 1 first fixed the sweep reading its own report (it printed A=0 B=0 at branch head because US-1's inventory and progress.txt had entered the corpus); section B then reproduced US-1's 15 exactly, so the list deleted from is the list a human approved. Survivors recorded in docs/reference/dead-code-inventory.md 'What US-2 did, and what it left' — 13 rows. One correction: the inventory's basis for CONSENSUS_REALITY_A ('an alias of CONSENSUS_A, which is used') was wrong; CONSENSUS_A had no other reader. Verdict held.",
+      "title": "Content that describes a tree that moved",
+      "passes": false,
+      "notes": null,
       "acceptanceCriteria": [
-        "Remove what US-1 established, in reviewable steps rather than one sweep. A single commit deleting hundreds of lines across unrelated subsystems cannot be reviewed and cannot be partially reverted.",
-        "The full gate passes after each step. A removal that needs a test deleted to stay green is a removal of something live — say so and stop rather than adjusting the test.",
-        "Anything NOT removed that looked dead is recorded with why it survived. That record is worth more than the deletions: it is what stops the next sweep re-litigating the same files.",
+        "Read the docs against the tree and correct what has drifted \u2014 paths, commands, module names, counts, and any claim the code no longer supports. This is the half a link-checker cannot do and the half that actually misleads.",
+        "Anything the code sweep removed is reflected here. A doc describing deleted code is the most confidently wrong kind.",
+        "Duplicated documentation \u2014 the same fact stated in two places that can disagree \u2014 is reduced to one home with the other pointing at it. Two copies of one fact is the same defect as two implementations of one behaviour.",
+        "Corrections are DATED and say what was wrong, in the house style used by this portfolio's corrections of record. A silently fixed doc teaches nobody why it drifted.",
         "GATES: the repo's own verify green."
       ]
     },
     {
       "id": "US-3",
-      "title": "What the sweep could not decide",
-      "passes": true,
-      "notes": "make check EXIT 0, twice consecutively at the end — provider-router 443 passed / 20 skipped, trainer 433 passed, Erlang gate ran for real (dialyzer clean over 39 files, eunit 133 passed, ct 107 passed / 1 live-vendor case skipped by design), 1483 vitest across eleven TS areas (console 417), cargo build + clippy -D warnings + test green, wasm 22 byte-identity checks, PyO3 20 passed / 1 skipped; doc-link ratchet 2 dead vs 2 on main. NOTHING WAS REMOVED, which is the story's point. The report is a new section U of the sweep (`node scripts/dead-code-sweep.mjs --section U`, 113 rows) written out as docs/reference/dead-code-undecidable.md, linked from the inventory and docs/README.md. FOURTEEN UNDECIDABLE ROWS, all left in place: 3 symbols on the agora-trainer wheel's surface (facts_of, HEADER_RECORD, FINETUNE_JOB_ID — no call, no test, no fixture in the tree, and a wheel consumer is invisible to every search here; each names a deprecation cycle as what would end it) and 11 files no tracked file names even by stem (eslint.config.js + package-lock.json by tool convention, two *.studio.json and seven tasks/chief/*.json by a directory read). SIX BASES, each printed at zero so an unsearched basis cannot be mistaken for an empty one: a consumer outside this tree (12 candidates / 3 undecidable; the five distributable units are read off the manifests, and 87 of the 230 section-C rows sit on one), a name a macro emits (25, ALL decided — both snake and camel spellings searched, homonyms struck out, every FFI export has a caller in its own crate), a name assembled at runtime (34 sites, none dispatching to an agora symbol by a constructed name — that emptiness is why section B was strong enough for US-2 to delete on), reached by traversal (24 sites), named by no tracked file (11), written by a generator (7). TWO METHOD CORRECTIONS, both found by committing: (1) the chief records were being read as evidence — writing this story's own findings into the tasklist's notes took B from 12 to 9 and E from 1 to 0 in one commit, so tasks/chief/*.json and .chief/state/ are now evidence of nothing while staying candidates (.chief/verify.sh stays evidence — it is the hook CI runs); (2) with that gone, section A's root detection was shown to strip only one path segment, so clients/sdk's own `exports` entry and index.html's `/src/main.tsx` were invisible and three entry points were rooted only by a tasklist quoting them — manifest paths now resolve against the naming file's directory and A falls 5 -> 2 (the two vite configs). Sections now A=2 B=12 C=230 D=27 E=1 F=0. Two decidable findings recorded rather than acted on: the literal \"header\" is written at 32 sites in trainer/ and imports HEADER_RECORD at none, and facts_of's docstring claims a consumer ('used by tests/deployments') that no test provides — a docs finding handed to 901. OUT OF BRIEF but necessary: console/src/App.test.tsx's four monitor tests raced (App renders the feed table before sweep() resolves), red in 2 of 4 make check runs while passing 6 of 6 standalone; they now wait on the count rather than the table, every assertion unchanged, and make check is 2 for 2 after it.",
+      "title": "Archived, not deleted \u2014 and the record says why",
+      "passes": false,
+      "notes": null,
       "acceptanceCriteria": [
-        "Report candidates the sweep could not resolve — reachable only through dynamic dispatch, reflection, generated code, or a consumer outside this repo — and leave them in place. An honest 'undecidable' list is a legitimate result.",
-        "State the limits of the method: what a static search over this tree cannot see. Cross-repo consumers are the obvious one, and this portfolio has already been bitten by exactly that.",
+        "Superseded documents move to `docs/archive/` with a note naming what replaced them and when. Nothing is deleted outright.",
+        "Report what was left alone and why \u2014 a doc that looks stale but is the record of a decision is not stale, it is history, and this portfolio keeps those deliberately.",
+        "State honestly what this sweep did NOT verify. Documentation correctness is not machine-checkable in general, and a claim that the docs are now true is stronger than the method supports.",
         "GATES: the repo's own verify green."
       ]
     }
