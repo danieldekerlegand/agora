@@ -37,6 +37,7 @@ from .engine import (
     step_records,
 )
 from .pairing import AssetFetch, default_fetch, fetch_all, paired_samples
+from .scale import ScaleBound
 from .telemetry import TelemetryEvent
 
 #: The engine name, surfaced in telemetry / provenance.
@@ -99,6 +100,10 @@ class DiffusersAdapter:
         #: KFT §3.4: the diffusers rung has no launcher at all, so it resumes nothing — a job
         #: carrying ``resume`` is refused ``resumption-unsupported`` rather than run cold.
         self.resumes = False
+        #: No scale bound, for the same reason this rung resumes nothing: there is no engine here
+        #: to size a job against, and a bound published for one nobody wired would describe a run
+        #: that cannot happen. A deployment that wires diffusers states its own.
+        self.scale: ScaleBound | None = None
         #: Injected dataset-jsonl-header training records (the FT-I join); ``None`` → the fixture.
         self._records_source = records_source
         #: The KMI ``fetch:asset`` seam for lazy media pulls (KMI §7).

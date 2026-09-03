@@ -33,6 +33,13 @@ engine (:mod:`agora_trainer.reference_dpo`, driven by
 deployment trains `text-generation` × `dpo` for real, and every rung with nothing behind it still
 refuses.
 
+A wired rung also says **how big a job it will take** (:attr:`EngineAdapter.scale`,
+:mod:`agora_trainer.scale`). The engine agora ships is a small one, so "no engine" stopped being
+the only honest refusal the moment it was wired: a job this deployment has no compute for is
+outside the envelope for its **size**, which is a different fact from an unwired rung and a
+different repair. The bound is declared per rung, published with the method row, and quoted back by
+the refusal.
+
 A rung also says whether it can pick up a KFT §3.4 **continuation leg** (:attr:`EngineAdapter
 .resumes`). None of the rungs agora ships can, so a job carrying ``resume`` is refused with
 :class:`ResumptionUnsupported` — never run cold with the field dropped, which would answer a
@@ -63,6 +70,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from .modality import BY_NAME, METHODS
 from .pairing import PairedSample, PreferencePair
+from .scale import ScaleBound
 from .telemetry import TelemetryEvent
 
 
@@ -228,6 +236,13 @@ class EngineAdapter(Protocol):
     #: unconfigured rung runs nothing, a non-resuming rung runs cold jobs fine and refuses this
     #: one. Published per method by :func:`envelope`, refused by :class:`ResumptionUnsupported`.
     resumes: bool
+    #: The size of job the wired engine will take (:mod:`agora_trainer.scale`), or ``None`` where
+    #: this rung states no bound. Orthogonal to :attr:`configured` in the same way :attr:`resumes`
+    #: is — it is a fact about the engine that *is* there, so it is an axis a refusal can speak
+    #: about only once something is wired. A rung that runs and declares a bound advertises it,
+    #: and what exceeds it is refused for **scale** rather than for configuration: a different
+    #: repair, and per KFT §8.1 a different route.
+    scale: ScaleBound | None
 
     def supports(self, modality: str, method: str) -> bool:
         """True when this engine serves the ``modality`` × ``method`` pair (§9)."""

@@ -1,6 +1,6 @@
 # What the reference engine does not do — the gap to a general trainer
 
-> **Status:** Current · **Updated:** 2026-08-26 · **Owner:** agora
+> **Status:** Current · **Updated:** 2026-09-03 · **Owner:** agora
 
 **Status:** the standing answer to *"agora advertises a **general** `finetune` trainer — how much
 of one is actually there?"*, so a caller can **check rather than assume**.
@@ -29,6 +29,14 @@ stop it is to write down what is missing rather than to stop saying it.
 | **Where** | a separate process (`python -m agora_trainer.reference_dpo`), reached through the ladder's one seam, `engine.RunSource` |
 | **Data** | `dataset.records[]` preference rows, pulled by reference through the rung's `fetch:asset` seam (KFT §4.1, FT-M) |
 | **Out** | a real `.safetensors` file, a §6 telemetry stream, a §5.1 model entity + §5.3 export matrix + §5.4 inheritance |
+| **Bound** | local tier only; ≤ 100 gradient steps, ≤ 256 preference rows, ≤ 2048 tokens per response, ≤ 65 536 trained parameters (`agora_trainer.scale.SMALL_JOB`) |
+
+The bound row is not decoration. The engine evaluates the objective over the full batch every
+step and its gradient touches the whole parameter vector once per row, so the work is
+`steps × rows × parameters` of interpreted arithmetic: at the corner of that bound it is minutes of
+one CPU, which is a *job*. A job bigger than it belongs to the large-scale tier — the same
+`run_source` seam with a funded GPU deployment behind it (gaps 1, 2 and 5 below) — and the bound is
+what makes "this deployment runs the small end" a checkable claim rather than an adjective.
 
 Why that pair and not an easier one: it is the pair the ecosystem's **specialized** local trainer
 structurally refuses — it answers a `dpo` job `unsupported-method` and routes it here by name (KFT
