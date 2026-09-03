@@ -1644,3 +1644,50 @@ consumer outside this tree.
 * **Every checked-in report must join `SELF_REPORT`.** The undecidables doc names the eight files
   nothing else names — leaving it in the corpus would have answered its own question. Same defect
   US-2 found in the inventory, one document later.
+
+### US-3, second pass — the record stopped being evidence, and two things fell out
+
+Committing the first pass tripped US-2's own wire one level up. **A Chief tasklist is a record
+of the search**: each story's `notes` field quotes the candidates it found, so writing
+`facts_of` / `HEADER_RECORD` / `FINETUNE_JOB_ID` into
+`tasks/chief/900-dead-code-paydown.json` took **section B from 12 to 9 and section E from 1 to
+0** in one commit, silently — in the story whose whole subject is what a search cannot see.
+`tasks/chief/*.json` and `.chief/state/` are now evidence of nothing while staying candidates
+themselves (seven tasklists are on the undecidable list because of it). `.chief/verify.sh` stays
+IN the corpus on purpose: it is the hook CI runs, so a script it names really is run by it.
+
+Removing that accidental evidence exposed a defect it had been hiding for two stories. Section
+A's root detection stripped **one** leading path segment, so `./src/index.ts` in `clients/sdk`
+(two directories deep) read as unrooted and `/src/main.tsx` in `console/index.html` was invisible
+— three entry points were rooted only by a tasklist that quoted their full paths, and the
+inventory had written two of them up as known false positives of the method. Manifest paths now
+resolve against the naming file's own directory. **A falls 5 → 2** — the two `vite.config.ts`,
+which really are loaded by convention. Sections now **A=2 B=12 C=230 D=27 E=1 F=0**, U=113,
+fourteen undecidable rows.
+
+**Out of brief, and necessary:** `console/src/App.test.tsx`'s four monitor tests raced. `App`
+renders the feed table as soon as the monitor exists — before `sweep()` resolves — so awaiting
+the TABLE and then asserting on its CONTENTS sampled an empty feed under load. Red in **2 of 4**
+`make check` runs (`expected '0 of 0 events'`, then a missing row) while the same suite passed
+**6 of 6** standalone. They now wait on the sweep's own evidence, the count (`sweptFeed()`), with
+every assertion unchanged and no product code touched. `make check` is 2 for 2 after it. A
+coin-flip gate would have blocked the merge verification for whoever ran next, not for this
+story.
+
+### Learnings, second pass
+
+* **The task tracker is part of the searcher.** Excluding the report and the log is not enough
+  where a story writes its findings into a tasklist's `notes`. Anything that records findings
+  into the tree and then searches the tree must exclude *every* record of its own work.
+* **An accidental root hides a real one.** Section A looked correct for two stories because a
+  tasklist happened to quote three entry-point paths. The moment prose stopped counting, the
+  method's actual defect — one-segment path stripping — was visible in a minute. Corollary:
+  every "known false positive" recorded in a method's own documentation deserves one more look;
+  two of the three here were the method being wrong, not the tree being unusual.
+* **A path in a manifest is relative to the manifest.** Resolve it that way (`path.relative`
+  from the naming file's directory) and `./src/index.ts`, `/src/main.tsx` and
+  `clients/sdk/src/index.ts` all answer the same question correctly.
+* **`await findByRole(…)` proves the SHELL rendered, not the DATA.** Where a component renders a
+  container before the promise that fills it resolves, wait for evidence of the fill — a count, a
+  row — or the test passes on an idle machine and fails on a busy one. Two runs in four is a rate
+  high enough to block a merge and low enough to be blamed on the wrong change.
