@@ -15,6 +15,7 @@
 import type { Json, JsonObject } from '@agora/schemas';
 import { isJsonObject } from '@agora/schemas';
 
+import { digestFromUri, readString } from './json.ts';
 import { RefusedError } from './link.ts';
 import {
   budgetHeaderName,
@@ -260,13 +261,6 @@ function fileAssets(parts: JsonObject[]): { media_type: string; digest?: string 
   return assets;
 }
 
-/** A content-addressed digest embedded in a file uri (`sha256:…`, `blake3-…`), if any. */
-function digestFromUri(uri: string | undefined): string | undefined {
-  if (uri === undefined) return undefined;
-  const match = /(sha256|sha512|blake3)[-:]([0-9a-fA-F]{8,})/.exec(uri);
-  return match === null ? undefined : `${match[1]}:${match[2]}`;
-}
-
 /** The `result` Task of a JSON-RPC envelope, or `{}` — read for a response-leg summary. */
 function taskOf(envelope: JsonObject): JsonObject {
   return isJsonObject(envelope.result) ? envelope.result : {};
@@ -287,8 +281,4 @@ function summariseSend(task: JsonObject): Record<string, Json | undefined> {
 /** A fresh message id — A2A requires each Message to carry one. */
 function newId(): string {
   return `agora-${crypto.randomUUID()}`;
-}
-
-function readString(value: Json | undefined): string | undefined {
-  return typeof value === 'string' ? value : undefined;
 }

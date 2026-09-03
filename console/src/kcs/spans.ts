@@ -22,6 +22,8 @@
  */
 import { isJsonObject, type Json, type JsonObject } from '@agora/schemas';
 
+import { strings } from './json.ts';
+
 /** One exchange as its server reported it — ids and scalars, never payloads. */
 export interface ObservedSpan {
   /** The emitter's own id for the exchange, when it minted one. */
@@ -130,9 +132,4 @@ function text(value: Json | undefined): string | undefined {
 
 function number(value: Json | undefined): number | undefined {
   return typeof value === 'number' ? value : undefined;
-}
-
-function strings(value: Json | undefined): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((entry): entry is string => typeof entry === 'string');
 }

@@ -26,6 +26,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 
 import { SPEC_VERSIONS } from '@agora/schemas';
+import { readJson, sendJson } from '@agora/service-http';
 
 import { GRANT_VERBS, GrantError } from './grant.ts';
 import { GRANT_ISSUER_IDENTITY, type GrantIssuer } from './issuer.ts';
@@ -156,10 +157,10 @@ async function handle(req: IncomingMessage, res: ServerResponse, issuer: GrantIs
       return sendJson(res, 200, { keys: issuer.publicKeys() });
     }
     if (method === 'POST' && path === '/grants') {
-      return sendJson(res, 201, issuer.issue(await readJson(req)));
+      return sendJson(res, 201, issuer.issue(await readJson(req, malformedBody)));
     }
     if (method === 'POST' && path === '/grants/derive') {
-      return sendJson(res, 201, issuer.derive(await readJson(req)));
+      return sendJson(res, 201, issuer.derive(await readJson(req, malformedBody)));
     }
 
     sendJson(res, 404, { error: 'NotFound', message: `no route for ${method} ${path}` });
@@ -173,24 +174,12 @@ async function handle(req: IncomingMessage, res: ServerResponse, issuer: GrantIs
   }
 }
 
-function readJson(req: IncomingMessage): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => chunks.push(chunk));
-    req.on('end', () => {
-      const raw = Buffer.concat(chunks).toString('utf8').trim();
-      if (raw === '') return resolve(undefined);
-      try {
-        resolve(JSON.parse(raw));
-      } catch {
-        reject(new GrantError(422, 'request body is not valid JSON'));
-      }
-    });
-    req.on('error', reject);
-  });
+/**
+ * The issuer's own answer to a body it cannot parse. The transport does not choose this: KCB §5
+ * treats a request it cannot read as unprocessable (422), where the registry and resolver answer
+ * 400 — and a `GrantError` routes through the same handler arm every other refusal does.
+ */
+function malformedBody(): Error {
+  return new GrantError(422, 'request body is not valid JSON');
 }
 
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { 'content-type': 'application/json' });
-  res.end(JSON.stringify(body));
-}

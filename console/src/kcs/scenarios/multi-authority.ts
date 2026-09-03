@@ -124,9 +124,6 @@ export const ASSETSTORE = 'assetstore:agent:store';
 /** The fiction world domain A's firewall is built around, and the real figure behind it. */
 const NPC = 'worldsim:world:alderforest:ent:npc-renaud';
 const REAL_FIGURE = 'refkb:ent:napoleon-i';
-/** Domain A's default real world — and, per MA-4, only *one* of the fabric's two. */
-const CONSENSUS_A = 'refkb:world:consensus-reality';
-
 /** The asset that crosses the boundary and is held, verified, by both stores (Step 8). */
 const REPLICATED = 'mediastore:asset:blake3-a1b2c3';
 /** Bytes that do not hash to the id they were requested under (Step 8, §7.1c). */
@@ -525,5 +522,3 @@ export const MULTI_AUTHORITY: ScenarioDocument = {
   ],
 };
 
-/** Domain A's default real world — one of the fabric's two, per MA-4. Exported for tests. */
-export const CONSENSUS_REALITY_A = CONSENSUS_A;

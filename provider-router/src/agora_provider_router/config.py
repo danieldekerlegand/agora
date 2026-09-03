@@ -34,6 +34,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
+from .ladder import truthy
+
 #: Package-neutral namespaced prefix owned by the provider settings block.
 ENV_PREFIX = "AGORA_PROVIDER_"
 
@@ -67,12 +69,6 @@ _STANDARD_BASE_URLS: dict[str, tuple[str, ...]] = {
     "mlx-serve": ("MLX_SERVE_BASE_URL",),
     "ollama": ("OLLAMA_BASE_URL", "OLLAMA_HOST"),
 }
-
-_TRUTHY = {"1", "true", "yes", "on"}
-
-
-def _truthy(value: str | None) -> bool:
-    return (value or "").strip().lower() in _TRUTHY
 
 
 def _normalise(name: str) -> str:
@@ -275,7 +271,7 @@ def _parse_providers(env: Mapping[str, str]) -> dict[str, ProviderConfig]:
     providers: dict[str, ProviderConfig] = {}
     for name, values in fields.items():
         api_key = values.get("api_key")
-        enabled = _truthy(values["enabled"]) if "enabled" in values else None
+        enabled = truthy(values["enabled"]) if "enabled" in values else None
         providers[name] = ProviderConfig(
             name=name,
             api_key=SecretStr(api_key) if api_key else None,

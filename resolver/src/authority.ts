@@ -619,7 +619,14 @@ function ids(value: Json | undefined): string[] {
   return read;
 }
 
-function union(...lists: readonly string[][]): string[] {
+/**
+ * Concatenation without duplicates, in first-seen order — the merged view's list rule (§4.1).
+ *
+ * Order is load-bearing and is why this is not a `Set`: §4.1 merges a delegate's answer with
+ * the local equivalence layer's, and the answer that arrived first stays first. Shared with
+ * `grounding.ts`, which builds the same merged view one layer up.
+ */
+export function union(...lists: readonly (readonly string[])[]): string[] {
   const seen: string[] = [];
   for (const list of lists) {
     for (const entry of list) if (!seen.includes(entry)) seen.push(entry);

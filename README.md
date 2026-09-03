@@ -158,6 +158,7 @@ since everything is reached over the wire, never imported across a language boun
 | `studio/` | TypeScript + React | `make check-studio` — the topology/observability UI shell (ships with no participants) |
 | `schemas/` | TypeScript | `make check-schemas` |
 | `clients/sdk/` | TypeScript | `make check-clients` — the published client SDK (`make build` emits its `dist/`) |
+| `service-http/` | TypeScript | `make check-service-http` — the four services' shared `node:http` plumbing (private; transport only, no protocol) |
 | `examples/participant-starter/` | TypeScript | `make check-examples` — the copy-and-run participant starter |
 | `examples/local-inference/` | TypeScript | `make check-examples` — the thin sample cast (an app + three services) |
 | `translation/` | Rust (cargo) | `make check-translation` — build + clippy + test |

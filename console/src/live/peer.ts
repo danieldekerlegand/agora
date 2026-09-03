@@ -65,19 +65,19 @@ export const CARD_PATH = '/.well-known/agent-card.json';
 export const A2A_PATH = '/a2a';
 
 /** The suffix each A2A card names as the address its tasks are sent to. */
-export const A2A_SEND = 'send';
+const A2A_SEND = 'send';
 
 /** Where the MCP Streamable-HTTP surface answers, as KCB §4 maps `invoke` onto a tool call. */
 export const MCP_PATH = '/mcp';
 
 /** The CAS base a `fetch` is served under — the id is appended (KCB §4 delta G, KMI §7). */
-export const CAS_PATH = '/cas';
+const CAS_PATH = '/cas';
 
 /** Where a `subscribe` registers for a world and collects its deltas (KCB §4, KGP §6). */
 export const SUBSCRIBE_PATH = '/subscribe';
 
 /** Where an `emit` writes a pack or a claim into the fabric (KGP §2, §6). */
-export const EMIT_PATH = '/emit';
+const EMIT_PATH = '/emit';
 
 /** The MCP revision this peer answers with when the client names none. */
 export const MCP_PROTOCOL_VERSION = '2025-11-25';
@@ -86,7 +86,7 @@ export const MCP_PROTOCOL_VERSION = '2025-11-25';
 export type LiveTransport = 'mcp' | 'a2a';
 
 /** What a peer publishes when a caller names none. */
-export const DEFAULT_TRANSPORT: LiveTransport = 'mcp';
+const DEFAULT_TRANSPORT: LiveTransport = 'mcp';
 
 export interface LivePeerOptions {
   /** The KINP identity this peer answers as — the one the scenario names. */

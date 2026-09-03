@@ -53,8 +53,15 @@ def default_ladder(modality: str) -> tuple[str, ...]:
     return DEFAULT_LADDERS[modality]
 
 
-def _truthy(value: Any) -> bool:
-    return str(value or "").strip().lower() in ("1", "true", "yes", "on")
+#: The env spellings that mean "on". A flag is set by saying one of these and by nothing else:
+#: an unset variable, an empty one and ``0`` all read false, so a typo never silently enables.
+TRUTHY = ("1", "true", "yes", "on")
+
+
+def truthy(value: Any) -> bool:
+    """Whether an environment value means "on". Shared with ``config.py``, which reads the
+    same spellings out of a provider block and had grown its own copy of this."""
+    return str(value or "").strip().lower() in TRUTHY
 
 
 def resolve_ladder(modality: str, env: Mapping[str, str]) -> tuple[str, ...]:
@@ -89,7 +96,7 @@ def resolve_ladder(modality: str, env: Mapping[str, str]) -> tuple[str, ...]:
             tiers.append(name)
     if not tiers:
         tiers = list(default)
-    if _truthy(env.get(PREFER_LOCAL_ENV)):
+    if truthy(env.get(PREFER_LOCAL_ENV)):
         local = [t for t in LOCAL_TIERS if t in tiers]
         tiers = local + [t for t in tiers if t not in local]
     return tuple(tiers)
@@ -117,7 +124,7 @@ def resolve_all(env: Mapping[str, str]) -> dict[str, dict[str, Any]]:
         entry: dict[str, Any] = {
             "ladder": [*tiers, PLACEHOLDER],
             "source": "env" if str(env.get(var) or "").strip() and error is None else "default",
-            "prefer_local": _truthy(env.get(PREFER_LOCAL_ENV)),
+            "prefer_local": truthy(env.get(PREFER_LOCAL_ENV)),
         }
         if error:
             entry["error"] = error

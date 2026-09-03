@@ -44,11 +44,10 @@
  * refusal. A predicate that claimed more would be the advisory hint AP-2 rejects, with a
  * console's authority behind it.
  */
-import type { Json } from '@agora/schemas';
-
-import type { AssertionContext, AssertionVerdict, Evaluator } from './assertions.ts';
+import type { Evaluator } from './assertions.ts';
 import type { ObservedCapability, ObservedDispatch } from './facts.ts';
-import type { Observation, Sighting } from './log.ts';
+import type { Sighting } from './log.ts';
+import { sightingsNamed, supportFor, unseenVerdict } from './verdict.ts';
 
 /**
  * The extension vocabulary, by the KCB §4.3 clause and the koine delta each one discharges.
@@ -93,8 +92,8 @@ export const POSTURE_EVALUATORS: Record<string, Evaluator> = {
    */
   effect_class_declared(args, context) {
     const [name, expected] = args;
-    const seen = named(name, context);
-    if (seen.length === 0) return unseen(name, context);
+    const seen = sightingsNamed(name, context);
+    if (seen.length === 0) return unseenVerdict(name, context);
     const silent = seen.filter((sighting) => sighting.value.effect === undefined);
     if (silent.length > 0) {
       return {
@@ -102,14 +101,14 @@ export const POSTURE_EVALUATORS: Record<string, Evaluator> = {
         detail:
           `${silent.length} of ${seen.length} declaration(s) of ${String(name)} state no ` +
           `effect class — KCB §4.3a reads an absent one as UNKNOWN, and unknown is not admitted`,
-        support: entries(silent),
+        support: supportFor(silent),
       };
     }
     if (expected === undefined) {
       return {
         ok: true,
         detail: `${String(name)} declares effect ${classOf(seen)}`,
-        support: entries(seen),
+        support: supportFor(seen),
       };
     }
     const wrong = seen.filter((sighting) => sighting.value.effect !== expected);
@@ -119,7 +118,7 @@ export const POSTURE_EVALUATORS: Record<string, Evaluator> = {
         wrong.length === 0
           ? `${String(name)} declares effect ${String(expected)}`
           : `${String(name)} declares effect ${classOf(wrong)}, not ${String(expected)}`,
-      support: entries(wrong.length === 0 ? seen : wrong),
+      support: supportFor(wrong.length === 0 ? seen : wrong),
     };
   },
 
@@ -135,10 +134,10 @@ export const POSTURE_EVALUATORS: Record<string, Evaluator> = {
    */
   effect_classes_distinguish(args, context) {
     const [first, second] = args;
-    const left = named(first, context);
-    const right = named(second, context);
-    if (left.length === 0) return unseen(first, context);
-    if (right.length === 0) return unseen(second, context);
+    const left = sightingsNamed(first, context);
+    const right = sightingsNamed(second, context);
+    if (left.length === 0) return unseenVerdict(first, context);
+    if (right.length === 0) return unseenVerdict(second, context);
     const a = (left[0] as Sighting<ObservedCapability>).value.effect;
     const b = (right[0] as Sighting<ObservedCapability>).value.effect;
     if (a === undefined || b === undefined) {
@@ -147,7 +146,7 @@ export const POSTURE_EVALUATORS: Record<string, Evaluator> = {
         detail:
           `${String(a === undefined ? first : second)} declares no effect class — a pair one ` +
           `of which is UNKNOWN is undecided, not distinguished (KCB §4.3a)`,
-        support: entries([...left, ...right]),
+        support: supportFor([...left, ...right]),
       };
     }
     return {
@@ -158,7 +157,7 @@ export const POSTURE_EVALUATORS: Record<string, Evaluator> = {
             `declaration says which of them cannot be undone`
           : `${String(first)} declares ${a} and ${String(second)} declares ${b}, so the caller ` +
             `chooses before dispatching rather than by running`,
-      support: entries([...left, ...right]),
+      support: supportFor([...left, ...right]),
     };
   },
 
@@ -177,13 +176,13 @@ export const POSTURE_EVALUATORS: Record<string, Evaluator> = {
   posture_admits(args, context) {
     const [name, ...admitted] = args;
     const classes = admitted.filter((entry): entry is string => typeof entry === 'string');
-    const seen = named(name, context);
-    if (seen.length === 0) return unseen(name, context);
+    const seen = sightingsNamed(name, context);
+    if (seen.length === 0) return unseenVerdict(name, context);
     if (classes.length === 0) {
       return {
         ok: false,
         detail: `posture_admits needs the set of admitted effect classes (KCB §4.3b)`,
-        support: entries(seen),
+        support: supportFor(seen),
       };
     }
     const declared = (seen[0] as Sighting<ObservedCapability>).value.effect;
@@ -193,7 +192,7 @@ export const POSTURE_EVALUATORS: Record<string, Evaluator> = {
         detail:
           `${String(name)} declares no effect class, so it is UNKNOWN and outside every ` +
           `posture — including one that admits ${classes.join(', ')} (KCB §4.3a/§4.3c)`,
-        support: entries(seen),
+        support: supportFor(seen),
       };
     }
     return {
@@ -203,7 +202,7 @@ export const POSTURE_EVALUATORS: Record<string, Evaluator> = {
           `{${classes.join(', ')}}`
         : `${String(name)} declares ${declared}, which the admitted set {${classes.join(', ')}} ` +
           `does not contain — the restriction wins, so this is a refusal by the caller`,
-      support: entries(seen),
+      support: supportFor(seen),
     };
   },
 
@@ -316,14 +315,11 @@ export const POSTURE_EVALUATORS: Record<string, Evaluator> = {
             `narrow or equal to {${outer.join(', ')}}`
           : `${broken.map(describeLeg).join('; ')} escapes the posture {${outer.join(', ')}} the ` +
             `invocation was made under (KCB §4.3e)`,
-      support: entries(broken.length === 0 ? legs : broken),
+      support: supportFor(broken.length === 0 ? legs : broken),
     };
   },
 };
 
-function named(name: Json | undefined, context: AssertionContext): Sighting<ObservedCapability>[] {
-  return context.log.capabilitiesSeen().filter((sighting) => sighting.value.name === name);
-}
 
 function classOf(sightings: Sighting<ObservedCapability>[]): string {
   return [...new Set(sightings.map((sighting) => sighting.value.effect ?? 'unknown'))].join(', ');
@@ -335,17 +331,4 @@ function describeLeg(sighting: Sighting<ObservedDispatch>): string {
   return `${leg.dispatched_by} → ${leg.capability}${effect} admitting {${leg.admits.join(', ')}}`;
 }
 
-function unseen(name: Json | undefined, context: AssertionContext): AssertionVerdict {
-  return {
-    ok: false,
-    detail: `no declaration of ${String(name)} was observed`,
-    support: context.log.entries().slice(),
-  };
-}
 
-/** The log slice behind a verdict, deduplicated and in observation order. */
-function entries(sightings: Sighting<unknown>[]): Observation[] {
-  const found = new Map<number, Observation>();
-  for (const sighting of sightings) found.set(sighting.entry.seq, sighting.entry);
-  return [...found.values()].sort((a, b) => a.seq - b.seq);
-}

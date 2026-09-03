@@ -35,7 +35,8 @@ import type { Json } from '@agora/schemas';
 
 import type { AssertionContext, AssertionVerdict, Evaluator } from './assertions.ts';
 import type { ObservedCapability } from './facts.ts';
-import type { Observation, Sighting } from './log.ts';
+import type { Sighting } from './log.ts';
+import { sightingsNamed, supportFor, unseenVerdict } from './verdict.ts';
 
 /**
  * The extension vocabulary, by the koine finding each one discharges. Kept beside the
@@ -99,7 +100,7 @@ export const EXTENSION_EVALUATORS: Record<string, Evaluator> = {
           ? `${String(name)} moved its digests and bumped ${earlier.value.version} → ${later.value.version} — that is a declared change, not a silent one`
           : `${String(name)} kept version ${earlier.value.version} while its digests moved ${digests(earlier.value)} → ${digests(later.value)} — unusable per KCB §7.2`
         : `${String(name)} declares the same digests ${digests(later.value)} in ${String(before)} and ${String(after)} — no mutation to catch`,
-      support: entries([earlier, later]),
+      support: supportFor([earlier, later]),
     };
   },
 
@@ -111,8 +112,8 @@ export const EXTENSION_EVALUATORS: Record<string, Evaluator> = {
    */
   successor_offered_beside(args, context) {
     const [name, predecessor, successor] = args;
-    const seen = named(name, context);
-    if (seen.length === 0) return unseen(name, context);
+    const seen = sightingsNamed(name, context);
+    if (seen.length === 0) return unseenVerdict(name, context);
     const together = seen.filter(
       (sighting) =>
         sighting.value.version === predecessor || sighting.value.version === successor,
@@ -131,13 +132,13 @@ export const EXTENSION_EVALUATORS: Record<string, Evaluator> = {
         detail: ranked
           ? `${step} offered ${String(name)} ${String(successor)} (rank ${rankOf(newer.value)}) beside ${String(predecessor)} (rank ${rankOf(older.value)})`
           : `${step} offered both majors of ${String(name)} but ranked ${String(successor)} at ${rankOf(newer.value)}, not above ${String(predecessor)} at ${rankOf(older.value)}`,
-        support: entries(group),
+        support: supportFor(group),
       };
     }
     return {
       ok: false,
       detail: `no answer carried ${String(name)} at both ${String(predecessor)} and ${String(successor)} — the dual-serving window was never observed`,
-      support: entries(seen),
+      support: supportFor(seen),
     };
   },
 
@@ -149,7 +150,7 @@ export const EXTENSION_EVALUATORS: Record<string, Evaluator> = {
    */
   deprecation_visible(args, context) {
     const [name, version] = args;
-    const seen = named(name, context);
+    const seen = sightingsNamed(name, context);
     const retiring = seen.filter((sighting) => sighting.value.version === version);
     if (retiring.length === 0) {
       return {
@@ -158,7 +159,7 @@ export const EXTENSION_EVALUATORS: Record<string, Evaluator> = {
           seen.length === 0
             ? `no declaration of ${String(name)} was observed`
             : `${String(name)} ${String(version)} was not returned at all — a removed entry is not a marked one`,
-        support: entries(seen),
+        support: supportFor(seen),
       };
     }
     const marked = retiring.filter(
@@ -171,7 +172,7 @@ export const EXTENSION_EVALUATORS: Record<string, Evaluator> = {
         detail: one.value.deprecated
           ? `${String(name)} ${String(version)} is marked deprecated but states no removal version (KCB §7.3a)`
           : `${String(name)} ${String(version)} is returned unmarked — a deprecation nobody can read is not published`,
-        support: entries(retiring),
+        support: supportFor(retiring),
       };
     }
     const successors = seen.filter(
@@ -189,7 +190,7 @@ export const EXTENSION_EVALUATORS: Record<string, Evaluator> = {
         below.length > 0
           ? `${String(name)} ${String(version)} is returned, marked, removed at ${String((below[0] as Sighting<ObservedCapability>).value.removed_at)}, and ranked below its successor`
           : `${String(name)} ${String(version)} is marked but is not ranked below a live sibling (KCB §7.3d)`,
-      support: entries(below.length > 0 ? below : marked),
+      support: supportFor(below.length > 0 ? below : marked),
     };
   },
 };
@@ -210,7 +211,7 @@ function compareDigests(
     detail: same
       ? `${String(name)} declares the same digests ${digests(later.value)} in ${String(before)} and ${String(after)}`
       : `${String(name)} moved its digests ${digests(earlier.value)} → ${digests(later.value)} between ${String(before)} and ${String(after)}`,
-    support: entries([earlier, later]),
+    support: supportFor([earlier, later]),
   };
 }
 
@@ -230,7 +231,7 @@ function observedPair(
 ):
   | { earlier: Sighting<ObservedCapability>; later: Sighting<ObservedCapability> }
   | { missing: AssertionVerdict } {
-  const seen = named(name, context);
+  const seen = sightingsNamed(name, context);
   const pick = (step: Json | undefined): Sighting<ObservedCapability>[] =>
     seen.filter((sighting) => sighting.entry.step === step);
   const earlier = pick(before);
@@ -247,7 +248,7 @@ function observedPair(
           group.length === 0
             ? `no declaration of ${String(name)} was observed in ${String(step)}`
             : `${String(step)} observed ${group.length} declarations of ${String(name)} — a digest comparison needs exactly one on each side`,
-        support: entries(seen),
+        support: supportFor(seen),
       },
     };
   }
@@ -257,17 +258,7 @@ function observedPair(
   };
 }
 
-function named(name: Json | undefined, context: AssertionContext): Sighting<ObservedCapability>[] {
-  return context.log.capabilitiesSeen().filter((sighting) => sighting.value.name === name);
-}
 
-function unseen(name: Json | undefined, context: AssertionContext): AssertionVerdict {
-  return {
-    ok: false,
-    detail: `no declaration of ${String(name)} was observed`,
-    support: context.log.entries().slice(),
-  };
-}
 
 /** Digest equality is order-sensitive: §7.1 hashes each port, and ports are a sequence. */
 function sameDigests(a: ObservedCapability, b: ObservedCapability): boolean {
@@ -285,8 +276,3 @@ function rankOf(capability: ObservedCapability): number {
 }
 
 /** The log slice behind a verdict, deduplicated and in observation order. */
-function entries(sightings: Sighting<ObservedCapability>[]): Observation[] {
-  const found = new Map<number, Observation>();
-  for (const sighting of sightings) found.set(sighting.entry.seq, sighting.entry);
-  return [...found.values()].sort((a, b) => a.seq - b.seq);
-}

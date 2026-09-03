@@ -7,7 +7,7 @@
  * (which read them) depend on these shapes, and a cycle between those two would be a
  * design smell as much as a bundler problem.
  */
-import type { Expectation, Json, ScenarioDocument, StepKind } from '@agora/schemas';
+import type { Expectation, Json, StepKind } from '@agora/schemas';
 
 import type { Observation } from './log.ts';
 import type { InvocationResult } from './wire.ts';
@@ -71,10 +71,6 @@ export function isGreen(steps: StepOutcome[], assertions: AssertionOutcome[]): b
   return steps.every((s) => s.status === 'passed') && assertions.every((a) => a.ok);
 }
 
-/** The scenario's identity line, for a report header. */
-export function describeScenario(scenario: ScenarioDocument): string {
-  return `${scenario.id} — ${scenario.title}`;
-}
 
 /** What a routed call resolved to. The console's headline: which tier served it, at what cost. */
 export interface Routing {

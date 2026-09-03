@@ -29,8 +29,8 @@ FIXTURES  := $(CURDIR)/schemas/src/conformance/fixtures
 .PHONY: help install install-py install-trainer install-ts check check-provider-router \
         check-router-erl check-trainer check-ts \
         check-schemas check-koine-pins check-gated-ships check-clients check-examples check-registry check-resolver check-console \
-        check-knowledge check-grants check-studio \
-        check-conformance check-translation build fmt clean
+        check-knowledge check-grants check-studio check-service-http \
+        check-conformance check-translation check-tasklist-categories build fmt clean
 
 # The Erlang provider-router (agora:80, ADR-0004) — supersedes provider-router/ (agora:50).
 ROUTER_ERL_DIR := provider-router-erl
@@ -49,7 +49,7 @@ install-trainer:  ## Install the trainer's Python deps
 install-ts:  ## Install the TypeScript workspace deps
 	npm install
 
-check: check-koine-pins check-gated-ships check-provider-router check-router-erl check-trainer check-ts check-conformance check-translation  ## Run every area's gate (what CI runs)
+check: check-tasklist-categories check-koine-pins check-gated-ships check-provider-router check-router-erl check-trainer check-ts check-conformance check-translation  ## Run every area's gate (what CI runs)
 
 # --- provider-router (Python / uv) ---
 # Superseded by provider-router-erl (see below), and kept green: it is the executable
@@ -150,6 +150,17 @@ check-koine-pins:  ## Gate: agora's koine spec pins vs koine's own spec headers
 check-gated-ships:  ## Gate: koine gates agora's tasklists declared, vs koine's own documents
 	@node schemas/src/conformance/gated-ship-report.ts
 
+# The tasklist-category guard (agora:900 US-2 wired it in; it was written, documented and then
+# run by nothing — the one outcome US-1 said was wrong for a governance check). Two checks with
+# different teeth: COVERAGE is a hard failure, because an active tasklist with no `category`
+# lands outside the execution-order rule silently, which is the only way this guard can be wrong
+# without saying so. The FEATURE GATE is reported and exits 0 — the decision to run feature work
+# while a fix is outstanding belongs to the operator, and `--strict` is there for a CI job that
+# wants it enforced. Node builtins only; reads tasks/chief/ from the repo root.
+.PHONY: check-tasklist-categories
+check-tasklist-categories:  ## Gate: every active tasklist declares its kind (fix|unblock|replace|feature)
+	@node scripts/check-tasklist-categories.mjs
+
 check-clients:  ## Gate: the client SDK only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/sdk
 # The examples (examples/) — consumers of the published SDK, so they are their own area: the
@@ -175,6 +186,11 @@ check-path-index:  ## Gate: the Rust path-index crate (cargo test + clippy)
 	fi
 check-resolver:  ## Gate: the resolver only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/resolver
+# The services' shared node:http plumbing (agora:900 US-2). Transport only — a port out of an
+# env var, a JSON body in, a JSON body out — and private, because it carries no protocol: the
+# published surface is still @agora/sdk and @agora/schemas alone.
+check-service-http:  ## Gate: the shared service HTTP plumbing only
+	@$(MAKE) --no-print-directory ts-area PKG=@agora/service-http
 check-knowledge:  ## Gate: the KGP knowledge-sync bridge only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/knowledge
 # The KCB §5 grant issuer — the issuance half of the grants the router and the trainer already
@@ -246,6 +262,15 @@ build-sdk: install-ts  ## Emit + stage the publishable @agora/sdk and @agora/sch
 
 publish-dry-run: build-sdk  ## Show exactly what `npm publish` would ship for the SDK and its dependency
 	npm publish --dry-run ./schemas/.publish ./clients/sdk/.publish
+
+# The dead-code sweep (agora:900) — the SEARCH behind docs/reference/dead-code-inventory.md.
+# Deliberately NOT a step of `check`: every section it prints has legitimate inhabitants (OTP
+# behaviour callbacks, the deliberately duplicated Python router, an export a consumer outside
+# this tree calls), so a red build over any of them would be wrong. It is a report you re-run
+# before deleting anything, so nobody deletes on memory.
+.PHONY: dead-code-sweep
+dead-code-sweep:  ## Report unreferenced modules/symbols, duplicated implementations and unused deps
+	node scripts/dead-code-sweep.mjs
 
 fmt:  ## Auto-format the Python areas (the TS areas are lint-only)
 	$(UV) run ruff format .

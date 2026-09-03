@@ -9,7 +9,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@agora/schemas": "*"
+    "@agora/schemas": "*",
+    "@agora/service-http": "*"
   },
   "devDependencies": {
     "@agora/registry": "*"

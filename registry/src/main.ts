@@ -19,6 +19,8 @@
  */
 import { pathToFileURL } from 'node:url';
 
+import { parsePort } from '@agora/service-http';
+
 import { createRegistryServer, type RegistryServerOptions, type RegistryService } from './server.ts';
 import { createFileStore } from './store.ts';
 
@@ -75,16 +77,6 @@ function parseList(raw: string | undefined): string[] {
     .filter((entry) => entry.length > 0);
 }
 
-/** Read a port env var, falling back to a default; a non-port value is a loud error, not a guess. */
-function parsePort(raw: string | undefined, fallback: number, name: string): number {
-  const trimmed = raw?.trim();
-  if (trimmed === undefined || trimmed === '') return fallback;
-  const port = Number(trimmed);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error(`${name} must be a valid TCP port (0-65535), got ${JSON.stringify(raw)}`);
-  }
-  return port;
-}
 
 // When run directly (`node src/main.ts`), boot the service; when imported, do nothing but
 // export the helpers above. Comparing import.meta.url to argv[1] is the ESM main-module idiom.
