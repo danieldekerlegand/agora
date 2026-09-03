@@ -1,0 +1,31 @@
+# Files this repo's doc-link gate does not check as CITERS (prefix match, # comments).
+# `scripts/check-doc-links.mjs` reads this; see its header for the mechanism.
+#
+# The bar for an entry is narrow: the `docs/…` path in the file is CORRECT SOMEWHERE ELSE, and
+# rewriting it here would corrupt the artifact rather than fix a reference. Anything that is
+# merely inconvenient to repair does not belong in this file — that is rot, and rot is retired.
+#
+# --- the Datalog projection headers -------------------------------------------------------
+# Added 2026-09-03 (agora:901 US-1), after 7 dead references resolved to two documents that are
+# not agora's and never were: `docs/data-model.md` is pinakes-engine's (it exists there, at
+# `engine/docs/data-model.md`), and `docs/canonical-schema.md` is pinakes' (now
+# `docs/reference/canonical-schema.md`).
+#
+# These are attributed historical references inside a BYTE-EXACT artifact. The header is emitted
+# verbatim by `translation/crates/core/src/datalog/{souffle,prolog,problog}.rs` — it opens
+# `// culture-scrape — Soufflé Datalog program` and its own source comment records that it "ends
+# *without* a trailing newline, matching the reference". The three `fixtures/golden/datalog/`
+# files are that emitted output, compared byte for byte. Editing the path would make this
+# engine's Datalog projection stop matching the reference implementation it exists to reproduce
+# — trading a real contract for a cosmetic link repair.
+#
+# The standard's cross-repo rule points the same way: a path into a private sibling is prose,
+# not a link, and these already read as prose inside a comment. They are named here so the
+# reader learns which repo they mean instead of assuming agora lost two documents.
+translation/crates/core/src/datalog/souffle.rs
+translation/crates/core/src/datalog/prolog.rs
+translation/crates/core/src/datalog/problog.rs
+translation/crates/core/fixtures/golden/datalog/graph.dl
+translation/crates/core/fixtures/golden/datalog/graph.pl
+translation/crates/core/fixtures/golden/datalog/graph.problog.pl
+translation/crates/core/canonical-schema.json

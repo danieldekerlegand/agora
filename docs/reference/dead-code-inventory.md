@@ -1,5 +1,7 @@
 # The dead-code inventory — every candidate, and the search that found it
 
+> **Status:** Current · **Updated:** 2026-09-03 · **Owner:** agora
+
 **Swept at `0c4c0a3` (agora:900 US-1); removed by US-2 in eight reviewable steps.** The tables
 below are the list as it was approved — kept verbatim, with each removed row marked, because a
 verdict is only checkable against the evidence that was in front of it. What actually happened

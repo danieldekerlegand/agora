@@ -1,5 +1,7 @@
 # What the sweep could not decide — the undecidable list, and the limits of the method
 
+> **Status:** Current · **Updated:** 2026-09-03 · **Owner:** agora
+
 **agora:900 US-3.** [The inventory](dead-code-inventory.md) is what a search over this tree
 *could* settle, and [US-2](dead-code-inventory.md#what-us-2-did-and-what-it-left) removed it.
 This is the other half: the candidates where "no tracked file says this name" is **not** evidence
