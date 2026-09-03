@@ -94,3 +94,82 @@ therefore delivers the **stated bound** and the demonstration that a job inside 
    first: `assert SMALL_JOB.max_rows >= ROWS`.
 5. **`mypy --strict` reads `TelemetryEvent.model` as `str | None`.** `events[-1].model.startswith(…)`
    fails; use `(events[-1].model or "").startswith(…)`.
+
+---
+
+## Iteration 2 — US-2 "The refusal narrows rather than disappears"
+
+**What landed.** The `dpo` rung is wired and US-1 stated its bound, so `engine-not-configured`
+stopped being the only honest refusal. This iteration split it. A job past the bound is refused
+`out-of-scale` (`engine.OutOfScale`), same KFT §8.1 grade — §8.1's own table lists **scale** in
+`out-of-envelope`, so it stays re-routable — with the problem path taken from `Overrun.path`, so
+the report names the axis that overran instead of a fixed field. The narrowing is asserted
+directly rather than implied: the *same* over-scale job gets `engine-not-configured` from an
+unwired rung and `out-of-scale` from a wired one, and neither runs it.
+
+**Design decisions worth keeping.**
+
+1. **Enforcement is generic over the ladder, not written into the rung.** `engine.enforce_scale`
+   reads `EngineAdapter.scale` and no-ops when it is `None`. A future GPU rung wired here is held
+   to *its own* declared bound, and a rung that declares none is not silently held to the CPU
+   engine's numbers (there is a test for exactly that: `scale=None` runs a 101-step job).
+2. **`scale.measure` now takes `rows: int | None`, and the run measures TWICE.** `runner.run`
+   calls `enforce_scale(..., rows=None)` before `prepare_data` — placement, steps and sequence
+   length are things the job states about itself — and again with `prepared.cardinality` after.
+   That is not an optimization. Without it, a deployment whose `fetch:asset` cannot reach the data
+   answers `preference-pairs-unavailable` for a job that is refused for its *placement*, and
+   repairing the fetch would leave the job exactly as un-runnable. The test asserts zero fetches
+   happened for a cloud-class job.
+3. **`MethodEnvelope.scale` rides only rows where `runs`** — same rule `resumes` already follows.
+   The size a refused method would have taken is not a fact.
+
+**Files changed**
+- `trainer/src/agora_trainer/engine.py` — `OutOfScale`, `enforce_scale`, `MethodEnvelope.scale`,
+  `envelope()` fills it.
+- `trainer/src/agora_trainer/scale.py` — `measure(..., rows: int | None)`, two-pass semantics.
+- `trainer/src/agora_trainer/runner.py` — the two `enforce_scale` calls.
+- `trainer/src/agora_trainer/preference.py` — the `launch()` backstop, beside the other two.
+- `trainer/src/agora_trainer/manifest.py` — `envelope_row` publishes `ScaleBound.describe()`.
+- `trainer/tests/test_scale.py` — +10 tests (`TestAJobOutsideTheBoundIsRefusedForScale`,
+  `TestTheEnvelopeAdvertisesExactlyWhatRuns`).
+- `trainer/tests/test_envelope.py` — +6 tests over the HTTP surface
+  (`TestAJobPastTheBoundIsRefusedForScaleNotForWiring`, plus the published-`scale` row assertion).
+- `registry/src/fixtures/{trainer.manifest,finetune-selection}.json` — regenerated (see below).
+- `docs/reference/reference-dpo-engine-gap.md` — §3's example envelope grew `scale`; the refusal
+  table grew `out-of-scale`; the narrowing is written down beside the two codes.
+
+**Verification.** `make check` exit 0. trainer 433 passed. TS 443 passed / 20 skipped.
+`check-router-erl` ran for real on the un-activated OTP 27.3.4.16 — 133 eunit + 107 ct passed,
+1 ct case skipped by design (`a_real_vendor_answers_when_one_is_configured`, needs a live vendor
+key). `check-koine-pins` ENFORCED (5 of 6 match, 1 declared `kcb` lag). `check-gated-ships`
+ENFORCED, 8 accounted for. translation gate OK.
+
+**Learnings for future iterations**
+
+1. **Progress-note prediction #3 from iteration 1 held exactly** — publishing the bound touched
+   `MethodEnvelope`, `envelope()`, `manifest.envelope_row()`, both registry fixtures and the gap
+   doc's §3 block. Regenerate the fixtures in the order CLAUDE.md gives: `trainer.manifest.json`
+   from `app.get_ladder()` first (the command is quoted verbatim in the failure message of
+   `test_manifest.py::TestTheRegistryFixture`), then
+   `AGORA_CAPTURE=1 npx vite-node registry/src/fixtures/generate-finetune-selection.ts`, which
+   embeds it. Doing it the other way round regenerates the second from a stale first.
+2. **`ruff format` is a separate gate step from `ruff check`.** Appending a test class with a
+   heredoc will pass `ruff check` and fail `ruff format --check`; run `cd trainer && uv run ruff
+   format .` before `make check-trainer` rather than after reading the failure.
+3. **A refusal whose `problem_path` varies is an INSTANCE attribute shadowing the class one.**
+   `EngineRefusal.describe()` reads `self.problem_path`, so `OutOfScale.__init__` assigning it is
+   enough and mypy --strict is content. Every other refusal in `engine.py` fixes one path on the
+   class; this is the first that does not, and the reason is in its docstring.
+4. **Sizing a test's over-scale corpus:** with the fixture job's `max_seq_len: 2048`, the
+   model-size ceiling bites at **11 rows** (11 × 3 × 2048 = 67,584 > 65,536) while `max_rows` is
+   256. So `preference_rows() * 2` (16 rows) exercises the *model size* axis and
+   `preference_rows() * 40` (320) the *rows* axis — `measure()` returns rows first, so anything
+   over 256 never reaches the parameter check. `conftest.records_fetch(rows)` takes a custom
+   corpus, which is how both are built without touching the JSONL on disk.
+5. **US-3 is documentation only** — the ROADMAP Phase A row, split into a done small-scale row and
+   a deferred large-scale one. Iteration 1's progress note already wrote the "what was NOT
+   attempted and why" paragraph US-3's second criterion asks for (a maintained training image,
+   GPU-scale hyperparameter derivation, reading lugh's envelope at runtime); reuse it rather than
+   re-deriving the boundary. Check whether `docs/reference/reference-dpo-engine-gap.md` §2's gap
+   table already says what the new ROADMAP rows need to say — it does, and the ROADMAP should
+   point at it rather than restate it.
