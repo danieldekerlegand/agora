@@ -58,7 +58,7 @@ import {
   type LicenseClassifier,
 } from '@agora/knowledge';
 
-import { closureOver } from './authority.ts';
+import { closureOver, union } from './authority.ts';
 import { createLocalResolver } from './index.ts';
 import type { LinkStore } from './persistence.ts';
 import { decideLink, mergePolicy, thresholdFor, worldFor, type MergePolicy } from './policy.ts';
@@ -586,7 +586,7 @@ function readEnvelope(
         `${show(value.producer)}`,
     );
   }
-  const worlds = strings(value.worlds);
+  const worlds = stringOrList(value.worlds);
   if (worlds.length === 0) {
     throw new GroundingPackError(
       'malformed-pack',
@@ -738,10 +738,10 @@ function candidate(
 function entityFrom(record: JsonObject, id: string, pack: PackEnvelope): GroundingEntity {
   const fields = isJsonObject(record.fields) ? record.fields : {};
   const names = union(
-    strings(record.name ?? fields.name),
-    strings(record.names ?? fields.names),
-    strings(record.aliases ?? fields.aliases),
-    strings(record.label ?? fields.label),
+    stringOrList(record.name ?? fields.name),
+    stringOrList(record.names ?? fields.names),
+    stringOrList(record.aliases ?? fields.aliases),
+    stringOrList(record.label ?? fields.label),
   );
   const keysRecord = isJsonObject(record.keys)
     ? record.keys
@@ -883,7 +883,13 @@ function array(value: Json | undefined): readonly Json[] {
   return Array.isArray(value) ? value : [];
 }
 
-function strings(value: Json | undefined): string[] {
+/**
+ * A KGP field that is written either as one string or as a list of them — a bare string is a
+ * one-element list. NOT the plain "the strings in this list" reader it used to be named after:
+ * that one drops a bare string, and two functions called `strings` doing different things with
+ * the same argument is the failure US-2 renamed this to end.
+ */
+function stringOrList(value: Json | undefined): string[] {
   if (typeof value === 'string') return [value];
   if (!Array.isArray(value)) return [];
   return value.filter((entry): entry is string => typeof entry === 'string');
@@ -891,14 +897,6 @@ function strings(value: Json | undefined): string[] {
 
 function str(value: Json | undefined): string | undefined {
   return typeof value === 'string' ? value : undefined;
-}
-
-function union(...lists: readonly (readonly string[])[]): string[] {
-  const seen: string[] = [];
-  for (const list of lists) {
-    for (const entry of list) if (!seen.includes(entry)) seen.push(entry);
-  }
-  return seen;
 }
 
 function show(value: unknown): string {

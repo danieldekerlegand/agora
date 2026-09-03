@@ -104,7 +104,7 @@ export function checkArtifact(artifact: SpecArtifact): ArtifactCheck {
     parse(artifact.document);
     return { ...base, verdict: 'valid', reasons: [] };
   } catch (err) {
-    return { ...base, verdict: 'invalid', reasons: [reasonOf(err)] };
+    return { ...base, verdict: 'invalid', reasons: [err instanceof Error ? err.message : String(err)] };
   }
 }
 
@@ -151,7 +151,3 @@ export function checkContract(contract: SpecAdvertisement): ContractCheck {
   };
 }
 
-/** A thrown value as the reason it is. Whatever the checker said, however it said it. */
-function reasonOf(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
