@@ -1587,3 +1587,60 @@ Sections before → after: A 5→5, B 15→12, C 228→223, D 36→27, E 2→1, 
 * **Deleting an export strands its private dependencies.** eslint's `no-unused-vars` caught
   `CONSENSUS_A`, `tsc`'s `noUnusedLocals` caught four now-unused type imports. Run the gate after
   each deletion rather than after all of them, or you cannot tell which removal did what.
+
+## agora:900 US-3 — What the sweep could not decide
+
+One commit on `chief/900-dead-code-paydown` (`696306d`), and **nothing was removed** — that is
+the story. `make check` EXIT 0: provider-router 443 passed / 20 skipped, trainer 433 passed,
+dialyzer clean over 39 files + eunit 133 + ct 107 passed / 1 live-vendor case skipped by design,
+1483 vitest across eleven TS areas, cargo build + `clippy -D warnings` + test green, wasm 22
+byte-identity checks, PyO3 20 passed / 1 skipped. doc-links 2 dead vs 2 on main. Sections A–F
+unchanged at 5 / 12 / 223 / 27 / 1 / 0.
+
+The undecidables were written as **section U of the sweep** rather than as a hand-kept list, so
+the report is re-derivable (`node scripts/dead-code-sweep.mjs --section U`, 110 rows) and
+`docs/reference/dead-code-undecidable.md` is what it prints, argued. Six bases, and **each
+prints at zero** — a basis that only appeared when non-empty could not be told from one nobody
+ran, and three of these are load-bearing precisely because they came back EMPTY.
+
+| Basis | Result |
+|---|---|
+| a consumer outside this tree | 12 candidates, **3 UNDECIDABLE**. The five distributable units are read off the manifests (a `package.json` that is not `private`, a `pyproject.toml` with a build backend), never remembered. 84 of the 223 section-C rows sit on one — which is why C never became a deletion list |
+| a name a macro emits | 25, **all decided**. `#[napi] fn search_path` is called as `searchPath`, so both spellings are searched, and a file DECLARING its own symbol of the name is struck out as a homonym (one translation core, four facades, each spelling `to_tsv`) |
+| a name assembled at runtime | 34 sites, **none** dispatching to an agora symbol by a constructed name — a vendor package reached by `getattr`, monkeypatch targets written as literals, Erlang atoms that are PROCESS names, one `require()` of generated wasm glue |
+| reached by traversal | 24 `readdir`/`glob` sites — the gap section E falls through |
+| named by no tracked file, at all | **8 UNDECIDABLE** — `eslint.config.js` + `package-lock.json` by tool convention, two `*.studio.json` and four `tasks/chief/*.json` by a directory read |
+| written by a generator | 7 files that say so in their first lines |
+
+The three symbol rows (`facts_of`, `HEADER_RECORD`, `FINETUNE_JOB_ID`) are all on the
+`agora-trainer` wheel's surface and stay. Each names a **deprecation cycle** as what would end
+it — warn, ship, delete if nothing complains — because that is the only method that can see a
+consumer outside this tree.
+
+### Learnings for future iterations
+
+* **"Nothing found" is only a finding if the search is visible.** Section U prints every basis
+  at zero for that reason. The whole strength of section B — strong enough that US-2 deleted
+  three symbols on it — rests on the runtime-name search coming back with 34 sites and not one
+  of them dispatching to an agora symbol. In a tree with a reflective dispatcher, B is worthless,
+  and nothing in B's own output would say so.
+* **A token index cannot tell a caller from a homonym.** `to_tsv` is declared in four facades
+  over one core; a naive "someone else says this name" read as a caller in all four. The rule
+  that fixed it is cheap and general: **a file that declares its own symbol of the same name is
+  not evidence of a call.** With it, all 25 FFI exports resolve to a caller in their own crate.
+* **A cross-boundary rename is the single hardest case for any name search**, and it is not
+  exotic — `#[napi]`, PyO3 and wasm-bindgen all do it. Search the *emitted* spelling
+  (`camelCase`) as well as the declared one, or every binding in the tree reads as dead.
+* **`\bfoo\b` does not match `fooSync`.** An early traversal search returned zero sites and the
+  conclusion "this tree has no directory traversal" — which was false in ten files. A search
+  that returns nothing needs a positive control before it is believed (same lesson US-1 recorded
+  for section F, arrived at a second way).
+* **A stem search sees `notes-desk`, not `notes-desk.studio`.** Double extensions defeat
+  stem-matching, which is *why* those two config files land on the undecidable list — correctly,
+  since a `readdirSync` is what reads them.
+* **`json.dump` escapes em dashes to `—` by default** and rewrites every line of a tasklist
+  it touches. Always `ensure_ascii=False` when rewriting a JSON file in this tree, or the diff
+  is nine lines where one changed.
+* **Every checked-in report must join `SELF_REPORT`.** The undecidables doc names the eight files
+  nothing else names — leaving it in the corpus would have answered its own question. Same defect
+  US-2 found in the inventory, one document later.
