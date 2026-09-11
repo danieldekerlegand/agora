@@ -185,3 +185,38 @@ tree of the turn. Result is in the iteration summary; nothing is committed after
 - The two standing mechanics still hold and are why this pass was cheap: `export PATH=…node@22…`
   and `chief verify` must share ONE Bash call (fresh shell per call), and the log commit must come
   BEFORE the verify (a verdict is recorded against one tree hash).
+
+---
+
+## Pass 2026-09-10 (seventh) — first pass to open on a struck marker; nothing to fix
+
+No story work, and this time that is the *whole* finding rather than a symptom. US-1 (`05ef66f`)
+and US-2 (`c681bb9`) are on the branch and `passes: true` in both `.chief/state/prd.json` and
+`tasks/chief/86-the-proxy-question.json`. No story code, doc or test was touched.
+
+**The sixth pass's fix held.** This is the first iteration to read `progress.txt` and find the
+header already struck to `## [RESOLVED 2026-09-10] …`, so it did not re-enter the
+diagnose-Node-20 / re-earn-the-verdict cycle that consumed passes two through five. That cycle is
+closed; the transcript of the original red run is still readable verbatim beneath the struck
+header.
+
+**`.chief/state/prd.json` was dirty again** with the identical em-dash churn (`—` in HEAD,
+literal `—` in the working copy — 7 lines, all in `description`, `acceptanceCriteria` and `notes`
+prose). Confirmed `json.load`-equal to HEAD, both stories `passes: true` on either side, and
+reverted with `git checkout --`. That is now seven passes running; it is the driver's serializer,
+not a change, and it should keep being reverted rather than committed.
+
+This note was committed BEFORE `chief verify`, per the standing rule. Result in the iteration
+summary.
+
+### Learnings for future iterations
+
+- **The three mechanics this branch paid for, in one place:** (1) `export PATH=…node@22/bin…` and
+  `chief verify` must share ONE Bash call — every tool call gets a fresh profile-seeded shell;
+  (2) commit the log BEFORE verifying — a verdict is recorded against one tree hash and any later
+  commit discards it; (3) a `⚠️ PRIOR VERIFICATION FAILED` block whose failure has demonstrably
+  been fixed must have its HEADER struck in the pass that re-earns green, or every future pass
+  reads it as live. The append-only rule protects the record, not chief's header text.
+- **Reverting the recurring `prd.json` churn is the correct move, not a shortcut.** Committing it
+  would be a no-op normalize commit that the driver rewrites back next run; five such commits are
+  already in this branch's history and none of them changed anything.
