@@ -250,22 +250,44 @@ Not a plan, a set of preconditions — so that a future iteration can tell a rea
 facts from a change of mood:
 
 1. **The bottom rung.** An upstream mechanism for a *terminal* rung that cannot fail, not a
-   fallback chain that happens to end in one. *Unmet as of the 2026-08-11 re-check* — N1 stands
-   exactly as the spike found it.
+   fallback chain that happens to end in one. **Unmet as of the 2026-09-10 re-check.** LiteLLM
+   now ships Budget Fallbacks, and they are NOT this: its documented behaviour is that when every
+   fallback in the chain is over budget, the original `BudgetExceededError` is raised. That is a
+   chain that ends, which is the thing this precondition excludes by name. N1 stands as the spike
+   found it.
 2. **The ceiling.** A per-request, caller-supplied ceiling that causes a fall-through to a
-   cheaper rung rather than an abort, and that refuses a rung **before** contacting it. *Partly
-   met as of 2026-08-11* — LiteLLM's pre-call budgets with `fail_closed_budget_enforcement` are
-   the pre-dial half. The unmet half is the semantics: the caller's `budget_units` rather than
-   dollars, and a **fall-through** rather than a refusal of the whole request.
-3. **Unknown ≠ free.** An unmapped model must be refusable rather than priced at zero. *Unmet as
-   of 2026-08-11* — `cost_per_token` still answers `(0, 0)` for a model absent from the map.
+   cheaper rung rather than an abort, and that refuses a rung **before** contacting it. **Advanced
+   as of the 2026-09-10 re-check, still unmet — and this is the only one of the four that moved.**
+   The pre-dial half was already met by `fail_closed_budget_enforcement`. The **fall-through half
+   is now met too**: Budget Fallbacks reroute to the first fallback still within budget instead of
+   failing the request. What remains unmet is the denomination — the caps are money, not the
+   caller's `budget_units`.
+3. **Unknown ≠ free.** An unmapped model must be refusable rather than priced at zero. **Unmet
+   as of the 2026-09-10 re-check**, and now with an upstream tracking issue rather than only our
+   observation: `get_model_info()` / `_get_model_info_helper()` still default a missing
+   input/output cost to `0`, so *price unknown* and *free* share one representation.
+   [`BerriAI/litellm#30198`](https://github.com/BerriAI/litellm/issues/30198) reports that this
+   silently disables budget enforcement for an entire model group; PR `#24949` is the attempt at
+   it. **This is the concrete watch item** — when it lands, re-run the gate.
 4. **The canonical side.** Something reachable from Erlang — a sidecar over the wire, not a
-   library import — or a reversal of ADR-0004. *Unmet as of 2026-08-13* — LiteLLM is still a
-   Python library, and the untried Elixir alternative (`req_llm`) is recorded in
-   [`prior-art.md`](../explanation/prior-art.md), unevaluated.
+   library import — or a reversal of ADR-0004. **UNDER MEASUREMENT — `chief/86-the-proxy-question`
+   (authored 2026-09-10).** The standing grounds, "LiteLLM is still a Python library", is true and
+   was never the question: LiteLLM also ships an OpenAI-compatible **proxy server**, which is
+   wire-reachable by construction and so satisfies this precondition's first branch without
+   touching ADR-0004. The real question — *are preconditions 1-3's behaviours exposed THROUGH that
+   proxy, or only to a library caller?* — had been restated three times and measured zero times.
+   `86` answers it once and writes the verdict here. The untried Elixir alternative (`req_llm`) is
+   recorded in [`prior-art.md`](../explanation/prior-art.md), unevaluated.
 
 Until all four hold, the equality `apr_conformance_SUITE` asserts is the cheaper guarantee,
 and the swap would trade a verified contract for a dependency.
+
+**This section is the single home of record for these four preconditions.** It was previously
+restated in `ROADMAP.md`'s Phase E row and a third time inside `chief/57-python-router-retirement`,
+which meant three copies drifting apart — the 2026-09-10 sweep found the tasklist's copy a month
+stale. `57` was retired on 2026-09-10 for that reason: its US-1 was a *re-check*, not work, and a
+re-check belongs in the document it checks. The ROADMAP's Phase E row now points here rather than
+restating. Amend this list; do not copy it.
 
 ---
 

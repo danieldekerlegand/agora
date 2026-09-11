@@ -1,0 +1,47 @@
+{
+  "name": "86-the-proxy-question",
+  "project": "agora",
+  "category": "unblock",
+  "branchName": "chief/86-the-proxy-question",
+  "description": "Answer ONE question that has been restated three times and measured zero times, so the Phase E\nre-check stops costing a research expedition.\n\nTHE QUESTION. Phase E precondition 4 reads: \"Something reachable from Erlang — a sidecar over the\nwire, not a library import — or a reversal of ADR-0004.\" It has been recorded UNMET since\n2026-08-13 on the grounds that \"LiteLLM is still a Python library\". That grounds is incomplete:\nLiteLLM also ships an OpenAI-compatible PROXY SERVER, which is wire-reachable by construction and\ntherefore reachable from Erlang without any library import and without touching ADR-0004.\n\nSo the real question was never \"is LiteLLM a library\". It is: **are preconditions 1-3's behaviours\nexposed THROUGH that proxy, or only to a library caller?** Nobody has looked. This tasklist looks,\nonce, and writes the answer down.\n\nWHY IT IS WORTH A TASKLIST WHEN THE REST OF PHASE E IS NOT. The other three preconditions are\nupstream facts that change when upstream changes them — watching them is a re-check, not work.\nThis one is a fact about software that exists TODAY and can be established by reading and testing\nit. It is the only part of the Phase E gate that is answerable by effort rather than by waiting,\nand leaving it unanswered makes every future re-check re-ask it.\n\nWHAT THIS IS NOT. Not the retirement, not an adoption, not a recommendation to swap routers.\nPrecondition 4 is NECESSARY, NOT SUFFICIENT — preconditions 1 and 3 are unmet as of 2026-09-10\n(#1: LiteLLM raises BudgetExceededError when a fallback chain exhausts, so there is no terminal\nrung; #3: BerriAI/litellm#30198, an unmapped model still prices at zero). Answering this one YES\ndoes not unpark anything and must not be written as though it does. It closes a hole in a gate.\n\nADR-0004 IS NOT REVERSED BY THIS TASKLIST AND MAY NOT BE. The Erlang router stays canonical. If\nthe answer is that the proxy does expose the behaviours, that satisfies precondition 4's FIRST\nbranch — the wire sidecar — which is the branch that costs nothing architecturally. The reversal\nbranch is an operator decision and is out of scope here.",
+  "dependsOn": [],
+  "touches": [
+    "provider-router",
+    "provider-router-erl",
+    "docs"
+  ],
+  "iters": 6,
+  "warmup": [
+    "sed -n '/## 5/,/^---/p' docs/archive/router-hand-built-behaviours.md",
+    "grep -rn 'ADR-0004' README.md CLAUDE.md ROADMAP.md | head",
+    "ls provider-router-erl/ | head",
+    "grep -rn 'Phase E' ROADMAP.md | head -3"
+  ],
+  "verify": [
+    "make check"
+  ],
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "The proxy is tested against preconditions 1-3, not reasoned about",
+      "description": "Stand LiteLLM's proxy up and ask it the three questions directly. A documented capability is not evidence; a response is.",
+      "acceptanceCriteria": [
+        "For EACH of preconditions 1, 2 and 3, record whether the behaviour is reachable over the proxy's wire API, with the request and the response quoted verbatim — not a docs citation. A precondition that cannot be exercised over the wire is recorded UNREACHABLE with what was tried.",
+        "The three answers are separated from the three upstream-availability answers. This story asks 'is it reachable over the wire', NOT 'does LiteLLM have it' — a behaviour LiteLLM lacks entirely is recorded as `not-implemented-upstream` rather than `unreachable`, because those two decay differently and conflating them is what made this question sit for a month.",
+        "The LiteLLM version is pinned by exact version and retrieval date, the way section 5's other entries are, so a future re-check can tell a changed fact from a changed mood.",
+        "GATES: `make check` green."
+      ]
+    },
+    {
+      "id": "US-2",
+      "title": "Precondition 4 stops being a restatement and becomes a measurement",
+      "description": "Write the answer where the gate reads it, so the next Phase E re-check is a lookup rather than an expedition.",
+      "acceptanceCriteria": [
+        "`docs/archive/router-hand-built-behaviours.md` section 5 precondition 4 carries a MEASURED verdict with its date, replacing the standing 'LiteLLM is still a Python library' grounds — which is true and was never the question.",
+        "The verdict states explicitly that precondition 4 is necessary and not sufficient, and names which of 1-3 remain unmet at the time of writing, so nobody reads a YES here as a green gate.",
+        "The ROADMAP's Phase E row and the cutover-readiness watch row agree with the doc — one statement of the four preconditions' state, not three drifting copies.",
+        "GATES: `make check` green."
+      ]
+    }
+  ]
+}
