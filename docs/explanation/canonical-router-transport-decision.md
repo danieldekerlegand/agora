@@ -1,6 +1,6 @@
 # The canonical router's transport — the LiteLLM-fronting question, closed
 
-> **Status:** Current · **Updated:** 2026-08-18 · **Owner:** agora
+> **Status:** Current · **Updated:** 2026-09-11 · **Owner:** agora
 
 **Decision:** the canonical Erlang router **dials for itself**. LiteLLM is **declined as the
 router's dispatch path** and **adopted as an optional backend** a deployment may point a rung at.
@@ -236,8 +236,14 @@ alternative is handing an API key to an unverified peer.
 
 **Re-opening conditions for §5 specifically:** streaming (SSE) responses becoming part of the
 contract, per-rung concurrency that makes connection setup a measured cost rather than a supposed
-one, or `chief/52`/`chief/75` deciding the *breadth* question in `req_llm`'s favour — that is a
-separate call about codecs versus integrations, and nothing here prejudges it.
+one, or `chief/52-wire-codec-vendor-breadth` deciding the *breadth* question in `req_llm`'s
+favour — that is a separate call about codecs versus integrations, and nothing here prejudges it.
+
+*(Citation corrected 2026-09-11: this sentence read ``chief/52``/``chief/75``. No breadth tasklist
+ever carried the number 75 — `75-encode-scenarios-as-kcs`, the KCS-encoding tasklist, holds it and
+is unrelated — so the second citation is dropped rather than repointed. `52` is the breadth
+tasklist and has since merged at `a6c9db7`, widening the Rust `wire` codec; the re-opening
+condition above is about a FUTURE call in `req_llm`'s favour, which that merge did not make.)*
 
 ### What it was verified against
 
