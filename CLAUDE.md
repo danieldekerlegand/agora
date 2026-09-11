@@ -80,11 +80,11 @@ The gate skips (exit 0, loudly) only when *neither* half of the toolchain is rea
 to die `env: escript: No such file or directory` instead of skipping. A run that skipped this gate
 has not checked the canonical router — say so rather than reporting the suite green.
 
-**And Node, which must be 22 or newer — `make check` is RED on Node 20, and the error does not
-say so.** `package.json` declares `"engines": { "node": ">=22" }` and CI pins 22, but the gates
-run several modules as `node <path>.ts` (`check-koine-pins`, `check-gated-ships`, the KCS
-evidence script — see the strip-loader rule under "Layout"). Type stripping is a Node 22 feature,
-so on Node 20 the first such target dies:
+**And Node, which must be 22 or newer — but the gates now locate one, the same way they locate
+OTP.** `package.json` declares `"engines": { "node": ">=22" }` and CI pins 22, because the gates
+run several modules as `node <path>.ts` (`check-koine-pins`, `check-gated-ships`, the conformance
+CLI smoke, the KCS and KGP evidence scripts — see the strip-loader rule under "Layout"). Type
+stripping is a Node 22 feature, so on Node 20 the first such target used to die:
 
 ```
 TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for …/koine-pin-drift.ts
@@ -92,17 +92,30 @@ make: *** [check-koine-pins] Error 1
 ```
 
 That is a **toolchain absence wearing a source error's clothes** — nothing in it names the Node
-version, and it is easy to read as a broken gate on a green tree. Check `node -v` before
-believing it. Unlike the Erlang gate, no `check-*` target locates a newer Node for you: if the
-ambient one is older, put one on PATH for the command, e.g.
+version, and it read as a broken gate on a green tree three times running. Measured 2026-09-10:
+three consecutive `chief verify` runs recorded RED verdicts for a tree whose gate is green,
+purely because the ambient `mise` Node was 20. A red verdict is reused rather than re-earned, so
+each one blocked a merge.
+
+So every such invocation goes through `$(NODE)` — `scripts/with-node22.sh node …` — which
+**locates** a Node 22+ under Homebrew, mise or nvm and prepends its bin dir **for that process
+only**, printing which one it used. Exactly the `check-router-erl` shape: nothing is activated,
+no tool-manager config is touched, and no other shell is affected. When the ambient node is
+already 22+ it `exec`s straight through, so CI is unchanged. When no newer Node exists anywhere
+it fails with a message that names the real requirement instead of a file extension.
+
+`$(NPM)` is the same wrapper around `npm`, and the TypeScript gates use it for a reason worth
+knowing: a workspace test can **spawn** `node <file>.ts` (the examples' "runs as written, no build
+step" promise does exactly that), and the child inherits whatever interpreter is running vitest. So
+routing the pins through `$(NODE)` alone just moved the Node 20 death further down the gate — from
+`check-koine-pins` into `examples/local-inference/src/apps.test.ts`.
+
+A new gate that runs a `.ts` file must use `$(NODE)`, not a bare `node` — and an npm-driven one
+`$(NPM)`. A bare either reintroduces the trap. If you are running such a script by hand on an old Node, put one on PATH yourself:
 
 ```sh
 export PATH="/opt/homebrew/opt/node@22/bin:$PATH"   # or: mise exec node@22 -- make check
 ```
-
-Measured 2026-09-10: three consecutive `chief verify` runs on this branch recorded RED verdicts
-for a tree whose gate is green, purely because the ambient `mise` Node was 20. A red verdict is
-reused rather than re-earned, so each one would have blocked the merge.
 
 ## Stack
 

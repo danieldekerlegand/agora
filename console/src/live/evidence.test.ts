@@ -88,9 +88,16 @@ describe('the committed artifact', () => {
 
   it('is what `make kcs-evidence` produces — one command, not two', () => {
     const makefile = readFileSync(new URL('../../../Makefile', import.meta.url), 'utf8');
+    // The Makefile spells `node` as `$(NODE)` — scripts/with-node22.sh, which locates a Node 22+
+    // and execs node with the arguments unchanged (CLAUDE.md, "Quality gates"). Normalize that
+    // away before comparing: the claim here is that the command the artifact NAMES is the command
+    // the Makefile RUNS, not how the interpreter gets found. Pin the spelling too, so the
+    // normalization cannot quietly start hiding a real rename.
+    const recipes = makefile.replace(/\$\(NODE\) /g, 'node ');
 
-    expect(makefile).toContain(EVIDENCE_COMMAND);
-    expect(makefile).toContain(`${EVIDENCE_COMMAND} --check`);
+    expect(makefile).toMatch(/^NODE\s*:=.*with-node22\.sh node$/m);
+    expect(recipes).toContain(EVIDENCE_COMMAND);
+    expect(recipes).toContain(`${EVIDENCE_COMMAND} --check`);
   });
 });
 

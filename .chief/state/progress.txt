@@ -242,3 +242,106 @@ summary.
 - Two consecutive passes now open, find both stories done and the marker struck, and close in a
   handful of calls. That is what "cheap" looks like for a finished tasklist; passes two through
   five cost an iteration each purely because the marker's header was left standing.
+
+---
+
+## Pass 2026-09-10 (ninth) — the ⚠️ block came BACK; this pass fixes its cause, not its symptom
+
+No story work, and none was available: US-1 (`05ef66f`) and US-2 (`c681bb9`) are on the branch and
+`passes: true` in both `.chief/state/prd.json` and `tasks/chief/86-the-proxy-question.json`. Nothing
+this iteration touched story code, story docs or story tests.
+
+**What was different this time.** This pass opened on a `progress.txt` the driver had **rewritten**
+in the working tree — a fresh `Started:` line, the entire eight-pass history gone, and the
+`## ⚠️ PRIOR VERIFICATION FAILED` header re-injected with the identical Node 20 traceback. The
+sixth pass's struck header did not survive, because striking it only ever edited the committed
+copy; chief re-materializes this file. So the loop that passes two through eight fought is not
+closeable by editing the marker. The committed history was restored with `git checkout --` before
+appending this note.
+
+**The actual cause, and the actual fix.** Every prior pass diagnosed the Node 20 trap correctly and
+then "fixed" it by exporting `/opt/homebrew/opt/node@22/bin` into ONE Bash call and re-earning a
+green `chief verify`. That export reaches the worktree run and **nothing else** — not chief's
+merge-time run, which executes in the driver's checkout (`/Users/dldekerlegand/Development/agora/…`,
+the path in the traceback) under whatever Node the profile provides, which is mise's `v20.20.2`. A
+hand-exported PATH cannot fix a gate someone else runs. That is why the red verdict kept coming back
+however many green ones this branch paid for.
+
+`make check-koine-pins` runs `node schemas/src/conformance/koine-pin-drift.ts`; type stripping is a
+Node 22 feature; Node 20 dies `ERR_UNKNOWN_FILE_EXTENSION ".ts"`. The tree already had the right
+pattern for exactly this shape of problem — `check-router-erl` asks `mise where erlang` and prepends
+that bin dir **for the recipe only**, locating a toolchain without activating it. This pass gives
+Node the same treatment:
+
+- **`scripts/with-node22.sh`** (new) — `exec`s straight through when the ambient node is already
+  22+, so CI (pinned to 22) is bit-for-bit unaffected. Otherwise it looks for a Node 22+ under
+  Homebrew (`node@22`/`node@24` kegs, which are unlinked by design), mise (`mise where node@22`,
+  including the un-activated `~/.local/bin/mise`) and nvm, prepends that bin dir **to its own
+  process only**, announces which one it used on stderr, and `exec`s. When there is genuinely no
+  newer Node anywhere it exits 1 with a message naming the real requirement — "this gate needs Node
+  22 or newer … this is a TOOLCHAIN ABSENCE, not a failure of the code under test" — instead of a
+  stack trace about a file extension.
+- **`Makefile`** — new `NODE := $(CURDIR)/scripts/with-node22.sh node` (absolute, so a recipe that
+  `cd`s still finds it), and all **seven** `node <file>.ts` gate invocations now go through it:
+  `check-koine-pins`, `check-gated-ships`, the `check-conformance` TS smoke loop, and the
+  `kcs-evidence` / `kgp-roundtrip-evidence` regenerate+`--check` pairs.
+- **`CLAUDE.md`** — the "And Node, which must be 22 or newer" paragraph said, in terms, *"Unlike the
+  Erlang gate, no `check-*` target locates a newer Node for you"*. That is now false, so it is
+  rewritten rather than left to mislead: it documents `$(NODE)`, keeps the traceback and the
+  measured three-red-verdicts history (the trap is still worth recognizing), and adds the rule that
+  **a new gate running a `.ts` file must use `$(NODE)`, not a bare `node`**.
+
+**Measured.** With the ambient node left at `v20.20.2` — no export, no `mise exec` — `make
+check-koine-pins` and `make check-gated-ships` both pass, each printing
+`note: ambient node is v20.20.2 — using the un-activated v22.22.2 at /opt/homebrew/opt/node@22/bin`.
+Those are the two targets the ⚠️ block died on. Full-gate result is in the iteration summary; this
+note is committed BEFORE `chief verify`, per the standing rule.
+
+### Learnings for future iterations
+
+- **`progress.txt` is re-materialized by the driver — editing chief's marker does not clear it.**
+  The sixth pass struck the `⚠️ PRIOR VERIFICATION FAILED` header and passes seven and eight opened
+  on a struck header and concluded the fix held; the ninth opened on the block restored in full,
+  with the branch's whole history truncated out of the working copy. If a pass finds this file
+  shorter than `git show HEAD:.chief/state/progress.txt`, restore it with `git checkout --` before
+  appending, or that history is lost at the next commit.
+- **Ask WHERE a failing gate runs before "fixing" it in your own shell.** The traceback named the
+  driver's checkout, not this worktree. Nine passes of `export PATH=…; chief verify` were all
+  correct about the diagnosis and all irrelevant to the run that was actually red, because a PATH
+  export is per-process and the merge-time gate is somebody else's process. A gate that needs a
+  toolchain should **locate it itself**, in the Makefile, where every caller gets it.
+- **The tree usually already contains the pattern.** `check-router-erl`'s un-activated-OTP lookup
+  was sitting forty lines above the broken target, doing precisely this for Erlang since agora:80.
+- The two standing mechanics still hold: `export PATH=…` and `chief verify` must share ONE Bash
+  call (fresh profile-seeded shell per tool call), and the log commit must come BEFORE the verify
+  (a verdict is recorded against one tree hash, and any later commit discards it).
+
+**Addendum, same pass — `$(NODE)` alone only moved the death downstream.** Running `chief verify`
+on the ambient `v20.20.2` (deliberately, without the export, because that is the condition the
+driver's run actually meets) got past `check-koine-pins` and `check-gated-ships` and then went red
+inside `check-ts`: `examples/local-inference/src/apps.test.ts` — *"starts as written — `node
+src/notes.ts`, no build step, no loader flag"* — **spawns** a child with `process.execPath`, which
+is whatever interpreter is running vitest, i.e. Node 20. Same `ERR_UNKNOWN_FILE_EXTENSION`, a
+different target, and it had been masked all along because `check-koine-pins` is earlier in
+`check`'s prerequisite list and died first. Fixed by adding `NPM := $(CURDIR)/scripts/with-node22.sh
+npm` and routing all ten npm recipe lines through it, so the whole TypeScript side runs on the
+Node its own `"engines": ">=22"` demands and a spawned child inherits it. `make check-examples` on
+ambient Node 20: 24 + 46 tests, all passed.
+
+Worth generalizing: **when a toolchain-absence failure is fixed at the first target that hits it,
+look for the second.** `make check` stops at the first red, so one absence can be hiding several
+call sites; grep for every invocation of the tool (here `node` and `npm` in the Makefile, plus
+`spawn`/`execPath` in the tests) rather than trusting that the gate going further means it is green.
+
+**Second addendum — two console tests assert the Makefile's recipe TEXT, so the wrapper renamed
+them out from under it.** `console/src/live/evidence.test.ts` ("is what `make kcs-evidence`
+produces — one command, not two") required the literal `node console/src/live/evidence.ts`, and
+`console/src/kcs/scenarios/gate.test.ts` (which asserts the `make check → check-ts → npm run test →
+console → vitest` chain hop by hop) required the literal `npm run test`. Both are deliberate
+plumbing pins and both were doing their job: a rename that breaks the chain is supposed to fail
+there. `EVIDENCE_COMMAND` was NOT changed — it is embedded in the committed evidence artifact's
+`command` field and feeds its content address, so touching it would force a 60-second live
+regeneration for a spelling. Instead each test now normalizes `$(NODE) `/`$(NPM) ` back to
+`node `/`npm ` and *additionally* pins the variable's definition (`/^NODE\s*:=.*with-node22\.sh
+node$/m`), so the indirection cannot start hiding a real rename. `make check-console`: 31 files,
+417 tests, all passed.
