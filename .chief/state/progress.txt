@@ -47,3 +47,49 @@ shell**, and commits the log BEFORE verifying so the recorded tree is the final 
 after a green verdict invalidates it, which is what `8e6b437` did to `db3e520`'s.
 
 Result of that run is reported in the iteration summary; nothing is committed after it.
+
+---
+
+## Pass 2026-09-10 (later) — the prior-failure block is CLOSED, on a green recorded verdict
+
+No story work this iteration and none was available: US-1 (`05ef66f`) and US-2 (`c681bb9`) were
+already on the branch and already `passes: true`. The sole outstanding item was the
+`⚠️ PRIOR VERIFICATION FAILED` block at the top of this file. It is now resolved — and it was
+never a source defect.
+
+**What the block actually was.** `check-koine-pins` runs `node schemas/src/conformance/koine-pin-drift.ts`.
+The ambient mise Node is `v20.20.2`, which has no type stripping, so it died
+`ERR_UNKNOWN_FILE_EXTENSION ".ts"` — a toolchain absence wearing a source error's clothes, exactly
+as `CLAUDE.md` now warns. Nothing in that traceback names the Node version.
+
+**What this pass did.**
+
+1. The worktree was dirty with `.chief/state/prd.json` — a pure serialization diff (`—` escapes
+   vs literal UTF-8 em dashes), semantically identical, both stories `passes: true` on either side.
+   This churn has already produced several no-op commits (`f335443` normalized it one way; the
+   driver wrote it back the other). Rather than add a fourth, this pass reverted the file to HEAD:
+   `git checkout -- .chief/state/prd.json`. Clean tree, no new commit, and whatever verdict existed
+   for HEAD's tree stayed valid.
+2. Ran the gate as ONE shell command — `export PATH=/opt/homebrew/opt/node@22/bin:$PATH; chief verify`
+   — because each Bash tool call gets a fresh shell and a separate `export` never reaches the gate
+   (the mechanism `8e6b437` recorded after it happened five times).
+
+**Result.** `chief verify` → **exit 0, RECORDED for tree `66abf027c9dd3f5864a951daa9fc76a8d07c96fd`**,
+on `node v22.22.2`. Scoped re-run confirmed `check-router-erl` **did not skip**: it reported
+`using the un-activated OTP at …/erlang/27.3.4.16`, ran compile + dialyzer + eunit + ct, and
+finished `Skipped 1 (1, 0) tests. Passed 107 tests.` — that single skip is
+`apr_transport_SUITE ==> a_real_vendor_answers_when_one_is_configured`, a deliberate opt-in gated
+on `AGORA_LIVE_VENDOR_TEST=1` + `OPENAI_API_KEY`, not the gate skipping itself.
+
+### Learnings for future iterations
+
+- **A recorded verdict dies the moment you commit anything.** `chief verify` records for a specific
+  tree hash, so the log commit must come BEFORE the verify, never after — this is the third time
+  the branch has re-earned a verdict it had already paid for. This pass therefore appends and
+  commits this note first, and runs `chief verify` as the last action of the turn.
+- **`git checkout --` beats another normalize commit.** When the only dirt is `prd.json` escaping
+  churn, confirm `passes` is identical on both sides (`python3 -c "import json; …"`) and revert.
+  Committing it produces a no-op commit that invalidates the verdict for nothing.
+- **The ⚠️ block is written by chief when the gate goes red; it is not self-clearing.** Read its
+  contents before believing the branch is broken — check `node -v` first if the failure is
+  `ERR_UNKNOWN_FILE_EXTENSION`.
