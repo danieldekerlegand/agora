@@ -80,6 +80,30 @@ The gate skips (exit 0, loudly) only when *neither* half of the toolchain is rea
 to die `env: escript: No such file or directory` instead of skipping. A run that skipped this gate
 has not checked the canonical router — say so rather than reporting the suite green.
 
+**And Node, which must be 22 or newer — `make check` is RED on Node 20, and the error does not
+say so.** `package.json` declares `"engines": { "node": ">=22" }` and CI pins 22, but the gates
+run several modules as `node <path>.ts` (`check-koine-pins`, `check-gated-ships`, the KCS
+evidence script — see the strip-loader rule under "Layout"). Type stripping is a Node 22 feature,
+so on Node 20 the first such target dies:
+
+```
+TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for …/koine-pin-drift.ts
+make: *** [check-koine-pins] Error 1
+```
+
+That is a **toolchain absence wearing a source error's clothes** — nothing in it names the Node
+version, and it is easy to read as a broken gate on a green tree. Check `node -v` before
+believing it. Unlike the Erlang gate, no `check-*` target locates a newer Node for you: if the
+ambient one is older, put one on PATH for the command, e.g.
+
+```sh
+export PATH="/opt/homebrew/opt/node@22/bin:$PATH"   # or: mise exec node@22 -- make check
+```
+
+Measured 2026-09-10: three consecutive `chief verify` runs on this branch recorded RED verdicts
+for a tree whose gate is green, purely because the ambient `mise` Node was 20. A red verdict is
+reused rather than re-earned, so each one would have blocked the merge.
+
 ## Stack
 
 Polyglot by decision, per ADR-0001 (language is internal — everything is shared over the wire,

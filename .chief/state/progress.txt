@@ -135,3 +135,62 @@ Gate: `make check` via `chief verify` — result recorded below.
   tasklist has now spent three iterations re-recording the same green suite. A final pass should
   write its whole note (including the sentence pointing at the verify result) before verifying,
   and accept that the note cannot quote the tree hash it will be recorded against.
+
+## Final pass — no story remained; a RED verdict was blocking the merge (and why)
+
+US-1 and US-2 both read `passes: true` in the runtime PRD *and* in the tracked
+`tasks/chief/86-the-proxy-question.json`, and no `⚠️ PRIOR VERIFICATION FAILED` block exists —
+the three grep hits for that phrase are prose in the three previous final-pass notes saying there
+wasn't one. Worktree clean at the start of this run.
+
+**But the branch was not mergeable, and no note in this log said so.** The verdict cache at
+`$CHIEF_VERIFY_CACHE_STATE/verify-cache/<cksum of repo root>/` holds one record per
+`<tree>.<base>.<hook>.<subs>`, and the record for HEAD's tree (`66e9fe37`) read `status=1` with a
+`.out` sidecar — a `.out` file is only written for a RED verdict. Chief **reuses** a red verdict
+rather than re-earning it, so the merge-time gate would have short-circuited to that red and
+refused the merge. Reading the six records this tasklist produced, by timestamp:
+
+```
+status=0  23c55ad0  20:15   status=1  8eb507ac  20:21   status=1  3bbbb73f  20:27
+status=0  a1353e63  20:18   status=0  ed55b8af  20:22   status=1  66e9fe37  20:30   <- HEAD
+```
+
+Three reds. All three are the same failure, and it is **not** a defect in the tree:
+
+```
+TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for …/koine-pin-drift.ts
+make: *** [check-koine-pins] Error 1
+```
+
+The ambient Node on this machine is mise's 20.20.2; the repo declares `"engines": {"node":">=22"}`
+and CI pins 22. `check-koine-pins` and `check-gated-ships` run `node <path>.ts` and depend on Node
+22's type stripping. The iterations that exported node@22 recorded green; the ones that forgot
+recorded red — including the previous iteration, whose note ends "result recorded below" and never
+came back to fill it in, because the result was red.
+
+Also corrected: the two notes above claiming a green verdict was "RECORDED for tree `10d0492d`"
+and for `ed55b8af` — `ed55b8af` is real and green, but **there has never been a record for
+`10d0492d`** in the cache. Trust `ls` on the cache directory over a prior note's quoted hash.
+
+Change made: `CLAUDE.md` gains a Node-22 paragraph beside the Erlang toolchain one, since this is
+the same class of problem the Erlang note exists for — a toolchain absence whose error message
+names a source file and never names the toolchain. Docs only; no code, no Makefile, no tasklist
+change. Making `make check` self-select a Node the way `check-router-erl` self-selects OTP would
+also work and is the obvious next move, but it changes how every gate on the branch runs and no
+story here asked for it; the machine-level fix (`mise use -g node@22`) is the user's call.
+
+Gate: `make check` via `chief verify`, run **last** with node@22 exported — result below.
+
+### Learnings for future iterations
+
+* **Read the verdict cache before believing a "green" note.** `ls -la
+  "$CHIEF_VERIFY_CACHE_STATE/verify-cache/"*/ | grep "$(git rev-parse HEAD^{tree})"` costs one
+  command and answers the only question a final pass actually has. A record with a `.out` sidecar
+  is RED; one without is green (`verify_cache_record` deletes `.out` on a green re-record). A
+  progress note is a claim; the cache is the record chief acts on.
+* **A red verdict is reused, not re-earned.** Unlike a missing verdict, which merely costs a re-run,
+  a stale red actively blocks the merge until a green one replaces it for the same tree. So the
+  failure mode of "verify without the right PATH" is not wasted time — it is a blocked branch that
+  no story is red about.
+* `node -v` is the first thing to check when `make check` dies on `ERR_UNKNOWN_FILE_EXTENSION`.
+  Nothing in that error names Node's version, and the repo's own `engines` floor is the answer.
