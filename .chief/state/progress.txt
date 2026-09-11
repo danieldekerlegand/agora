@@ -93,3 +93,42 @@ on `AGORA_LIVE_VENDOR_TEST=1` + `OPENAI_API_KEY`, not the gate skipping itself.
 - **The ⚠️ block is written by chief when the gate goes red; it is not self-clearing.** Read its
   contents before believing the branch is broken — check `node -v` first if the failure is
   `ERR_UNKNOWN_FILE_EXTENSION`.
+
+---
+
+## Pass 2026-09-10 (final) — no story work available; verdict re-earned for the final tree
+
+Both stories were already complete and on the branch (US-1 `05ef66f`, US-2 `c681bb9`), both already
+`passes: true` in the runtime PRD and in `tasks/chief/86-the-proxy-question.json`. Nothing in this
+iteration touched story code, docs or tests — re-implementing either would have been a defect.
+
+The only open item was the `⚠️ PRIOR VERIFICATION FAILED` block at the top of this file. Its
+contents are the Node 20 trap `CLAUDE.md` now documents: `check-koine-pins` runs
+`node schemas/src/conformance/koine-pin-drift.ts`, and the ambient mise Node (`v20.20.2`, confirmed
+again this pass) has no type stripping, so it dies `ERR_UNKNOWN_FILE_EXTENSION ".ts"`. That
+traceback names a source file and no Node version, which is why it has read as a broken tree four
+times running. Note its path: `/Users/dldekerlegand/Development/agora/…`, the driver's checkout,
+not this worktree — the red verdict was earned at merge time, not by anything on this branch.
+
+Actions, in this order:
+
+1. `.chief/state/prd.json` was dirty again with the same escaping churn (`—` vs literal em
+   dashes). Confirmed semantically identical to HEAD — `json.load` of both sides compares equal,
+   both stories `passes: true` either way — and reverted with `git checkout --` rather than adding
+   a fifth no-op normalize commit. (The driver rewrote its own spelling back afterwards; harmless.)
+2. Appended and committed this note BEFORE verifying, because a `chief verify` verdict is recorded
+   against a specific tree and any commit after it throws the verdict away. This branch has now
+   paid for that lesson three times.
+3. Ran the gate as ONE shell command with node@22 exported inline.
+
+### Learnings for future iterations
+
+- **`export PATH=…` and `chief verify` must share one Bash call.** Every tool call gets a fresh
+  shell seeded from the profile, so an export in a previous call is gone. `8e6b437` recorded this
+  after five separate exports failed to reach the gate; it is the single highest-value line in
+  this log.
+- **Commit the log, then verify. Never the reverse.** Three verdicts on this branch were
+  invalidated by a commit that landed after they were earned.
+- **The ⚠️ block does not self-clear and is not evidence of a live defect.** It is chief's record
+  of the last red merge-time run. Read it, check `node -v`, and re-earn the verdict; do not go
+  hunting for a source bug it does not describe.
