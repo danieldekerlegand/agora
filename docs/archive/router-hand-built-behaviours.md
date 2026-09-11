@@ -270,14 +270,31 @@ facts from a change of mood:
    silently disables budget enforcement for an entire model group; PR `#24949` is the attempt at
    it. **This is the concrete watch item** — when it lands, re-run the gate.
 4. **The canonical side.** Something reachable from Erlang — a sidecar over the wire, not a
-   library import — or a reversal of ADR-0004. **UNDER MEASUREMENT — `chief/86-the-proxy-question`
-   (authored 2026-09-10).** The standing grounds, "LiteLLM is still a Python library", is true and
-   was never the question: LiteLLM also ships an OpenAI-compatible **proxy server**, which is
-   wire-reachable by construction and so satisfies this precondition's first branch without
-   touching ADR-0004. The real question — *are preconditions 1-3's behaviours exposed THROUGH that
-   proxy, or only to a library caller?* — had been restated three times and measured zero times.
-   `86` answers it once and writes the verdict here. The untried Elixir alternative (`req_llm`) is
-   recorded in [`prior-art.md`](../explanation/prior-art.md), unevaluated.
+   library import — or a reversal of ADR-0004. **MET (first branch) — MEASURED 2026-09-10 against
+   `litellm[proxy]==1.100.1`**, by `chief/86-the-proxy-question`. The standing grounds, *"LiteLLM
+   is still a Python library"* (recorded 2026-08-13), is **retired as an answer**: it is true, and
+   it was never the question. LiteLLM also ships an OpenAI-compatible **proxy server**, and the
+   spike stood it up and asked it: an OpenAI-shaped `POST /v1/chat/completions` over loopback HTTP
+   was answered `HTTP 200`, so an Erlang caller needs no library import and ADR-0004 is untouched
+   by saying so. The question behind the question — *are preconditions 1-3's behaviours exposed
+   THROUGH that proxy, or only to a library caller?* — is answered too, and the answer is **no
+   behaviour 1-3 asks for is available to a library caller and withheld from the wire**: what 1
+   and 3 want is absent on both sides, and what 2 wants is absent per-request on both sides. The
+   library/wire distinction is not what blocks any of them. Twelve verbatim exchanges, the version
+   pin, and what was deliberately *not* measured are in
+   [`spike-litellm-proxy-wire.md`](../explanation/spike-litellm-proxy-wire.md), re-runnable
+   against a newer `LITELLM_VERSION` via
+   [`run.sh`](../reference/spikes/litellm-proxy-wire/run.sh). The untried Elixir alternative
+   (`req_llm`) is recorded in [`prior-art.md`](../explanation/prior-art.md), unevaluated.
+
+   **This is necessary, not sufficient, and it unparks nothing.** As of the same 2026-09-10
+   re-check, **#1 is unmet** (an exhausted chain raises — the proxy answered `HTTP 500`, and the
+   never-fails rung that *did* answer was agora's own ~20 lines mounted in the sidecar) and **#3
+   is unmet** (an unmapped model cost `0.0`, with `/model/info` publishing
+   `input_cost_per_token: 0`), with **#2 advanced but unmet** in its denomination. A YES on 4 is
+   one of four, not a green gate: the retirement still waits on 1, 2 and 3. And #4's own second
+   branch — reversing ADR-0004 — is **not** what was measured and is an operator decision, out of
+   `86`'s scope; the Erlang router stays canonical.
 
 Until all four hold, the equality `apr_conformance_SUITE` asserts is the cheaper guarantee,
 and the swap would trade a verified contract for a dependency.
@@ -286,8 +303,10 @@ and the swap would trade a verified contract for a dependency.
 restated in `ROADMAP.md`'s Phase E row and a third time inside `chief/57-python-router-retirement`,
 which meant three copies drifting apart — the 2026-09-10 sweep found the tasklist's copy a month
 stale. `57` was retired on 2026-09-10 for that reason: its US-1 was a *re-check*, not work, and a
-re-check belongs in the document it checks. The ROADMAP's Phase E row now points here rather than
-restating. Amend this list; do not copy it.
+re-check belongs in the document it checks. The ROADMAP's Phase E row and the *Cutover readiness
+watch* row now point here rather than restating. Amend this list; do not copy it — and where a
+precondition's state comes from a measurement rather than a reading, the measurement lives in its
+own dated spike under `docs/explanation/` and this list carries the verdict (as #4 now does).
 
 ---
 
