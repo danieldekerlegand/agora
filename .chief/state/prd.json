@@ -1,54 +1,48 @@
 {
+  "name": "86-the-proxy-question",
   "project": "agora",
-  "category": "fix",
-  "branchName": "chief/901-docs-tell-the-truth",
-  "dependsOn": [
-    "900-dead-code-paydown"
-  ],
+  "category": "unblock",
+  "branchName": "chief/86-the-proxy-question",
+  "description": "Answer ONE question that has been restated three times and measured zero times, so the Phase E\nre-check stops costing a research expedition.\n\nTHE QUESTION. Phase E precondition 4 reads: \"Something reachable from Erlang — a sidecar over the\nwire, not a library import — or a reversal of ADR-0004.\" It has been recorded UNMET since\n2026-08-13 on the grounds that \"LiteLLM is still a Python library\". That grounds is incomplete:\nLiteLLM also ships an OpenAI-compatible PROXY SERVER, which is wire-reachable by construction and\ntherefore reachable from Erlang without any library import and without touching ADR-0004.\n\nSo the real question was never \"is LiteLLM a library\". It is: **are preconditions 1-3's behaviours\nexposed THROUGH that proxy, or only to a library caller?** Nobody has looked. This tasklist looks,\nonce, and writes the answer down.\n\nWHY IT IS WORTH A TASKLIST WHEN THE REST OF PHASE E IS NOT. The other three preconditions are\nupstream facts that change when upstream changes them — watching them is a re-check, not work.\nThis one is a fact about software that exists TODAY and can be established by reading and testing\nit. It is the only part of the Phase E gate that is answerable by effort rather than by waiting,\nand leaving it unanswered makes every future re-check re-ask it.\n\nWHAT THIS IS NOT. Not the retirement, not an adoption, not a recommendation to swap routers.\nPrecondition 4 is NECESSARY, NOT SUFFICIENT — preconditions 1 and 3 are unmet as of 2026-09-10\n(#1: LiteLLM raises BudgetExceededError when a fallback chain exhausts, so there is no terminal\nrung; #3: BerriAI/litellm#30198, an unmapped model still prices at zero). Answering this one YES\ndoes not unpark anything and must not be written as though it does. It closes a hole in a gate.\n\nADR-0004 IS NOT REVERSED BY THIS TASKLIST AND MAY NOT BE. The Erlang router stays canonical. If\nthe answer is that the proxy does expose the behaviours, that satisfies precondition 4's FIRST\nbranch — the wire sidecar — which is the branch that costs nothing architecturally. The reversal\nbranch is an operator decision and is out of scope here.",
+  "dependsOn": [],
   "touches": [
-    "docs",
-    "README.md",
-    "CLAUDE.md"
+    "provider-router",
+    "provider-router-erl",
+    "docs"
   ],
-  "iters": 8,
-  "description": "Make the docs describe the repo as it IS. Stale, dead and duplicated documentation is archived or corrected — never silently deleted.\n\nMEASURED IN THIS REPO ON 2026-09-03: **1 dead internal `.md` link(s)** measured on 2026-09-03.\n\nDEPENDS ON THE CODE SWEEP, DELIBERATELY. Removing dead code changes what the docs should say, so documenting first means documenting twice.\n\nTHE STANDARD IS ALREADY WRITTEN AND IS NOT THIS TASKLIST'S TO INVENT: five root files, seven directories under `docs/` (`tutorials` `guides` `reference` `explanation` `decisions` `runbooks` `archive`), `docs/README.md` links every document, every file opens with a `Status · Updated · Owner` banner, and **nothing is deleted — it is archived** with a note saying what replaced it. Spec: `rosetta/docs/reference/documentation-standard.md`.\n\nROADMAPS ARE OUT OF SCOPE. `ROADMAP.md` and the roadmap plans under `docs/*/roadmap/` were reconciled portfolio-wide on 2026-09-02/03 and state their own evidence standard. Do not re-mark them here.\n\nARCHIVE, DO NOT DELETE. The standard says so and this portfolio has paid for the alternative: five consolidated strategy documents were unrecoverable except through one paragraph of prose. An archived doc with a note saying what replaced it costs nothing and answers the question a reader will actually have.",
+  "iters": 6,
+  "warmup": [
+    "sed -n '/## 5/,/^---/p' docs/archive/router-hand-built-behaviours.md",
+    "grep -rn 'ADR-0004' README.md CLAUDE.md ROADMAP.md | head",
+    "ls provider-router-erl/ | head",
+    "grep -rn 'Phase E' ROADMAP.md | head -3"
+  ],
+  "verify": [
+    "make check"
+  ],
   "userStories": [
     {
       "id": "US-1",
-      "title": "Every document is reachable, banner-stamped, and in the right place",
-      "passes": true,
-      "notes": "make check: EXIT=0, green end to end. Erlang router gate RAN (not skipped): 107 ct tests passed, 1 skipped (live-vendor, needs AGORA_LIVE_VENDOR_TEST). TS 1483 tests passed across 119 files, 2 skipped; Python 443 passed, 20 skipped; translation gate OK (22 wasm byte-identity checks, 20 pytest passed). doc-links: 0 dead vs 2 on main -- retired 2, 7 references, 0 remain. Banners: all 19 .md under docs/ carry Status/Updated/Owner (2 added). docs/README.md now links all 22 files under docs/ (was 18). 0 directories outside the standard's seven; DESIGN.md declared as a written root-file exception, progress.txt and the absent CHANGELOG.md disclosed.",
+      "title": "The proxy is tested against preconditions 1-3, not reasoned about",
+      "description": "Stand LiteLLM's proxy up and ask it the three questions directly. A documented capability is not evidence; a response is.",
       "acceptanceCriteria": [
-        "Dead internal links are repaired or the target is archived with a pointer. A link to a document that no longer exists is worse than no link: it asserts the document is current.",
-        "Every `docs/` file carries a `Status · Updated · Owner` banner. Where a doc is stale rather than current, the banner is where that gets SAID — `Status: Superseded` with what replaced it beats a silent edit.",
-        "`docs/README.md` links every document. Unlinked is unreachable, and unreachable documentation still greps as current — which is how a reader finds it and believes it.",
-        "Directories outside the standard's seven are either justified in writing as declared exceptions or their contents are moved. Do not move a directory other files cite without repointing them.",
-        "GATES: the repo's own verify green."
-      ]
+        "For EACH of preconditions 1, 2 and 3, record whether the behaviour is reachable over the proxy's wire API, with the request and the response quoted verbatim — not a docs citation. A precondition that cannot be exercised over the wire is recorded UNREACHABLE with what was tried.",
+        "The three answers are separated from the three upstream-availability answers. This story asks 'is it reachable over the wire', NOT 'does LiteLLM have it' — a behaviour LiteLLM lacks entirely is recorded as `not-implemented-upstream` rather than `unreachable`, because those two decay differently and conflating them is what made this question sit for a month.",
+        "The LiteLLM version is pinned by exact version and retrieval date, the way section 5's other entries are, so a future re-check can tell a changed fact from a changed mood.",
+        "GATES: `make check` green."
+      ],
+      "passes": true,
+      "notes": "`make check` via `chief verify`: exit 0, green (with node@22 on PATH; the ambient mise node is 20 and cannot load the .ts gates). Measured over the wire against `litellm[proxy]==1.100.1` on 2026-09-10: 12 HTTP exchanges, all 12 response bodies complete. P1 not-implemented-upstream — an exhausted chain answered HTTP 500; the never-fails rung that did answer (HTTP 200, x-litellm-attempted-fallbacks: 1) is agora's own handler mounted in the sidecar. P2 per-request half not-implemented-upstream — 3 spellings of a ceiling each returned HTTP 200 and were charged 5.85e-06; the key-scoped one refused with 'DB not connected'. P3 reachable and fail-open — the unmapped model cost 0.0 with /model/info publishing input_cost_per_token: 0. Committed transcript re-runs line for line bar ports, ids and timings."
     },
     {
       "id": "US-2",
-      "title": "Content that describes a tree that moved",
-      "passes": true,
-      "notes": "make check: EXIT=0, green end to end. Erlang router gate RAN (not skipped): 107 ct tests passed, 1 skipped (live-vendor, needs AGORA_LIVE_VENDOR_TEST). TS 1483 passed across 119 files, 2 skipped; Python router 443 passed / 20 skipped, trainer 433 passed; translation OK (22 wasm byte-identity checks + 20 pytest). check-doc-links --ratchet --base main: 0 dead vs 2 on main. Custom sweeps re-run clean after the edits: 0 broken file:line citations (was 6 drifted), 0 links resolving outside the repo (was 7), 0 unresolvable backticked repo paths, 0 missing make targets. CORRECTED: 6 install commands that 404 on PyPI/npm (0 tags in the repo) -> checkout commands, one of which was started and observed answering /doctor; DESIGN.md's \"ratified\" KCS telemetry claim (check-gated-ships says otherwise on every run); Studio described as \"planned\" in README.md and its 2 shipped views as \"what lands here next\" in studio/README.md, plus 4 modules missing from its table; \"seven\" koine pressure tests x3 -> twelve (coverage.test.ts count-gates 12; 14 scenarios ship); make build's artifact list; provider-router-erl's ADR-0004 koine path (koine has no such file); media_map_complete as \"the koine follow-up\" (chief/56 built it); 3 citations of a tasklist now under completed/; schemas/axes.ts -> schemas/src/axes.ts. DEDUPED to one home: install status (6 sites -> quickstart), shipped-scenario list (3 -> console/README.md), area-gate map (make help named authoritative in both copies), .chief/agent-context.md reduced to a pointer at CLAUDE.md with its 5 wrong facts recorded. All corrections dated in the portfolio's `> **Correction (date) - ...**` style and indexed in docs/README.md, which also states what this sweep did NOT verify.",
+      "title": "Precondition 4 stops being a restatement and becomes a measurement",
+      "description": "Write the answer where the gate reads it, so the next Phase E re-check is a lookup rather than an expedition.",
       "acceptanceCriteria": [
-        "Read the docs against the tree and correct what has drifted — paths, commands, module names, counts, and any claim the code no longer supports. This is the half a link-checker cannot do and the half that actually misleads.",
-        "Anything the code sweep removed is reflected here. A doc describing deleted code is the most confidently wrong kind.",
-        "Duplicated documentation — the same fact stated in two places that can disagree — is reduced to one home with the other pointing at it. Two copies of one fact is the same defect as two implementations of one behaviour.",
-        "Corrections are DATED and say what was wrong, in the house style used by this portfolio's corrections of record. A silently fixed doc teaches nobody why it drifted.",
-        "GATES: the repo's own verify green."
-      ]
-    },
-    {
-      "id": "US-3",
-      "title": "Archived, not deleted — and the record says why",
-      "passes": true,
-      "notes": "make check: EXIT=0, green end to end. Erlang router gate RAN (not skipped, OTP 27 via mise): 107 ct tests passed, 1 skipped (live-vendor, needs AGORA_LIVE_VENDOR_TEST). TS 1483 passed across 119 files; Python router 443 passed / 20 skipped, trainer 433 passed; translation OK (22 wasm byte-identity + 20 pytest). check-doc-links --ratchet --base main: 0 dead vs 2 on main. ARCHIVED: the full history was audited with `git log --diff-filter=D --no-renames` -- 26 files ever deleted, exactly 2 of them documentation (clients/kcb-client/README.md, clients/relation-registry-client/README.md, a4825ea 2026-08-02, the SDK consolidation). Both recovered verbatim into docs/archive/client-package-readmes-kcb-and-relation-registry.md with a note naming clients/sdk/README.md as the replacement, the date and the commit, plus a 6-row table of what has moved since. Verified as a recovery: unshifting the 2-level heading shift makes both byte-identical to `git show a4825ea^:<path>`. NOTHING moved out of the live tree: every docs/ file was tested for supersession and none passed -- two of those tests are machine-made rather than asserted (koine KFT 0.7.0 at checkout 513e721 carries none of kft-findings-for-koine.md's 6 proposed folds; check-gated-ships confirms the KCS telemetry draft is still unratified). Rest of the deletion audit recorded with verdicts: 58-kgp-version-pin-advance.json is the 1 tasklist deleted with no copy under completed/ (parked, subsumed by chief/70, its own text said to retire it) -- left deleted with the recovery command; the 12 console fixtures were a move to rosetta; agora:900 deleted 0 files so orphaned no doc. REPORTED, NOT CORRECTED (3): the \"raised in koine\" claim no koine artifact supports, registry/path-index/README.md's 2 citations of a `70-registry-resolver-services` that exists in no repo here, and the archived ../koine/decisions/ADR-0004 path US-2 corrected in the live copy. NOT VERIFIED, stated in docs/README.md as an extension of US-2's statement: supersession is a judgement and only 3 checks are machine-made; the koine cross-check is one checkout at one moment; the recovered READMEs are verified as a recovery, not as content; no claim is made that archived documents are accurate.",
-      "acceptanceCriteria": [
-        "Superseded documents move to `docs/archive/` with a note naming what replaced them and when. Nothing is deleted outright.",
-        "Report what was left alone and why — a doc that looks stale but is the record of a decision is not stale, it is history, and this portfolio keeps those deliberately.",
-        "State honestly what this sweep did NOT verify. Documentation correctness is not machine-checkable in general, and a claim that the docs are now true is stronger than the method supports.",
-        "GATES: the repo's own verify green."
+        "`docs/archive/router-hand-built-behaviours.md` section 5 precondition 4 carries a MEASURED verdict with its date, replacing the standing 'LiteLLM is still a Python library' grounds — which is true and was never the question.",
+        "The verdict states explicitly that precondition 4 is necessary and not sufficient, and names which of 1-3 remain unmet at the time of writing, so nobody reads a YES here as a green gate.",
+        "The ROADMAP's Phase E row and the cutover-readiness watch row agree with the doc — one statement of the four preconditions' state, not three drifting copies.",
+        "GATES: `make check` green."
       ]
     }
   ]

@@ -1691,3 +1691,65 @@ story.
   container before the promise that fills it resolves, wait for evidence of the fill — a count, a
   row — or the test passes on an idle machine and fails on a busy one. Two runs in four is a rate
   high enough to block a merge and low enough to be blamed on the wrong change.
+
+## 86-the-proxy-question US-1 — The proxy is tested against preconditions 1-3, not reasoned about
+
+Phase E precondition 4 had been recorded UNMET since 2026-08-13 on the grounds that "LiteLLM is
+still a Python library". True, and never the question — LiteLLM also ships an OpenAI-compatible
+**proxy server**, so the real question was whether preconditions 1-3's behaviours are exposed
+THROUGH it or only to a library caller. Restated three times, measured zero times. This story
+measures it, over the wire, against `litellm[proxy]==1.100.1` on **2026-09-10**.
+
+New: `docs/explanation/spike-litellm-proxy-wire.md` (the answers), and the runnable evidence under
+`docs/reference/spikes/litellm-proxy-wire/` — `probe_proxy.py`, `run.sh`, `terminal_rung_handler.py`
+and the committed `transcript-1.100.1.txt`. Indexed in `docs/README.md`, and given a row in
+`docs/reference/dead-code-inventory.md`'s "unexercised on purpose" table, next to the leaf spike's.
+
+The probe starts the proxy itself plus a stub OpenAI vendor on loopback, so it needs no API key
+and spends nothing; twelve HTTP exchanges, every response body complete (verified by parsing all
+twelve out of the transcript). What it found:
+
+* **P1 — `not-implemented-upstream`.** An exhausted fallback chain answers `HTTP 500` with an
+  error body. A never-fails rung IS reachable over the wire — `HTTP 200`, and a broken rung above
+  it falls through with `x-litellm-attempted-fallbacks: 1` — but only because the probe mounted
+  agora's own ~20-line handler in the sidecar through `custom_provider_map`. The mechanism is
+  LiteLLM's; the guarantee is not.
+* **P2 — the per-request half is `not-implemented-upstream`; the half that exists is a
+  deployment's.** Three spellings of a caller ceiling (`max_budget` in the body, an
+  `x-litellm-max-budget` header, agora's `budget_units`) were each accepted with `HTTP 200`,
+  silently ignored, and charged `5.85e-06`. The ceiling LiteLLM does have is minted onto a key and
+  refused here with `DB not connected` — it needs PostgreSQL and is key/team-scoped either way.
+* **P3 — reachable, and fail-open.** Same stub, same tokens, two rungs: the mapped one cost
+  `5.85e-06`, the unmapped one accrued `0.0` spend, and `/model/info` publishes
+  `input_cost_per_token: 0` for it. The only wire trace of *unknown* is the aggregate
+  `x-litellm-response-cost` header being ABSENT — not an error, not a refusal, and it arrives
+  after the dial.
+
+So the answer to the question as posed: **nothing preconditions 1-3 ask for is available to a
+library caller and withheld from the wire.** The library/wire distinction is not what blocks them.
+The verdict for precondition 4 itself belongs in `§5` and is US-2's.
+
+Gate: `make check` via `chief verify` — exit 0, green.
+
+### Learnings for future iterations
+
+* **`make check` needs Node 22 and the ambient `node` here is 20.** mise's global config pins
+  node@20, and `check-koine-pins` dies `ERR_UNKNOWN_FILE_EXTENSION ".ts"` under it — the gates run
+  `.ts` files directly on Node's strip-only loader, which 20 does not have. Homebrew has one:
+  `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"` before `chief verify`. That is a host fact,
+  not a repo fact, and it is a red gate that has nothing to do with the change under test.
+* **A documented capability is not evidence; a response is — and the two axes must stay apart.**
+  `not-implemented-upstream` decays when upstream ships something; `unreachable` decays when a
+  surface grows an endpoint. Collapsing them is what let this question sit for a month, so the
+  spike's table carries both columns for all three preconditions and never merges them.
+* **Silently accepted and ignored is the worst answer a wire can give.** `max_budget: 0` came back
+  `HTTP 200` having charged the call. A caller reading only the status would believe a ceiling
+  applied. When probing for a safety property, assert on what was CHARGED (or contacted), never on
+  whether the request succeeded — the same rule `recording_transport` encodes on this side.
+* **A spike is re-runnable or it is a rumour.** `run.sh` pins `LITELLM_VERSION`, builds a scratch
+  venv under `$TMPDIR`, and needs no key: a second run reproduced the committed transcript line for
+  line bar loopback ports, request ids and timings (checked with a normalising `diff`). The next
+  re-check of this precondition is one command, which was the whole point of the tasklist.
+* **Anything the probe writes goes in a temp dir, not next to the script.** The first run left
+  `_probe-config.yaml` and `_probe-proxy.log` in the spike directory and they landed in `git add`;
+  `tempfile.mkdtemp()` plus `PYTHONPATH` for the handler import removes the class of mistake.

@@ -30,7 +30,9 @@
         "The three answers are separated from the three upstream-availability answers. This story asks 'is it reachable over the wire', NOT 'does LiteLLM have it' — a behaviour LiteLLM lacks entirely is recorded as `not-implemented-upstream` rather than `unreachable`, because those two decay differently and conflating them is what made this question sit for a month.",
         "The LiteLLM version is pinned by exact version and retrieval date, the way section 5's other entries are, so a future re-check can tell a changed fact from a changed mood.",
         "GATES: `make check` green."
-      ]
+      ],
+      "passes": true,
+      "notes": "`make check` via `chief verify`: exit 0, green (with node@22 on PATH; the ambient mise node is 20 and cannot load the .ts gates). Measured over the wire against `litellm[proxy]==1.100.1` on 2026-09-10: 12 HTTP exchanges, all 12 response bodies complete. P1 not-implemented-upstream — an exhausted chain answered HTTP 500; the never-fails rung that did answer (HTTP 200, x-litellm-attempted-fallbacks: 1) is agora's own handler mounted in the sidecar. P2 per-request half not-implemented-upstream — 3 spellings of a ceiling each returned HTTP 200 and were charged 5.85e-06; the key-scoped one refused with 'DB not connected'. P3 reachable and fail-open — the unmapped model cost 0.0 with /model/info publishing input_cost_per_token: 0. Committed transcript re-runs line for line bar ports, ids and timings."
     },
     {
       "id": "US-2",
