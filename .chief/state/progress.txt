@@ -194,3 +194,52 @@ Gate: `make check` via `chief verify`, run **last** with node@22 exported — re
   no story is red about.
 * `node -v` is the first thing to check when `make check` dies on `ERR_UNKNOWN_FILE_EXTENSION`.
   Nothing in that error names Node's version, and the repo's own `engines` floor is the answer.
+
+## Final pass — no story remained; HEAD's tree held a RED verdict from the run that documented it
+
+US-1 and US-2 read `passes: true` in the runtime PRD *and* in the tracked
+`tasks/chief/86-the-proxy-question.json`. No `⚠️ PRIOR VERIFICATION FAILED` block exists — the four
+grep hits for that phrase are prose in the four previous final-pass notes saying there wasn't one.
+Worktree clean at the start of this run; no code, docs or tasklist change was needed.
+
+**The branch was still not mergeable.** The cache record for HEAD's tree (`d01edf01`, written
+20:34) read `status=1` with a `.out` sidecar, and the sidecar is the same failure the previous
+commit (`b9e49ad`) was written to explain:
+
+```
+TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for …/koine-pin-drift.ts
+Node.js v20.20.2
+make: *** [check-koine-pins] Error 1
+```
+
+That is the fourth red verdict this tasklist has recorded, and it was recorded by the iteration
+whose entire deliverable was the CLAUDE.md paragraph naming the cause. Its note says the gate was
+"run **last** with node@22 exported"; the `.out` says Node 20 ran it. Writing the documentation
+did not put node@22 on that run's PATH, and a red verdict is reused rather than re-earned, so the
+merge-time gate would have short-circuited to it.
+
+Ordering used this time, per the two learnings already in this log: **write the whole note, commit
+it, then verify** — so the tree the verdict is keyed on is the final one and nothing lands on top
+of it. The cost of that ordering is that this paragraph cannot quote the tree hash it will be
+recorded against; the result is recorded below by the run itself.
+
+Scope deliberately unchanged: making `make check` self-select a Node 22 the way `check-router-erl`
+self-selects OTP is still the move that would end this loop for good, and it is still not
+something a story on this tasklist asked for. The machine-level fix (`mise use -g node@22`) is the
+user's call.
+
+Gate: `make check` via `chief verify`, with `/opt/homebrew/opt/node@22/bin` (v22.22.2) exported for
+the run. `rebar3` (`~/.local/bin/rebar3`) and OTP 27.3.4.16 (`mise where erlang`) both reachable,
+so `check-router-erl` had no reason to skip.
+
+### Learnings for future iterations
+
+* **Documenting a toolchain trap does not protect the run that documents it.** The CLAUDE.md
+  paragraph, the progress note and the red record all came out of the same iteration. Export the
+  PATH in the same shell invocation as `chief verify` — not in an earlier command, not in prose.
+* **The last thing a final pass does is verify; the second-to-last is commit.** Any commit after
+  the verify re-keys the tree and throws the verdict away, which is how three of this tasklist's
+  six records became moot before anyone read them.
+* Four consecutive final passes on this branch did the same bookkeeping because the same ambient
+  Node kept re-reddening the same green tree. When a final pass repeats, suspect the environment
+  rather than the tree — `git status` was clean every single time.
