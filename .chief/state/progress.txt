@@ -111,3 +111,27 @@ Rust/translation tail: 6 passed / 0 failed in translation-core, 22 wasm byte-ide
   make the log commit first and verify last, which is what this run did. A tasklist whose last
   commit is a `chore(chief)` log append almost certainly has a stale verdict; check
   `git rev-parse HEAD^{tree}` against the tree the previous note names before assuming otherwise.
+
+## Final pass — no story remained; verdict re-recorded (log committed BEFORE verify)
+
+US-1 and US-2 both read `passes: true` in the runtime PRD *and* in the tracked
+`tasks/chief/86-the-proxy-question.json`. No `⚠️ PRIOR VERIFICATION FAILED` block exists — the two
+grep hits for that phrase are prose in the two previous final-pass notes saying there wasn't one.
+Worktree clean at the start of this run; no code, docs or tasklist change was needed or made.
+
+Same situation as last iteration, one link further down the chain: the previous run recorded a
+green verdict for tree `10d0492d`, then committed its own progress note (`bc938d2`) on top, so
+HEAD's tree was `3bbbb73f` with no verdict attached and chief's merge-time gate would have re-run
+the whole suite. This run breaks the cycle the way that run's learning prescribed — **this note is
+committed first, and `chief verify` is the last thing the iteration does**, so the verdict it
+records is keyed to the tree that actually merges.
+
+Gate: `make check` via `chief verify` — result recorded below.
+
+### Learnings for future iterations
+
+* The log-then-verify ordering is not a nicety; it is the only ordering that terminates. Verify-
+  then-log needs a *further* commit to record the result, which invalidates it, which is why this
+  tasklist has now spent three iterations re-recording the same green suite. A final pass should
+  write its whole note (including the sentence pointing at the verify result) before verifying,
+  and accept that the note cannot quote the tree hash it will be recorded against.
