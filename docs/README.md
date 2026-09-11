@@ -43,6 +43,8 @@ because a relative path out of this repository resolves for nobody reading it he
 - [How agora relates to existing tools](explanation/prior-art.md)
 - [Spike — does LiteLLM cover the leaf gateway's needs?](explanation/spike-litellm-leaf.md)
   - Evidence, kept runnable: [`spikes/litellm-leaf/spike_litellm.py`](reference/spikes/litellm-leaf/spike_litellm.py) and [`spikes/litellm-leaf/run.sh`](reference/spikes/litellm-leaf/run.sh)
+- [Spike — are preconditions 1-3 reachable through LiteLLM's *proxy*?](explanation/spike-litellm-proxy-wire.md) — the same questions asked of the wire, not the library
+  - Evidence, kept runnable: [`spikes/litellm-proxy-wire/probe_proxy.py`](reference/spikes/litellm-proxy-wire/probe_proxy.py), [`run.sh`](reference/spikes/litellm-proxy-wire/run.sh) and the committed [`transcript-1.100.1.txt`](reference/spikes/litellm-proxy-wire/transcript-1.100.1.txt)
 - [Following a refused fine-tuning job across the boundary](explanation/refusal-handoff-lugh-to-agora.md)
 - [The canonical router's transport — the LiteLLM-fronting question, closed](explanation/canonical-router-transport-decision.md)
 

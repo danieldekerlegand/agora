@@ -51,7 +51,11 @@ describe('the encoded suite is wired into make check', () => {
       '`make check` no longer depends on check-ts — the encoded koine scenarios are not in ' +
         'the default gate, so a scenario that stopped holding would not fail the build',
     ).toContain('check-ts');
-    expect(makeTarget(makefile, 'check-ts')).toContain('npm run test');
+    // npm is reached through `$(NPM)` — scripts/with-node22.sh, which locates a Node 22+ and
+    // execs npm with the arguments unchanged (CLAUDE.md, "Quality gates"). The hop is still
+    // `npm run test`; both halves are asserted so the indirection cannot hide a broken chain.
+    expect(makefile).toMatch(/^NPM\s*:=.*with-node22\.sh npm$/m);
+    expect(makeTarget(makefile, 'check-ts')).toContain('$(NPM) run test');
   });
 
   it('reaches the console through the workspace, with no path filter or flag', () => {

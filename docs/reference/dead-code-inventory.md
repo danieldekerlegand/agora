@@ -230,6 +230,7 @@ contract. Each of these is unreached today by design, and each names the event t
 | `console/src/kcs/standin.ts` — `UncoveredError`, `FixtureError`; `console/src/kcs/link.ts` — `UnknownCapabilityError` | refusal paths — thrown where a scenario asks for a participant or fixture that is not covered. A green run never constructs them | nothing; a refusal path that is never taken is the point of it |
 | `translation/crates/wasm`, `translation/crates/py` | `translation/check.sh` SKIPS each cleanly when its toolchain is absent | the toolchain being present, which is a host fact, not a code fact |
 | `docs/reference/spikes/litellm-leaf/spike_litellm.py` | an attributed historical spike with its own `run.sh`, cited by `docs/explanation/spike-litellm-leaf.md` | nothing — it is evidence, marked as such |
+| `docs/reference/spikes/litellm-proxy-wire/probe_proxy.py`, `terminal_rung_handler.py` | the same shape one spike later — a dated measurement with its own `run.sh`, cited by `docs/explanation/spike-litellm-proxy-wire.md`. The handler is loaded by the proxy the probe starts, not by anything in agora | nothing — it is evidence, and it is re-runnable against a newer `LITELLM_VERSION` |
 
 ## What this sweep cannot see
 

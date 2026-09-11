@@ -26,6 +26,22 @@ TS_AREAS := schemas clients/sdk registry resolver console examples/participant-s
 ARTIFACTS := grounding-pack canonical-world-export entity-grounding-snapshot canonical-graph-export dataset-jsonl-header finetune-job
 FIXTURES  := $(CURDIR)/schemas/src/conformance/fixtures
 
+# Several gates below run `node <file>.ts` and lean on type stripping, a Node 22 feature
+# (package.json's "engines" says >=22; CI pins 22). On an older node the first one dies
+# ERR_UNKNOWN_FILE_EXTENSION ".ts" — a toolchain absence wearing a source error's clothes,
+# naming a source file and no Node version. This wrapper locates a Node 22+ the way
+# check-router-erl locates OTP (for the recipe only, activating nothing), and when it cannot,
+# fails with a message that names the real requirement. Absolute, so a recipe that cd's still
+# finds it.
+NODE := $(CURDIR)/scripts/with-node22.sh node
+
+# The same for npm, and for the same reason: the whole TypeScript side is `"engines": >=22`, and
+# the workspace tests SPAWN `node <file>.ts` children (the examples' "runs as written, no build
+# step" promise), which inherit the interpreter running vitest. Routing npm through the wrapper
+# makes `process.execPath` inside a test a Node 22 too, so the gate cannot pass the pins and then
+# die on a strip-loader child.
+NPM := $(CURDIR)/scripts/with-node22.sh npm
+
 .PHONY: help install install-py install-trainer install-ts check check-provider-router \
         check-router-erl check-trainer check-ts \
         check-schemas check-koine-pins check-gated-ships check-clients check-examples check-registry check-resolver check-console \
@@ -47,7 +63,7 @@ install-trainer:  ## Install the trainer's Python deps
 	$(UV_TRAINER) sync --extra dev
 
 install-ts:  ## Install the TypeScript workspace deps
-	npm install
+	$(NPM) install
 
 check: check-tasklist-categories check-koine-pins check-gated-ships check-provider-router check-router-erl check-trainer check-ts check-conformance check-translation  ## Run every area's gate (what CI runs)
 
@@ -100,9 +116,9 @@ check-trainer: install-trainer  ## Gate: lint + typecheck + test the trainer
 # --- TypeScript areas (npm workspaces) ---
 # The whole workspace at once: one install, one lint pass, then per-package typecheck+test.
 check-ts: install-ts  ## Gate: lint + typecheck + test every TypeScript area
-	npm run lint
-	npm run typecheck
-	npm run test
+	$(NPM) run lint
+	$(NPM) run typecheck
+	$(NPM) run test
 
 # --- conformance CLI smoke (both ecosystems) ---
 # legacy/.github/workflows/conformance.yml L25-30 & L44-49 looped every artifact name
@@ -115,7 +131,7 @@ check-ts: install-ts  ## Gate: lint + typecheck + test every TypeScript area
 check-conformance: install-ts install-py  ## Gate: CLI-smoke every artifact through both validators
 	@set -e; for name in $(ARTIFACTS); do \
 	  echo "conformance smoke (ts):     $$name"; \
-	  node schemas/src/validate.ts "$$name" "$(FIXTURES)/$$name.json"; \
+	  $(NODE) schemas/src/validate.ts "$$name" "$(FIXTURES)/$$name.json"; \
 	done
 	@set -e; cd $(PY_DIR); for name in $(ARTIFACTS); do \
 	  echo "conformance smoke (python): $$name"; \
@@ -136,7 +152,7 @@ check-schemas: check-koine-pins check-gated-ships  ## Gate: the shared schemas p
 # comparison under check-ts, so `make check` enforces it whether or not this step is reached.
 .PHONY: check-koine-pins
 check-koine-pins:  ## Gate: agora's koine spec pins vs koine's own spec headers
-	@node schemas/src/conformance/koine-pin-drift.ts
+	@$(NODE) schemas/src/conformance/koine-pin-drift.ts
 
 # The gated-ship report (agora:82): what became of the koine gates agora's own tasklists declared.
 # The pin gate above catches a VERSION that outran koine; this catches a CLAUSE that was never
@@ -148,7 +164,7 @@ check-koine-pins:  ## Gate: agora's koine spec pins vs koine's own spec headers
 # the module runs the same audit under check-ts.
 .PHONY: check-gated-ships
 check-gated-ships:  ## Gate: koine gates agora's tasklists declared, vs koine's own documents
-	@node schemas/src/conformance/gated-ship-report.ts
+	@$(NODE) schemas/src/conformance/gated-ship-report.ts
 
 # The tasklist-category guard (agora:900 US-2 wired it in; it was written, documented and then
 # run by nothing — the one outcome US-1 said was wrong for a governance check). Two checks with
@@ -209,9 +225,9 @@ check-console:  ## Gate: the console only
 # red gate rather than a note). Per ADR-0001 it writes inside agora only — koine reads it.
 .PHONY: kcs-evidence check-kcs-evidence
 kcs-evidence:  ## Regenerate console/evidence/kcs-live-run.json (runs the encoded suite over live links)
-	node console/src/live/evidence.ts
+	$(NODE) console/src/live/evidence.ts
 check-kcs-evidence:  ## Gate: the committed live-run evidence still describes what the suite does
-	node console/src/live/evidence.ts --check
+	$(NODE) console/src/live/evidence.ts --check
 # The KGP §4.1 projection round-trip evidence (agora:84) — the committed artifact koine's KGP
 # ratification gate cites: which packs were round-tripped, through which of the three encodings,
 # and what each one concluded (lossless, every claim id re-derived per §3, the §7 axes intact).
@@ -220,9 +236,9 @@ check-kcs-evidence:  ## Gate: the committed live-run evidence still describes wh
 # so a stale artifact is a red gate rather than a note). ADR-0001: it writes inside agora only.
 .PHONY: kgp-roundtrip-evidence check-kgp-roundtrip-evidence
 kgp-roundtrip-evidence:  ## Regenerate knowledge/evidence/kgp-projection-roundtrip.json
-	node knowledge/src/evidence.ts
+	$(NODE) knowledge/src/evidence.ts
 check-kgp-roundtrip-evidence:  ## Gate: the committed §4.1 round-trip evidence is still current
-	node knowledge/src/evidence.ts --check
+	$(NODE) knowledge/src/evidence.ts --check
 # Agora Studio — the topology/observability UI. Its own area, not a second console: the console
 # runs authored scenarios, Studio observes a fabric that is already running (ADR-0001 decision 7
 # binds both — observer, never hub).
@@ -237,12 +253,12 @@ check-translation:  ## Gate: build + clippy + test the Rust translation engine
 
 .PHONY: ts-area
 ts-area: install-ts
-	npm run lint
-	npm run typecheck $(addprefix -w ,$(PKG))
-	npm run test $(addprefix -w ,$(PKG))
+	$(NPM) run lint
+	$(NPM) run typecheck $(addprefix -w ,$(PKG))
+	$(NPM) run test $(addprefix -w ,$(PKG))
 
 build: install  ## Produce the distributable artifacts (SDK + schemas dists, console bundle, router + trainer wheels)
-	npm run build
+	$(NPM) run build
 	$(UV) build
 	$(UV_TRAINER) build
 
@@ -257,11 +273,11 @@ build: install  ## Produce the distributable artifacts (SDK + schemas dists, con
 # @agora/registry index — see progress.txt). The SDK's publish path must not wait on that.
 .PHONY: build-sdk publish-dry-run
 build-sdk: install-ts  ## Emit + stage the publishable @agora/sdk and @agora/schemas packages
-	npm run build -w @agora/schemas -w @agora/sdk
+	$(NPM) run build -w @agora/schemas -w @agora/sdk
 	node scripts/stage-publish.mjs
 
 publish-dry-run: build-sdk  ## Show exactly what `npm publish` would ship for the SDK and its dependency
-	npm publish --dry-run ./schemas/.publish ./clients/sdk/.publish
+	$(NPM) publish --dry-run ./schemas/.publish ./clients/sdk/.publish
 
 # The dead-code sweep (agora:900) — the SEARCH behind docs/reference/dead-code-inventory.md.
 # Deliberately NOT a step of `check`: every section it prints has legitimate inhabitants (OTP
