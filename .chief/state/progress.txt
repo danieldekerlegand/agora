@@ -83,3 +83,31 @@ erlang`) are both reachable, which is the condition the skip branch tests. Rust/
   `8eb507ac` by the time this iteration started and the recorded verdict no longer applied to
   anything chief would check. The verdict is keyed on the tree, so any commit after the verify —
   including a docs or bookkeeping one — invalidates it and the merge-time gate pays again.
+
+## Final pass — no story remained; verdict re-recorded for HEAD's tree
+
+Both US-1 and US-2 read `passes: true` in the runtime PRD *and* in the tracked
+`tasks/chief/86-the-proxy-question.json`. `.chief/state/progress.txt` carries no
+`⚠️ PRIOR VERIFICATION FAILED` block — the one grep hit for that phrase is prose in the previous
+final-pass note saying there wasn't one. Worktree clean, no code or docs change needed.
+
+The one thing left was the problem the last iteration's own learning names: its green verdict was
+recorded for tree `ed55b8af`, and then the progress-log commit (`8663a87`) landed on top of it, so
+by the start of this run HEAD's tree (`10d0492d`) had no recorded verdict and the merge-time gate
+would have paid for the suite again. Re-ran it.
+
+Gate: `make check` via `chief verify` — **exit 0, RECORDED for tree
+`10d0492d61870b877316b5c007e5beac3eea4b90`**. Erlang gate did NOT skip: `rebar3` at
+`~/.local/bin/rebar3` and `escript` under OTP 27.3.4.16 (`mise where erlang`) are both reachable.
+Rust/translation tail: 6 passed / 0 failed in translation-core, 22 wasm byte-identity checks,
+20 passed + 1 skipped in PyO3. Node 22 exported for the recipe as before (ambient mise node is 20).
+
+### Learnings for future iterations
+
+* **The record-then-commit-the-log cycle is self-invalidating, and a final pass should expect it.**
+  Every iteration that ends by appending to `progress.txt` and committing invalidates the verdict
+  it just recorded, because the verdict is keyed on the tree. There is no way to win that race
+  from inside the iteration that writes the log — so the correct move for a *final* pass is to
+  make the log commit first and verify last, which is what this run did. A tasklist whose last
+  commit is a `chore(chief)` log append almost certainly has a stale verdict; check
+  `git rev-parse HEAD^{tree}` against the tree the previous note names before assuming otherwise.
