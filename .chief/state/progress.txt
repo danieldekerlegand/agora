@@ -243,3 +243,64 @@ so `check-router-erl` had no reason to skip.
 * Four consecutive final passes on this branch did the same bookkeeping because the same ambient
   Node kept re-reddening the same green tree. When a final pass repeats, suspect the environment
   rather than the tree — `git status` was clean every single time.
+
+---
+
+## Final pass — the export never reached the gate, because shell state does not persist between tool calls
+
+No story remained. US-1 and US-2 read `passes: true` in the runtime PRD *and* in the tracked
+`tasks/chief/86-the-proxy-question.json`. No `⚠️ PRIOR VERIFICATION FAILED` block exists — the five
+grep hits for that phrase are prose in the five previous final-pass notes saying there wasn't one.
+Worktree clean at the start of this run; no code, docs or tasklist change was needed.
+
+**The branch was still not mergeable, for the fifth time, for the same reason.** HEAD's tree
+(`cd8b6bb6`, the `db3e520` commit literally titled "log the final pass, then verify with node@22")
+carries a `status=1` record written 20:37, and its `.out` sidecar ends:
+
+```
+TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for …/koine-pin-drift.ts
+Node.js v20.20.2
+make: *** [check-koine-pins] Error 1
+```
+
+**Node 20 ran a gate the commit message says was run with node@22.** The previous iteration did
+export the right PATH and did believe it. Here is the missing mechanism, which is the one thing
+five notes of this loop never named:
+
+> **In this harness the shell does not persist between Bash tool calls.** Working directory
+> carries over; `export` does not. Each call is a fresh shell initialized from the user's profile
+> — and that profile's ambient Node is the mise-managed v20.20.2. So `export PATH=…node@22/bin:$PATH`
+> in one tool call, followed by `chief verify` in the *next* tool call, runs the gate on Node 20.
+> It looks correct in the transcript and in the commit message, and it is wrong on disk.
+
+That is why the log already contains the learning "export the PATH in the same shell invocation as
+`chief verify` — not in an earlier command, not in prose", and why the run that wrote that sentence
+still recorded red: the sentence names the fix but not the reason, so the next reader has no way to
+tell it apart from ordinary carelessness. Verified directly this run — `node -v` alone reports
+`v20.20.2`; `export PATH="/opt/homebrew/opt/node@22/bin:$PATH" && node -v` reports `v22.22.2`; and
+the same `&&`-chained invocation takes `make check-koine-pins` green (ENFORCED, 5 of 6 pins match
+koine, 1 held by declaration).
+
+So this run chains it: one `export … && chief verify` in a single Bash call, run after the commit
+that carries this note, so the tree the verdict is keyed on is the final one. Result recorded
+below by the run itself — as before, this paragraph cannot quote its own tree hash.
+
+Scope deliberately unchanged. Making `make check` self-select Node 22 the way `check-router-erl`
+self-selects OTP is still the move that ends this loop for good, and it is still not something a
+story on this tasklist asked for; it changes how every gate on the branch runs. It is now the
+fifth red verdict caused by its absence, which is worth weighing against "no story asked for it"
+the next time someone touches the Makefile. The machine-level fix (`mise use -g node@22`) remains
+the user's call.
+
+### Learnings for future iterations
+
+* **`export` does not survive a Bash tool-call boundary; `cd` does.** This is a property of the
+  harness, not of chief or the Makefile. Any toolchain selection must be `&&`-chained into the same
+  invocation as the command that needs it. A prior note's claim that a PATH was exported describes
+  a *different shell* than the one that ran the gate.
+* **Diagnose a repeating red from the `.out` sidecar, not from the note that accompanies it.** The
+  sidecar prints `Node.js v20.20.2` — the runtime's own testimony about the process that failed.
+  Five notes asserting node@22 lost to one line of process output, every time.
+* The cache path is `<project>/.chief/state/parallel/verify-cache/<cksum>/<tree>.<base>.<hook>.<subs>`
+  — note the `parallel/` segment and the cksum subdirectory. `ls` on the bare `verify-cache/` shows
+  only the subdirectory, which reads as an empty cache if you stop there.
