@@ -7,11 +7,11 @@
 > *koine specifies, agora implements* — a thin shared commons where peers discover by capability
 > and dial each other directly.
 
-**Status:** Core surfaces implemented & gated (Chief bands `10`–`40` merged, 4/4); Erlang-router cutover and telemetry follow-ups in progress, with a mined "second act" (Phases A–H below) proposed and a **verified-defect closure pass (Phase B2)** authored · **Last updated:** 2026-08-18
+**Status:** Core surfaces implemented & gated (Chief bands `10`–`40` merged, 4/4); the mined "second act" (Phases A–H below) has **run** — B2, C, F, G and H complete; A 3/4 (the large-scale trainer tier needs a funded GPU); B 5/6 (the `req_llm` breadth evaluation was never authored); D 1/2 (`55` shipped its span vocabulary ahead of a koine clause); E a trigger-watch with 1 of 4 preconditions met · **Last updated:** 2026-09-11
 
-> **Reconciled against the tree 2026-08-25.** `tasks/chief/completed/` holds **32** records — **32** merged. `tasks/chief/` holds **2** active, **1** of them parked.
+> **Reconciled against the tree 2026-09-11.** `tasks/chief/completed/` holds **42** records — **41** merged (every `mergedToMain` an ancestor of `HEAD`), **1** retired by decision (`57-python-router-retirement`, 2026-09-10, no `mergedToMain` — superseded by `docs/archive/router-hand-built-behaviours.md` §5, the Phase E trigger-watch and `86`). `tasks/chief/` holds **0** active, **0** parked. *(Was 32 / 32 and 2 active, 1 parked on 2026-08-25.)*
 >
-> The phase rows below were last revised **2026-08-18** and have not all been re-marked. A portfolio-wide
+> The phase rows below were re-marked against those records on **2026-09-11** (previous revision 2026-08-18). A portfolio-wide
 > audit on 2026-08-25 found every roadmap here **understating** what shipped and none overstating it,
 > so treat an unticked row as unverified rather than as open work. Nothing gates this file — that
 > absence is the measured cause, and the drift rate is about a fortnight.
@@ -76,7 +76,7 @@ into `make check` (what CI runs):
 - **schemas** (`schemas/`, TS) — `@agora/schemas`, shared manifest schemas / protocol types; the
   koine spec versions are pinned once here and asserted across every language gate.
 
-**Chief program:** 4/4 built-program tasklists merged (`10`, `20`, `30`, `40`); 19 proposed forward tasklists authored (`tasks/chief/*.json`, `passes:false`, unrun) — pending a run, not merged, of which 1 parked. **[CORRECTED 2026-08-25 — these merged; see the reconciliation block at the top of this file.]**
+**Chief program:** 42 records — **41 merged**, **1 retired** (`57`), **0 active** (measured 2026-09-11). The US-AG1–4 bootstrap and bands `10`–`40` built the core; `41`–`86` are the second act below; `900`/`901` are the dead-code and docs sweeps. ~~4/4 built-program tasklists merged (`10`, `20`, `30`, `40`); 19 proposed forward tasklists authored (`tasks/chief/*.json`, `passes:false`, unrun) — pending a run, not merged, of which 1 parked.~~ *(stale since 2026-08-25 — every one of them ran.)*
 
 ---
 
@@ -108,7 +108,7 @@ is the Chief tasklist that delivered a row (✅ merged), the pre-Chief bootstrap
 | ✅ | Translation on OpenTimelineIO — OTIO adapters, additive koine layer preserved (US-1/2), after `koine:10-kmi-adopt-otio` | `30-translation-otio` |
 | ✅ | Fabric data-plane bridges — KGP knowledge sync, KFT dataset bridge (by-reference → trainer/lugh), KINP resolution + grounding-pack ingest, KCB producer surfaces (US-1/2/3/4), after `koine:40-fabric-producer-contracts` | `40-fabric-data-plane-bridges` |
 
-### Contract-coverage surfaces — a runtime per koine spec — ✅ (telemetry + finetune + cutover tails 🚧)
+### Contract-coverage surfaces — a runtime per koine spec — ✅ (telemetry + finetune + cutover tails 🚧; KCB 0.5.0 and the DR-7/DR-8 encodings ⬜)
 
 | Status | Milestone | Tasklist |
 |---|---|---|
@@ -117,7 +117,14 @@ is the Chief tasklist that delivered a row (✅ merged), the pre-Chief bootstrap
 | ✅ | **KGP** grounding-pack — `knowledge/` data-plane bridge (admit claims → deliver pack, egress-gated) | `40-fabric-data-plane-bridges` |
 | ✅ | **KMI** media-interchange — `translation/` engine over OpenTimelineIO, additive koine layer preserved | `30-translation-otio` |
 | ✅ | Model gateway (leaf) — `provider-router-erl/` **canonical** (ADR-0004) + `provider-router/` as byte-for-byte spec-of-record | US-AG1–4 + ADR-0004 |
-| 🚧 | **KCS** conformance — `console/` scenario runner + UI; data plane covered, control-plane telemetry reader (`spans.ts`) provisional and future-KCS predicates report `pending` | closed by Phase D |
+| 🚧 | **KCS** conformance — `console/` scenario runner + UI; data plane covered, control-plane telemetry reader (`spans.ts`) provisional and future-KCS predicates report `pending`. **Phase D has run** (`55` `9ec7350`, `56` `ce365c4`) and `spans.ts` was rewritten — but **ahead of a koine clause**: KCS has no emitted-telemetry extension, `make check-gated-ships` reports `55` SHIPPED AHEAD on every run, and the proposal that would close it is [`docs/reference/koine-adr-kcs-emitted-telemetry.md`](docs/reference/koine-adr-kcs-emitted-telemetry.md) (`82`). No koine tasklist owns that proposal (koine has none active, 2026-09-11) | closed by Phase D **+ koine folding the emitted-telemetry clause** |
+| ✅ | **KCS encodings of koine's scenarios** — every `koine/scenarios/*.md` encoded under `console/src/kcs/scenarios/`, `coverage.test.ts` holding set-equality with koine's directory, run over live links with delta-N stand-ins and committed as `console/evidence/kcs-live-run.json` (`partial-live`) — the artefact koine's ratification gate reads | `75-encode-scenarios-as-kcs` *(merged `f853240`)* · `76-run-kcs-over-live-links` *(merged `f32508e`)* |
+| ✅ | **KGP §4.1 projection + round-trip fixture** — the emitter (`77`), then the reader, rule 2 re-derived from the recovered graph, four packs × three encodings and a mutation test per encoding (`84`); koine read it at `af5b7dd` to promote KGP 0.5.2 | `77-kgp-projection-and-roundtrip-fixture` *(merged `85eb207`)* · `84-kgp-projection-reader-and-roundtrip` *(merged `af5b7dd`)* |
+| ✅ | **KGP manifest-less pack rejection** — `resolver/src/grounding.ts` refuses a projection that arrives without its manifest (*"not a unit of transfer (KGP §2)"*) | `78-manifestless-pack-rejection` *(merged `b1a3361`)* |
+| ✅ | **KFT semantic admission** — the §3.1 `modality × method` gate (FT-F) runs only over a schema-valid job, beside the §4.2/§4.3 `{data ∪ base}` aggregation (FT-B) and the inline-header checks (FT-N…P) in `trainer/`'s `admission.py` / `bridge.py` | `79-finetune-semantic-admission` *(merged `d6d92bc`)* |
+| ✅ | **KCB §4.3 autonomy posture** — `trainer/`'s `finetune` declares its `effect`, `registry/` projects the declaration onto a match without ranking on it, and `/invoke` refuses an unadmitted class `refused-policy` (see `schemas/src/versions.ts`'s KCB row) | `80-autonomy-posture-enforcement` *(merged `05a837d`)* |
+| ⬜ | **KCB 0.5.0 adoption** — the KCB pin is **HELD at 0.4.9** by the register's first `DECLARED_LAGS` entry (`schemas/src/versions.ts`): 0.5.0 is a pre-1.0 minor, breaking under `isCompatibleKcbVersion`, and advancing without §7.2's new reader obligation would make every 0.4.x fixture and peer unreadable. koine records the downstream consequences as AG-1/AG-2 (`koine/docs/reference/fold-coordination-federation-versioning.md` §5.1) | *(no tasklist)* |
+| ⬜ | **Extend the two KCS encodings koine's re-runs found predating their folds** — `kcs:live-schema-mutation` to the F1–F13 set (koine **DR-7**, KCB count (ii)) and `kcs:multi-authority` past the KINP 0.4.0 / KMI 0.3.5 folds (koine **DR-8**), each asserting only folded clauses per the rule in `CLAUDE.md` | *(no tasklist — koine lists both as unowned, downstream)* |
 | 🚧 | **KFT** fine-tune — `trainer/`'s **general** provider implements and gates every KFT surface, and now **trains** behind the §9 seam: one `modality × method` pair (`text-generation` × `dpo`) on the bound out-of-process engine `agora-reference-dpo`, inside a stated small envelope ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md); `81`, `85`). Every other pair still refuses in a graded §8.1 code that says which gap it is, and the **large-scale tier** is the engine work that remains (Phase A) | closed by Phase A + `74-trainer-engine-or-honest-refusal` |
 
 > **The general trainer trains the small end — and the refusal that remains says so.** `trainer/`
@@ -159,9 +166,9 @@ what is deferred is the large-scale tier, not the capability.
 
 | Status | Milestone | Tasklist |
 |---|---|---|
-| ✅ | ajv/jsonschema validator + conformance CI for `finetune-job.schema.json` (KFT §3); semantic admission (modality×method, egress) stays in the providers — a named-but-unbuilt agora tasklist · S/M | `chief/41-finetune-job-validator` *(proposed)* |
-| ✅ | Un-404 the trainer's real §6 telemetry stream / §5.3 export / §8 registry, driven by the orchestrator-side KCB finetune **client** that replaces `Runner::Stub` (discover → invoke → subscribe → issue `invoke:finetune` grants) · M, cross-repo | `chief/50-finetune-live-endpoints` *(proposed)* |
-| ✅ | Give the general trainer an engine at the **small** scale: the out-of-process launcher behind `run_source`, one bound engine (`agora-reference-dpo`, `text-generation` × `dpo`, standard library only) wired into the shipped ladder, per-step records streamed back on the §6 journal, and a stated envelope (`agora_trainer.scale.SMALL_JOB`) the manifest publishes per method. A job inside it **runs**; a job past it refuses `out-of-scale`, naming the axis that overran — so the refusal narrowed rather than vanished ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md); no training framework was added as a dependency) · L | `81-the-trainer-has-no-engine` + `85-a-small-job-gets-a-real-engine` |
+| ✅ | ajv/jsonschema validator + conformance CI for `finetune-job.schema.json` (KFT §3); semantic admission (modality×method, egress) stays in the providers — ~~a named-but-unbuilt agora tasklist~~ built since as `79` (see the contract-coverage table) · S/M | `chief/41-finetune-job-validator` *(merged `694224e`)* |
+| ✅ | Un-404 the trainer's real §6 telemetry stream / §5.3 export / §8 registry, driven by the orchestrator-side KCB finetune **client** that replaces `Runner::Stub` (discover → invoke → subscribe → issue `invoke:finetune` grants) · M, cross-repo | `chief/50-finetune-live-endpoints` *(merged `ea9d6c7`)* |
+| ✅ | Give the general trainer an engine at the **small** scale: the out-of-process launcher behind `run_source`, one bound engine (`agora-reference-dpo`, `text-generation` × `dpo`, standard library only) wired into the shipped ladder, per-step records streamed back on the §6 journal, and a stated envelope (`agora_trainer.scale.SMALL_JOB`) the manifest publishes per method. A job inside it **runs**; a job past it refuses `out-of-scale`, naming the axis that overran — so the refusal narrowed rather than vanished ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md); no training framework was added as a dependency) · L | `81-the-trainer-has-no-engine` + `85-a-small-job-gets-a-real-engine` *(merged `a972e40`, `42e2b2e`)* |
 | ⬜ | The **large-scale** tier behind the same `run_source` seam: a maintained training image, a config derived from the job's `hyperparams` at transformer scale, and FT-J placement actually acted on (gaps 1, 2 and 5 of [the engine gap page](docs/reference/reference-dpo-engine-gap.md)) — which is what turns the remaining `modality × method` refusals into runs. **This** is the row that needs a funded GPU deployment; the deferral is scoped to it and no longer to the capability · L | *(unscheduled)* |
 
 > **What the small-scale row deliberately did NOT attempt**, written down so the next reader does
@@ -188,7 +195,7 @@ what is deferred is the large-scale tier, not the capability.
 
 *Depends on:* the KFT contract (`koine/specs/fine-tuning.md`; the previously-cited `koine:20-kft-finetune-profile` stem never existed — koine's `chief/20` is `20-kgp-standards-alignment`, and the KFT profile is the spec itself). The cross-repo runtime the trainer's stream dials is now **merged**: the orchestrator-side client is `cuneiform:90-finetune-client` (merged, `Runner::Kcb`), and the specialized provider is **lugh** (`lugh:30-kft-provider-manifest`, merged) — the previously-cited `pinakes:90-finetune-provider` was never authored (pinakes `90` became `90-extract-lugh`; cuneiform `102-retarget-finetune-provider-to-lugh` records the retarget). `chief/50`'s `dependsOn` encodes both. Source: `trainer/README.md` follow-up table.
 
-### Phase B — Provider-router adapter breadth — 🚧 in progress, 1½/6 (scale: M)
+### Phase B — Provider-router adapter breadth — 🚧 5/6 — the `req_llm` breadth evaluation was never authored (scale: M)
 
 Widen vendor coverage on the **canonical** path — the hand-written Rust `wire` codec the Erlang
 router drives — and adopt a maintained price map as a *source of rates* underneath
@@ -241,16 +248,16 @@ something sends it* — `52` is breadth **on top of** a transport, never instead
 
 | Status | Milestone | Tasklist |
 |---|---|---|
-| ✅ | **The sender — first, because nothing below it is observable without one.** A live transport for the canonical router: `apr_transport.erl`, one TLS-verified POST over OTP's own `httpc`, shipped as `apr_router:default_transport/0` (US-1); the wording correction that kept the gap invisible, coverage ≠ dispatch, plus `apr_router:dispatch_state/0` so the suite can answer "can it dial" (US-2); **image and speech dialed end to end at both of each one's vendors** (`apr_media_SUITE`), written down per modality in [the live matrix](docs/reference/live-modalities.md) so a consumer repo can check rather than assume — which is what unblocks formant's image-ladder consolidation and the D9 finetune routing claim (US-3) · M | `chief/73-canonical-router-live-transport` |
-| ✅ | **Correct the dispatch record** — the docs still read as if LiteLLM were the router's dispatch path; state that the canonical router has zero LiteLLM and renders via the Rust port program, record why the code is right (BEAM-embedding cost + the March 2026 PyPI backdoor), and record **`agentjido/req_llm`** as the untried option for canonical-side breadth · S | `chief/69-router-dispatch-record-correction` |
-| ✅ | Erlang/Rust `wire` codec widens past its 8 `(vendor,modality)` pairs (`translation/crates/wire/src/lib.rs`) — **the vendor-breadth path of record, and breadth *on top of* the transport above, not instead of it**: each new pair is only worth adding because `chief/73`'s sender exists to dial it, and its acceptance criteria should be provable against a real dial rather than against a rendered request nobody sends · M | `chief/52-wire-codec-vendor-breadth` *(proposed, after `73`)* |
-| ✅ | **Evaluate `agentjido/req_llm` as the adopt half of the build-vs-adopt call** — 558★, Apache-2.0, **v1.20.0** (2026-08-10), **1,205 models / 21 provider integrations**, native BEAM, normalized tokens + USD cost (facts re-verified 2026-08-13). Judge it on the six criteria in [`docs/explanation/prior-art.md`](docs/explanation/prior-art.md#provider-router--an-openai-compatible-model-gateway): below the transport boundary, always-completes intact, `unpriced` never passes a ceiling, Elixir-in-a-rebar3-build, KCB manifest unchanged, maintainer pool. 21 maintained integrations against 7 hand-written codecs is the asymmetry that decides it · S | `chief/75-req-llm-breadth-evaluation` *(proposed, one call with `chief/73`)* |
-| ✅ | Python/LiteLLM adapter widens past the 2-of-7 native-wire vendors it dials today (anthropic/gemini text) — **superseded-router scope only**, and it is chasing parity the canonical path already has; do it only to keep the byte-for-byte corpus meaningful, or not at all · M | `chief/51-litellm-adapter-vendor-breadth` *(proposed, re-scoped)* |
-| ✅ | Adopt LiteLLM's maintained price map as an `AGORA_PRICE_TABLE` source, layered *under* the `unpriced`/`budget_units`/non-text `measure()` rules, never replacing them · S | `chief/53-litellm-price-map-source` *(proposed)* |
+| ✅ | **The sender — first, because nothing below it is observable without one.** A live transport for the canonical router: `apr_transport.erl`, one TLS-verified POST over OTP's own `httpc`, shipped as `apr_router:default_transport/0` (US-1); the wording correction that kept the gap invisible, coverage ≠ dispatch, plus `apr_router:dispatch_state/0` so the suite can answer "can it dial" (US-2); **image and speech dialed end to end at both of each one's vendors** (`apr_media_SUITE`), written down per modality in [the live matrix](docs/reference/live-modalities.md) so a consumer repo can check rather than assume — which is what unblocks formant's image-ladder consolidation and the D9 finetune routing claim (US-3) · M | `chief/73-canonical-router-live-transport` *(merged `562fe4b`)* |
+| ✅ | **Correct the dispatch record** — the docs still read as if LiteLLM were the router's dispatch path; state that the canonical router has zero LiteLLM and renders via the Rust port program, record why the code is right (BEAM-embedding cost + the March 2026 PyPI backdoor), and record **`agentjido/req_llm`** as the untried option for canonical-side breadth · S | `chief/69-router-dispatch-record-correction` *(merged `199e072`)* |
+| ✅ | Erlang/Rust `wire` codec widens past its 8 `(vendor,modality)` pairs (`translation/crates/wire/src/lib.rs`) — **the vendor-breadth path of record, and breadth *on top of* the transport above, not instead of it**: each new pair is only worth adding because `chief/73`'s sender exists to dial it, and its acceptance criteria should be provable against a real dial rather than against a rendered request nobody sends — **8 → 16 pairs** · M | `chief/52-wire-codec-vendor-breadth` *(merged `a6c9db7`, after `73`)* |
+| 🚧 | **Evaluate `agentjido/req_llm` as the adopt half of the build-vs-adopt call** — 558★, Apache-2.0, **v1.20.0** (2026-08-10), **1,205 models / 21 provider integrations**, native BEAM, normalized tokens + USD cost (facts re-verified 2026-08-13). Judge it on the six criteria in [`docs/explanation/prior-art.md`](docs/explanation/prior-art.md#provider-router--an-openai-compatible-model-gateway): below the transport boundary, always-completes intact, `unpriced` never passes a ceiling, Elixir-in-a-rebar3-build, KCB manifest unchanged, maintainer pool. 21 maintained integrations against 7 hand-written codecs is the asymmetry that decides it · S — **Corrected 2026-09-11: this row was ticked and never ran.** No `75-req-llm-breadth-evaluation` was ever authored (the stem `75` went to `75-encode-scenarios-as-kcs`). `73` answered the **transport** half against these six questions and chose `httpc` ([transport decision §5](docs/explanation/canonical-router-transport-decision.md#5-the-client-otps-own-httpc--not-req_llm-not-gun)), and `52` hand-widened the codec — but the **breadth** call that §5 explicitly leaves open was never made, and `prior-art.md` still records `req_llm` as *unevaluated* | ~~`chief/75-req-llm-breadth-evaluation`~~ *(never authored — no tasklist owns the breadth half; transport half: `73`)* |
+| ✅ | Python/LiteLLM adapter widens past the 2-of-7 native-wire vendors it dials today (anthropic/gemini text) — **superseded-router scope only**, and it is chasing parity the canonical path already has; do it only to keep the byte-for-byte corpus meaningful, or not at all · M | `chief/51-litellm-adapter-vendor-breadth` *(merged `18a61ba`, re-scoped)* |
+| ✅ | Adopt LiteLLM's maintained price map as an `AGORA_PRICE_TABLE` source, layered *under* the `unpriced`/`budget_units`/non-text `measure()` rules, never replacing them · S | `chief/53-litellm-price-map-source` *(merged `63e5e23`)* |
 
-*Depends on:* `73` (a live transport) before `52` — rendering more vendors changes nothing observable until something dials — and `69` before `51`/`52`/`75` so breadth work is scoped against the corrected record. Both have landed, so `52`/`75`/`51`/`53` are unblocked in that order. `75` and `73`/US-1 are **one decision, not two**: `req_llm` would be both the sender and the breadth, so whichever runs first records the call for both. Sources: `provider-router-erl/src/apr_translate.erl`, `provider-router-erl/src/apr_router.erl`, `translation/crates/wire/src/lib.rs`, `docs/archive/litellm-dispatch-adapter.md`, `docs/explanation/prior-art.md`, `docs/explanation/spike-litellm-leaf.md` §5.
+*Depends on:* `73` (a live transport) before `52` — rendering more vendors changes nothing observable until something dials — and `69` before `51`/`52`/`75` so breadth work is scoped against the corrected record. Both have landed, so `52`/`75`/`51`/`53` are unblocked in that order. *(2026-09-11: `52`, `51` and `53` merged; the `req_llm` evaluation was never authored — see its row.)* `75` and `73`/US-1 are **one decision, not two**: `req_llm` would be both the sender and the breadth, so whichever runs first records the call for both. Sources: `provider-router-erl/src/apr_translate.erl`, `provider-router-erl/src/apr_router.erl`, `translation/crates/wire/src/lib.rs`, `docs/archive/litellm-dispatch-adapter.md`, `docs/explanation/prior-art.md`, `docs/explanation/spike-litellm-leaf.md` §5.
 
-### Phase B2 — Verified-defect closure (prior-art sweep, 2026-08) — ⬜ planned (scale: S–M)
+### Phase B2 — Verified-defect closure (prior-art sweep, 2026-08) — ✅ complete, 3/3 (scale: S–M)
 
 Three defects found by direct inspection of this tree, independent of any strategic call. Each is
 small, concrete, and fixable now; two of them are the kind that go green while asserting the wrong
@@ -258,13 +265,13 @@ thing.
 
 | Status | Milestone | Tasklist |
 |---|---|---|
-| ✅ | **`schemas/src/versions.ts` lags koine on 4 of 6 specs** — kcb `0.2.0` vs **0.3.0**, kinp `0.2.0` vs **0.2.1**, kgp `0.4.0` vs **0.5.0**, kft `0.3.0` vs **0.4.0** — and **`kmi` is absent entirely** though `translation/` ships a KMI runtime. The three language constants are asserted only against **each other**, never against koine. Repin all six in lockstep, record the candidate-version policy, and add the **drift gate** that reads koine's spec headers · M · **subsumed + retired `chief/58`** | `chief/70-spec-pin-repin-and-drift-gate` *(proposed)* |
-| ✅ | **Hard budget ceilings are no longer a differentiator** — LiteLLM now ships dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`, so the N4 finding is superseded. Re-date it rather than delete it, and restate the four claims that **do** survive: the **`unpriced`-never-passes-a-ceiling rule** (LiteLLM's `cost_per_token` returns `(0,0)` for an unmapped model — *free* where it means *unknown*, i.e. fail-**open**), **`budget_units` denomination**, **non-text `measure()`**, and the **always-completes terminal rung** (no surveyed gateway has one) · S | `chief/71-budget-differentiator-honesty` *(proposed)* |
-| ✅ | **KCB extension URI migration** — `https://koine.dev` is **unregistered** (verified 2026-08-11) and is the manifest extension URI; koine moves it to `w3id.org/koine/…` with a dual-accept window. agora pins the old string in **six** places, including the **byte-for-byte conformance corpus** that must be regenerated, not hand-edited · M, cross-repo | `chief/72-kcb-extension-uri-migration` *(proposed, parked on `koine:75`)* |
+| ✅ | **`schemas/src/versions.ts` lags koine on 4 of 6 specs** — kcb `0.2.0` vs **0.3.0**, kinp `0.2.0` vs **0.2.1**, kgp `0.4.0` vs **0.5.0**, kft `0.3.0` vs **0.4.0** — and **`kmi` is absent entirely** though `translation/` ships a KMI runtime. The three language constants are asserted only against **each other**, never against koine. Repin all six in lockstep, record the candidate-version policy, and add the **drift gate** that reads koine's spec headers · M · **subsumed + retired `chief/58`** | `chief/70-spec-pin-repin-and-drift-gate` *(merged `3263695`)* |
+| ✅ | **Hard budget ceilings are no longer a differentiator** — LiteLLM now ships dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`, so the N4 finding is superseded. Re-date it rather than delete it, and restate the four claims that **do** survive: the **`unpriced`-never-passes-a-ceiling rule** (LiteLLM's `cost_per_token` returns `(0,0)` for an unmapped model — *free* where it means *unknown*, i.e. fail-**open**), **`budget_units` denomination**, **non-text `measure()`**, and the **always-completes terminal rung** (no surveyed gateway has one) · S | `chief/71-budget-differentiator-honesty` *(merged `5c9886c`)* |
+| ✅ | **KCB extension URI migration** — `https://koine.dev` is **unregistered** (verified 2026-08-11) and is the manifest extension URI; koine moves it to `w3id.org/koine/…` with a dual-accept window. agora pins the old string in **six** places, including the **byte-for-byte conformance corpus** that must be regenerated, not hand-edited · M, cross-repo | `chief/72-kcb-extension-uri-migration` *(merged `9d3d07e`, after `koine:75`)* |
 
-*Depends on:* `72` is parked on `koine:75-w3id-namespace-migration` (migrating to a guessed URI would be a second defect). `70` subsumed `chief/58`, which is now **retired** (file removed). `70` and `72` both move pinned constants across all three languages, so they share a conflict domain and must not co-schedule. Source: the 2026-08 prior-art sweep's *Verified defects* table.
+*Depends on:* `72` is parked on `koine:75-w3id-namespace-migration` (migrating to a guessed URI would be a second defect) — *unparked and done: `koine:75` merged `dcc0ec3`, `72` merged `9d3d07e`.* `70` subsumed `chief/58`, which is now **retired** (file removed). `70` and `72` both move pinned constants across all three languages, so they share a conflict domain and must not co-schedule. Source: the 2026-08 prior-art sweep's *Verified defects* table.
 
-### Phase C — KCB endpoint surface (MCP / A2A) — ⬜ planned (scale: M)
+### Phase C — KCB endpoint surface (MCP / A2A) — ✅ complete, 1/1 (scale: M)
 
 The router manifest advertises **no** `mcp`/`a2a` keys "until they exist" (an advertised address is
 a promise a peer will dial directly, ADR-0001 §3). Stand up the MCP/A2A server endpoints **and**
@@ -273,7 +280,7 @@ story must add the server and the advertisement together.
 
 | Status | Milestone | Tasklist |
 |---|---|---|
-| ✅ | Serve MCP/A2A endpoints on the provider-router and add them to the KCB manifest in the same change, re-pinning the manifest key set · M | `chief/54-mcp-a2a-endpoint-surface` *(proposed)* |
+| ✅ | Serve MCP/A2A endpoints on the provider-router and add them to the KCB manifest in the same change, re-pinning the manifest key set · M | `chief/54-mcp-a2a-endpoint-surface` *(merged `33c9b33`)* |
 
 > ⚠️ **Name the target revisions before building this.** **MCP's 2026-07-28 revision is a breaking
 > change** — stateless core (no `initialize`, no session id, per-request `_meta`) plus a mandatory
@@ -285,7 +292,7 @@ story must add the server and the advertisement together.
 
 *Depends on:* none in-repo. Source: `progress.txt` US-AG3.
 
-### Phase D — Conformance / telemetry rewrite — ⬜ planned (scale: M)
+### Phase D — Conformance / telemetry rewrite — 🚧 1/2 — `56` done; `55` shipped ahead of its koine clause (scale: M)
 
 `console/src/kcs/spans.ts` is the one piece of the console that expects to be *rewritten against a
 spec* rather than to define one — today any future-KCS predicate reports `pending` and never passes.
@@ -294,8 +301,8 @@ outstanding KMI media-map predicate.
 
 | Status | Milestone | Tasklist |
 |---|---|---|
-| ✅ | Rewrite `spans.ts` + the §5 assertion vocabulary against a ratified KCS emitted-telemetry (observability) extension, so the control-plane view is complete and predicates can pass · M | `chief/55-kcs-observability-rewrite` *(proposed)* |
-| ✅ | KCS §5 `media_map_complete` predicate to read KMI delta-I's asset-id ↔ path media map · S | `chief/56-kmi-media-map-complete-predicate` *(proposed)* |
+| 🚧 | Rewrite `spans.ts` + the §5 assertion vocabulary against a ratified KCS emitted-telemetry (observability) extension, so the control-plane view is complete and predicates can pass · M — **Corrected 2026-09-11: merged, but not against what it names.** No ratified KCS emitted-telemetry extension exists, so the `ObservedSpan` shape and the §5 control-plane vocabulary `55` shipped are agora's own. `82` sorted the uncontracted surfaces ([`docs/reference/uncontracted-surfaces.md`](docs/reference/uncontracted-surfaces.md) §1.1), proposed the vocabulary to koine as a [draft ADR](docs/reference/koine-adr-kcs-emitted-telemetry.md), and made `make check-gated-ships` report this ship SHIPPED AHEAD on every run. Closes when koine folds the clause and `spans.ts` is rewritten against it | `chief/55-kcs-observability-rewrite` *(merged `9ec7350`)* · `82-take-the-span-vocabulary-back-to-koine` *(merged `23fa9c2`)* |
+| ✅ | KCS §5 `media_map_complete` predicate to read KMI delta-I's asset-id ↔ path media map · S | `chief/56-kmi-media-map-complete-predicate` *(merged `ce365c4`)* |
 
 *Depends on:* koine (a ratified KCS observability extension + the KMI delta-I media map). Sources: `DESIGN.md` console runtime-notes, `console/README.md`.
 
@@ -308,11 +315,11 @@ and both routers stay green.
 
 | Status | Milestone | Tasklist |
 |---|---|---|
-| ⬜ | **Retire the Python router once all four Phase-E preconditions hold.** The four are NOT restated here — they live in [`docs/archive/router-hand-built-behaviours.md` §5](docs/archive/router-hand-built-behaviours.md), which is their single home of record and carries the dated re-checks. Standing **2026-09-10**: #1 unmet (LiteLLM raises `BudgetExceededError` when a fallback chain exhausts — a chain that ends, not a terminal rung) · #2 **advanced**, still unmet (the fall-through half is now met by Budget Fallbacks; the caps are money, not the caller's `budget_units`) · #3 unmet, watch [`BerriAI/litellm#30198`](https://github.com/BerriAI/litellm/issues/30198) · #4 **MET (first branch), MEASURED 2026-09-10** against `litellm[proxy]==1.100.1` — the proxy is a wire-reachable sidecar, and nothing 1-3 asks for is available to a library caller and withheld from the wire ([the spike](docs/explanation/spike-litellm-proxy-wire.md)). **One of four is not a gate**: #1, #2 and #3 still block, and ADR-0004 is untouched. **No tasklist is queued for the retirement**, deliberately: the three that remain are upstream facts, and a re-check is not work · L | **Trigger-watch — not a tasklist.** `chief/57-python-router-retirement` was **retired 2026-09-10** (it was a third copy of §5, a month stale). Its one answerable part ran as `chief/86-the-proxy-question` — which answered #4 and **deliberately unparked nothing** |
+| ⬜ | **Retire the Python router once all four Phase-E preconditions hold.** The four are NOT restated here — they live in [`docs/archive/router-hand-built-behaviours.md` §5](docs/archive/router-hand-built-behaviours.md), which is their single home of record and carries the dated re-checks. Standing **2026-09-10**: #1 unmet (LiteLLM raises `BudgetExceededError` when a fallback chain exhausts, and through the proxy an exhausted chain answered `HTTP 500` — a chain that ends, not a terminal rung) · #2 **advanced**, still unmet (the fall-through half is now met by Budget Fallbacks; the caps are money, not the caller's `budget_units`) · #3 unmet (an unmapped model still costs `0.0`), watch [`BerriAI/litellm#30198`](https://github.com/BerriAI/litellm/issues/30198) · #4 **MET (first branch), MEASURED 2026-09-10** against `litellm[proxy]==1.100.1` — the proxy is a wire-reachable sidecar, and nothing 1-3 asks for is available to a library caller and withheld from the wire ([the spike](docs/explanation/spike-litellm-proxy-wire.md)). **One of four is not a gate**: #1, #2 and #3 still block, and ADR-0004 is untouched. **No tasklist is queued for the retirement**, deliberately: the three that remain are upstream facts, and a re-check is not work · L | **Trigger-watch — not a tasklist.** `chief/57-python-router-retirement` was **retired 2026-09-10** (it was a third copy of §5, a month stale). Its one answerable part ran as `chief/86-the-proxy-question` *(merged `21bc253`)* — which answered #4 and **deliberately unparked nothing** |
 
 *Depends on:* four external preconditions (none in agora's gift). Source: `docs/archive/router-hand-built-behaviours.md` §5.
 
-### Phase F — Contract-version pin advances — ⬜ **folded into Phase B2** (scale: S)
+### Phase F — Contract-version pin advances — ✅ **folded into Phase B2**, done (scale: S)
 
 This phase was scoped to one lagging pin (`SPEC_VERSIONS.kgp` at `0.4.0` vs koine's `0.5.0`). The
 2026-08 sweep found **four** lagging pins plus a missing sixth spec, and — the real hole — that no
@@ -322,7 +329,7 @@ against each other, so they can agree perfectly on a version koine left behind. 
 
 | Status | Milestone | Tasklist |
 |---|---|---|
-| ✅ | Repin all six specs in lockstep + record the candidate-version policy + add the koine-reading drift gate — the superset of this phase | `chief/70-spec-pin-repin-and-drift-gate` *(proposed, Phase B2)* |
+| ✅ | Repin all six specs in lockstep + record the candidate-version policy + add the koine-reading drift gate — the superset of this phase | `chief/70-spec-pin-repin-and-drift-gate` *(merged `3263695`, Phase B2)* |
 | ✅ | ~~Decide + apply the KGP pin advance (0.4.0 → 0.5.0)~~ — **retired as subsumed** by `chief/70` (tasklist file removed; the KGP row moved to `0.5.2` with the other five, and the decision it asked for is the policy below) | ~~`chief/58-kgp-version-pin-advance`~~ *(retired)* |
 
 **The candidate-version policy — track-current, ratified or candidate alike.** Stated in full next
@@ -346,7 +353,7 @@ deviation is on the register: agora still emits the legacy KCB extension-URI roo
 *Depends on:* nothing — KGP re-ratification is explicitly *not* a precondition under the policy
 above. Sources: `progress.txt` US-1/US-2, the 2026-08 prior-art sweep's *Verified defects* table.
 
-### Phase G — Agora Studio (the default topology/observability UI) — ⬜ planned (scale: L)
+### Phase G — Agora Studio (the default topology/observability UI) — ✅ complete, 7/7 (scale: L)
 
 Agora ships a default UI **backbone** that visualizes the networked AI apps/services in a user's
 setup — both **internal** (an Insimul/Cuneiform/Lugh/Formant setup wired via rosetta) and
@@ -361,17 +368,17 @@ inventing a new control plane.
 
 | Status | Milestone | Tasklist |
 |---|---|---|
-| ✅ | UI shell / backbone — the app scaffold with **no preconfigured apps/services/connections**; participants come only from the user's own config (rosetta is the internal dogfood, per rosetta's roadmap); source-first TS + React alongside `console/` · M | `chief/60-studio-ui-backbone` *(proposed)* |
-| ✅ | Live topology graph — nodes = AI apps/services, edges = MCP/A2A connections (internal + external), discovered via the KCB `registry/` (addresses, cross-plane paths) and `resolver/` KINP identities · L | `chief/61-studio-topology-graph` *(proposed)* |
-| ✅ | Connection monitoring — per-connection health/status, uptime, and error surfaces over the real MCP/A2A links (never relayed) · M | `chief/62-studio-connection-monitoring` *(proposed)* |
-| ✅ | On-the-wire message viewer **with animation** — messages flowing between services animated along the graph edges in real time, with payload inspection, read from the `console/src/kcs/spans.ts` telemetry reader — **after `chief/55`** (Phase D), so the viewer is built on the ratified emitted-telemetry shape, not the provisional `ObservedSpan` shape Phase D replaces · L | `chief/63-studio-message-viewer-animated` *(proposed)* |
-| ✅ | Analytics & reporting dashboards — traffic, latency, cost (router cost-estimation), and capability-usage across the network — **after `chief/55`** (Phase D), same rationale as the message viewer · M | `chief/64-studio-analytics-dashboards` *(proposed)* |
-| ✅ | Spec-definition viewer — render the koine contracts each participant advertises (KINP/KGP/KCB/KMI/KCS/KFT) plus its AgentCard/manifest, validated by `@agora/schemas` · M | `chief/65-studio-spec-viewer` *(proposed)* |
-| ✅ | Runnable example setups — several example topologies with *thin* AI app/service examples (barely more than local-inference wrappers) so a user sees Studio populated without wiring their own; consumes the published `@agora/sdk`, never imported by it · M | `chief/66-studio-example-setups` *(proposed)* |
+| ✅ | UI shell / backbone — the app scaffold with **no preconfigured apps/services/connections**; participants come only from the user's own config (rosetta is the internal dogfood, per rosetta's roadmap); source-first TS + React alongside `console/` · M | `chief/60-studio-ui-backbone` *(merged `e9ac708`)* |
+| ✅ | Live topology graph — nodes = AI apps/services, edges = MCP/A2A connections (internal + external), discovered via the KCB `registry/` (addresses, cross-plane paths) and `resolver/` KINP identities · L | `chief/61-studio-topology-graph` *(merged `e3ce875`)* |
+| ✅ | Connection monitoring — per-connection health/status, uptime, and error surfaces over the real MCP/A2A links (never relayed) · M | `chief/62-studio-connection-monitoring` *(merged `bc9b9d7`)* |
+| ✅ | On-the-wire message viewer **with animation** — messages flowing between services animated along the graph edges in real time, with payload inspection, read from the `console/src/kcs/spans.ts` telemetry reader — **after `chief/55`** (Phase D), so the viewer is built on the ratified emitted-telemetry shape, not the provisional `ObservedSpan` shape Phase D replaces · L — *built on `55`'s `ObservedSpan`, which is agora's own shape, not a ratified one (see Phase D)* | `chief/63-studio-message-viewer-animated` *(merged `e8ee2ca`)* |
+| ✅ | Analytics & reporting dashboards — traffic, latency, cost (router cost-estimation), and capability-usage across the network — **after `chief/55`** (Phase D), same rationale as the message viewer · M — *same caveat as the viewer* | `chief/64-studio-analytics-dashboards` *(merged `55bc456`)* |
+| ✅ | Spec-definition viewer — render the koine contracts each participant advertises (KINP/KGP/KCB/KMI/KCS/KFT) plus its AgentCard/manifest, validated by `@agora/schemas` · M | `chief/65-studio-spec-viewer` *(merged `47da5cc`)* |
+| ✅ | Runnable example setups — several example topologies with *thin* AI app/service examples (barely more than local-inference wrappers) so a user sees Studio populated without wiring their own; consumes the published `@agora/sdk`, never imported by it · M | `chief/66-studio-example-setups` *(merged `9042002`)* |
 
 *Depends on:* rosetta (the internal/proprietary test setup that dogfoods this UI — see rosetta's roadmap) and koine specs (the KINP/KGP/KCB/KMI/KCS/KFT contracts the spec-definition viewer renders). The telemetry-reading rows (`63`, `64`) additionally depend on `chief/55-kcs-observability-rewrite` (Phase D) so Studio never ships on the provisional `spans.ts` shape. Reads existing surfaces: `registry/`, `resolver/`, `console/src/kcs/spans.ts`, `schemas/`.
 
-### Phase H — Control-plane trust & local-tier hardening — ⬜ planned (scale: M)
+### Phase H — Control-plane trust & local-tier hardening — ✅ complete, 2/2 (scale: M)
 
 Two runtime-commons gaps promoted from prose. The **grant issuer** is the missing service half of
 koine KCB §5: agora holds the relying-party half everywhere (`apr_grant.erl`, the trainer's
@@ -383,8 +390,8 @@ the always-completes ladder's correctness, so it re-proves the §2.3 guards on e
 
 | Status | Milestone | Tasklist |
 |---|---|---|
-| ✅ | **KCB grant issuer** — issuance / rotation / ceiling-policy service per KCB §5, minting the exact `<verb>:<scope>` + `budget_units` shape the relying parties already parse; key rotation with overlap, expiry, published verification material, attenuation that only narrows; consumed cross-repo by `pinakes:111` · M | `chief/67-kcb-grant-issuer` *(proposed)* |
-| ✅ | **Local-backend (Ollama/mlx-serve) hardening** — no dispatch path inherits LiteLLM's `http://localhost:11434` default (a local rung exists only by explicit config), explicit auth/bind posture, and failure modes proven inside the always-completes ladder, in both routers in lockstep · M | `chief/68-local-backend-hardening` *(proposed)* |
+| ✅ | **KCB grant issuer** — issuance / rotation / ceiling-policy service per KCB §5, minting the exact `<verb>:<scope>` + `budget_units` shape the relying parties already parse; key rotation with overlap, expiry, published verification material, attenuation that only narrows; consumed cross-repo by `pinakes:111` · M | `chief/67-kcb-grant-issuer` *(merged `15265a9`)* |
+| ✅ | **Local-backend (Ollama/mlx-serve) hardening** — no dispatch path inherits LiteLLM's `http://localhost:11434` default (a local rung exists only by explicit config), explicit auth/bind posture, and failure modes proven inside the always-completes ladder, in both routers in lockstep · M | `chief/68-local-backend-hardening` *(merged `08d0ef2`)* |
 
 *Depends on:* none in-repo (`67` is consumed by, not dependent on, pinakes; `68` re-proves existing guards). Sources: `koine/specs/capability-bus.md` §5, `docs/explanation/spike-litellm-leaf.md` N2/N3, `docs/archive/router-hand-built-behaviours.md` §2.3.
 
@@ -393,7 +400,7 @@ the always-completes ladder's correctness, so it re-proves the §2.3 guards on e
 | Status | Milestone | Tasklist |
 |---|---|---|
 | 🚧 | **Cutover readiness watch** — both routers stay byte-identical green (a change to the router's external contract lands in both or neither) and the conformance corpus stays *live*, until Phase E's four preconditions trigger. The preconditions' state is read from [`§5`](docs/archive/router-hand-built-behaviours.md), never restated here — **one of the four (#4, the wire-reachable sidecar) is now MET by measurement rather than by waiting, as of 2026-09-10; the other three are not, so the watch continues unchanged** | — |
-| 🚧 | **Vendor/adapter breadth** — keep widening the canonical Rust `wire` codec, or adopt `req_llm` instead if the Phase B evaluation (`chief/75`) says the maintained 21-provider tree beats hand-writing the eighth codec; either way the differentiators stay hand-built (feeds Phase B) | — |
+| 🚧 | **Vendor/adapter breadth** — keep widening the canonical Rust `wire` codec, or adopt `req_llm` instead if the Phase B evaluation (`chief/75`) says the maintained 21-provider tree beats hand-writing the eighth codec; either way the differentiators stay hand-built (feeds Phase B). *(2026-09-11: that evaluation was never authored — see Phase B; `52` took the hand-written road to 16 pairs without it)* | — |
 | 🚧 | **Re-verify the competitive claims** — every dated comparison in `docs/explanation/prior-art.md`, `docs/explanation/spike-litellm-leaf.md` and `docs/archive/router-hand-built-behaviours.md` is re-checked **every 90 days, and before any tasklist that cites one** (last sweep 2026-08-11 → **next due 2026-11-11**), and each claim is then **re-dated or retired** — an undated comparison in those three docs is a defect. The LiteLLM budget claim already went stale once (Phase B2 `chief/71`). The outward-facing twin of *Contract-version tracking* below: that row tracks the contracts agora implements, this one tracks the field agora measures itself against, and both fail the same way — silently, by a fact moving while the prose sits still | — |
 | 🚧 | **Contract-version tracking** — as koine specs revise, bump `schemas/src/versions.ts` and keep every language gate asserting against it in lockstep (feeds Phase F). Paired with *Re-verify the competitive claims* above; the difference is that this one is **gated** (`make check-koine-pins` fails on a lagging row) where the comparisons are re-checked on a cadence, because no gate can read somebody else's release notes | — |
 | 🚧 | **Gate-declaration tracking** — every tasklist that says it is gated on koine gets a verdict once it ships, in `GATE_DECLARATIONS` (`schemas/src/conformance/gated-ship-report.ts`, `make check-gated-ships`): RATIFIED, SHIPPED AHEAD (reported loudly, never blocked — with the proposal that closes it), or NOT A SURFACE GATE. The third member of the family above: *Contract-version tracking* watches a **version** that outran koine, this one watches a **clause that was never written** — agora:55 declared its gate and shipped `ObservedSpan` anyway, unnoticed for weeks (`docs/reference/uncontracted-surfaces.md` §1.1) | `chief/82-take-the-span-vocabulary-back-to-koine` |
@@ -402,7 +409,7 @@ the always-completes ladder's correctness, so it re-proves the §2.3 guards on e
 
 Smaller open threads noted across the docs, each with a known site, none big enough to anchor a phase:
 
-- **Ids in the §7.2 egress report** — `inspectPackEgress` reports a violating entity record *without* an id, because `EgressBearing` reads `record.id` while a KGP §2 entity record is keyed by `csid`; section + index still locate it, so it was left alone in `schemas/` (`progress.txt` US-1). *(promoted to a tasklist 2026-08-25: `chief/83-the-egress-report-loses-the-id` — a diagnosed defect in the containment-enforcement path is not a thread too small to anchor a phase)*
+- ✅ **Ids in the §7.2 egress report** — `inspectPackEgress` reports a violating entity record *without* an id, because `EgressBearing` reads `record.id` while a KGP §2 entity record is keyed by `csid`; section + index still locate it, so it was left alone in `schemas/` (`progress.txt` US-1). *(promoted to a tasklist 2026-08-25: `chief/83-the-egress-report-loses-the-id` — a diagnosed defect in the containment-enforcement path is not a thread too small to anchor a phase — **merged `a6edc07`**: the report now identifies the record it reports, and the same confusion was looked for everywhere else)*
 - ✅ **Harden the Ollama localhost default** — *promoted to a tasklist*: now Phase H's `chief/68-local-backend-hardening` (the default must be overridden, not inherited, plus auth/bind posture and ladder failure modes; `docs/explanation/spike-litellm-leaf.md` N2/N3).
 - **Re-prove the guards on any new dispatch path** — `resolve_all` never raising and `unpriced` never passing a ceiling must be re-asserted whenever a Phase-B adapter adds a rung (`docs/archive/router-hand-built-behaviours.md` §2.3).
 
@@ -410,7 +417,8 @@ Smaller open threads noted across the docs, each with a known site, none big eno
 
 ## Chief Tasklist Status
 
-- **4/4 built-program tasklists merged**; 22 proposed forward tasklists authored (`tasks/chief/*.json`, `passes:false`, unrun) — pending a run, not merged, of which **0 are now parked** — this line claimed 2 and both halves had gone stale. `72-kcb-extension-uri-migration` MERGED at `9d3d07e`, and `57-python-router-retirement` was **retired 2026-09-10** as a duplicate of the Phase-E preconditions doc, its one answerable story split out as `86-the-proxy-question` (runnable). Re-measured with `chief status`, not carried forward; `58-kgp-version-pin-advance` was **retired as subsumed** by `70` and its file removed. Records live in **[CORRECTED 2026-08-25 — these merged; see the reconciliation block at the top of this file.]**
+- **Measured 2026-09-11, not carried forward.** [`tasks/chief/completed/`](tasks/chief/completed/) holds **42** records: **41 merged**, every `mergedToMain` an ancestor of `HEAD` — bands `10`–`40` (4), `41`, `50`–`56`, `60`–`86`, `900`, `901` — and **1 retired**, `57-python-router-retirement` (2026-09-10, no `mergedToMain`, superseded by §5 of the preconditions doc, the Phase E trigger-watch and `86`). `tasks/chief/` holds **0** active, **0** parked. Named nowhere else on this page: `900-dead-code-paydown` (`d3e17c7`) and `901-docs-tell-the-truth` (`673d6f8`). The one row this page had ticked without a tasklist behind it is Phase B's `req_llm` evaluation — the stem `75` it cited belongs to `75-encode-scenarios-as-kcs`.
+- ~~**4/4 built-program tasklists merged**; 22 proposed forward tasklists authored (`tasks/chief/*.json`, `passes:false`, unrun) — pending a run, not merged, of which **0 are now parked**~~ *(stale — superseded by the line above)* — this line claimed 2 and both halves had gone stale. `72-kcb-extension-uri-migration` MERGED at `9d3d07e`, and `57-python-router-retirement` was **retired 2026-09-10** as a duplicate of the Phase-E preconditions doc, its one answerable story split out as `86-the-proxy-question` (runnable). Re-measured with `chief status`, not carried forward; `58-kgp-version-pin-advance` was **retired as subsumed** by `70` and its file removed. Records live in **[CORRECTED 2026-08-25 — these merged; see the reconciliation block at the top of this file.]**
   [`tasks/chief/completed/`](tasks/chief/completed/): `10-litellm-leaf-gateway`,
   `20-client-sdk-and-starter`, `30-translation-otio`, `40-fabric-data-plane-bridges` — each with a
   `mergedToMain` commit and all user stories `passes: true`.
@@ -418,8 +426,8 @@ Smaller open threads noted across the docs, each with a known site, none big eno
   `koine:40-fabric-producer-contracts`); both dependencies were satisfied before the agora work
   merged.
 - **22 proposed tasklists** (`chief/41`, `chief/50`–`57`, `chief/60`–`66`, `chief/67`–`68`,
-  `chief/69`–`72`) back the planned Phases A–H above — **now authored** (`tasks/chief/*.json`,
-  `passes: false`, unrun); they are numbered to not collide with the merged bands or the cross-repo
+  `chief/69`–`72`) back the planned Phases A–H above — ~~**now authored** (`tasks/chief/*.json`,
+  `passes: false`, unrun)~~ *(2026-09-11: 21 merged; `57` retired)*; they are numbered to not collide with the merged bands or the cross-repo
   `agora:80`/`agora:90` references. `chief/50` additionally encodes its now-merged cross-repo closure deps
   (`cuneiform:90-finetune-client`, `lugh:30-kft-provider-manifest`), and `chief/63`/`64` depend on
   `chief/55` so Studio is never built on the provisional telemetry shape.
