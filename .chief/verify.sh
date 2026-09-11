@@ -7,6 +7,20 @@
 # checked out; $CHIEF_BASE_BRANCH names the base (use it to baseline if you want).
 set -uo pipefail
 
+# --- roadmap truth gate ------------------------------------------------------
+# ROADMAP.md read against tasks/chief/completed/: every completed tasklist named by
+# its FULL stem (in the roadmap or the generated ledger), no row marked OPEN over
+# work that has MERGED, and every parked tasklist reading as PARKED.
+#
+# UNCONDITIONAL, and deliberately above everything below: it is not path-scoped and
+# is not skipped on an empty diff, because the property is a property of the TREE
+# and the drift happens on branches that touch neither ROADMAP.md nor tasks/chief/ —
+# a tasklist merging is what makes some other row stale. It READS and never
+# rewrites; a row that legitimately outlives the tasklist beneath it goes in
+# scripts/roadmap-truth-allow.txt with what still remains.
+bash scripts/check-roadmap-truth.sh \
+  || { echo "verify: roadmap truth (see above)"; exit 1; }
+
 changed="$(git diff --name-only "$CHIEF_BASE_BRANCH"...HEAD)"
 [ -z "$changed" ] && { echo "verify: no diff vs $CHIEF_BASE_BRANCH"; exit 0; }
 

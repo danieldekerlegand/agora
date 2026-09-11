@@ -1,0 +1,51 @@
+# roadmap-truth-allow.txt — rows that legitimately stay OPEN while naming a MERGED tasklist.
+#
+# Read by scripts/check-roadmap-truth.sh (STALE leg). One stem per line. A stem
+# belongs here ONLY when the roadmap row is deliberately BROADER than the tasklist
+# that merged under it — the code landed, and the row tracks something the code
+# alone cannot close. Every entry states what remains, so the exemption can be
+# retired when it does.
+#
+# This is not a place to silence drift. A row that is simply out of date gets
+# fixed, not exempted.
+#
+# Recorded 2026-09-11, verified by reading the row.
+
+# KFT fine-tune — the trainer implements and gates every KFT surface and now
+# TRAINS one `modality × method` pair (`text-generation` × `dpo`) on the bound
+# out-of-process engine, inside a stated small envelope. The row's own last cell
+# says "closed by Phase A + `74-trainer-engine-or-honest-refusal`": every other
+# pair still refuses with a graded code, and the LARGE-SCALE TIER is Phase A
+# engine work that has not shipped. The row tracks the tier, not the seam.
+74-trainer-engine-or-honest-refusal
+
+# Added 2026-09-11, each verified by reading the row it exempts.
+
+# Phase B — the `req_llm` breadth evaluation. The row is 🚧 over work that was NEVER
+# AUTHORED: no `75-req-llm-breadth-evaluation` exists, and the row names the merged
+# stem only to record where that stem NUMBER went instead. What remains is the
+# breadth call itself — `73` answered the TRANSPORT half against the same six
+# criteria and `52` hand-widened the codec to 16 pairs, while `prior-art.md` still
+# records `req_llm` as unevaluated.
+75-encode-scenarios-as-kcs
+
+# KCS observability. Both tasklists MERGED — `55` shipped the `ObservedSpan` shape
+# and the §5 control-plane vocabulary, `82` sorted the uncontracted surfaces, took
+# the vocabulary back to koine as a draft ADR, and made the gated-ship report name
+# it on every run. The row's own last sentence states what remains: "Closes when
+# koine folds the clause and `spans.ts` is rewritten against it." No ratified KCS
+# emitted-telemetry extension exists, and folding one is not this repo's act.
+55-kcs-observability-rewrite
+
+# The same koine fold, plus the standing *Gate-declaration tracking* row, which
+# names `82` as the tasklist that built the reporting and stays open because the
+# watch itself is ongoing: every tasklist that says it is gated on koine gets a
+# verdict once it ships. A watch closes when there is nothing left to watch.
+82-take-the-span-vocabulary-back-to-koine
+
+# Phase E — retire the Python router. The tasklist merged and answered precondition
+# #4: the proxy is a wire-reachable sidecar, MEASURED 2026-09-10, and it
+# deliberately unparked nothing. What remains is #1, #2 and #3 — three upstream
+# facts with dated re-checks, none of them in this repo's gift, and no tasklist is
+# queued for the retirement because a re-check is not work.
+86-the-proxy-question
