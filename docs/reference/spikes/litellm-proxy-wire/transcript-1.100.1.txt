@@ -1,0 +1,457 @@
+# LiteLLM proxy on http://127.0.0.1:57977 · stub vendor on http://127.0.0.1:57976
+
+$ GET http://127.0.0.1:57977/health/readiness
+< HTTP 200
+< {
+  "status": "healthy",
+  "db": "Not connected"
+}
+
+
+==============================================================================
+W0 — the sidecar is wire-reachable at all (the uncontested half of precondition 4)
+==============================================================================
+
+$ POST http://127.0.0.1:57977/v1/chat/completions
+> {"model": "mapped-rung", "messages": [{"role": "user", "content": "hello"}]}
+< HTTP 200
+< x-litellm-attempted-fallbacks: 0
+< x-litellm-attempted-retries: 0
+< x-litellm-call-id: 0cd31b31-1a06-4146-8e3e-2ef1b1288f15
+< x-litellm-callback-duration-ms: 0.0
+< x-litellm-key-spend: 5.85e-06
+< x-litellm-model-api-base: http://127.0.0.1:57976/ok
+< x-litellm-model-group: mapped-rung
+< x-litellm-model-id: 732116a5df5daeb23cbfca5ab7884b4c7756d2282b0ac6ad8f2b5b5035226123
+< x-litellm-model-name: openai/gpt-4o-mini
+< x-litellm-overhead-duration-ms: 7.17
+< x-litellm-response-cost: 5.85e-06
+< x-litellm-response-cost-discount-amount: 0.0
+< x-litellm-response-cost-input: 1.6499999999999999e-06
+< x-litellm-response-cost-margin-amount: 0.0
+< x-litellm-response-cost-margin-percent: 0.0
+< x-litellm-response-cost-original: 5.85e-06
+< x-litellm-response-cost-output: 4.2e-06
+< x-litellm-response-cost-tool-usage: 0.0
+< x-litellm-response-duration-ms: 239.035
+< x-litellm-version: 1.100.1
+< {
+  "id": "chatcmpl-stub",
+  "created": 1757462400,
+  "model": "mapped-rung",
+  "object": "chat.completion",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "stub answer",
+        "role": "assistant",
+        "provider_specific_fields": {
+          "refusal": null
+        }
+      },
+      "provider_specific_fields": {}
+    }
+  ],
+  "usage": {
+    "completion_tokens": 7,
+    "prompt_tokens": 11,
+    "total_tokens": 18
+  }
+}
+
+
+==============================================================================
+W1 — precondition 1: does an exhausted chain end in an ANSWER or in an ERROR?
+==============================================================================
+
+$ POST http://127.0.0.1:57977/v1/chat/completions
+> {"model": "broken-rung", "messages": [{"role": "user", "content": "hello"}]}
+< HTTP 500
+< x-litellm-call-id: d6370fdc-d1c8-4172-bf45-1e0ebe3ec6ee
+< x-litellm-key-spend: 0.0
+< x-litellm-response-cost: 0
+< x-litellm-timeout: 20
+< {
+  "error": {
+    "message": "litellm.InternalServerError: InternalServerError: OpenAIException - stub vendor is down. Received Model Group=broken-rung\nAvailable Model Group Fallbacks=['also-broken-rung']\nError doing the fallback: litellm.InternalServerError: InternalServerError: OpenAIException - stub vendor is downNo fallback model group found for original model_group=also-broken-rung. Fallbacks=[{'broken-rung': ['also-broken-rung']}, {'broken-above-terminal': ['terminal-placeholder']}]. Received Model Group=also-broken-rung\nAvailable Model Group Fallbacks=None\nError doing the fallback: litellm.InternalServerError: InternalServerError: OpenAIException - stub vendor is downNo fallback model group found for original model_group=also-broken-rung. Fallbacks=[{'broken-rung': ['also-broken-rung']}, {'broken-above-terminal': ['terminal-placeholder']}]",
+    "type": null,
+    "param": null,
+    "code": "500"
+  }
+}
+
+
+==============================================================================
+W2 — precondition 1: is a never-fails rung reachable over the wire, and whose code is it?
+==============================================================================
+
+$ POST http://127.0.0.1:57977/v1/chat/completions
+> {"model": "terminal-placeholder", "messages": [{"role": "user", "content": "hello"}]}
+< HTTP 200
+< x-litellm-attempted-fallbacks: 0
+< x-litellm-attempted-retries: 0
+< x-litellm-call-id: 1e003be0-30b5-4761-89b5-834db0bab302
+< x-litellm-callback-duration-ms: 0.0
+< x-litellm-key-spend: 0.0
+< x-litellm-model-group: terminal-placeholder
+< x-litellm-model-id: b1ece5e0e5ac8b627badb28cb51ea5575863c67ce9888fecadcc7ae8e9303174
+< x-litellm-model-name: agora-terminal/placeholder
+< x-litellm-response-cost-discount-amount: 0.0
+< x-litellm-response-cost-input: 0.0
+< x-litellm-response-cost-margin-amount: 0.0
+< x-litellm-response-cost-margin-percent: 0.0
+< x-litellm-response-cost-original: 0.0
+< x-litellm-response-cost-output: 0
+< x-litellm-response-cost-tool-usage: 0.0
+< x-litellm-response-duration-ms: 0.722
+< x-litellm-version: 1.100.1
+< {
+  "id": "chatcmpl-18316297-6701-4263-8ab0-6e15c9c0cd59",
+  "created": 1789088707,
+  "model": "terminal-placeholder",
+  "object": "chat.completion",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "placeholder: this rung is deterministic, offline and free.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "usage": {
+    "completion_tokens": 0,
+    "prompt_tokens": 0,
+    "total_tokens": 0
+  }
+}
+
+$ POST http://127.0.0.1:57977/v1/chat/completions
+> {"model": "broken-above-terminal", "messages": [{"role": "user", "content": "hello"}]}
+< HTTP 200
+< x-litellm-attempted-fallbacks: 1
+< x-litellm-attempted-retries: 0
+< x-litellm-call-id: 20e4c5fd-899c-4fef-bd93-785e99124025
+< x-litellm-callback-duration-ms: 0.0
+< x-litellm-key-spend: 0.0
+< x-litellm-model-group: terminal-placeholder
+< x-litellm-model-id: b1ece5e0e5ac8b627badb28cb51ea5575863c67ce9888fecadcc7ae8e9303174
+< x-litellm-model-name: agora-terminal/placeholder
+< x-litellm-overhead-duration-ms: -0.237
+< x-litellm-response-cost-discount-amount: 0.0
+< x-litellm-response-cost-input: 0.0
+< x-litellm-response-cost-margin-amount: 0.0
+< x-litellm-response-cost-margin-percent: 0.0
+< x-litellm-response-cost-original: 0.0
+< x-litellm-response-cost-output: 0
+< x-litellm-response-cost-tool-usage: 0.0
+< x-litellm-response-duration-ms: 0.7010000000000001
+< x-litellm-version: 1.100.1
+< {
+  "id": "chatcmpl-babe7add-66a0-4a40-8c09-498b4f37badc",
+  "created": 1789088707,
+  "model": "placeholder",
+  "object": "chat.completion",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "placeholder: this rung is deterministic, offline and free.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "usage": {
+    "completion_tokens": 0,
+    "prompt_tokens": 0,
+    "total_tokens": 0
+  }
+}
+
+
+==============================================================================
+W3 — precondition 2: is there a PER-REQUEST, caller-supplied ceiling on the wire?
+==============================================================================
+
+$ POST http://127.0.0.1:57977/v1/chat/completions
+> {"model": "mapped-rung", "messages": [{"role": "user", "content": "hello"}], "max_budget": 0}
+< HTTP 200
+< x-litellm-attempted-fallbacks: 0
+< x-litellm-attempted-retries: 0
+< x-litellm-call-id: d4083aad-52b0-4357-ab64-1ed6abda80af
+< x-litellm-callback-duration-ms: 0.0
+< x-litellm-key-spend: 5.85e-06
+< x-litellm-model-api-base: http://127.0.0.1:57976/ok
+< x-litellm-model-group: mapped-rung
+< x-litellm-model-id: 732116a5df5daeb23cbfca5ab7884b4c7756d2282b0ac6ad8f2b5b5035226123
+< x-litellm-model-name: openai/gpt-4o-mini
+< x-litellm-overhead-duration-ms: 0.597
+< x-litellm-response-cost: 5.85e-06
+< x-litellm-response-cost-discount-amount: 0.0
+< x-litellm-response-cost-input: 1.6499999999999999e-06
+< x-litellm-response-cost-margin-amount: 0.0
+< x-litellm-response-cost-margin-percent: 0.0
+< x-litellm-response-cost-original: 5.85e-06
+< x-litellm-response-cost-output: 4.2e-06
+< x-litellm-response-cost-tool-usage: 0.0
+< x-litellm-response-duration-ms: 1.578
+< x-litellm-version: 1.100.1
+< {
+  "id": "chatcmpl-stub",
+  "created": 1757462400,
+  "model": "mapped-rung",
+  "object": "chat.completion",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "stub answer",
+        "role": "assistant",
+        "provider_specific_fields": {
+          "refusal": null
+        }
+      },
+      "provider_specific_fields": {}
+    }
+  ],
+  "usage": {
+    "completion_tokens": 7,
+    "prompt_tokens": 11,
+    "total_tokens": 18
+  }
+}
+
+$ POST http://127.0.0.1:57977/v1/chat/completions
+> x-litellm-max-budget: 0
+> {"model": "mapped-rung", "messages": [{"role": "user", "content": "hello"}]}
+< HTTP 200
+< x-litellm-attempted-fallbacks: 0
+< x-litellm-attempted-retries: 0
+< x-litellm-call-id: dedfac3e-3acb-4a1b-a2a5-9eb2fa16ef83
+< x-litellm-callback-duration-ms: 0.0
+< x-litellm-key-spend: 5.85e-06
+< x-litellm-model-api-base: http://127.0.0.1:57976/ok
+< x-litellm-model-group: mapped-rung
+< x-litellm-model-id: 732116a5df5daeb23cbfca5ab7884b4c7756d2282b0ac6ad8f2b5b5035226123
+< x-litellm-model-name: openai/gpt-4o-mini
+< x-litellm-overhead-duration-ms: 0.515
+< x-litellm-response-cost: 5.85e-06
+< x-litellm-response-cost-discount-amount: 0.0
+< x-litellm-response-cost-input: 1.6499999999999999e-06
+< x-litellm-response-cost-margin-amount: 0.0
+< x-litellm-response-cost-margin-percent: 0.0
+< x-litellm-response-cost-original: 5.85e-06
+< x-litellm-response-cost-output: 4.2e-06
+< x-litellm-response-cost-tool-usage: 0.0
+< x-litellm-response-duration-ms: 1.3339999999999999
+< x-litellm-version: 1.100.1
+< {
+  "id": "chatcmpl-stub",
+  "created": 1757462400,
+  "model": "mapped-rung",
+  "object": "chat.completion",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "stub answer",
+        "role": "assistant",
+        "provider_specific_fields": {
+          "refusal": null
+        }
+      },
+      "provider_specific_fields": {}
+    }
+  ],
+  "usage": {
+    "completion_tokens": 7,
+    "prompt_tokens": 11,
+    "total_tokens": 18
+  }
+}
+
+$ POST http://127.0.0.1:57977/v1/chat/completions
+> {"model": "mapped-rung", "messages": [{"role": "user", "content": "hello"}], "budget_units": 0}
+< HTTP 200
+< x-litellm-attempted-fallbacks: 0
+< x-litellm-attempted-retries: 0
+< x-litellm-call-id: 7126b05e-774a-4fbe-ac4b-d867ad0bafe9
+< x-litellm-callback-duration-ms: 0.0
+< x-litellm-key-spend: 5.85e-06
+< x-litellm-model-api-base: http://127.0.0.1:57976/ok
+< x-litellm-model-group: mapped-rung
+< x-litellm-model-id: 732116a5df5daeb23cbfca5ab7884b4c7756d2282b0ac6ad8f2b5b5035226123
+< x-litellm-model-name: openai/gpt-4o-mini
+< x-litellm-overhead-duration-ms: 0.522
+< x-litellm-response-cost: 5.85e-06
+< x-litellm-response-cost-discount-amount: 0.0
+< x-litellm-response-cost-input: 1.6499999999999999e-06
+< x-litellm-response-cost-margin-amount: 0.0
+< x-litellm-response-cost-margin-percent: 0.0
+< x-litellm-response-cost-original: 5.85e-06
+< x-litellm-response-cost-output: 4.2e-06
+< x-litellm-response-cost-tool-usage: 0.0
+< x-litellm-response-duration-ms: 1.57
+< x-litellm-version: 1.100.1
+< {
+  "id": "chatcmpl-stub",
+  "created": 1757462400,
+  "model": "mapped-rung",
+  "object": "chat.completion",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "stub answer",
+        "role": "assistant",
+        "provider_specific_fields": {
+          "refusal": null
+        }
+      },
+      "provider_specific_fields": {}
+    }
+  ],
+  "usage": {
+    "completion_tokens": 7,
+    "prompt_tokens": 11,
+    "total_tokens": 18
+  }
+}
+
+$ POST http://127.0.0.1:57977/key/generate
+> {"max_budget": 0.0001, "models": ["mapped-rung"]}
+< HTTP 500
+< {
+  "error": {
+    "message": "{'error': 'DB not connected. This endpoint needs a database; set DATABASE_URL to a PostgreSQL connection string (postgresql://...) to enable it. See https://docs.litellm.ai/docs/proxy/virtual_keys'}",
+    "type": "internal_server_error",
+    "param": "None",
+    "code": "500"
+  }
+}
+
+
+==============================================================================
+W4 — precondition 3: what does the wire charge for an UNMAPPED model?
+==============================================================================
+
+$ POST http://127.0.0.1:57977/v1/chat/completions
+> {"model": "mapped-rung", "messages": [{"role": "user", "content": "hello"}]}
+< HTTP 200
+< x-litellm-attempted-fallbacks: 0
+< x-litellm-attempted-retries: 0
+< x-litellm-call-id: bf6f2160-773b-411a-826b-3ad93c91f868
+< x-litellm-callback-duration-ms: 0.0
+< x-litellm-key-spend: 5.85e-06
+< x-litellm-model-api-base: http://127.0.0.1:57976/ok
+< x-litellm-model-group: mapped-rung
+< x-litellm-model-id: 732116a5df5daeb23cbfca5ab7884b4c7756d2282b0ac6ad8f2b5b5035226123
+< x-litellm-model-name: openai/gpt-4o-mini
+< x-litellm-overhead-duration-ms: 0.713
+< x-litellm-response-cost: 5.85e-06
+< x-litellm-response-cost-discount-amount: 0.0
+< x-litellm-response-cost-input: 1.6499999999999999e-06
+< x-litellm-response-cost-margin-amount: 0.0
+< x-litellm-response-cost-margin-percent: 0.0
+< x-litellm-response-cost-original: 5.85e-06
+< x-litellm-response-cost-output: 4.2e-06
+< x-litellm-response-cost-tool-usage: 0.0
+< x-litellm-response-duration-ms: 1.6700000000000002
+< x-litellm-version: 1.100.1
+< {
+  "id": "chatcmpl-stub",
+  "created": 1757462400,
+  "model": "mapped-rung",
+  "object": "chat.completion",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "stub answer",
+        "role": "assistant",
+        "provider_specific_fields": {
+          "refusal": null
+        }
+      },
+      "provider_specific_fields": {}
+    }
+  ],
+  "usage": {
+    "completion_tokens": 7,
+    "prompt_tokens": 11,
+    "total_tokens": 18
+  }
+}
+
+$ POST http://127.0.0.1:57977/v1/chat/completions
+> {"model": "unmapped-rung", "messages": [{"role": "user", "content": "hello"}]}
+< HTTP 200
+< x-litellm-attempted-fallbacks: 0
+< x-litellm-attempted-retries: 0
+< x-litellm-call-id: e0e94237-405b-4f45-a131-043de6a2bbd2
+< x-litellm-callback-duration-ms: 0.0
+< x-litellm-key-spend: 0.0
+< x-litellm-model-api-base: http://127.0.0.1:57976/ok
+< x-litellm-model-group: unmapped-rung
+< x-litellm-model-id: b31daf0daa6cca803027a0c60a595e22203fb9623a6b847429a4d25d86c6479c
+< x-litellm-model-name: openai/agora-probe-unmapped-model-v0
+< x-litellm-overhead-duration-ms: 0.756
+< x-litellm-response-cost-discount-amount: 0.0
+< x-litellm-response-cost-input: 0.0
+< x-litellm-response-cost-margin-amount: 0.0
+< x-litellm-response-cost-margin-percent: 0.0
+< x-litellm-response-cost-original: 0.0
+< x-litellm-response-cost-output: 0.0
+< x-litellm-response-cost-tool-usage: 0.0
+< x-litellm-response-duration-ms: 2.238
+< x-litellm-version: 1.100.1
+< {
+  "id": "chatcmpl-stub",
+  "created": 1757462400,
+  "model": "unmapped-rung",
+  "object": "chat.completion",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "stub answer",
+        "role": "assistant",
+        "provider_specific_fields": {
+          "refusal": null
+        }
+      },
+      "provider_specific_fields": {}
+    }
+  ],
+  "usage": {
+    "completion_tokens": 7,
+    "prompt_tokens": 11,
+    "total_tokens": 18
+  }
+}
+
+$ GET http://127.0.0.1:57977/model/info
+< HTTP 200
+< {
+  "data": [
+    {
+      "model_name": "mapped-rung",
+      "input_cost_per_token": 1.5e-07,
+      "output_cost_per_token": 6e-07
+    },
+    {
+      "model_name": "unmapped-rung",
+      "input_cost_per_token": 0,
+      "output_cost_per_token": 0
+    }
+  ]
+}
