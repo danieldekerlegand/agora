@@ -220,3 +220,25 @@ summary.
 - **Reverting the recurring `prd.json` churn is the correct move, not a shortcut.** Committing it
   would be a no-op normalize commit that the driver rewrites back next run; five such commits are
   already in this branch's history and none of them changed anything.
+
+---
+
+## Pass 2026-09-10 (eighth) — second consecutive no-op; the branch is done
+
+No story work. US-1 (`05ef66f`) and US-2 (`c681bb9`) are on the branch and `passes: true` in both
+`.chief/state/prd.json` and `tasks/chief/86-the-proxy-question.json`. No source, doc or test was
+touched — there is nothing left in this tasklist to implement.
+
+The `⚠️ PRIOR VERIFICATION FAILED` block remains struck (`## [RESOLVED 2026-09-10] …`) and this
+pass, like the seventh, did not re-enter the re-verify cycle. `.chief/state/prd.json` arrived
+dirty with the same em-dash serializer churn for the eighth run running; confirmed `json.load`-equal
+to HEAD and reverted rather than committed.
+
+This note was committed BEFORE `chief verify`, per the standing rule. Result in the iteration
+summary.
+
+### Learnings for future iterations
+
+- Two consecutive passes now open, find both stories done and the marker struck, and close in a
+  handful of calls. That is what "cheap" looks like for a finished tasklist; passes two through
+  five cost an iteration each purely because the marker's header was left standing.
