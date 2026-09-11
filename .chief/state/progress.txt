@@ -56,3 +56,30 @@ Gate: `make check` via `chief verify` — exit 0, green, recorded for tree a1353
 * This tasklist is a template for the shape: **one answerable question split out of a
   waiting-room tasklist, measured once, verdict written where the gate reads it.** The other three
   Phase E preconditions stay a watch because no effort moves them.
+
+## Final pass — no story remained; branch re-verified for merge (f335443)
+
+Both US-1 and US-2 already read `passes: true` in the runtime PRD *and* in the tracked
+`tasks/chief/86-the-proxy-question.json`, and `.chief/state/progress.txt` carries no
+`⚠️ PRIOR VERIFICATION FAILED` block. The only work left was bookkeeping.
+
+The worktree was dirty with one file: the driver had rewritten `.chief/state/prd.json` with
+literal UTF-8 where the committed copy had `\u` escapes. Byte-for-byte the same content — same
+two stories, same `passes: true`, same notes — so it was committed as a `chore`, not re-derived.
+
+Gate: `make check` via `chief verify` — **exit 0, RECORDED for tree ed55b8af**. Erlang gate did
+NOT skip: `rebar3` at `~/.local/bin/rebar3` and `escript` under OTP 27.3.4.16 (`mise where
+erlang`) are both reachable, which is the condition the skip branch tests. Rust/translation tail:
+6 passed / 0 failed in translation-core, 22 wasm checks, 20 passed + 1 skipped in PyO3.
+
+### Learnings for future iterations
+
+* **`.chief/state/` is gitignored AND tracked.** `git add .chief/state/prd.json` fails with
+  "paths are ignored by one of your .gitignore files" even though `git status` shows it as `M`
+  and `git ls-files` lists it. Use `git add -f`. Worth knowing before concluding the file is
+  untracked runtime state that should be left alone — the prior iterations did commit it.
+* **Commit before `chief verify`, and check the tree hash it records.** US-2's note recorded a
+  green verdict for tree `a1353e63`, but two `chore` commits landed after it, so HEAD's tree was
+  `8eb507ac` by the time this iteration started and the recorded verdict no longer applied to
+  anything chief would check. The verdict is keyed on the tree, so any commit after the verify —
+  including a docs or bookkeeping one — invalidates it and the merge-time gate pays again.
