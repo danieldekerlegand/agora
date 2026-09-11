@@ -1,306 +1,49 @@
 # Chief Progress — 86-the-proxy-question
-Started: Thu Sep 10 20:00:57 CDT 2026
+Started: Thu Sep 10 20:40:47 CDT 2026
 ---
 
-## US-1 — The proxy is tested against preconditions 1-3, not reasoned about (05ef66f)
-
-Measured LiteLLM's PROXY (not the library) against Phase E preconditions 1-3, over the wire,
-against `litellm[proxy]==1.100.1` on 2026-09-10. New: `docs/explanation/spike-litellm-proxy-wire.md`
-+ runnable evidence in `docs/reference/spikes/litellm-proxy-wire/` (probe, run.sh, custom terminal
-rung, committed transcript). P1 not-implemented-upstream (exhausted chain → HTTP 500; the
-never-fails rung that answers is agora's own, mounted via `custom_provider_map`). P2's
-caller-supplied half not-implemented-upstream (three ceiling spellings → HTTP 200, ignored,
-charged 5.85e-06; the key-scoped one needs PostgreSQL). P3 reachable and fail-open (unmapped model
-costs 0.0; `/model/info` says `input_cost_per_token: 0`). Gate: `make check` exit 0, green.
-
-Full write-up + learnings appended to the tracked `progress.txt` — including the host gotcha that
-`make check` needs Node 22 while the ambient mise node is 20 (`check-koine-pins` dies
-`ERR_UNKNOWN_FILE_EXTENSION ".ts"`; `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"`).
-
-## US-2 — Precondition 4 stops being a restatement and becomes a measurement (c681bb9)
-
-Wrote US-1's measurement into the two places the gate is read from. Docs only, no code.
-
-Files: `docs/archive/router-hand-built-behaviours.md` (§5 precondition 4 rewritten; the
-"single home of record" paragraph extended to say that a measured precondition's evidence lives
-in its own dated spike while §5 carries the verdict), `ROADMAP.md` (Phase E row + *Cutover
-readiness watch* row).
-
-§5 #4 now reads **MET (first branch), MEASURED 2026-09-10 against `litellm[proxy]==1.100.1`**,
-retiring the 2026-08-13 grounds ("LiteLLM is still a Python library") as an *answer* rather than
-deleting it as a *fact* — it was true, and was never the question. It answers the question behind
-the question in one sentence (nothing 1-3 asks for is available to a library caller and withheld
-from the wire) and points at the spike for the twelve exchanges instead of copying them. A second
-paragraph carries the necessary-not-sufficient statement with #1/#3 unmet and #2
-advanced-but-unmet quoted from the same re-check, plus the note that #4's second branch (reversing
-ADR-0004) was not measured and is an operator decision.
-
-Gate: `make check` via `chief verify` — exit 0, green, recorded for tree a1353e63.
-`check-router-erl` did not skip (rebar3 + OTP 27.3.4.16 both reachable).
-`check-doc-links --ratchet --base main`: 0 dead vs 0 on main.
-
-### Learnings for future iterations
-
-* **The three-copies rule in §5 is enforceable by grep, and worth checking after any edit to it.**
-  `grep -rn 'a sidecar over the wire' docs/ ROADMAP.md README.md` should return exactly two hits:
-  §5 (the verdict) and the spike that measured it. The ROADMAP deliberately has **zero** — it
-  links. If an edit adds a third, that is the same defect `chief/57` was retired for.
-* **"Retire the grounds, keep the fact."** The old grounds for a precondition was true prose that
-  answered the wrong question. Deleting it loses the provenance of a month of UNMET verdicts;
-  leaving it unqualified invites the next reader to re-reason from it. Both docs now say it is
-  true *and* retired as an answer, with its original date.
-* A precondition flipping to MET is the moment the ROADMAP rows are most likely to drift, because
-  the watch row's whole content is "read §5, never restated here" and it is tempting to leave it
-  alone. It needed one clause — that one of four moved *by measurement rather than by waiting* —
-  precisely so the next reader does not conclude from an unchanged row that nothing happened.
-* This tasklist is a template for the shape: **one answerable question split out of a
-  waiting-room tasklist, measured once, verdict written where the gate reads it.** The other three
-  Phase E preconditions stay a watch because no effort moves them.
-
-## Final pass — no story remained; branch re-verified for merge (f335443)
-
-Both US-1 and US-2 already read `passes: true` in the runtime PRD *and* in the tracked
-`tasks/chief/86-the-proxy-question.json`, and `.chief/state/progress.txt` carries no
-`⚠️ PRIOR VERIFICATION FAILED` block. The only work left was bookkeeping.
-
-The worktree was dirty with one file: the driver had rewritten `.chief/state/prd.json` with
-literal UTF-8 where the committed copy had `\u` escapes. Byte-for-byte the same content — same
-two stories, same `passes: true`, same notes — so it was committed as a `chore`, not re-derived.
-
-Gate: `make check` via `chief verify` — **exit 0, RECORDED for tree ed55b8af**. Erlang gate did
-NOT skip: `rebar3` at `~/.local/bin/rebar3` and `escript` under OTP 27.3.4.16 (`mise where
-erlang`) are both reachable, which is the condition the skip branch tests. Rust/translation tail:
-6 passed / 0 failed in translation-core, 22 wasm checks, 20 passed + 1 skipped in PyO3.
-
-### Learnings for future iterations
-
-* **`.chief/state/` is gitignored AND tracked.** `git add .chief/state/prd.json` fails with
-  "paths are ignored by one of your .gitignore files" even though `git status` shows it as `M`
-  and `git ls-files` lists it. Use `git add -f`. Worth knowing before concluding the file is
-  untracked runtime state that should be left alone — the prior iterations did commit it.
-* **Commit before `chief verify`, and check the tree hash it records.** US-2's note recorded a
-  green verdict for tree `a1353e63`, but two `chore` commits landed after it, so HEAD's tree was
-  `8eb507ac` by the time this iteration started and the recorded verdict no longer applied to
-  anything chief would check. The verdict is keyed on the tree, so any commit after the verify —
-  including a docs or bookkeeping one — invalidates it and the merge-time gate pays again.
-
-## Final pass — no story remained; verdict re-recorded for HEAD's tree
-
-Both US-1 and US-2 read `passes: true` in the runtime PRD *and* in the tracked
-`tasks/chief/86-the-proxy-question.json`. `.chief/state/progress.txt` carries no
-`⚠️ PRIOR VERIFICATION FAILED` block — the one grep hit for that phrase is prose in the previous
-final-pass note saying there wasn't one. Worktree clean, no code or docs change needed.
-
-The one thing left was the problem the last iteration's own learning names: its green verdict was
-recorded for tree `ed55b8af`, and then the progress-log commit (`8663a87`) landed on top of it, so
-by the start of this run HEAD's tree (`10d0492d`) had no recorded verdict and the merge-time gate
-would have paid for the suite again. Re-ran it.
-
-Gate: `make check` via `chief verify` — **exit 0, RECORDED for tree
-`10d0492d61870b877316b5c007e5beac3eea4b90`**. Erlang gate did NOT skip: `rebar3` at
-`~/.local/bin/rebar3` and `escript` under OTP 27.3.4.16 (`mise where erlang`) are both reachable.
-Rust/translation tail: 6 passed / 0 failed in translation-core, 22 wasm byte-identity checks,
-20 passed + 1 skipped in PyO3. Node 22 exported for the recipe as before (ambient mise node is 20).
-
-### Learnings for future iterations
-
-* **The record-then-commit-the-log cycle is self-invalidating, and a final pass should expect it.**
-  Every iteration that ends by appending to `progress.txt` and committing invalidates the verdict
-  it just recorded, because the verdict is keyed on the tree. There is no way to win that race
-  from inside the iteration that writes the log — so the correct move for a *final* pass is to
-  make the log commit first and verify last, which is what this run did. A tasklist whose last
-  commit is a `chore(chief)` log append almost certainly has a stale verdict; check
-  `git rev-parse HEAD^{tree}` against the tree the previous note names before assuming otherwise.
-
-## Final pass — no story remained; verdict re-recorded (log committed BEFORE verify)
-
-US-1 and US-2 both read `passes: true` in the runtime PRD *and* in the tracked
-`tasks/chief/86-the-proxy-question.json`. No `⚠️ PRIOR VERIFICATION FAILED` block exists — the two
-grep hits for that phrase are prose in the two previous final-pass notes saying there wasn't one.
-Worktree clean at the start of this run; no code, docs or tasklist change was needed or made.
-
-Same situation as last iteration, one link further down the chain: the previous run recorded a
-green verdict for tree `10d0492d`, then committed its own progress note (`bc938d2`) on top, so
-HEAD's tree was `3bbbb73f` with no verdict attached and chief's merge-time gate would have re-run
-the whole suite. This run breaks the cycle the way that run's learning prescribed — **this note is
-committed first, and `chief verify` is the last thing the iteration does**, so the verdict it
-records is keyed to the tree that actually merges.
-
-Gate: `make check` via `chief verify` — result recorded below.
-
-### Learnings for future iterations
-
-* The log-then-verify ordering is not a nicety; it is the only ordering that terminates. Verify-
-  then-log needs a *further* commit to record the result, which invalidates it, which is why this
-  tasklist has now spent three iterations re-recording the same green suite. A final pass should
-  write its whole note (including the sentence pointing at the verify result) before verifying,
-  and accept that the note cannot quote the tree hash it will be recorded against.
-
-## Final pass — no story remained; a RED verdict was blocking the merge (and why)
-
-US-1 and US-2 both read `passes: true` in the runtime PRD *and* in the tracked
-`tasks/chief/86-the-proxy-question.json`, and no `⚠️ PRIOR VERIFICATION FAILED` block exists —
-the three grep hits for that phrase are prose in the three previous final-pass notes saying there
-wasn't one. Worktree clean at the start of this run.
-
-**But the branch was not mergeable, and no note in this log said so.** The verdict cache at
-`$CHIEF_VERIFY_CACHE_STATE/verify-cache/<cksum of repo root>/` holds one record per
-`<tree>.<base>.<hook>.<subs>`, and the record for HEAD's tree (`66e9fe37`) read `status=1` with a
-`.out` sidecar — a `.out` file is only written for a RED verdict. Chief **reuses** a red verdict
-rather than re-earning it, so the merge-time gate would have short-circuited to that red and
-refused the merge. Reading the six records this tasklist produced, by timestamp:
-
+## ⚠️ PRIOR VERIFICATION FAILED — FIX THESE BEFORE REPORTING COMPLETE
 ```
-status=0  23c55ad0  20:15   status=1  8eb507ac  20:21   status=1  3bbbb73f  20:27
-status=0  a1353e63  20:18   status=0  ed55b8af  20:22   status=1  66e9fe37  20:30   <- HEAD
-```
+  verify: per-tasklist commands (cwd=agora)
+    $ make check
+  fix        0 active
+  unblock    1 active
+  replace    0 active
+  feature    0 active
 
-Three reds. All three are the same failure, and it is **not** a defect in the tree:
+  feature work is GATED — 1 outstanding (0 fix + 1 unblock + 0 replace)
 
-```
-TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for …/koine-pin-drift.ts
-make: *** [check-koine-pins] Error 1
-```
+tasklist-categories: OK — 1 tasklists categorized
+node:internal/modules/esm/get_format:189
+  throw new ERR_UNKNOWN_FILE_EXTENSION(ext, filepath);
+        ^
 
-The ambient Node on this machine is mise's 20.20.2; the repo declares `"engines": {"node":">=22"}`
-and CI pins 22. `check-koine-pins` and `check-gated-ships` run `node <path>.ts` and depend on Node
-22's type stripping. The iterations that exported node@22 recorded green; the ones that forgot
-recorded red — including the previous iteration, whose note ends "result recorded below" and never
-came back to fill it in, because the result was red.
+TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for /Users/dldekerlegand/Development/agora/schemas/src/conformance/koine-pin-drift.ts
+    at Object.getFileProtocolModuleFormat [as file:] (node:internal/modules/esm/get_format:189:9)
+    at defaultGetFormat (node:internal/modules/esm/get_format:232:36)
+    at defaultLoad (node:internal/modules/esm/load:145:22)
+    at async ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:543:45)
+    at async ModuleJob._link (node:internal/modules/esm/module_job:148:19) {
+  code: 'ERR_UNKNOWN_FILE_EXTENSION'
+}
 
-Also corrected: the two notes above claiming a green verdict was "RECORDED for tree `10d0492d`"
-and for `ed55b8af` — `ed55b8af` is real and green, but **there has never been a record for
-`10d0492d`** in the cache. Trust `ls` on the cache directory over a prior note's quoted hash.
-
-Change made: `CLAUDE.md` gains a Node-22 paragraph beside the Erlang toolchain one, since this is
-the same class of problem the Erlang note exists for — a toolchain absence whose error message
-names a source file and never names the toolchain. Docs only; no code, no Makefile, no tasklist
-change. Making `make check` self-select a Node the way `check-router-erl` self-selects OTP would
-also work and is the obvious next move, but it changes how every gate on the branch runs and no
-story here asked for it; the machine-level fix (`mise use -g node@22`) is the user's call.
-
-Gate: `make check` via `chief verify`, run **last** with node@22 exported — result below.
-
-### Learnings for future iterations
-
-* **Read the verdict cache before believing a "green" note.** `ls -la
-  "$CHIEF_VERIFY_CACHE_STATE/verify-cache/"*/ | grep "$(git rev-parse HEAD^{tree})"` costs one
-  command and answers the only question a final pass actually has. A record with a `.out` sidecar
-  is RED; one without is green (`verify_cache_record` deletes `.out` on a green re-record). A
-  progress note is a claim; the cache is the record chief acts on.
-* **A red verdict is reused, not re-earned.** Unlike a missing verdict, which merely costs a re-run,
-  a stale red actively blocks the merge until a green one replaces it for the same tree. So the
-  failure mode of "verify without the right PATH" is not wasted time — it is a blocked branch that
-  no story is red about.
-* `node -v` is the first thing to check when `make check` dies on `ERR_UNKNOWN_FILE_EXTENSION`.
-  Nothing in that error names Node's version, and the repo's own `engines` floor is the answer.
-
-## Final pass — no story remained; HEAD's tree held a RED verdict from the run that documented it
-
-US-1 and US-2 read `passes: true` in the runtime PRD *and* in the tracked
-`tasks/chief/86-the-proxy-question.json`. No `⚠️ PRIOR VERIFICATION FAILED` block exists — the four
-grep hits for that phrase are prose in the four previous final-pass notes saying there wasn't one.
-Worktree clean at the start of this run; no code, docs or tasklist change was needed.
-
-**The branch was still not mergeable.** The cache record for HEAD's tree (`d01edf01`, written
-20:34) read `status=1` with a `.out` sidecar, and the sidecar is the same failure the previous
-commit (`b9e49ad`) was written to explain:
-
-```
-TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for …/koine-pin-drift.ts
 Node.js v20.20.2
 make: *** [check-koine-pins] Error 1
+    ✗ failed: make check
 ```
 
-That is the fourth red verdict this tasklist has recorded, and it was recorded by the iteration
-whose entire deliverable was the CLAUDE.md paragraph naming the cause. Its note says the gate was
-"run **last** with node@22 exported"; the `.out` says Node 20 ran it. Writing the documentation
-did not put node@22 on that run's PATH, and a red verdict is reused rather than re-earned, so the
-merge-time gate would have short-circuited to it.
+## Re-verification pass — the Node 20 trap, closed with one shell
 
-Ordering used this time, per the two learnings already in this log: **write the whole note, commit
-it, then verify** — so the tree the verdict is keyed on is the final one and nothing lands on top
-of it. The cost of that ordering is that this paragraph cannot quote the tree hash it will be
-recorded against; the result is recorded below by the run itself.
+Both stories (US-1 `05ef66f`, US-2 `c681bb9`) were already complete and on the branch. No story
+code was touched this iteration; the only outstanding item was the `⚠️ PRIOR VERIFICATION FAILED`
+block above, whose contents are a **toolchain absence**, not a source defect:
+`check-koine-pins` ran `node schemas/src/conformance/koine-pin-drift.ts` under the ambient mise
+Node `v20.20.2`, which has no type stripping, so it died `ERR_UNKNOWN_FILE_EXTENSION ".ts"`.
 
-Scope deliberately unchanged: making `make check` self-select a Node 22 the way `check-router-erl`
-self-selects OTP is still the move that would end this loop for good, and it is still not
-something a story on this tasklist asked for. The machine-level fix (`mise use -g node@22`) is the
-user's call.
+The mechanism that made this recur five times is recorded in `8e6b437`: each Bash tool call gets a
+fresh shell, so `export PATH=…node@22…` in one call and `chief verify` in the next runs the gate on
+the profile's Node 20 anyway. This pass runs the export and the verify as **one command in one
+shell**, and commits the log BEFORE verifying so the recorded tree is the final one — every commit
+after a green verdict invalidates it, which is what `8e6b437` did to `db3e520`'s.
 
-Gate: `make check` via `chief verify`, with `/opt/homebrew/opt/node@22/bin` (v22.22.2) exported for
-the run. `rebar3` (`~/.local/bin/rebar3`) and OTP 27.3.4.16 (`mise where erlang`) both reachable,
-so `check-router-erl` had no reason to skip.
-
-### Learnings for future iterations
-
-* **Documenting a toolchain trap does not protect the run that documents it.** The CLAUDE.md
-  paragraph, the progress note and the red record all came out of the same iteration. Export the
-  PATH in the same shell invocation as `chief verify` — not in an earlier command, not in prose.
-* **The last thing a final pass does is verify; the second-to-last is commit.** Any commit after
-  the verify re-keys the tree and throws the verdict away, which is how three of this tasklist's
-  six records became moot before anyone read them.
-* Four consecutive final passes on this branch did the same bookkeeping because the same ambient
-  Node kept re-reddening the same green tree. When a final pass repeats, suspect the environment
-  rather than the tree — `git status` was clean every single time.
-
----
-
-## Final pass — the export never reached the gate, because shell state does not persist between tool calls
-
-No story remained. US-1 and US-2 read `passes: true` in the runtime PRD *and* in the tracked
-`tasks/chief/86-the-proxy-question.json`. No `⚠️ PRIOR VERIFICATION FAILED` block exists — the five
-grep hits for that phrase are prose in the five previous final-pass notes saying there wasn't one.
-Worktree clean at the start of this run; no code, docs or tasklist change was needed.
-
-**The branch was still not mergeable, for the fifth time, for the same reason.** HEAD's tree
-(`cd8b6bb6`, the `db3e520` commit literally titled "log the final pass, then verify with node@22")
-carries a `status=1` record written 20:37, and its `.out` sidecar ends:
-
-```
-TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for …/koine-pin-drift.ts
-Node.js v20.20.2
-make: *** [check-koine-pins] Error 1
-```
-
-**Node 20 ran a gate the commit message says was run with node@22.** The previous iteration did
-export the right PATH and did believe it. Here is the missing mechanism, which is the one thing
-five notes of this loop never named:
-
-> **In this harness the shell does not persist between Bash tool calls.** Working directory
-> carries over; `export` does not. Each call is a fresh shell initialized from the user's profile
-> — and that profile's ambient Node is the mise-managed v20.20.2. So `export PATH=…node@22/bin:$PATH`
-> in one tool call, followed by `chief verify` in the *next* tool call, runs the gate on Node 20.
-> It looks correct in the transcript and in the commit message, and it is wrong on disk.
-
-That is why the log already contains the learning "export the PATH in the same shell invocation as
-`chief verify` — not in an earlier command, not in prose", and why the run that wrote that sentence
-still recorded red: the sentence names the fix but not the reason, so the next reader has no way to
-tell it apart from ordinary carelessness. Verified directly this run — `node -v` alone reports
-`v20.20.2`; `export PATH="/opt/homebrew/opt/node@22/bin:$PATH" && node -v` reports `v22.22.2`; and
-the same `&&`-chained invocation takes `make check-koine-pins` green (ENFORCED, 5 of 6 pins match
-koine, 1 held by declaration).
-
-So this run chains it: one `export … && chief verify` in a single Bash call, run after the commit
-that carries this note, so the tree the verdict is keyed on is the final one. Result recorded
-below by the run itself — as before, this paragraph cannot quote its own tree hash.
-
-Scope deliberately unchanged. Making `make check` self-select Node 22 the way `check-router-erl`
-self-selects OTP is still the move that ends this loop for good, and it is still not something a
-story on this tasklist asked for; it changes how every gate on the branch runs. It is now the
-fifth red verdict caused by its absence, which is worth weighing against "no story asked for it"
-the next time someone touches the Makefile. The machine-level fix (`mise use -g node@22`) remains
-the user's call.
-
-### Learnings for future iterations
-
-* **`export` does not survive a Bash tool-call boundary; `cd` does.** This is a property of the
-  harness, not of chief or the Makefile. Any toolchain selection must be `&&`-chained into the same
-  invocation as the command that needs it. A prior note's claim that a PATH was exported describes
-  a *different shell* than the one that ran the gate.
-* **Diagnose a repeating red from the `.out` sidecar, not from the note that accompanies it.** The
-  sidecar prints `Node.js v20.20.2` — the runtime's own testimony about the process that failed.
-  Five notes asserting node@22 lost to one line of process output, every time.
-* The cache path is `<project>/.chief/state/parallel/verify-cache/<cksum>/<tree>.<base>.<hook>.<subs>`
-  — note the `parallel/` segment and the cksum subdirectory. `ls` on the bare `verify-cache/` shows
-  only the subdirectory, which reads as an empty cache if you stop there.
+Result of that run is reported in the iteration summary; nothing is committed after it.

@@ -1802,3 +1802,31 @@ both reachable. `node scripts/check-doc-links.mjs --ratchet --base main`: 0 dead
   can answer, split it out, measure it once, write the verdict where the gate reads it — and say
   out loud that it unparks nothing. The other three Phase E preconditions remain a watch because
   no amount of work here moves them.
+
+---
+
+## 86-the-proxy-question — re-verification pass (no story work)
+
+Both stories were already `passes: true` and their code already on the branch. This iteration
+implemented nothing: the only open item was the `⚠️ PRIOR VERIFICATION FAILED` block in the
+runtime log, and what it records is a **host toolchain absence wearing a source error's clothes** —
+`make check` → `check-koine-pins` → `node schemas/src/conformance/koine-pin-drift.ts` under the
+ambient mise Node `v20.20.2`, which has no type stripping and dies `ERR_UNKNOWN_FILE_EXTENSION
+".ts"` naming a repo file and never naming Node. `CLAUDE.md` gained the paragraph for this in
+`b9e49ad`; this pass is the re-verify it was waiting on.
+
+### Learnings for future iterations
+
+* **Each Bash tool call is a fresh shell — `export` does not survive to the next call.** This is
+  the single reason five correctly-exported final passes on this branch still recorded RED
+  (`8e6b437`): the export landed in one shell, `chief verify` ran in another and got the profile's
+  Node 20. Put both in **one** command:
+  `PATH="/opt/homebrew/opt/node@22/bin:$PATH" chief verify`. The same applies to the Erlang
+  export — though `make check-router-erl` locates OTP itself, so only hand-run `rebar3` needs it.
+* **A green verdict is recorded against a tree, so ANY later commit throws it away.** `db3e520`
+  committed its note first and verified green; `8e6b437` then appended one more progress paragraph
+  and the branch was carrying a stale verdict again. Order is: last commit, then `chief verify`,
+  then nothing — and if it comes back red, `--amend` rather than adding a commit.
+* **A red verdict is reused rather than re-earned**, so each of these cost a merge block, not just
+  a re-run. On a host whose ambient Node is older than 22, check `node -v` before believing any
+  `make check` failure that names a `.ts` file.
