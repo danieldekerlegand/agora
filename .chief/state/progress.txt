@@ -16,3 +16,43 @@ costs 0.0; `/model/info` says `input_cost_per_token: 0`). Gate: `make check` exi
 Full write-up + learnings appended to the tracked `progress.txt` — including the host gotcha that
 `make check` needs Node 22 while the ambient mise node is 20 (`check-koine-pins` dies
 `ERR_UNKNOWN_FILE_EXTENSION ".ts"`; `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"`).
+
+## US-2 — Precondition 4 stops being a restatement and becomes a measurement (c681bb9)
+
+Wrote US-1's measurement into the two places the gate is read from. Docs only, no code.
+
+Files: `docs/archive/router-hand-built-behaviours.md` (§5 precondition 4 rewritten; the
+"single home of record" paragraph extended to say that a measured precondition's evidence lives
+in its own dated spike while §5 carries the verdict), `ROADMAP.md` (Phase E row + *Cutover
+readiness watch* row).
+
+§5 #4 now reads **MET (first branch), MEASURED 2026-09-10 against `litellm[proxy]==1.100.1`**,
+retiring the 2026-08-13 grounds ("LiteLLM is still a Python library") as an *answer* rather than
+deleting it as a *fact* — it was true, and was never the question. It answers the question behind
+the question in one sentence (nothing 1-3 asks for is available to a library caller and withheld
+from the wire) and points at the spike for the twelve exchanges instead of copying them. A second
+paragraph carries the necessary-not-sufficient statement with #1/#3 unmet and #2
+advanced-but-unmet quoted from the same re-check, plus the note that #4's second branch (reversing
+ADR-0004) was not measured and is an operator decision.
+
+Gate: `make check` via `chief verify` — exit 0, green, recorded for tree a1353e63.
+`check-router-erl` did not skip (rebar3 + OTP 27.3.4.16 both reachable).
+`check-doc-links --ratchet --base main`: 0 dead vs 0 on main.
+
+### Learnings for future iterations
+
+* **The three-copies rule in §5 is enforceable by grep, and worth checking after any edit to it.**
+  `grep -rn 'a sidecar over the wire' docs/ ROADMAP.md README.md` should return exactly two hits:
+  §5 (the verdict) and the spike that measured it. The ROADMAP deliberately has **zero** — it
+  links. If an edit adds a third, that is the same defect `chief/57` was retired for.
+* **"Retire the grounds, keep the fact."** The old grounds for a precondition was true prose that
+  answered the wrong question. Deleting it loses the provenance of a month of UNMET verdicts;
+  leaving it unqualified invites the next reader to re-reason from it. Both docs now say it is
+  true *and* retired as an answer, with its original date.
+* A precondition flipping to MET is the moment the ROADMAP rows are most likely to drift, because
+  the watch row's whole content is "read §5, never restated here" and it is tempting to leave it
+  alone. It needed one clause — that one of four moved *by measurement rather than by waiting* —
+  precisely so the next reader does not conclude from an unchanged row that nothing happened.
+* This tasklist is a template for the shape: **one answerable question split out of a
+  waiting-room tasklist, measured once, verdict written where the gate reads it.** The other three
+  Phase E preconditions stay a watch because no effort moves them.
