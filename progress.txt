@@ -2010,3 +2010,35 @@ branch for reasons no story here created, both reds are byte-for-byte main-equiv
   it — here `diff <vendored> <koine>`, which takes seconds and names both owners.
 * **A byte-identity mirror gate has as many owners as it has hunks.** It cannot be closed by the
   first row you find; enumerate the hunks before naming the tasklist that ends the hold.
+
+## Iteration 14 — re-measured only; the impasse is unchanged and there is no new reasoning to add
+
+All three stories remain `passes: true`; no code changed and no story was re-implemented. This
+pass ran the measurements behind the two recorded reds and stopped there, because iterations
+10–13 already hold the reasoning and re-deriving it a sixth time is precisely the cost those
+entries exist to stop.
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** on `finetune-job.schema.json`.
+  The byte-identity assertion still stops at **index 1394 (`/` != `.`)** — the KINP 0.5.0
+  `ft-run/9f2a` → `ft-run.9f2a` hunk, with the KFT 0.8.0 `audio-text-to-text` enum hunk behind it.
+  Two hunks, two held rows; iteration 13's correction stands and is confirmed by the diff offset.
+* RED 2: koine `scenarios/` holds **13** documents (14 directory entries, one is `README.md`);
+  `console/src/kcs/scenarios/index.ts` encodes **12**. The gap is still
+  `scenarios/kft-audio-modalities.md` alone.
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` is
+  EMPTY — both reds are byte-for-byte main-equivalent.
+
+The refusals are unchanged: copying koine's schema bytes would make the vendored mirror admit a
+modality `agora_trainer.modality.MODALITIES` does not carry, and encoding `kft-audio-modalities.md`
+would assert a KFT 0.8.0 fold this tree has not built. Both are the defect the holds exist to
+prevent. The owner's options remain the two iteration 13 named — land **KFT 0.8.0 and KINP 0.5.0**,
+or **waive the merge gate** for a branch measured regression-free against `main`. `ROADMAP.md`
+line 126 already discloses the baseline in the durable place a human reads.
+
+### Learnings for future iterations
+
+* **A measuring pass that finds nothing moved should cost four commands, not a re-read.** koine's
+  HEAD, the one failing pytest file, `ls koine/scenarios/` vs the `source:` lines in
+  `scenarios/index.ts`, and `git diff main --stat` over the two areas. If all four match the last
+  entry, append the numbers and stop; the reasoning is already written down.
