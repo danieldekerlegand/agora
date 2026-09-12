@@ -2074,3 +2074,30 @@ stop. The owner's options are unchanged: land **KFT 0.8.0 and KINP 0.5.0** (KFT 
 what RED 2's encoding would assert), or waive the merge gate for a branch measured regression-free
 against `main` (ROADMAP.md line 126 already discloses that baseline). Measuring passes have now
 returned identical numbers seven times; the next one will too.
+
+## Iteration 16 — re-measured; nothing moved, nothing added
+
+All three stories remain `passes: true`, working tree CLEAN. This pass measured only whether the
+inputs to the recorded impasse changed. They did not, and no new reasoning is added — iterations
+10–15 hold it, and iteration 15 already predicted these exact numbers.
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** on `finetune-job.schema.json`;
+  byte-identity still stops at **index 1394 (`/` != `.`)** — the KINP 0.5.0 hunk, with the KFT
+  0.8.0 `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows.
+* RED 2 `coverage.test.ts`: **1 failed, 2 passed**; the gap is still
+  `scenarios/kft-audio-modalities.md` alone.
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` is
+  EMPTY — both reds are main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the eighth run, for the unchanged reason: `make check` cannot reach
+exit 0 on this branch and calling it green because the story work is done is the `passes: true`
+error this tasklist exists to stop. RED 1 is the binding constraint and is unfixable in principle
+from inside this tasklist. The owner's options are the two iteration 13 named: land **KFT 0.8.0 and
+KINP 0.5.0**, or waive the merge gate for a branch measured regression-free against `main`.
+
+### Learnings for future iterations
+Eight passes have now returned identical numbers on an impasse whose owner is outside this
+tasklist. When a re-measuring pass finds koine's SHA and `git diff main` both unchanged, the
+correct output is the measurement and nothing else; re-deriving the refusal is the cost the
+Codebase Patterns bullet from iteration 10 exists to stop.
