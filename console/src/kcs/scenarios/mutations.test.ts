@@ -68,6 +68,36 @@ describe.each(LOAD_BEARING.map((entry) => [entry.scenario.id, entry] as const))(
       expect(failedAssertions(after)).toEqual([]);
       expect(after.green).toBe(true);
     });
+
+    // The families the headline edit did not draw. Only an encoding that opted into the
+    // per-family bar has any (`invariants.ts`), and for those it is the difference between
+    // "all four bite somewhere in the suite" and "every family THIS document carries bites".
+    const extra = entry.alsoAttacks ?? [];
+    if (extra.length > 0) {
+      it.each(extra.map((item) => [item.family, item] as const))(
+        'goes red on its %s family too',
+        async (_family, item) => {
+          const clean = await replay(entry.scenario);
+          expect(
+            clean.assertions.find((assertion) => assertion.id === item.detectedBy)?.ok,
+            `${item.detectedBy} did not hold on the UNMUTATED run — the mutation below would ` +
+              `prove nothing`,
+          ).toBe(true);
+
+          const injured = await replay(entry.scenario, { [item.fixture]: item.injure });
+          expect(
+            injured.green,
+            `${item.breaks} — and the run stayed GREEN. The family was proved by declaration.`,
+          ).toBe(false);
+          expect(
+            failedAssertions(injured),
+            `the mutation was supposed to be caught by ${item.detectedBy}, which passed. ` +
+              `What failed instead: ${failedAssertions(injured).join(', ') || 'nothing'}`,
+          ).toContain(item.detectedBy);
+          expect(verdictOf(injured, item.detectedBy).length).toBeGreaterThan(0);
+        },
+      );
+    }
   },
 );
 

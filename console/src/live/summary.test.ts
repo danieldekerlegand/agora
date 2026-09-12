@@ -94,6 +94,9 @@ describe('a suite with part of the cast listening', () => {
       'kcs:finetune': '2/3',
       'kcs:finetune-multimodal': '1/3',
       'kcs:producer-exhaust-finetune': '1/3',
+      // The two the DR-7/DR-8 extensions rewrote (`910-…`). Both grew by roughly their own
+      // size in assertions — 16→44 and 13→27 — and by nothing here: a slot is a participant,
+      // and neither fold added one. Re-measured after the extension, left where it was.
       'kcs:live-schema-mutation': '2/4',
       'kcs:multi-authority': '3/6',
       // The three koine added after the encoding set was frozen at nine (DR-11/12/13). Two

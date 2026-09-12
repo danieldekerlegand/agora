@@ -108,6 +108,12 @@ describe('producing it', () => {
     expect(evidence.generated_at).toBe(STAMP());
     expect(evidence.green).toBe(true);
     expect(evidence.transport_failures).toEqual([]);
+    // Re-measured, not inherited, after the DR-7/DR-8 encoding extensions (`910-…`): those
+    // took `kcs:live-schema-mutation` from 16 assertions to 44 and `kcs:multi-authority` from
+    // 13 to 27, and moved this by nothing. The unit is the **participant slot** — who was
+    // listening — and a fold changes what a conformant peer says, not who is in the room. A
+    // number that held is restated here rather than dropped, because "unchanged" is a
+    // measurement and only looks like an omission.
     expect(evidence.coverage).toEqual({ live: 26, standin: 18, total: 44, percent: '59%' });
     // Partly real is its own verdict, and it is not a live pass: the artifact must not read
     // like proof the whole fabric holds when eighteen slots were recordings.

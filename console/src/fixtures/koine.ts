@@ -4,9 +4,18 @@
  * Kept apart from `standins.ts`'s neutral sample cast for one reason: these belong to
  * documents whose source of truth is a file in *another repository*
  * (`koine/scenarios/*.md`). Grouping them here means the whole koine-derived surface —
- * seven scenarios, their peers, their recorded exchanges — is one directory a reader can
- * diff against the prose, rather than a set of entries interleaved with the commons' own
- * sample.
+ * eleven casts covering the twelve encoded pressure tests (`kcs:kmi-otio-roundtrip` needs
+ * none: it drives the translation engine, not a peer), their peers, their recorded
+ * exchanges — is one directory a reader can diff against the prose, rather than a set of
+ * entries interleaved with the commons' own sample.
+ *
+ * **A fold extends a recording; it does not add one.** Both DR-7/DR-8 extensions
+ * (`kcs:live-schema-mutation` to KCB 0.5.x's F1–F13, `kcs:multi-authority` past the KINP
+ * 0.4.0 / KMI 0.3.5 folds) added *fields* to the recordings already here — per-major
+ * `binding`, `removal_version`, `license`/`egress`, the resolution and prefix-audit records —
+ * because the fold changed what a conformant peer SAYS, not who is in the room. A new file
+ * here would have meant a new participant, which would move the live-run evidence's
+ * participant tallies; nothing in either extension did.
  *
  * **The cast is koine's, not a deployment's.** Every identity below is a KINP §3.4
  * *illustrative placeholder* — `worldsim` (world producer), `analyzer` (knowledge

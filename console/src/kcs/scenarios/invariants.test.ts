@@ -18,7 +18,10 @@
  *    not against the document — a declaration that names an assertion nobody evaluated is
  *    the same failure in a different costume.
  * 3. **Every family bites somewhere.** All four are load-bearing in at least one scenario,
- *    so the vocabulary is exercised rather than merely declared.
+ *    so the vocabulary is exercised rather than merely declared. And for an encoding extended
+ *    past a fold — one that declares `alsoAttacks` — every family *it* carries bites, or is
+ *    named `unreachable` with the reason no fixture edit can reach it. Suite-wide coverage
+ *    stops meaning much once one scenario's declaration is three times the size of another's.
  * 4. **The citations still point at koine.** Each `prose` string must be present in the
  *    koine document the encoding names. koine is a sibling (ADR-0001) and may be absent —
  *    in which case this SKIPS loudly, never silently passes.
@@ -27,6 +30,7 @@ import { describe, expect, it } from 'vitest';
 
 import { KOINE_SCENARIOS } from './index.ts';
 import {
+  attackedFamilies,
   claimedBy,
   familyOf,
   INVARIANTS,
@@ -72,6 +76,59 @@ describe('the four load-bearing invariants are declared for every encoded scenar
     // this whole file exists to close.
     const attacked = new Set<Invariant>(LOAD_BEARING.map((entry) => entry.mutation.family));
     expect([...attacked].sort()).toEqual([...INVARIANTS].sort());
+  });
+
+  it('leaves no family of an EXTENDED encoding proved by declaration alone', () => {
+    // The bar above is suite-wide: all four bite somewhere. That is enough while a scenario
+    // carries two or three family assertions, and it stops being enough for an encoding
+    // extended past a fold — the families its one mutation never drew are then carrying new
+    // assertions on nothing but prose, which is DR-7/DR-8's failure one level down. An entry
+    // that declares `alsoAttacks` opts into the per-family bar: every family it carries is
+    // attacked, or is named `unreachable` with the reason.
+    const extended = LOAD_BEARING.filter((entry) => entry.alsoAttacks !== undefined);
+    expect(extended.length, 'no encoding opts into the per-family bar').toBeGreaterThan(0);
+    for (const entry of extended) {
+      const attacked = attackedFamilies(entry);
+      for (const family of INVARIANTS) {
+        if (isSilent(entry.coverage[family])) continue;
+        const excuse = entry.unreachable?.[family];
+        if (excuse !== undefined) {
+          expect(
+            attacked.has(family),
+            `${entry.scenario.id} declares ${family} unreachable and then attacks it — ` +
+              `delete the excuse, the mutation is better`,
+          ).toBe(false);
+          expect(excuse.length, `${family}: an unreachable family needs a reason`)
+            .toBeGreaterThan(40);
+          continue;
+        }
+        expect(
+          attacked.has(family),
+          `${entry.scenario.id} carries ${family} on ` +
+            `${claimedBy(entry.coverage[family]).join(', ')} and no mutation attacks it. This ` +
+            `encoding opted into the per-family bar: add one, or declare the family ` +
+            `unreachable with the reason no fixture edit can reach it.`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('names a real assertion, of the right family, in every extra mutation', () => {
+    for (const entry of LOAD_BEARING) {
+      const asserts = new Map(assertionsOf(entry).map((step) => [step.id, step.predicate]));
+      for (const mutation of entry.alsoAttacks ?? []) {
+        const predicate = asserts.get(mutation.detectedBy);
+        expect(
+          predicate,
+          `${mutation.detectedBy} is not an assert step of ${entry.scenario.id}`,
+        ).toBeDefined();
+        expect(
+          familyOf(predicate ?? ''),
+          `${mutation.detectedBy} uses ${String(predicate)}, which is not a ` +
+            `${mutation.family} predicate — an extra mutation proves the family it declares`,
+        ).toBe(mutation.family);
+      }
+    }
   });
 });
 

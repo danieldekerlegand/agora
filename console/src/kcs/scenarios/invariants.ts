@@ -38,8 +38,16 @@
  * firewall" and "the assertion bites": one is a claim about a file, the other is a run that
  * went red because reality moved.
  *
- * The mutations are spread across all four families on purpose (identity ×2, egress ×2,
- * cost ×2, world-scoping ×1), so no family is left proven only by declaration.
+ * The mutations are spread across all four families on purpose (cost ×4, identity ×3,
+ * egress ×3, world-scoping ×2), so no family is left proven only by declaration **somewhere**.
+ *
+ * Which is the suite-wide bar, and it is not the whole bar. An encoding extended past a fold
+ * grows assertions in families its one mutation never drew, and those are then proven by
+ * declaration again — inside that scenario — however green the suite is. So an entry may
+ * declare `alsoAttacks`, and one that does is held per-family rather than suite-wide: every
+ * family it carries is attacked, or is named in `unreachable` with the reason no fixture edit
+ * can reach it. The two DR-7/DR-8 encodings are the first to opt in, because they are the
+ * first whose declarations outgrew a single edit.
  *
  * **koine is never edited from here.** Every `prose` string below is a *read* of
  * `koine/scenarios/*.md`; the citation gate opens those files and searches them, and that is
@@ -53,9 +61,12 @@ import {
   FIREHOSE_WORLDSIM,
   FORMAT_STRESS_MEDIASTORE,
   MEDIA_TRANSFORM_MEDIASTORE,
+  MULTI_AUTHORITY_ASSETSTORE,
+  MULTI_AUTHORITY_MEDIASTORE,
   MULTI_AUTHORITY_REFKB,
   MULTIMODAL_SPECIALIST,
   MUTATION_MEDIASTORE,
+  MUTATION_TRAINER,
   POSTURE_MEDIASTORE,
   RESUME_MEDIASTORE,
   WORLDS_TO_FABRIC_REFKB,
@@ -146,6 +157,42 @@ export interface LoadBearing {
   source: string;
   coverage: Record<Invariant, Coverage>;
   mutation: Mutation;
+  /**
+   * The rest of the mutations, for an encoding whose declaration outgrew one.
+   *
+   * `mutation` above is the suite-wide obligation: twelve scenarios, one edit each, spread so
+   * that all four families bite **somewhere**. That is the right bar while each scenario
+   * carries two or three family assertions — and it stops being the right bar for an encoding
+   * extended to a fold, because the families it did not happen to draw are then carrying
+   * several new assertions on nothing but a declaration. koine's **DR-7/DR-8** are the record
+   * of what that costs: a green over a subset nobody could see was a subset.
+   *
+   * So an entry that declares this is held to a stricter rule than the other ten
+   * (`invariants.test.ts`): **every** family it declares non-silent is attacked by one of its
+   * mutations, or is named in {@link LoadBearing.unreachable} with the reason. Opting in is
+   * how the bar rises one encoding at a time instead of all twelve at once.
+   */
+  alsoAttacks?: readonly Mutation[];
+  /**
+   * A family this scenario carries that **no fixture injury can reach**, and why.
+   *
+   * An injury is an edit to a loaded stand-in recording (`replay.ts`), so a property answered
+   * by something other than a peer — the local resolver, the runner's own bookkeeping — is
+   * outside what a mutation can perturb. That is a limit of the harness and not of the
+   * encoding, and a declaration that cannot be attacked is worth strictly less than one that
+   * can, so it is written down here rather than left to look like an omission.
+   */
+  unreachable?: Partial<Record<Invariant, string>>;
+}
+
+/** Every mutation an entry carries, the headline one first. */
+export function mutationsOf(entry: LoadBearing): readonly Mutation[] {
+  return [entry.mutation, ...(entry.alsoAttacks ?? [])];
+}
+
+/** The families an entry's mutations actually attack. */
+export function attackedFamilies(entry: LoadBearing): Set<Invariant> {
+  return new Set(mutationsOf(entry).map((mutation) => mutation.family));
 }
 
 const byId = (id: string): ScenarioDocument => {
@@ -500,7 +547,9 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
         prose: 'archival',
         why:
           'The pin is a KINP identity that still resolves years later — and resolving is all ' +
-          'it does: it is not a credential, which the egress row asserts separately.',
+          'it does: it is not a credential, which the egress row asserts separately. One ' +
+          'assertion, and it is the one family here no mutation can attack: see `unreachable` ' +
+          'below, because a declaration nothing can falsify has to say so.',
       },
       'cost-accounting': {
         assertions: ['the-invocation-stayed-inside-the-ceiling'],
@@ -549,6 +598,36 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
         at(document, 'invoke', 'compose', 'body', 'agora', 'cost').actual_units = 2400;
       },
       detectedBy: 'the-invocation-stayed-inside-the-ceiling',
+    },
+    alsoAttacks: [
+      {
+        family: 'egress-license-gating',
+        breaks:
+          'the archival pin authorises a retrain — the record read as a credential, which is ' +
+          'the leak §7.4’s split exists to prevent. Seven assertions hang off this family ' +
+          'since the fold, and before this edit not one of them had been shown to bite',
+        fixture: MUTATION_TRAINER,
+        injure: (document) => {
+          const invoke = at(document, 'invoke');
+          invoke['pin.retrain'] = {
+            body: {
+              kft_version: '0.5.0',
+              job: 'provider:ent:score-critic-v2',
+              authorized_by: 'provider:ent:score-critic-v1',
+            },
+          };
+        },
+        detectedBy: 'the-pin-is-not-a-credential',
+      },
+    ],
+    unreachable: {
+      'identity-firewall':
+        'The only identity assertion here is `resolves_to` over Step 11’s `resolve`, and a ' +
+        'resolve step is answered by the runner’s own local resolver (§6: what needs no ' +
+        'authority), never by a stand-in recording. No injury reaches it, because an injury ' +
+        'edits a fixture and there is no fixture in that path. The family is therefore ' +
+        'carried by a declaration this harness cannot falsify — which is a fact about the ' +
+        'harness worth stating, not a gap to leave looking like an oversight.',
     },
   },
 
@@ -689,6 +768,57 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
       },
       detectedBy: 'domain-a-recorded-the-firewall-as-based-on',
     },
+    alsoAttacks: [
+      {
+        family: 'egress-license-gating',
+        breaks:
+          'the asset whose own §2 envelope says egress=local-only is SERVED across the ' +
+          'authority-domain boundary — §7.1(e)’s outbound leg failing open at the one hop ' +
+          'that holds both the bytes and the policy, which is the hop no downstream party ' +
+          'can audit after the fact',
+        fixture: MULTI_AUTHORITY_MEDIASTORE,
+        injure: (document) => {
+          const fetch = at(document, 'fetch');
+          fetch['mediastore:asset:blake3-9f4e21'] = {
+            body: {
+              assets: [
+                {
+                  kmi_version: '0.3.5',
+                  id: 'mediastore:asset:blake3-9f4e21',
+                  media_type: 'audio/wav',
+                  bytes: 1411200,
+                  source_world: 'worldsim:world:alderforest',
+                  attaches_to: [],
+                  license: 'CC-BY-4.0',
+                  egress: 'local-only',
+                },
+              ],
+            },
+          };
+        },
+        detectedBy: 'the-local-only-asset-never-left-domain-a',
+      },
+      {
+        family: 'world-scoping',
+        breaks:
+          'the replicated copy declares a different world than the original — replication ' +
+          'rewriting which world the bytes DEPICT, which breaks the identity firewall from ' +
+          'the media side and does it in the one operation (§7.1a/c/d) that touches an ' +
+          'envelope on its way between two authority domains',
+        fixture: MULTI_AUTHORITY_ASSETSTORE,
+        injure: (document) => {
+          at(
+            document,
+            'fetch',
+            'mediastore:asset:blake3-a1b2c3',
+            'body',
+            'assets',
+            0,
+          ).source_world = 'archivekb:world:consensus-reality';
+        },
+        detectedBy: 'the-replicated-asset-still-declares-its-world',
+      },
+    ],
   },
 
   {
