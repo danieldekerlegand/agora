@@ -2042,3 +2042,35 @@ line 126 already discloses the baseline in the durable place a human reads.
   HEAD, the one failing pytest file, `ls koine/scenarios/` vs the `source:` lines in
   `scenarios/index.ts`, and `git diff main --stat` over the two areas. If all four match the last
   entry, append the numbers and stop; the reasoning is already written down.
+  byte-identity still stops at **index 1394 (`/` != `.`)** — the KINP 0.5.0 `ft-run/9f2a` →
+  `ft-run.9f2a` hunk, with the KFT 0.8.0 `audio-text-to-text` enum hunk behind it. Two hunks, two
+  HELD rows. `grep audio-text-to-text trainer/src/agora_trainer/modality.py` returns NOTHING this
+  pass, so the token is still verifiably absent from the implementation.
+* RED 2 `coverage.test.ts`: **1 failed, 2 passed**; the gap is still `scenarios/kft-audio-modalities.md`
+  alone (koine `scenarios/` holds 13 documents + README; `KOINE_SCENARIOS` holds 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` is
+  EMPTY — both reds are main-equivalent by byte comparison.
+
+CORRECTION to iterations 10–14. They justified leaving RED 2 by saying encoding
+`kft-audio-modalities.md` "means asserting a fold this tree has not built". Read the gate's own
+message this pass (`coverage.test.ts:79-83`) and that is **too strong**: it is a count gate, and
+CLAUDE.md's documented pattern for exactly this case is to *"encode every step — including the ones
+that broke — and assert only what held, naming each unasserted finding and the clause that makes it
+unassertable"* (`live-schema-mutation.ts` V-2/V-7 is the precedent). So RED 2 is **out of scope for
+this tasklist** — it adds a 13th encoding where the description says "extend the two encodings", and
+it would stale US-3's accepted criterion pinning `library.test.ts`'s ordered list as unchanged — but
+it is NOT unencodable. Future readers should not inherit the stronger claim.
+
+That correction does not move the merge verdict, and narrows WHY. Doing RED 2's work would still
+leave `make check` red, because **RED 1 is the binding constraint** and is unfixable in principle
+from here: the gate is byte-identity over one file whose two hunks are owned by two different HELD
+`DECLARED_LAGS` rows, so no partial copy exists and neither row closes it alone. Copying koine's
+bytes would make the vendored schema admit a modality `MODALITIES` does not carry — the precise
+defect the hold exists to prevent.
+
+COMPLETE is NOT reported, for the seventh run. `make check` cannot reach exit 0 on this branch and
+calling it green because the story work is done is the `passes: true` error this tasklist exists to
+stop. The owner's options are unchanged: land **KFT 0.8.0 and KINP 0.5.0** (KFT 0.8.0 also supplies
+what RED 2's encoding would assert), or waive the merge gate for a branch measured regression-free
+against `main` (ROADMAP.md line 126 already discloses that baseline). Measuring passes have now
+returned identical numbers seven times; the next one will too.
