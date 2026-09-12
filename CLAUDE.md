@@ -164,8 +164,13 @@ the lag**; a declaration on a row that is no longer lagging is itself a gate fai
 suppressed either way: every held row is printed on every run, red or green.
 
 The same vendor-with-drift-gate shape covers koine's JSON Schemas
-(`scripts/regen-koine-schemas.mjs --check`) — anything mirrored from koine gets a gate that fails
-when the mirror rots.
+(`scripts/regen-koine-schemas.mjs --check`) and its vocabulary TSVs
+(`schemas/src/koine-fixture-drift.test.ts`) — anything mirrored from koine gets a gate that fails
+when the mirror rots. **A `DECLARED_LAGS` entry greens the PIN gate and nothing else**, and that is
+the design: the mirrors read koine's bytes rather than its `**Spec version:**` headers, so a held
+row whose fold also widened a mirror leaves that mirror red. Regenerating one on its own is the
+failure the hold exists to prevent — a vendored schema admitting a token the implementation does
+not carry — so each mirror is regenerated **by** the change that closes its row, never before it.
 
 **A tasklist that says it is gated on koine is a claim, and `check-gated-ships` re-checks it.**
 The pin gate catches a *version* that outran koine; `schemas/src/conformance/gated-ship-report.ts`
