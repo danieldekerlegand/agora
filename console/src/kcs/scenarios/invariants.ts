@@ -613,16 +613,21 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
     source: 'scenarios/e2e-multi-authority.md',
     coverage: {
       'identity-firewall': {
-        assertions: ['domain-a-recorded-the-firewall-as-based-on'],
+        assertions: [
+          'domain-a-recorded-the-firewall-as-based-on',
+          'the-second-authority-emitted-based-on-instead',
+        ],
         prose: 'based_on',
         why:
-          'The half of §4.5 that held. Cross-world lineage is recorded as based_on by the ' +
-          'authority that HAS both operands — which is domain A, the deployment ' +
-          'e2e-worlds-to-fabric.md already proved, re-run under federation as a regression ' +
-          'guard. The other half is MA-1/MA-2 and is deliberately unasserted: §4.5 has no ' +
-          'fail-closed branch for a missing operand and §4.1 scopes no closure to an ' +
-          'authority, so a firewall assertion over the merged view would be asserting a fold ' +
-          'koine has not made. See the encoding’s module note.',
+          'Both authorities now, which is what KINP 0.4.0 changed. The first is the half that ' +
+          'always held — cross-world lineage recorded as based_on by the authority that HAS ' +
+          'both operands, the e2e-worlds-to-fabric deployment re-run under federation as a ' +
+          'regression guard. The second is MA-2’s fold: §4.5 gained a FOURTH branch, ' +
+          'fail-closed on a missing operand rather than on low confidence, so the authority ' +
+          'that cannot resolve the candidate’s world emits based_on and queues instead of ' +
+          'falling through to same_as. The branch itself is asserted by a console extension ' +
+          '(`no_sameas_on_unresolvable_operand`), since §5 has no way to say WHY a relation ' +
+          'was chosen; this cell carries the edge it produced.',
       },
       'cost-accounting': {
         silent:
@@ -634,28 +639,42 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
           'the fail-closed property actually lives.',
       },
       'world-scoping': {
-        assertions: ['the-replicated-asset-still-declares-its-world'],
-        spec: 'KMI §2 / §7.1(a)(d)',
+        assertions: [
+          'domain-bs-claim-stayed-in-domain-bs-world',
+          'the-replicated-asset-still-declares-its-world',
+        ],
+        prose: 'consensus-reality',
         why:
-          'A regression guard, not a finding of this pass: replication is the operation most ' +
-          'likely to lose an envelope field, and an asset that changed the world it depicts ' +
-          'would break the identity firewall from the media side. The pass’s own world break ' +
-          'is MA-4 — two authorities means two default consensus realities, and §4.2’s ' +
-          'equivalence layer ranges over entities only — which no predicate can express.',
+          'The pass’s own world break was MA-4 — two authorities means two default consensus ' +
+          'realities — and KINP 0.4.0 folded it: §5 states that each authority’s ' +
+          '…:world:consensus-reality is its own, that a consumer MUST NOT infer identity from ' +
+          'the local part, and MUST NOT rewrite either into the other. So domain B’s claim is ' +
+          'asserted to have stayed stamped in domain B’s world, which is the observable half ' +
+          'of the no-rewrite rule and the reason its hash differs. The alignment relation ' +
+          'itself needs the §4.2 vocabulary §5 does not have and is carried by two console ' +
+          'extensions. The second assertion is the older regression guard: replication is the ' +
+          'operation most likely to lose an envelope field, and a copy that changed the world ' +
+          'it depicts would break the firewall from the media side.',
       },
       'egress-license-gating': {
         assertions: [
           'the-local-only-asset-never-left-domain-a',
+          'the-ungoverned-copy-was-refused-outright',
           'the-cross-domain-grant-was-not-honoured',
           'the-corrupted-replication-was-refused-outright',
         ],
         prose: 'egress',
         why:
-          'The three refusals that held at a domain edge: §7.1(e)’s OUTBOUND leg (store A ' +
-          'evaluates its own domain’s policy and fails closed), §5’s grant boundary (a token ' +
-          'from another governance domain is not honoured), and §7.1(c)’s verify-and-reject. ' +
-          'MA-5 — that the policy does not TRAVEL with the bytes, because the §2 envelope has ' +
-          'no license or egress field and §7.1(d) forbids synthesizing one — is unasserted.',
+          'Four refusals at a domain edge, and the second is the one KMI 0.3.5 made possible. ' +
+          '§7.1(e)’s OUTBOUND leg always worked; what MA-5 found was that a second holder had ' +
+          'nothing to decide with, so one legitimate fetch plus (b)’s MAY-retain ended the ' +
+          'originating domain’s control permanently. §2’s optional license/egress pair is the ' +
+          'operand, and (e)’s third bullet is the case it does NOT cover: bytes held without ' +
+          'the policy fail closed rather than travelling under the holder’s own reading. Which ' +
+          'clause each refusal rests on needs a vocabulary §5 lacks and is carried by console ' +
+          'extensions beside these; §5’s own word for all four is the same, and it is `refused`. ' +
+          'The remaining two are §5’s grant boundary (a token from another governance domain is ' +
+          'not honoured) and §7.1(c)’s verify-and-reject.',
       },
     },
     mutation: {

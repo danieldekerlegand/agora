@@ -24,6 +24,8 @@ import {
   type ObservedCrossCheck,
   type ObservedDispatch,
   type ObservedLink,
+  type ObservedPrefixAudit,
+  type ObservedResolution,
 } from './facts.ts';
 import { idsInSpan, type ObservedSpan } from './spans.ts';
 
@@ -178,6 +180,23 @@ export class ObservationLog {
     return this.sightings((facts) => facts.cross_checks);
   }
 
+  /**
+   * Every §4 identity decision a resolver reported (KINP §4.1 closures, §4.5 reconciliations).
+   *
+   * With the entry that saw it, for the reason `capabilitiesSeen` is: §4.1's rule is about the
+   * view **one step** computed, and §4.5's fourth branch about the verdict **one step** reached,
+   * so a predicate that could not say which step a decision came from could not tell two
+   * authorities' answers to the same question apart.
+   */
+  resolutionsSeen(): Sighting<ObservedResolution>[] {
+    return this.sightings((facts) => facts.resolutions);
+  }
+
+  /** Every prefix-disjointness audit a merger reported (KINP §3.4). */
+  prefixAuditsSeen(): Sighting<ObservedPrefixAudit>[] {
+    return this.sightings((facts) => facts.prefix_audits);
+  }
+
   /** The facts one step produced, merged — what a per-step assertion evaluates over. */
   factsForStep(id: string): Facts {
     const merged = noFacts();
@@ -191,6 +210,8 @@ export class ObservationLog {
       merged.controls.push(...entry.facts.controls);
       merged.dispatches.push(...entry.facts.dispatches);
       merged.cross_checks.push(...entry.facts.cross_checks);
+      merged.resolutions.push(...entry.facts.resolutions);
+      merged.prefix_audits.push(...entry.facts.prefix_audits);
     }
     return merged;
   }

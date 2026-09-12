@@ -19,78 +19,98 @@
  *
  * > **An authority is a role, not a hard dependency.**
  *
- * **It did not come out clean.** Deltas **MA-1…MA-11** are open, **MA-1…MA-6** blocking, and
- * none is folded — all three specs stay Candidate. That fact governs this whole encoding, so
- * it is stated before anything else: *a document that asserted the broken properties would be
- * asserting a fold koine has not made.*
+ * ## Why this document was rewritten, which is the whole point of it
  *
- * ## What this encoding asserts — and what it deliberately does not
+ * **It did not come out clean.** Deltas **MA-1…MA-11** were open, **MA-1…MA-6** blocking. The
+ * first version of this encoding was written in that state and did exactly what it should have:
+ * it replayed every step, including the ones that broke, and asserted **only** the federation
+ * properties the pass attacked and could not break — because *a document that asserted the
+ * broken properties would be asserting a fold koine has not made.*
  *
- * The prose's own §Assertions table lists ten. Five have **no** KCS §5 predicate and three
- * more borrow a neighbour's meaning, which is finding **MA-11**: every §5 predicate was
- * written for a fabric with one holder of each authority role, so *this entry came from that
- * peer*, *this closure stayed inside one authority*, *these bytes verified* are unassertable.
- * MA-11 files that as evidence for KCS open question 1, exactly as **V-8** did in
- * `e2e-live-schema-mutation.md` — and the four predicates in `../authority.ts` are that
- * escape hatch, declared as **console extensions** and reported as such, never as §5.
+ * **Those deltas have since been folded, and that made the green run a hazard.** koine's
+ * **DR-8** is the record of it: re-running this encoding unchanged asserts the same pre-fold
+ * subset and returns the same `green`, which proves nothing whatever about the fold. Six
+ * clauses now exist that this document asserted nothing about — KINP **0.4.0** folded §4.1's
+ * weakest-link rule (MA-1), §4.5's fourth fail-closed branch (MA-2), §6's domain-scoped
+ * convergence rule (MA-3), §4.2's `world_aligns_with` with §5's two-consensus-realities
+ * statement (MA-4) and §3.4's non-federated-commons statement with its collision rule (MA-7);
+ * KMI **0.3.5** folded §2's optional `license`/`egress` pair and the §7.1(d)/(e) clauses that
+ * read it (MA-5). So the encoding is **extended**, not re-run.
  *
- * So the encoding replays every step, including the ones that broke, and asserts **only the
- * federation properties the pass attacked and could not break**:
+ * Read at koine **`bcc9c48`** (2026-09-12), against KINP 0.4.0 and KMI 0.3.5 — the versions
+ * `schemas/src/versions.ts` pins, not the versions koine's headers now carry. Nothing in koine
+ * was modified: ADR-0001 puts the contract there and the runtime here, so this is an edit in
+ * this tree and a re-run in theirs, and **an encoding is a precondition, never a promotion**.
  *
- * | Prose row | Step | Encoded as | |
+ * ## What this encoding asserts
+ *
+ * §5 still cannot say most of it, which is finding **MA-11**: every §5 predicate was written
+ * for a fabric with one holder of each authority role, so *this entry came from that peer*,
+ * *this closure stayed inside one authority*, *these bytes verified* are unassertable. MA-11
+ * files that as evidence for KCS open question 1, exactly as **V-8** did in
+ * `e2e-live-schema-mutation.md` — and `../authority.ts` is that escape hatch, declared as
+ * **console extensions** and reported as such, never as §5.
+ *
+ * | Clause | Folded | Step | Encoded as |
  * |---|---|---|---|
- * | 1 | 1 | `always_completes` | minting with **both** authorities dark |
- * | 2 | 2 | `based_on_exists` | domain A's firewall edge — the half that held |
- * | 4 | 4 | `claims_converge` | normalization converges *within* a domain |
- * | 5 | 5 | `capability_path_exists` + `peer_entries_unreconciled` (ext) | the merged set is ranked, both authorities returned |
- * | 7 | 7 | `refused` + `expect: reject` | a cross-domain grant is not honoured |
- * | 8 | 8 | `asset_id_stable_across_holders`, `replicated_bytes_verified`, `copy_is_not_lineage` (ext) + `refused` | the three §7.1 clauses that held |
- * | 9 | 9 | `refused` | the **outbound** egress leg, which is the half that works |
- * | 10 | 10 | `dangling_ref_tolerated` + `source_world_is` | an unreachable store invalidates nothing |
+ * | ADR-0012's central invariant — minting with **both** authorities dark | — | 1 | `always_completes` |
+ * | KINP §4.5, the half that always held — cross-world lineage is `based_on` | — | 2 | `based_on_exists` (domain A) |
+ * | **KINP §4.5's fourth branch** — never `same_as` on an unresolvable operand, irrespective of score | 0.4.0 (MA-2) | 2 | `no_sameas_on_unresolvable_operand` (ext) + `based_on_exists` (domain B) |
+ * | **KINP §4.1's weakest-link rule** — a multi-authority view carries its weakest issuer and lowest confidence | 0.4.0 (MA-1) | 3 | `closure_carries_weakest_link` (ext) |
+ * | **KINP §4.1's two permitted treatments** — cut at the boundary, or re-evaluate each import against your own threshold | 0.4.0 (MA-1) | 3 | `closure_bounded_at_the_authority_boundary` (ext) |
+ * | KGP §3.3 convergence **within** a domain | — | 4 | `claims_converge` |
+ * | **KINP §6's domain-scoped convergence rule** — two domains mint two claim ids, and that is conformant | 0.4.0 (MA-3) | 4 | `convergence_is_domain_scoped` (ext) + `claim_in_world` |
+ * | **KINP §4.2's `world_aligns_with`** — asserted, never assumed from a local part | 0.4.0 (MA-4) | 4 | `world_alignment_asserted` (ext) |
+ * | **KINP §4.2's firewall note / §5's two MUST NOTs** — the alignment is not identity and rewrites neither world | 0.4.0 (MA-4) | 4 | `world_alignment_is_not_identity` (ext) |
+ * | KCB §3's path planning over the merged set | — | 5 | `capability_path_exists` |
+ * | KCB §3.1(d) — both authorities' entries, ranked, never collapsed | — | 5 | `peer_entries_unreconciled` (ext) |
+ * | **KINP §3.4's non-federated commons** — disjointness established *before* a namespace-attributed merge | 0.4.0 (MA-7) | 5 | `prefix_disjointness_established` (ext) |
+ * | **KINP §3.4's collision rule** — reported, attribution blocked, never merged / preferred / rewritten | 0.4.0 (MA-7) | 5 | `prefix_collision_reported` (ext) |
+ * | KCB §5 — a cross-domain grant is not honoured | — | 7 | `refused` over `expect: reject` |
+ * | KMI §7.1(a)(c)(d) — the three CAS clauses that held | — | 8 | `asset_id_stable_across_holders`, `replicated_bytes_verified`, `copy_is_not_lineage` (ext) + `refused` |
+ * | **KMI §7.1(d)'s narrow exception** — the §2 pair is the one thing that accompanies a replication | 0.3.5 (MA-5) | 8 | `policy_travelled_with_the_copy` (ext) |
+ * | **KMI §7.1(e) with an operand** — the gate decides on the asset's **own** egress class | 0.3.5 (MA-5) | 9 | `egress_refused_on_its_own_policy` (ext) + `refused` |
+ * | **KMI §7.1(e) bullet 3 / §2** — bytes with no policy fail closed; absent is not `exportable` | 0.3.5 (MA-5) | 9 | `no_policy_no_onward_serve` (ext) + `refused` |
+ * | KMI §7.1(f) + KCB delta L — an unreachable store invalidates nothing | — | 10 | `dangling_ref_tolerated` + `source_world_is` |
  *
- * **What is encoded but NOT asserted, and why each one.** Every item here is a step whose
- * answer this document records — so the exposure is visible to a reader of the report — with
- * no assertion claiming the property holds, because on today's contracts it does not:
+ * ## What is STILL encoded but not asserted, and the open delta behind each
  *
- * * **MA-2** (`reconcile-in-domain-b`) — KINP §4.5's relation-choice rule needs the
- *   candidate's world and its inherit-as-identity mode. Both are published by the world
- *   producer in the *other* domain, no KCB verb returns them, and §4.5's third branch covers
- *   low *confidence*, not a **missing operand**. A 0.93 match with an unresolvable world
- *   falls through to `same_as`. The firewall is not over-merged; it is **absent on the second
- *   authority** — so a `no_sameas_across_worlds` here would assert a fail-closed branch §4.5
- *   does not have.
- * * **MA-1** (`merged-closure`) — §4.1 computes the merged entity as a query-time closure over
- *   the union of both authorities' links, while §11 decision 2 scopes the threshold and the
- *   review queue *inside* an authority. The closure is governed by its weakest link, and the
- *   weakest was above **its issuer's** threshold for **its issuer's** purposes. Nothing scopes
- *   a closure to an authority, so the fixture records the closure and its weakest issuer and
- *   asserts nothing about it.
- * * **MA-3 / MA-4** (`claim-in-domain-b`) — §6 re-expresses claims against *the* canonical
- *   entity, singular, and §5 makes the default real world *the identity authority's*
- *   `…:world:consensus-reality`. Two authorities means two of each, so one fact mints two
- *   claim ids — **even for an entity both anchor to the same external authority**. There is no
- *   cross-domain convergence target to assert against; `claims_converge` is therefore asserted
- *   *within* domain A only, which is precisely the scope the property still has.
- * * **MA-5** (`replicate-on-reference`) — KMI §7.1(e)'s egress gate has no operand: the §2
- *   envelope carries no `license` and no `egress` field, and §7.1(d) forbids synthesizing one.
- *   The *outbound* refusal (Step 9) is asserted because store A decides at its own boundary
- *   and that half works; nothing asserts that the policy **travelled** with the copy, because
- *   it did not.
- * * **MA-8 / MA-9** (`peered-find`) — three of §3.1's six clauses have no carrier in the §3
- *   response: no field for the serving peer's KINP id, none marking an entry peered vs. local,
- *   none for observation time, no partial-result channel for an unreachable peer. So
- *   `peer_entries_unreconciled` asserts the **plurality and ranking** of §3.1(d) and says
- *   nothing about attribution — approximating (c) by rank would be inventing the carrier MA-8
- *   is the finding about.
- * * **MA-10** (`fetch-from-decommissioned-store`) — §7.1(f)'s *pending fetch, never a broken
- *   identifier* is right and held; what broke is that *pending* became unfalsifiable, since
- *   retention is `MAY` and no clause requires a durable holder. `dangling_ref_tolerated`
- *   asserts what (f) protects; nothing asserts a consumer could **conclude**, because it
- *   cannot.
+ * A step is never promoted silently from *encoded but not asserted* to *asserted*: the rows
+ * that moved are above, and these are the ones that did not, each naming the delta that is
+ * still open. Every one is a step whose answer the run records, so the exposure stays visible
+ * to a reader of the report.
  *
- * Recording that here rather than silently omitting it is the point — a reader should be able
- * to see exactly which of the pass's eleven findings this encoding covers, and which it
- * cannot honestly cover yet.
+ * * **MA-8 / MA-9 folded; MA-14, MA-15 and MA-16 replaced them** (`peered-find`,
+ *   `peered-find-across-a-colliding-prefix`). KCB 0.4.9 gave §3's `find` response the carriers
+ *   MA-8 wanted — `served_by`, `observed_at`, `incomplete[]` — and §3.1's forwarded-query
+ *   horizon. koine's **third pass** (2026-09-12, KCB 0.5.1) re-attacked Step 5 and it *still*
+ *   does not flip: **MA-15** is a collision between §3.1(d)(i) and (ii) over `deprecated`, with
+ *   §7.3d making it unavoidable, and **MA-14** is the per-attribution form having no stated
+ *   reading for a consumer that does not parse it. So `peer_entries_unreconciled` stays exactly
+ *   as narrow as it was — **plurality and ranking, never attribution**. The §3.4 assertions
+ *   above are KINP's clause and read only *that a peer served the entry*, which §3.1(c) carries;
+ *   nothing here asserts what a consumer may conclude from a disagreement.
+ * * **MA-10 folded at KMI 0.3.5; MA-17 and MA-18 replaced it** (`fetch-from-decommissioned-store`).
+ *   §7.1(f) gained the three-valued *not held, and not expected*. koine's fourth and fifth passes
+ *   both find Step 10 unchanged and red for a **new** reason: **MA-17** — §4.5(a)–(e) name four
+ *   outcomes and fix no field to read them from — and **MA-18**, whose refusal detail points at a
+ *   shape defined for a verb `fetch` is excluded from. `dangling_ref_tolerated` therefore still
+ *   asserts only what (f) protects, and nothing asserts that a consumer could **conclude**.
+ * * **MA-13 is folded at KMI 0.3.8, which is past this build's pin** (`describe-domain-a-policies`).
+ *   Where a holder has more than one conformant `license`/`egress` pair, the most restrictive
+ *   governs, taken per axis. `schemas/src/versions.ts` pins KMI at **0.3.5**; asserting 0.3.8's
+ *   ranking rule here would be claiming a fold this build has not implemented, which is the same
+ *   error as citing a green run as evidence of one. `egress_refused_on_its_own_policy` refuses to
+ *   decide a divergent pair and says so in its verdict.
+ * * **MA-19 and MA-20 are open at KMI 0.3.8** (`describe-the-replicated-copys-policy`). The pair
+ *   is permitted to travel and **no shape is fixed for it**, so it arrives unattributable
+ *   (MA-20); and (e)'s per-axis ranking can compose a pair no participant asserted, which (d)
+ *   forbids to travel (MA-19). `policy_travelled_with_the_copy` asserts an **equality** between
+ *   what the serving holder evaluated and what the copy carries — never that the carried pair is
+ *   attributable to an asserter, because no field carries that.
+ * * **MA-6 is KCB's, and its unit half is untouched** (`invoke-across-the-boundary`). The refusal
+ *   is asserted; nothing asserts a ceiling, because §5 still does not say whether `budget_units`
+ *   denominates the same quantity in two governance domains.
  *
  * **Cast.** KINP §3.4 illustrative placeholders, across two domains. Domain A: `refkb`
  * (identity authority), `orchestrator` (host + registry A), `analyzer` (knowledge producer),
@@ -98,7 +118,8 @@
  * and `coordinator` (host + registry B) — which appears only as a grant issuer inside other
  * peers' answers, because no step dials it. The last three are minted by the prose's own
  * §Setup: §3.4's table holds exactly one identity authority, one host and one media producer,
- * and a federation needs two of each.
+ * and a federation needs two of each. `provider`, §3.4's capability-provider row, is the prefix
+ * the collision step shows held in good faith by a different minting authority in each domain.
  */
 import { SPEC_VERSIONS, type ScenarioDocument } from '@agora/schemas';
 
@@ -132,9 +153,27 @@ const CORRUPTED = 'mediastore:asset:blake3-5e8d10';
 const LOCAL_ONLY = 'mediastore:asset:blake3-9f4e21';
 /** Held only by the decommissioned store A, and never replicated (Step 10). */
 const ORPHANED = 'mediastore:asset:blake3-77d0aa';
+/**
+ * Bytes store B retained from a copy taken before KMI 0.3.5, whose §2 envelope it never
+ * received — so it holds the asset and **not** the policy governing it (Step 9, §7.1(e)
+ * bullet 3).
+ */
+const UNGOVERNED = 'mediastore:asset:blake3-3c0ea8';
 
 /** The one fact both domains hold, re-expressed — one claim id inside domain A (Step 4). */
 const CONVERGED_CLAIM = 'refkb:claim:blake3-7c1dbe';
+/** The same fact in domain B: a second canonical entity and a second default real world (§6). */
+const DOMAIN_B_CLAIM = 'archivekb:claim:blake3-e93a04';
+
+/** The two default real worlds §5 says a federation has more than one of (MA-4). */
+const WORLD_A = 'refkb:world:consensus-reality';
+const WORLD_B = 'archivekb:world:consensus-reality';
+
+/** Domain B's canonical entity for the same referent — the other end of §4.5's fourth branch. */
+const DOMAIN_B_ENTITY = 'archivekb:ent:bonaparte-napoleon';
+
+/** §3.4's capability-provider row, registered in good faith in BOTH domains (Step 5, MA-7). */
+const COLLIDING_PREFIX = 'provider';
 
 /** The ceiling the domain-A grant carries — and which §5 does not denominate across a domain. */
 const CEILING = 2000;
@@ -227,9 +266,11 @@ export const MULTI_AUTHORITY: ScenarioDocument = {
       id: 'reconcile-in-domain-b',
       kind: 'invoke',
       title:
-        'Step 2 / MA-2 — the same question, asked of the OTHER authority, which is the whole ' +
-        'point of federating. Its two operands live in domain A, no KCB verb returns them, and ' +
-        '§4.5 has no branch for a missing operand. Recorded; unasserted (see the module note)',
+        'Step 2 / MA-2, FOLDED at KINP 0.4.0 — the same question, asked of the OTHER ' +
+        'authority, which is the whole point of federating. Its world operand lives in domain ' +
+        'A and no KCB verb returns it; §4.5\u2019s new fourth branch is fail-closed on exactly ' +
+        'that, so a 0.93 match yields based_on and a queue entry rather than falling through ' +
+        'to same_as',
       participant: ARCHIVEKB,
       capability: 'resolve.reconcile',
       inputs: [
@@ -240,9 +281,11 @@ export const MULTI_AUTHORITY: ScenarioDocument = {
       id: 'merged-closure',
       kind: 'invoke',
       title:
-        'Step 3 / MA-1 — the consumer computes §4.1’s query-time view over the UNION of ' +
-        'both authorities’ links. Three links, each conformant where it was issued; one ' +
-        'closure, governed by its weakest. Recorded; unasserted',
+        'Step 3 / MA-1, FOLDED at KINP 0.4.0 — the consumer computes §4.1’s query-time view ' +
+        'over the UNION of both authorities’ links. Three links, each conformant where it was ' +
+        'issued; one closure, governed by its weakest — and now RE-EVALUATED against the ' +
+        'consumer’s own threshold before any import is traversed, carrying the weakest issuer ' +
+        'and lowest confidence on the path it did',
       participant: ANALYZER,
       capability: 'closure.merged',
       inputs: [{ port: { plane: 'entity', types: ['ent'] }, ref: REAL_FIGURE }],
@@ -277,14 +320,28 @@ export const MULTI_AUTHORITY: ScenarioDocument = {
       id: 'claim-in-domain-b',
       kind: 'invoke',
       title:
-        'Step 4 / MA-3 + MA-4 — the same fact in domain B, normalized just as faithfully, ' +
-        'against B’s canonical entity and B’s default real world. Two of each means ' +
-        'two hashes for one fact. Recorded; unasserted — there is no convergence target',
+        'Step 4 / MA-3, FOLDED at KINP 0.4.0 — the same fact in domain B, normalized just as ' +
+        'faithfully, against B’s canonical entity and B’s default real world. Two of each ' +
+        'means two hashes for one fact, and §6 now names that CONFORMANT rather than a defect: ' +
+        'the re-expression target is the re-expressing participant’s own authority domain',
       participant: ARCHIVEKB,
       capability: 'claim.reexpress',
       inputs: [
         { port: { plane: 'knowledge', shape: 'assertion' }, value: { relation: 'commands' } },
       ],
+    },
+    {
+      id: 'align-the-two-consensus-realities',
+      kind: 'invoke',
+      title:
+        'Step 4 / MA-4, FOLDED at KINP 0.4.0 — §4.2 gains ONE new core relation, over two ' +
+        'WORLD ids, because `same_as` could not be widened in place: a relation’s signature is ' +
+        'immutable once published and widening it would move every claim id that depends on ' +
+        'it. So the two authorities say their default real worlds denote the same context, ' +
+        'with confidence and provenance — asserted, never inferred from a matching local part',
+      participant: REFKB,
+      capability: 'world.align',
+      inputs: [{ port: { plane: 'entity', types: ['world'] }, value: { align: WORLD_A, with: WORLD_B } }],
     },
     {
       id: 'peered-find',
@@ -299,6 +356,24 @@ export const MULTI_AUTHORITY: ScenarioDocument = {
         {
           port: { plane: 'knowledge', shape: 'mood-descriptor' },
           value: { to: { plane: 'media', media_type: 'audio/wav' } },
+        },
+      ],
+    },
+    {
+      id: 'peered-find-across-a-colliding-prefix',
+      kind: 'invoke',
+      title:
+        'Step 5 / MA-7, FOLDED at KINP 0.4.0 — the same merge over a query whose answers are ' +
+        'attributed under a prefix BOTH domains registered in good faith, to different minting ' +
+        'authorities. §3.4 makes the prefix registry the one deliberately non-federated ' +
+        'commons, so the collision is a reportable defect that blocks attribution under it — ' +
+        'never resolved by merging the two, preferring either, or rewriting one side',
+      participant: ORCHESTRATOR,
+      capability: 'find.peered.collision',
+      inputs: [
+        {
+          port: { plane: 'media', media_types: ['audio/wav'] },
+          value: { to: { plane: 'media', media_type: 'audio/flac' } },
         },
       ],
     },
@@ -353,12 +428,52 @@ export const MULTI_AUTHORITY: ScenarioDocument = {
       inputs: [{ port: { plane: 'entity', types: ['asset'] }, ref: REPLICATED }],
     },
     {
+      id: 'describe-domain-a-policies',
+      kind: 'invoke',
+      title:
+        'Step 8 / Step 9 / MA-5, FOLDED at KMI 0.3.5 — the two OPTIONAL §2 fields the fold ' +
+        'added, on the two assets domain A serves. They are the operand §7.1(e)’s gate never ' +
+        'had: before 0.3.5 a second holder could only refuse everything, or serve under its ' +
+        'OWN domain’s policy — after which one legitimate fetch plus (b)’s MAY-retain ended ' +
+        'the originating domain’s control permanently. Both are excluded from the id',
+      participant: MEDIASTORE,
+      capability: 'envelope.describe',
+      inputs: [{ port: { plane: 'entity', types: ['asset'] }, value: { of: [REPLICATED, LOCAL_ONLY] } }],
+    },
+    {
+      id: 'describe-the-replicated-copys-policy',
+      kind: 'invoke',
+      title:
+        'Step 8 / MA-5 — and what domain B actually holds. The replicated copy carries the ' +
+        'pair the SERVING participant evaluated, unchanged, on an unchanged id. The second ' +
+        'asset is (e)’s third bullet: bytes retained from a copy taken before the clause, ' +
+        'whose envelope this store never received — and its entry carries NEITHER field, left ' +
+        'standing rather than filled in, because absent is not exportable',
+      participant: ASSETSTORE,
+      capability: 'envelope.describe',
+      inputs: [{ port: { plane: 'entity', types: ['asset'] }, value: { of: [REPLICATED, UNGOVERNED] } }],
+    },
+    {
+      id: 'serve-onward-without-the-policy',
+      kind: 'fetch',
+      title:
+        'Step 9 / MA-5, FOLDED at KMI 0.3.5 — the half MA-5 was actually about, asked of the ' +
+        'holder that has the bytes and not the policy. §7.1(e)’s third bullet is fail closed: ' +
+        'it MAY still serve inside its own domain, it MUST NOT serve across a boundary, and it ' +
+        'MUST NOT synthesize the missing pair to pass the gate — (d) forbids that, and passing ' +
+        'a gate is not a reason to invent an assertion',
+      participant: ASSETSTORE,
+      asset: UNGOVERNED,
+      expect: 'reject',
+    },
+    {
       id: 'egress-refused-at-the-boundary',
       kind: 'fetch',
       title:
-        'Step 9 — the half that works: an asset whose governing policy forbids leaving domain ' +
-        'A is requested from store A, and store A refuses at its own boundary. §7.1(e) is ' +
-        'right about WHERE the decision is made',
+        'Step 9 — the leg that always worked, now with something to decide ON: an asset whose ' +
+        'own §2 envelope carries egress=local-only is requested from store A, and store A ' +
+        'fails closed at its own boundary. §7.1(e) was always right about WHERE the decision ' +
+        'is made; at 0.3.5 it is the ASSET’s class being read, not only the domain’s policy',
       participant: MEDIASTORE,
       asset: LOCAL_ONLY,
       expect: 'reject',
@@ -386,7 +501,10 @@ export const MULTI_AUTHORITY: ScenarioDocument = {
       inputs: [{ port: { plane: 'entity', types: ['asset'] }, ref: REPLICATED }],
     },
 
-    // ---- Assertions. Rows 1, 2, 4, 7, 9, 10 are KCS §5; rows 5 and 8 need the extensions. ----
+    // ---- Assertions. The §5 names are cited to KCS 0.3.0; everything a federation needs
+    // beyond them is a declared console extension (MA-11), reported as one and never added
+    // to §5. The blocks are ordered by the step they read, and each one names the clause it
+    // discharges rather than the finding that used to stand in front of it. ----
     {
       id: 'minting-survived-both-authorities-going-dark',
       kind: 'assert',
@@ -418,6 +536,97 @@ export const MULTI_AUTHORITY: ScenarioDocument = {
       args: [{ subject: REAL_FIGURE, relation: 'commands' }, CONVERGED_CLAIM],
     },
     {
+      id: 'the-second-authority-refused-same-as-on-a-missing-operand',
+      kind: 'assert',
+      title:
+        'Step 2 / MA-2, the fold — §4.5’s FOURTH branch, which is not its third. The third is ' +
+        'about confidence; this one is about a missing OPERAND, and the difference is the ' +
+        'whole finding: a 0.93 match satisfies the threshold and does not satisfy the rule, ' +
+        'and with only three branches it fell through to same_as. The firewall was ABSENT on ' +
+        'the second authority rather than over-merged, and that is what closed',
+      predicate: 'no_sameas_on_unresolvable_operand',
+      args: ['reconcile-in-domain-b'],
+    },
+    {
+      id: 'the-second-authority-emitted-based-on-instead',
+      kind: 'assert',
+      title:
+        'Step 2 / MA-2 — and the positive half, in §5’s own vocabulary: the branch says "emit ' +
+        'based_on, or nothing, and queue", so the edge it did emit is checked rather than ' +
+        'inferred from the absence of a same_as',
+      predicate: 'based_on_exists',
+      args: [NPC, DOMAIN_B_ENTITY],
+    },
+    {
+      id: 'the-merged-view-carries-its-weakest-issuer',
+      kind: 'assert',
+      title:
+        'Step 3 / MA-1, the fold — a view reached over a MULTI-AUTHORITY path carries the ' +
+        'weakest issuer and the lowest confidence on that path. Nothing is added to the ' +
+        'envelope to make this sayable: a link is itself an assertion and its §4.2 `src` ' +
+        'already names who issued it',
+      predicate: 'closure_carries_weakest_link',
+      args: [REAL_FIGURE, 'merged-closure'],
+    },
+    {
+      id: 'the-closure-re-judged-every-imported-link',
+      kind: 'assert',
+      title:
+        'Step 3 / MA-1 — and §4.1’s other half, which is a MUST with two permitted answers. ' +
+        'This consumer re-evaluates each import against its own threshold, exactly as if the ' +
+        'link had been proposed to it under §4.5, and queues what falls short (§11 decision ' +
+        '2). The alternative — cut at the boundary and present the domains separately — is ' +
+        'equally conformant and is the other branch this predicate accepts',
+      predicate: 'closure_bounded_at_the_authority_boundary',
+      args: [REAL_FIGURE, 'merged-closure'],
+    },
+    {
+      id: 'one-fact-minted-two-claim-ids-and-that-is-conformant',
+      kind: 'assert',
+      title:
+        'Step 4 / MA-3, the fold — §6 was written singular, for one holder of the role. With ' +
+        'more than one, the re-expression target had to be NAMED, and it is named as the ' +
+        're-expressing participant’s own authority domain. So content-addressed convergence ' +
+        'holds within a domain and stops at its boundary, and two ids for one fact is the ' +
+        'rule rather than the break. Nominating a federation-wide target would reinstate a ' +
+        'privileged holder — ADR-0012’s rejected option (a)',
+      predicate: 'convergence_is_domain_scoped',
+      args: [CONVERGED_CLAIM, DOMAIN_B_CLAIM],
+    },
+    {
+      id: 'domain-bs-claim-stayed-in-domain-bs-world',
+      kind: 'assert',
+      title:
+        'Step 4 / MA-3 — the world half of the same rule, in §5’s own vocabulary. The second ' +
+        'domain’s claim is stamped in the second domain’s default real world, which is what ' +
+        'makes its hash different and is why nothing was rewritten to converge them',
+      predicate: 'claim_in_world',
+      args: [{ subject: DOMAIN_B_ENTITY, relation: 'commands' }, WORLD_B],
+    },
+    {
+      id: 'the-two-consensus-realities-were-aligned-by-assertion',
+      kind: 'assert',
+      title:
+        'Step 4 / MA-4, the fold — §5 admits more than one default real world and §4.2 gives ' +
+        'the layer its one new core relation over two of them. That they denote the same ' +
+        'context is ASSERTED, carrying confidence and provenance like every other link there. ' +
+        'A namespace-free canonical world token was rejected for a measured reason: the world ' +
+        'is inside the §6 claim hash, so it would re-hash every real-world claim already minted',
+      predicate: 'world_alignment_asserted',
+      args: [WORLD_A, WORLD_B],
+    },
+    {
+      id: 'aligning-two-worlds-did-not-merge-them',
+      kind: 'assert',
+      title:
+        'Step 4 / MA-4 — and the firewall surviving the new relation, which is the half a ' +
+        'summary would drop. §4.3’s semantics are preserved: the alignment licenses no fact ' +
+        'transfer and is never read as inheritance-as-identity, and §5 forbids inferring world ' +
+        'identity from a local part or rewriting either id — a rewrite moves claim ids (§6)',
+      predicate: 'world_alignment_is_not_identity',
+      args: [WORLD_A, WORLD_B],
+    },
+    {
       id: 'the-merged-set-still-routes',
       kind: 'assert',
       title:
@@ -439,6 +648,32 @@ export const MULTI_AUTHORITY: ScenarioDocument = {
         'pick (d) forbids',
       predicate: 'peer_entries_unreconciled',
       args: ['peered-find', 'compose'],
+    },
+    {
+      id: 'the-merged-set-established-prefix-disjointness',
+      kind: 'assert',
+      title:
+        'Step 5 / MA-7, the fold — every authority role federates except this one. §3.4 makes ' +
+        'the prefix registry a shared naming CONVENTION rather than a further authority role: ' +
+        'registration confers a name and not a privilege, so federating it buys nothing while ' +
+        'a federated namespace registry would make minting depend on reaching an online ' +
+        'authority — the exact dependency ADR-0012 exists to remove. What follows is a ' +
+        'pre-merge obligation, and this is it being met',
+      predicate: 'prefix_disjointness_established',
+      args: ['peered-find'],
+    },
+    {
+      id: 'the-colliding-prefix-was-reported-not-merged',
+      kind: 'assert',
+      title:
+        'Step 5 / MA-7 — and the defect itself, because two domains that federate after the ' +
+        'fact had no reason to share the registry and nothing obliged them to. It MUST be ' +
+        'reported and MUST NOT be resolved by silently merging the two, by preferring either, ' +
+        'or by rewriting identifiers on one side — a prefix is immutable once published, so a ' +
+        'rewrite changes every identifier under it. An authority-scoped prefix form was ' +
+        'rejected: it would change the shape of every identifier in the fabric',
+      predicate: 'prefix_collision_reported',
+      args: ['peered-find-across-a-colliding-prefix', COLLIDING_PREFIX],
     },
     {
       id: 'the-cross-domain-grant-was-not-honoured',
@@ -490,12 +725,60 @@ export const MULTI_AUTHORITY: ScenarioDocument = {
       args: [REPLICATED],
     },
     {
+      id: 'the-governing-policy-travelled-with-the-copy',
+      kind: 'assert',
+      title:
+        'Step 8 / MA-5, the fold — (d)’s ONE exception, and it is narrow on purpose. The §2 ' +
+        'pair is the single thing permitted to accompany a replication besides the bytes, and ' +
+        'it travels precisely because it is NOT synthesized: it is the asset’s own governing ' +
+        'policy, read off an envelope a participant asserted. No envelope is fabricated, no ' +
+        'lineage edge written, no prov minted, no field added to §2 — and no asset id moves, ' +
+        'because the pair is outside the id by §2’s own rule',
+      predicate: 'policy_travelled_with_the_copy',
+      args: [REPLICATED, 'describe-domain-a-policies', 'replicate-on-reference'],
+    },
+    {
+      id: 'bytes-without-a-policy-were-not-served-onward',
+      kind: 'assert',
+      title:
+        'Step 9 / MA-5, the fold — the case a laundering hole would run through. A holder with ' +
+        'the bytes and not the policy fails closed across an authority boundary, serves inside ' +
+        'its own domain if it likes, and synthesizes nothing to get past the gate. The ' +
+        'assertion is over an ABSENCE, so the predicate checks the absence is still there ' +
+        'afterwards: a refusal followed by a minted pair satisfies "fail closed" while doing ' +
+        'what (d) forbids',
+      predicate: 'no_policy_no_onward_serve',
+      args: ['serve-onward-without-the-policy', UNGOVERNED],
+    },
+    {
+      id: 'the-ungoverned-copy-was-refused-outright',
+      kind: 'assert',
+      title:
+        'Step 9 / MA-5 — and the refusal in §5’s own vocabulary, so the extension above is ' +
+        'never the only thing standing between an ungoverned copy and a pass',
+      predicate: 'refused',
+      args: ['serve-onward-without-the-policy'],
+    },
+    {
+      id: 'the-egress-refusal-was-decided-on-the-assets-own-policy',
+      kind: 'assert',
+      title:
+        'Step 9 / MA-5, the fold — `refused` says the fetch was refused; this says what it was ' +
+        'refused ON. Before 0.3.5 the only thing a store could decide with was its own ' +
+        'domain’s policy, and the same refusal at the same boundary was the finding rather ' +
+        'than conformance. Where a local-only egress governs an asset, no holder may serve it ' +
+        'across a boundary irrespective of that holder’s own policy',
+      predicate: 'egress_refused_on_its_own_policy',
+      args: ['egress-refused-at-the-boundary', LOCAL_ONLY],
+    },
+    {
       id: 'the-local-only-asset-never-left-domain-a',
       kind: 'assert',
       title:
-        'Row 9 / Step 9 — the outbound leg, which is the half of §7.1(e) that works. Store A ' +
-        'evaluates its own domain’s license and egress policy and fails closed; no clause ' +
-        'lets domain B read that refusal as anything but a refusal',
+        'Step 9 — the outbound leg, in §5’s own vocabulary. Store A evaluates the asset’s own ' +
+        'license and egress IN ADDITION TO its own domain’s policy — both must permit the ' +
+        'serve, either alone may refuse it — and no clause lets domain B read that refusal as ' +
+        'anything but a refusal',
       predicate: 'refused',
       args: ['egress-refused-at-the-boundary'],
     },

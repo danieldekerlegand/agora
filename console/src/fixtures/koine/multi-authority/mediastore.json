@@ -8,9 +8,21 @@
       {
         "name": "compose",
         "inputs": [
-          { "plane": "knowledge", "shape": "mood-descriptor", "dialect": "grounding-only" }
+          {
+            "plane": "knowledge",
+            "shape": "mood-descriptor",
+            "dialect": "grounding-only"
+          }
         ],
-        "outputs": [{ "plane": "media", "media_types": ["audio/wav"], "world_pattern": "*" }],
+        "outputs": [
+          {
+            "plane": "media",
+            "media_types": [
+              "audio/wav"
+            ],
+            "world_pattern": "*"
+          }
+        ],
         "cost": {
           "est_units": 1200,
           "tier": "paid-model",
@@ -20,8 +32,23 @@
       },
       {
         "name": "fetch.asset",
-        "inputs": [{ "plane": "entity", "types": ["asset"] }],
-        "outputs": [{ "plane": "media", "media_types": ["audio/wav"], "world_pattern": "*" }],
+        "inputs": [
+          {
+            "plane": "entity",
+            "types": [
+              "asset"
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "plane": "media",
+            "media_types": [
+              "audio/wav"
+            ],
+            "world_pattern": "*"
+          }
+        ],
         "cost": {
           "est_units": 1,
           "tier": "local-only",
@@ -34,21 +61,58 @@
   "invoke": {
     "mint.asset.offline": {
       "body": {
-        "note": "KINP §6 — the asset id is blake3(bytes). Minting reaches no authority, so both authorities being dark changes nothing.",
+        "note": "KINP §6 — the asset id is blake3(bytes). Minting reaches no authority, so both authorities being dark changes nothing. KMI 0.3.5's §2 `license`/`egress` pair rides the envelope OUTSIDE the id: attaching a policy does not mint a new asset and changing one never moves an id.",
         "assets": [
           {
-            "kmi_version": "0.3.4",
+            "kmi_version": "0.3.5",
             "id": "mediastore:asset:blake3-a1b2c3",
             "media_type": "audio/wav",
             "bytes": 5292000,
             "source_world": "worldsim:world:alderforest",
-            "attaches_to": ["worldsim:world:alderforest:ent:npc-renaud"],
+            "attaches_to": [
+              "worldsim:world:alderforest:ent:npc-renaud"
+            ],
             "produced_by": "mediastore:src:capture-4b71",
             "prov": {
               "agent": "mediastore:agent:store",
               "activity": "mediastore:src:capture-4b71",
               "asserted": "2026-08-24T04:00:00Z"
-            }
+            },
+            "license": "CC-BY-4.0",
+            "egress": "exportable"
+          }
+        ]
+      }
+    },
+    "envelope.describe": {
+      "body": {
+        "note": "KMI §2 at 0.3.5 (MA-5) — the two OPTIONAL fields the fold added, on the two assets domain A serves. They are the operand §7.1(e)'s egress gate never had: before 0.3.5 a second holder could only refuse everything or serve under its OWN domain's policy, after which one legitimate fetch plus (b)'s MAY-retain ended the originating domain's control permanently. Both are excluded from the id.",
+        "assets": [
+          {
+            "kmi_version": "0.3.5",
+            "id": "mediastore:asset:blake3-a1b2c3",
+            "media_type": "audio/wav",
+            "bytes": 5292000,
+            "source_world": "worldsim:world:alderforest",
+            "attaches_to": [
+              "worldsim:world:alderforest:ent:npc-renaud"
+            ],
+            "produced_by": "mediastore:src:capture-4b71",
+            "license": "CC-BY-4.0",
+            "egress": "exportable"
+          },
+          {
+            "kmi_version": "0.3.5",
+            "id": "mediastore:asset:blake3-9f4e21",
+            "media_type": "audio/wav",
+            "bytes": 1764000,
+            "source_world": "worldsim:world:alderforest",
+            "attaches_to": [
+              "worldsim:world:alderforest:ent:npc-renaud"
+            ],
+            "produced_by": "mediastore:src:capture-91c0",
+            "license": "all-rights-reserved",
+            "egress": "local-only"
           }
         ]
       }
@@ -59,20 +123,24 @@
       "body": {
         "assets": [
           {
-            "kmi_version": "0.3.4",
+            "kmi_version": "0.3.5",
             "id": "mediastore:asset:blake3-a1b2c3",
             "media_type": "audio/wav",
             "bytes": 5292000,
             "source_world": "worldsim:world:alderforest",
-            "attaches_to": ["worldsim:world:alderforest:ent:npc-renaud"],
-            "produced_by": "mediastore:src:capture-4b71"
+            "attaches_to": [
+              "worldsim:world:alderforest:ent:npc-renaud"
+            ],
+            "produced_by": "mediastore:src:capture-4b71",
+            "license": "CC-BY-4.0",
+            "egress": "exportable"
           }
         ]
       }
     },
     "mediastore:asset:blake3-9f4e21": {
       "status": 403,
-      "reason": "egress refused: mediastore:asset:blake3-9f4e21 is local-only under domain A's policy (KGP §7.2) and MUST NOT leave this authority domain (KMI §7.1e)"
+      "reason": "egress refused: mediastore:asset:blake3-9f4e21 carries egress=local-only on its own §2 envelope (KGP §7.2 class), so it MUST NOT be replicated across an authority-domain boundary and no holder may serve it across one, irrespective of that holder's own policy (KMI §7.1e)"
     },
     "mediastore:asset:blake3-77d0aa": {
       "status": 404,

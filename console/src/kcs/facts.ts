@@ -37,6 +37,11 @@ export const LINK_RELATIONS: readonly string[] = [
   'media:variant_of',
   'media:excerpt_of',
   'media:perceptual_match',
+  // KINP 0.4.0's **one new core relation** (§4.2, MA-4), over two WORLD ids rather than two
+  // entities. It is read as a link because it is one — an ordinary §7.1 assertion carrying
+  // confidence, provenance and time — and because a relation nobody reads as an edge cannot
+  // be shown to have stayed on its own side of §4.3's firewall.
+  'world_aligns_with',
 ];
 
 /** The subset that records one asset being made from another (KMI §3, §5 attribution). */
@@ -72,6 +77,17 @@ export interface ObservedAsset {
   constituents: string[];
   /** KMI delta-I's asset-id to path projection map, when the asset carries one. */
   media_map?: ObservedMediaMapEntry[] | undefined;
+  /**
+   * KMI 0.3.5's optional §2 policy pair (MA-5) — the licence class governing THESE BYTES.
+   *
+   * `undefined` is the case the fold is **about**, and it is not a default: §2 states in
+   * terms that *absent is not `exportable`*, and §7.1(e)'s third bullet makes a holder with
+   * bytes and no governing policy fail closed at an authority boundary. Collapsing the two
+   * would hand the gate the operand MA-5 is the finding about it never having.
+   */
+  license?: string | undefined;
+  /** KMI 0.3.5's §2 egress class — `exportable` | `local-only`. Same absent-is-not-a-default rule. */
+  egress?: string | undefined;
   /** False when the CAS had no bytes for it: a dangling reference (KCB delta L). */
   present: boolean;
 }
@@ -289,6 +305,92 @@ export interface ObservedDispatch {
   effect?: string | undefined;
 }
 
+/**
+ * One **§4 identity decision**, as the resolver that made it reported it (KINP §4.1, §4.5).
+ *
+ * The record kind KINP 0.4.0's federation fold needs and no other shape here can hold. Both
+ * clauses it covers state an obligation about *how a decision was reached*, not about the link
+ * that came out of it, and the link alone cannot distinguish them:
+ *
+ * * **§4.5's fourth branch (MA-2)** turns on whether an **operand** was resolvable. A
+ *   `based_on` emitted because the worlds differ (branch 1) and one emitted because the
+ *   candidate's world could not be resolved at all (branch 4) are the same edge on the wire,
+ *   and only the second is the fail-closed branch the fold added. So the trigger is recorded.
+ * * **§4.1's weakest-link rule (MA-1)** is about a **view**, computed at query time over links
+ *   several authorities issued. Nothing is written back over the sources — that is what makes an
+ *   over-wide closure recoverable — so the closure exists only as the consumer's own report of
+ *   it, and the operands the rule requires it to carry (the weakest issuer, the lowest
+ *   confidence, and which of the two permitted treatments of an imported link was applied) are
+ *   carried nowhere else.
+ *
+ * One interface with an explicit discriminator rather than two, because both are the same kind
+ * of thing — a §4 resolver stating what it decided and on what — and a reader should not have to
+ * know which shape a fixture reached for.
+ */
+export interface ObservedResolution {
+  /** Which decision this is: `reconcile` (§4.5) or `closure` (§4.1). */
+  resolution: string;
+  /** The candidate being linked (§4.5), or the entity the view is of (§4.1). */
+  of?: string | undefined;
+  /** §4.5: the entity the candidate was matched against. */
+  against?: string | undefined;
+  /** §4.5's fourth branch: the operand the resolver could not resolve. */
+  unresolvable?: string | undefined;
+  /** §4.5: the relation emitted. `undefined` where it emitted nothing, which the branch allows. */
+  emitted?: string | undefined;
+  /** §4.5 / §11 decision 2: the decision was routed to the review queue rather than applied. */
+  queued?: boolean | undefined;
+  /** §4.5: the match score — so *"irrespective of the match score"* is observable, not assumed. */
+  confidence?: number | undefined;
+  /** §4.1: the ids the query-time view reached. */
+  members?: string[] | undefined;
+  /** §4.1's two permitted treatments of an imported link: `cut` or `re-evaluate`. */
+  treatment?: string | undefined;
+  /** §4.1: the authority that issued the weakest link on the multi-authority path. */
+  weakest_issuer?: string | undefined;
+  /** §4.1: the lowest confidence on that path. */
+  weakest_confidence?: number | undefined;
+  /** §4.1 `re-evaluate` / §11 decision 2: the consumer's OWN threshold, which it judged against. */
+  threshold?: number | undefined;
+  /** §4.1 `cut`: what the view withheld at the boundary — reported, never silently dropped. */
+  withheld?: string[] | undefined;
+}
+
+/** One prefix two domains each registered to a different minting authority (KINP §3.4). */
+export interface ObservedPrefixCollision {
+  prefix: string;
+  /** The minting authorities that hold it, one per domain — what makes the defect reportable. */
+  authorities: string[];
+}
+
+/**
+ * One **prefix-disjointness audit**, as the participant merging a result set reported it
+ * (KINP §3.4, MA-7).
+ *
+ * §3.4 makes the prefix registry the one deliberately **non-federated** commons, and states
+ * the collision rule that follows: two domains that federate MUST establish prefix
+ * disjointness *before* merging any result set attributed by namespace, and a prefix held by a
+ * different authority in each domain is a **reportable defect** that MUST NOT be resolved by
+ * silently merging, by preferring either, or by rewriting one side.
+ *
+ * Every one of those is a property of the **merge**, not of any entry in it, which is why no
+ * existing shape reaches it: a silently merged collision and a clean merge produce the identical
+ * entry list. The audit is what makes the difference observable — which is also §3.4's own
+ * argument for why the defect is reportable rather than silent.
+ */
+export interface ObservedPrefixAudit {
+  /** The audit kind. §3.4's is `prefix-disjointness`. */
+  audit: string;
+  /** Whether disjointness was established over the set about to be merged. */
+  disjoint: boolean;
+  /** The namespaces the audit ranged over. */
+  prefixes: string[];
+  /** The collisions it found — empty is the clean case, not a missing field. */
+  collisions: ObservedPrefixCollision[];
+  /** Ids whose attribution the merger blocked rather than merging, preferring or rewriting. */
+  blocked: string[];
+}
+
 export interface Facts {
   claims: ObservedClaim[];
   assets: ObservedAsset[];
@@ -303,6 +405,10 @@ export interface Facts {
   dispatches: ObservedDispatch[];
   /** Cross-check verdicts a consumer reported (KCB §7.1's reader obligation). */
   cross_checks: ObservedCrossCheck[];
+  /** §4 identity decisions a resolver reported (KINP §4.1 closures, §4.5 reconciliations). */
+  resolutions: ObservedResolution[];
+  /** Prefix-disjointness audits a merger reported (KINP §3.4). */
+  prefix_audits: ObservedPrefixAudit[];
 }
 
 /** Containers a pack, a delta frame or a query result nests its records under. */
@@ -352,6 +458,13 @@ const CONTAINERS = [
   // that says whether a digest was believed or declared uncheckable, and a walk that stopped
   // short of it would see a declared absence and a silent break as the same silence.
   'cross_checks',
+  // KINP §4's own record kinds. A closure is a query-time VIEW and a reconciliation verdict is
+  // a decision, so neither is written back anywhere — a walk that stopped at the links would
+  // see §4.1's weakest issuer and §4.5's missing operand as nothing at all.
+  'resolutions',
+  // KINP §3.4's prefix-disjointness audit. A silently merged collision and a clean merge carry
+  // the identical entry list, so the audit is the only place the difference is representable.
+  'prefix_audits',
 ];
 
 /** Bounded so a cyclic or pathological body cannot walk forever. */
@@ -367,6 +480,8 @@ export function noFacts(): Facts {
     controls: [],
     dispatches: [],
     cross_checks: [],
+    resolutions: [],
+    prefix_audits: [],
   };
 }
 
@@ -380,7 +495,9 @@ export function isEmpty(facts: Facts): boolean {
     facts.capabilities.length === 0 &&
     facts.controls.length === 0 &&
     facts.dispatches.length === 0 &&
-    facts.cross_checks.length === 0
+    facts.cross_checks.length === 0 &&
+    facts.resolutions.length === 0 &&
+    facts.prefix_audits.length === 0
   );
 }
 
@@ -438,6 +555,10 @@ function absorb(value: Json | undefined, facts: Facts, depth: number): void {
   if (dispatch !== undefined) facts.dispatches.push(dispatch);
   const crossCheck = asCrossCheck(value);
   if (crossCheck !== undefined) facts.cross_checks.push(crossCheck);
+  const resolution = asResolution(value);
+  if (resolution !== undefined) facts.resolutions.push(resolution);
+  const audit = asPrefixAudit(value);
+  if (audit !== undefined) facts.prefix_audits.push(audit);
   for (const key of CONTAINERS) {
     if (key in value) absorb(value[key], facts, depth + 1);
   }
@@ -488,6 +609,10 @@ function asAsset(value: JsonObject): ObservedAsset | undefined {
   // The distinction delta H turns on: stated-null (generated) vs. never stated at all.
   if (typeof value.source_world === 'string') asset.source_world = value.source_world;
   else if (value.source_world === null) asset.source_world = null;
+  // KMI 0.3.5's §2 pair, read exactly as declared. Neither is defaulted: §2 makes both
+  // OPTIONAL and makes absence meaningful, which is what §7.1(e) bullet 3 decides on.
+  if (typeof value.license === 'string') asset.license = value.license;
+  if (typeof value.egress === 'string') asset.egress = value.egress;
   if (isJsonObject(value.excerpt) && typeof value.excerpt.source === 'string') {
     asset.constituents.push(value.excerpt.source);
   }
@@ -675,6 +800,56 @@ function asCrossCheck(value: JsonObject): ObservedCrossCheck | undefined {
   if (typeof value.rule === 'string') crossCheck.rule = value.rule;
   if (typeof value.reason === 'string') crossCheck.reason = value.reason;
   return crossCheck;
+}
+
+/**
+ * A KINP §4 resolver decision. `resolution` names which one, and a record that names neither
+ * §4.1 nor §4.5 is a note rather than a decision — so the discriminator is required.
+ */
+function asResolution(value: JsonObject): ObservedResolution | undefined {
+  if (typeof value.resolution !== 'string') return undefined;
+  const resolution: ObservedResolution = { resolution: value.resolution };
+  if (typeof value.of === 'string') resolution.of = value.of;
+  if (typeof value.against === 'string') resolution.against = value.against;
+  if (typeof value.unresolvable === 'string') resolution.unresolvable = value.unresolvable;
+  if (typeof value.emitted === 'string') resolution.emitted = value.emitted;
+  if (typeof value.queued === 'boolean') resolution.queued = value.queued;
+  if (typeof value.confidence === 'number') resolution.confidence = value.confidence;
+  if (Array.isArray(value.members)) resolution.members = strings(value.members);
+  if (typeof value.treatment === 'string') resolution.treatment = value.treatment;
+  if (typeof value.weakest_issuer === 'string') resolution.weakest_issuer = value.weakest_issuer;
+  if (typeof value.weakest_confidence === 'number') {
+    resolution.weakest_confidence = value.weakest_confidence;
+  }
+  if (typeof value.threshold === 'number') resolution.threshold = value.threshold;
+  if (Array.isArray(value.withheld)) resolution.withheld = strings(value.withheld);
+  return resolution;
+}
+
+/**
+ * A KINP §3.4 prefix-disjointness audit.
+ *
+ * `audit` + `disjoint` is the minimum that says anything: an audit that reached no verdict did
+ * not establish disjointness, and §3.4 requires it to be **established**, not attempted. The
+ * three lists default to empty rather than to absent, because an audit that found no collision
+ * and one that did not look are the same shape otherwise — and only the first is a pass.
+ */
+function asPrefixAudit(value: JsonObject): ObservedPrefixAudit | undefined {
+  if (typeof value.audit !== 'string' || typeof value.disjoint !== 'boolean') return undefined;
+  const collisions = (Array.isArray(value.collisions) ? value.collisions : [])
+    .filter(isJsonObject)
+    .flatMap((entry) =>
+      typeof entry.prefix === 'string'
+        ? [{ prefix: entry.prefix, authorities: strings(entry.authorities) }]
+        : [],
+    );
+  return {
+    audit: value.audit,
+    disjoint: value.disjoint,
+    prefixes: strings(value.prefixes),
+    collisions,
+    blocked: strings(value.blocked),
+  };
 }
 
 /**

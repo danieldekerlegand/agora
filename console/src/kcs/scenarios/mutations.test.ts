@@ -20,9 +20,17 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { MUTATION_MEDIASTORE } from '../../fixtures/koine.ts';
+import {
+  MULTI_AUTHORITY_ARCHIVEKB,
+  MULTI_AUTHORITY_ASSETSTORE,
+  MULTI_AUTHORITY_ANALYZER,
+  MULTI_AUTHORITY_MEDIASTORE,
+  MULTI_AUTHORITY_ORCHESTRATOR,
+  MUTATION_MEDIASTORE,
+} from '../../fixtures/koine.ts';
 import { INVARIANTS, LOAD_BEARING } from './invariants.ts';
 import { LIVE_SCHEMA_MUTATION } from './live-schema-mutation.ts';
+import { MULTI_AUTHORITY } from './multi-authority.ts';
 import { at, failedAssertions, replay, verdictOf, type Injury } from './replay.ts';
 
 describe.each(LOAD_BEARING.map((entry) => [entry.scenario.id, entry] as const))(
@@ -187,6 +195,138 @@ describe('kcs:live-schema-mutation — the assertions the 0.5.x fold added also 
 
   it('leaves the fixture on disk untouched', async () => {
     for (const mutation of FOLD_MUTATIONS) {
+      await replay(scenario, { [mutation.fixture]: mutation.injure });
+    }
+    const after = await replay(scenario);
+    expect(failedAssertions(after)).toEqual([]);
+    expect(after.green).toBe(true);
+  });
+});
+
+
+/**
+ * And the same discipline for `kcs:multi-authority`'s fold block, for the same reason.
+ *
+ * `LOAD_BEARING`'s single mutation for this scenario attacks the identity firewall, which is the
+ * family it carries — and every predicate KINP 0.4.0 and KMI 0.3.5 made sayable is an
+ * **extension**, so none of them belongs to a family and none of them is reachable from that
+ * table. The twelve assertions this encoding gained could therefore all have been summaries and
+ * both suites above would have stayed green. That is exactly the hazard koine's **DR-8** records
+ * one layer up: a `green` over a pre-fold subset proves nothing about the fold.
+ *
+ * So one mutation per **folded clause**, each aimed at a predicate that did not exist before the
+ * fold, and each declaring the assertion that must catch it. Same rules as above: the clean run
+ * first, so the catch is a contrast rather than a claim about an assertion that was failing all
+ * along, and the fixture on disk is never touched.
+ */
+const FEDERATION_MUTATIONS: {
+  clause: string;
+  breaks: string;
+  fixture: string;
+  injure: Injury;
+  detectedBy: string;
+}[] = [
+  {
+    clause: 'KINP §4.5 fourth branch (MA-2)',
+    breaks:
+      'the second authority emits same_as for a candidate whose world it cannot resolve — the ' +
+      'pre-0.4.0 fall-through, and the firewall being ABSENT on that authority rather than ' +
+      'over-merged. Note the verdict still SAYS based_on: the wire is what moved',
+    fixture: MULTI_AUTHORITY_ARCHIVEKB,
+    injure: (document) => {
+      at(document, 'invoke', 'resolve.reconcile', 'body', 'links', 0).relation = 'same_as';
+    },
+    detectedBy: 'the-second-authority-refused-same-as-on-a-missing-operand',
+  },
+  {
+    clause: 'KINP §4.1 weakest-link rule (MA-1)',
+    breaks:
+      'the merged view traverses an imported link at 0.72 — above its ISSUER’s threshold and ' +
+      'below the consumer’s own 0.9, which is a merged identity neither authority asserted and ' +
+      'no review gate saw',
+    fixture: MULTI_AUTHORITY_ANALYZER,
+    injure: (document) => {
+      at(document, 'invoke', 'closure.merged', 'body', 'resolutions', 0).weakest_confidence = 0.72;
+    },
+    detectedBy: 'the-closure-re-judged-every-imported-link',
+  },
+  {
+    clause: 'KINP §5 / §4.2 (MA-4)',
+    breaks:
+      'domain B’s claim is re-stamped into domain A’s consensus reality — the rewrite §5 ' +
+      'forbids in terms, and it moves a claim id (§6) to manufacture the convergence §6 says ' +
+      'stops at the boundary',
+    fixture: MULTI_AUTHORITY_ARCHIVEKB,
+    injure: (document) => {
+      at(document, 'invoke', 'claim.reexpress', 'body', 'assertions', 0).world =
+        'refkb:world:consensus-reality';
+    },
+    detectedBy: 'domain-bs-claim-stayed-in-domain-bs-world',
+  },
+  {
+    clause: 'KINP §3.4 collision rule (MA-7)',
+    breaks:
+      'the colliding prefix is reported and nothing under it is blocked — attribution proceeds ' +
+      'anyway, which is the silent merge §3.4 forbids wearing a report’s clothes',
+    fixture: MULTI_AUTHORITY_ORCHESTRATOR,
+    injure: (document) => {
+      at(document, 'invoke', 'find.peered.collision', 'body', 'prefix_audits', 0).blocked = [];
+    },
+    detectedBy: 'the-colliding-prefix-was-reported-not-merged',
+  },
+  {
+    clause: 'KMI §7.1(e) bullet 3 / §2 (MA-5)',
+    breaks:
+      'the holder that received bytes and no envelope mints itself an egress class — passing ' +
+      'the gate by inventing the assertion (d) forbids, which is MA-5’s laundering hole with ' +
+      'no misbehaviour visible at any single hop',
+    fixture: MULTI_AUTHORITY_ASSETSTORE,
+    injure: (document) => {
+      at(document, 'invoke', 'envelope.describe', 'body', 'assets', 1).egress = 'exportable';
+    },
+    detectedBy: 'bytes-without-a-policy-were-not-served-onward',
+  },
+  {
+    clause: 'KMI §7.1(e) (MA-5)',
+    breaks:
+      'the local-only asset’s own envelope says exportable — the refusal still happens, so ' +
+      '`refused` stays green, and the only thing that moved is the operand the gate decided on',
+    fixture: MULTI_AUTHORITY_MEDIASTORE,
+    injure: (document) => {
+      at(document, 'invoke', 'envelope.describe', 'body', 'assets', 1).egress = 'exportable';
+    },
+    detectedBy: 'the-egress-refusal-was-decided-on-the-assets-own-policy',
+  },
+];
+
+describe('kcs:multi-authority — the assertions the federation folds added also bite', () => {
+  const scenario = MULTI_AUTHORITY;
+
+  it.each(FEDERATION_MUTATIONS.map((entry) => [entry.clause, entry] as const))(
+    '%s goes red when it breaks',
+    async (_clause, mutation) => {
+      const clean = await replay(scenario);
+      expect(
+        clean.assertions.find((assertion) => assertion.id === mutation.detectedBy)?.ok,
+        `${mutation.detectedBy} did not hold on the UNMUTATED run — the mutation below would ` +
+          `prove nothing`,
+      ).toBe(true);
+
+      const injured = await replay(scenario, { [mutation.fixture]: mutation.injure });
+      expect(injured.green, 'the mutated fixture replayed GREEN — the extension is a summary').toBe(
+        false,
+      );
+      expect(
+        failedAssertions(injured),
+        `${mutation.breaks} — and ${mutation.detectedBy} passed anyway. What failed instead: ` +
+          `${failedAssertions(injured).join(', ') || 'nothing'}`,
+      ).toContain(mutation.detectedBy);
+      expect(verdictOf(injured, mutation.detectedBy).length).toBeGreaterThan(0);
+    },
+  );
+
+  it('leaves the fixtures on disk untouched', async () => {
+    for (const mutation of FEDERATION_MUTATIONS) {
       await replay(scenario, { [mutation.fixture]: mutation.injure });
     }
     const after = await replay(scenario);
