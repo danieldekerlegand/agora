@@ -101,6 +101,22 @@
 - **`resolver/src/main.test.ts` binds 127.0.0.1:8788** (the zero-config default). If exactly that one
   test fails, run `lsof -nP -iTCP:8788 -sTCP:LISTEN` before hunting a regression — a stray process
   from another worktree squatting the port looks identical to a broken boot.
+- **`make check` exit 0 is NOT reachable from `main` while a koine mirror's row is HELD — measured
+  2026-09-12, and a branch is not the place to fix it.** `chief verify` dies at `make check-trainer`
+  on `trainer/tests/test_schema_drift.py::…[finetune-job.schema.json]` (1 failed, 432 passed), a
+  BYTE-IDENTITY mirror of koine's own schema. The diff is exactly two hunks and each is owned by a
+  different held `DECLARED_LAGS` row: the `<local-id>` respelling `ft-run/9f2a` → `ft-run.9f2a`
+  (KINP 0.5.0) and the `audio-text-to-text` enum member (KFT 0.8.0). So closing either row alone
+  still leaves it red, and `cp`-ing koine's file is the one move CLAUDE.md names as the failure the
+  hold exists to prevent — a vendored schema admitting a token `agora_trainer.modality.MODALITIES`
+  does not carry. And it is red TWICE: `npm run -w @agora/schemas regen:koine-schemas:check`
+  reports `src/koine-schemas/finetune-job.schema.json` stale on the same two hunks (measured, exit
+  1), so `make check-schemas` is waiting behind `make check-trainer` with the same bytes.
+  **Before hunting a regression in a red `chief verify`, run `git diff main --stat -- <the failing
+  area>`**: empty means koine moved under a held row and the red is the design working, not your
+  branch. Disclose it in the story notes and leave it — the mirror is refreshed BY the change that
+  closes its row. The same failure, same file, was disclosed this way once before (see the ⚠️ under
+  US-2/`66`, then against KFT 0.4.0).
 ---
 ## Bootstrap
 - Repo skeleton created (README, CLAUDE.md, .gitignore, tasks/chief/10-agora-bootstrap.json).
@@ -1830,3 +1846,57 @@ ambient mise Node `v20.20.2`, which has no type stripping and dies `ERR_UNKNOWN_
 * **A red verdict is reused rather than re-earned**, so each of these cost a merge block, not just
   a re-run. On a host whose ambient Node is older than 22, check `node -v` before believing any
   `make check` failure that names a `.ts` file.
+
+---
+
+## 910-extend-the-two-encodings-that-predate-their-folds — re-verification pass (no story work)
+
+All three stories were already `passes: true` with their code on the branch (US-1 `a75ff0c`, US-2
+`7967831`, US-3 `a7bbe4a`), so this iteration implemented no story. The only open item was the
+`⚠️ PRIOR VERIFICATION FAILED` block in the runtime log, and it is the THIRD distinct blocker this
+branch has met — the first two (the pin gate reading all six rows undeclared, and the gated-ship
+gate's stale-absent remedy) were closed on the branch at `459eca9`, `8fe8909` and `9fad3e1`. This
+one cannot be.
+
+**Measured this iteration.** `make check-trainer`: **1 failed, 432 passed** —
+`test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`.
+`npm run -w @agora/schemas regen:koine-schemas:check`: **exit 1**, `src/koine-schemas/
+finetune-job.schema.json` stale. koine is clean at `bcc9c48`, unmoved since US-2/US-3 read it.
+`diff`ed in full: **exactly two hunks**, `ft-run/9f2a` → `ft-run.9f2a` (a `description` example,
+KINP 0.5.0 §3.1's `<local-id>` charset) and `"audio-text-to-text"` joining the `modality` enum
+(KFT 0.8.0). `git diff main --stat -- trainer/` is **EMPTY**, so `main` fails the same gate on the
+same bytes and nothing on this branch caused it.
+
+**Why it is not fixed here, rather than not fixed.** Both hunks are owned by HELD `DECLARED_LAGS`
+rows, and CLAUDE.md states the consequence directly: a declared hold greens the PIN gate and
+nothing else, so "each mirror is regenerated **by** the change that closes its row, never before
+it." `cp`-ing koine's file would green a byte comparison by making the vendored schema admit
+`audio-text-to-text`, which `agora_trainer.modality.MODALITIES` does not carry — the exact defect
+the hold exists to prevent, and the `passes: true` error one layer down that this tasklist was
+written to stop. Byte identity also means neither row closes it alone. Closing them is two
+tasklists neither of which is this one: KFT 0.8.0 is bounded and precedented (the token joins
+`MODALITIES` with its two planes, its `audio/*` media type and its `lora`/`qlora` methods;
+`manifest.availability` publishes it `unavailable` with the §8.1 code on every method row;
+`test_envelope.py` pins the refusal re-routable per `modality × method` — "the same change the two
+0.7.0 audio rows took"), KINP 0.5.0 is four languages (`KINP_KINDS` + `parseKinpId`/`kindOf`,
+`translation/crates/core`'s `produced_by`, `knowledge/src/roundtrip.ts`, the `finetune-job`
+fixtures, both vendored copies) and drags KMI 0.3.6 with it.
+
+**What this iteration changed:** one `## Codebase Patterns` bullet, because that section is what a
+fresh Chief agent reads first and it was the one place this was not written down. ROADMAP.md
+(`ea30693`, `c45468f`) and CLAUDE.md (`5ffe07d`) already carry it for the tasklist author and the
+spec reader; iterations 4–9 of this branch each re-derived it anyway, which is the cost the bullet
+is meant to stop.
+
+### Learnings for future iterations
+
+* **A `⚠️ PRIOR VERIFICATION FAILED` block is not proof the branch broke something.** Read the
+  failing test, then run `git diff main --stat -- <its area>`. Empty means the sibling moved under
+  a held row: the gate is working, the branch is clean, and the remedy lives in another tasklist.
+  Three separate blockers hit this branch and only two were the branch's to close.
+* **A byte-identity mirror cannot be closed in halves.** Two held rows each owning one hunk of one
+  file is a gate that stays red through either row's close, so a tasklist that closes one should
+  say so in its own notes rather than let the next reader assume green.
+* **The honest end state of an iteration can be "complete at the story level, unmergeable at the
+  gate level".** Say both, with the measured numbers for each, and do not write the completion
+  token — a green story count is not a green gate.
