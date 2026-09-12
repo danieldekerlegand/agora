@@ -21,6 +21,7 @@ import {
   type ObservedCapability,
   type ObservedClaim,
   type ObservedControlFrame,
+  type ObservedCrossCheck,
   type ObservedDispatch,
   type ObservedLink,
 } from './facts.ts';
@@ -166,6 +167,17 @@ export class ObservationLog {
     return this.sightings((facts) => facts.dispatches);
   }
 
+  /**
+   * Every cross-check verdict a consumer reported (KCB §7.1's reader obligation).
+   *
+   * A sequence, and with the entry that saw it, for the same reason as `capabilitiesSeen`:
+   * the property under test is *which step the consumer said this in*, since §7.1's fold
+   * turns on a consumer reaching the right verdict about a port it has just read.
+   */
+  crossChecksSeen(): Sighting<ObservedCrossCheck>[] {
+    return this.sightings((facts) => facts.cross_checks);
+  }
+
   /** The facts one step produced, merged — what a per-step assertion evaluates over. */
   factsForStep(id: string): Facts {
     const merged = noFacts();
@@ -178,6 +190,7 @@ export class ObservationLog {
       merged.capabilities.push(...entry.facts.capabilities);
       merged.controls.push(...entry.facts.controls);
       merged.dispatches.push(...entry.facts.dispatches);
+      merged.cross_checks.push(...entry.facts.cross_checks);
     }
     return merged;
   }

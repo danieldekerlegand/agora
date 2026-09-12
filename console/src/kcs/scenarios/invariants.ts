@@ -520,12 +520,23 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
           'the-raise-was-refused-not-billed',
           'the-v1-grant-does-not-reach-v2',
           'the-pin-is-not-a-credential',
+          // F1, F2, F5 and F12 of the folded text. Every one of them is a boundary this pass
+          // now drives to a refusal that the 0.4.x encoding had nothing to drive: an address
+          // a consumer guessed, a call that named no major against a provider publishing two,
+          // a stale quote, and a major whose removal version has been reached.
+          'the-guessed-transport-id-reached-nothing',
+          'the-version-free-invoke-was-refused',
+          'the-stale-quote-was-refused',
+          'the-retired-major-is-no-longer-served',
         ],
         prose: 'grant',
         why:
           'The grant boundary is this pass’s gate: a raise beyond the ceiling is refused ' +
           'rather than billed, a v1 grant does not carry to the v2 successor, and an archival ' +
-          'pin resolves without authorising anything.',
+          'pin resolves without authorising anything. Since the 0.5.x fold the same instrument ' +
+          'carries four more refusals — §2.4’s guessed transport id, §4.4c(3)’s want of a ' +
+          'version, §4.4d’s quote mismatch and §7.3f’s reached removal — because KCB refuses ' +
+          'wherever a value could mean two things and no party is entitled to guess.',
       },
     },
     mutation: {

@@ -1,6 +1,6 @@
 import { createRegistry } from '@agora/registry';
 import type { Json, ScenarioDocument } from '@agora/schemas';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   ASSERTION_NAMES,
@@ -13,6 +13,7 @@ import { noFacts, readFacts } from './facts.ts';
 import { ObservationLog } from './log.ts';
 import type { StepOutcome } from './outcome.ts';
 import { readSpan } from './spans.ts';
+import type * as extensions from './extensions.ts';
 import { EXTENSION_NAMES } from './extensions.ts';
 
 const SCENARIO: ScenarioDocument = {
@@ -112,6 +113,46 @@ describe('the KCS §5 vocabulary', () => {
 
   it('implements every one of them', () => {
     expect(ASSERTION_NAMES.filter((predicate) => !isImplemented(predicate))).toEqual([]);
+  });
+
+  it('fails an unknown predicate and leaves a declared-but-unimplemented one PENDING', async () => {
+    // The two halves of the rule the escape hatch is held to, proved rather than asserted:
+    // the hatch widens what can be SAID, never what can quietly PASS. Both branches are
+    // unreachable with the vocabulary this build ships — every §5 name and every extension
+    // has an evaluator — so the extension list is stubbed for the length of this test, which
+    // is the only way to exercise a gap that must stay possible to detect.
+    vi.resetModules();
+    vi.doMock('./extensions.ts', async () => {
+      const actual = await vi.importActual<typeof extensions>('./extensions.ts');
+      return {
+        ...actual,
+        EXTENSION_ASSERTIONS: { ...actual.EXTENSION_ASSERTIONS, declared_not_built: 'a name with no evaluator' },
+        EXTENSION_NAMES: [...actual.EXTENSION_NAMES, 'declared_not_built'],
+      };
+    });
+    try {
+      const { evaluateAssertion: evaluate, isImplemented: implemented } = await import(
+        './assertions.ts'
+      );
+
+      // Declared, unimplemented: PENDING, which counts as not passing and is visible in the
+      // report. A silent skip here is how a scenario goes green on a check nobody ran.
+      const pending = evaluate('declared_not_built', [], context());
+      expect(pending.ok).toBe(false);
+      expect(pending.pending).toBe(true);
+      expect(pending.detail).toMatch(/declared console extension this build cannot evaluate/);
+      expect(implemented('declared_not_built')).toBe(false);
+
+      // Unknown: a plain FAILURE, and deliberately not pending — "pending" says the console
+      // owes an implementation, and nobody owes one for a name neither KCS nor this build has.
+      const unknown = evaluate('no_such_predicate', [], context());
+      expect(unknown.ok).toBe(false);
+      expect(unknown.pending).toBeFalsy();
+      expect(unknown.detail).toMatch(/neither a KCS §5 predicate nor a console extension/);
+    } finally {
+      vi.doUnmock('./extensions.ts');
+      vi.resetModules();
+    }
   });
 
   it('never passes a predicate it cannot evaluate', () => {

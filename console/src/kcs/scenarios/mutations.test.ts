@@ -20,8 +20,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { MUTATION_MEDIASTORE } from '../../fixtures/koine.ts';
 import { INVARIANTS, LOAD_BEARING } from './invariants.ts';
-import { failedAssertions, replay, verdictOf } from './replay.ts';
+import { LIVE_SCHEMA_MUTATION } from './live-schema-mutation.ts';
+import { at, failedAssertions, replay, verdictOf, type Injury } from './replay.ts';
 
 describe.each(LOAD_BEARING.map((entry) => [entry.scenario.id, entry] as const))(
   '%s',
@@ -84,5 +86,111 @@ describe('the mutation suite as a whole', () => {
     expect([...new Set(results.map((result) => result.family))].sort()).toEqual(
       [...INVARIANTS].sort(),
     );
+  });
+});
+
+/**
+ * And the same discipline applied to the **extension** predicates, which the table above
+ * cannot reach.
+ *
+ * `LOAD_BEARING` carries one mutation per scenario and spreads the twelve across the four
+ * invariant families, so every family is shown to bite. That is the right shape for the
+ * families — and it says nothing about `kcs:live-schema-mutation`'s F1–F13 block, whose
+ * predicates belong to **no** family: `majors_addressable_apart` is not a firewall, a cost, a
+ * world scope or an egress gate. Those twenty-odd assertions could therefore all have been
+ * summaries and the suite above would have stayed green.
+ *
+ * So one mutation per **fold surface**, aimed at a predicate that did not exist before KCB
+ * 0.5.0 — §2.4's transport binding, §7.1 step 5's canonicalization rule id, §7.3g's lifecycle
+ * frames — each declaring the assertion that must catch it. Same rules as above: the clean run
+ * first, so the catch is a contrast rather than a claim about an assertion that was failing all
+ * along, and the fixture on disk is never touched.
+ */
+const FOLD_MUTATIONS: {
+  clause: string;
+  breaks: string;
+  fixture: string;
+  injure: Injury;
+  detectedBy: string;
+}[] = [
+  {
+    clause: 'KCB §2.4 (F1)',
+    breaks:
+      'the provider serves both majors at one transport id — §7.2’s dual-serving window ' +
+      'asserted and not met, which is the collision §2.4 exists to make representable',
+    fixture: MUTATION_MEDIASTORE,
+    injure: (document) => {
+      at(document, 'invoke', 'describe.compose.successor', 'body', 'capabilities', 0, 'binding').tool =
+        'compose';
+    },
+    detectedBy: 'both-majors-are-separately-dialable',
+  },
+  {
+    clause: 'KCB §7.1 step 5 (F9)',
+    breaks:
+      'a port declaring no payload_schema_id is published under a kcb2 prefix — the rule id ' +
+      'named where the value does not depend on it, which breaks comparability with the ' +
+      'digest that was already published at 0.4.x',
+    fixture: MUTATION_MEDIASTORE,
+    injure: (document) => {
+      at(
+        document,
+        'invoke',
+        'describe.compose.across-the-rule-boundary',
+        'body',
+        'capabilities',
+        0,
+        'inputs',
+        0,
+      ).schema_id = 'sha256/kcb2-77b204';
+    },
+    detectedBy: 'the-unlabelled-port-stayed-unlabelled',
+  },
+  {
+    clause: 'KCB §7.3g (F12)',
+    breaks:
+      'the stream stops without a preceding `removal` frame — Step 10’s headline failure, a ' +
+      'subscriber learning of a break by a dead stream, which §7.3g makes non-conformant by name',
+    fixture: MUTATION_MEDIASTORE,
+    injure: (document) => {
+      at(document, 'subscribe', 'compose', 'frames', 4).control = 'entry_changed';
+    },
+    detectedBy: 'the-stream-ended-at-a-notice-not-a-silence',
+  },
+];
+
+describe('kcs:live-schema-mutation — the assertions the 0.5.x fold added also bite', () => {
+  const scenario = LIVE_SCHEMA_MUTATION;
+
+  it.each(FOLD_MUTATIONS.map((entry) => [entry.clause, entry] as const))(
+    '%s goes red when it breaks',
+    async (_clause, mutation) => {
+      const clean = await replay(scenario);
+      expect(
+        clean.assertions.find((assertion) => assertion.id === mutation.detectedBy)?.ok,
+        `${mutation.detectedBy} did not hold on the UNMUTATED run — the mutation below would ` +
+          `prove nothing`,
+      ).toBe(true);
+
+      const injured = await replay(scenario, { [mutation.fixture]: mutation.injure });
+      expect(injured.green, 'the mutated fixture replayed GREEN — the extension is a summary').toBe(
+        false,
+      );
+      expect(
+        failedAssertions(injured),
+        `${mutation.breaks} — and ${mutation.detectedBy} passed anyway. What failed instead: ` +
+          `${failedAssertions(injured).join(', ') || 'nothing'}`,
+      ).toContain(mutation.detectedBy);
+      expect(verdictOf(injured, mutation.detectedBy).length).toBeGreaterThan(0);
+    },
+  );
+
+  it('leaves the fixture on disk untouched', async () => {
+    for (const mutation of FOLD_MUTATIONS) {
+      await replay(scenario, { [mutation.fixture]: mutation.injure });
+    }
+    const after = await replay(scenario);
+    expect(failedAssertions(after)).toEqual([]);
+    expect(after.green).toBe(true);
   });
 });

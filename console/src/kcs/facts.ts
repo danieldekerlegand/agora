@@ -91,6 +91,37 @@ export interface ObservedLink {
 }
 
 /**
+ * One declared port of a capability entry, as published (KCB §2.1 / §7.1).
+ *
+ * Only what the provider declared, and **exactly** as it declared it: a `schema_id` is kept
+ * with its prefix intact, because §7.1 step 5 puts the canonicalization **rule id** in that
+ * prefix and a reader that normalized it away would have thrown out the one field that says
+ * whether two digests are comparable at all.
+ */
+export interface ObservedPort {
+  plane?: string | undefined;
+  /** §7.1's port digest, prefix included (`sha256-…`, or `sha256/<rule>-…` since 0.5.0). */
+  schema_id?: string | undefined;
+  /**
+   * §2.1's OPTIONAL digest over the participant's own declaration of the payload.
+   *
+   * Absent is the case §7.1's V-2 fold is **about**: a knowledge port declaring a `shape` and
+   * no `payload_schema_id` says what it is *for* and not what it carries, so a consumer MUST
+   * read it as *no cross-check available* rather than as evidence the payload is unchanged.
+   * Collapsing absent into anything else would put the silent break back.
+   */
+  payload_schema_id?: string | undefined;
+}
+
+/** KCB §2.4's transport binding — a local addressing detail, never a discovery key. */
+export interface ObservedBinding {
+  /** The MCP tool id THIS entry is invocable at. */
+  tool?: string | undefined;
+  /** Where, when not the manifest's own `params.mcp`. */
+  endpoint?: string | undefined;
+}
+
+/**
  * One entry of a provider's published `capabilities` list, as observed (KCB §2/§7).
  *
  * The control plane's own record kind, and the only one the four data-plane shapes above
@@ -112,6 +143,22 @@ export interface ObservedCapability {
   version: string;
   /** The port canonicalization digests the entry declared, in declaration order (§7.1). */
   schema_ids: string[];
+  /**
+   * Each port the entry declared, inputs then outputs, in declaration order.
+   *
+   * `schema_ids` above is the flattened projection of this and stays the shape every
+   * digest-comparison predicate reads. The ports themselves are kept because KCB 0.5.0's
+   * §7.1 step 5 made two properties **per-port** rather than per-entry: whether a knowledge
+   * port declares a `payload_schema_id` (which is what decides between the cross-check and
+   * this section's *no cross-check available* default), and which canonicalization **rule
+   * id** a digest was produced under. A flat list of digests cannot answer either, because
+   * it has lost which digest belongs to which declaration.
+   */
+  ports: ObservedPort[];
+  /** KCB §2.4's transport binding, when the entry declares one — never derived from a name. */
+  binding?: ObservedBinding | undefined;
+  /** §2 / §7.3a(iii): the version at which the obligation to serve this major ends. */
+  removal_version?: string | undefined;
   /** The projected spend the entry advertised (§2.1 delta K) — outside the digest (§7.1). */
   est_units?: number | undefined;
   /** §7.3d: the entry is marked deprecated. */
@@ -175,6 +222,52 @@ export interface ObservedControlFrame {
   lossless?: boolean | undefined;
   /** The content-addressed delta the subscriber last saw (§4.2c). */
   basis?: string | undefined;
+  /**
+   * The capability version the frame announces (§7.3g).
+   *
+   * The successor's version on a `successor_published`, the bound major on a `deprecated` or
+   * a `removal`, and the **new** version on an `entry_changed` — which §7.3g makes normative
+   * because it is the fact a pinned subscriber acts on.
+   */
+  version?: string | undefined;
+  /** §7.3a(iii)'s removal version, carried by the `deprecated` and `removal` frames. */
+  removal_version?: string | undefined;
+  /** §2.4's binding the frame hands over, where the successor is served elsewhere. */
+  binding?: ObservedBinding | undefined;
+  /** §7.3g's `entry_changed`: which declared non-shape operands moved. */
+  moved?: string[] | undefined;
+}
+
+/**
+ * One consumer-side **cross-check verdict**, as the consumer reported it (KCB §7.1).
+ *
+ * The record kind §7.1's V-2/V-9 fold needs and no other shape can hold. That fold is an
+ * obligation on the **reader**: a knowledge port declaring a `shape` and no
+ * `payload_schema_id` MUST be read as *no cross-check available*, a rule id the consumer does
+ * not know MUST be read the same way and never as a mutation, and an unretrievable
+ * declaration is **provider-attested** rather than checked. Every one of those is a verdict
+ * the *consumer* reaches and states — it is not a capability declaration, a claim, an asset or
+ * a link, and a provider cannot make it on the consumer's behalf.
+ *
+ * Recording it is what lets a replay tell a **declared absence** from a **silent break**, which
+ * is the whole of what the break-test demanded: the failure V-2 names is a consumer believing
+ * a digest covers something it never checked, and that belief is only observable where the
+ * consumer says what it concluded.
+ */
+export interface ObservedCrossCheck {
+  /** The capability whose port was cross-checked. */
+  capability: string;
+  /** The port, by the shape key or media type that names it. */
+  port?: string | undefined;
+  /**
+   * What the consumer concluded. §7.1's own vocabulary: `no-cross-check-available` (the
+   * declared-absence default), `moved`, `unchanged`, `attested`.
+   */
+  verdict: string;
+  /** The canonicalization rule id the digest was labelled with, where the verdict turns on it. */
+  rule?: string | undefined;
+  /** Why — in the consumer's own words, so a report says which clause it read. */
+  reason?: string | undefined;
 }
 
 /**
@@ -208,6 +301,8 @@ export interface Facts {
   controls: ObservedControlFrame[];
   /** Delegated legs a callee reported (KCB §4.3e). */
   dispatches: ObservedDispatch[];
+  /** Cross-check verdicts a consumer reported (KCB §7.1's reader obligation). */
+  cross_checks: ObservedCrossCheck[];
 }
 
 /** Containers a pack, a delta frame or a query result nests its records under. */
@@ -253,6 +348,10 @@ const CONTAINERS = [
   // widened a posture, as nothing at all.
   'control_frames',
   'dispatches',
+  // KCB §7.1's reader obligation. A consumer's cross-check verdict is the one record kind
+  // that says whether a digest was believed or declared uncheckable, and a walk that stopped
+  // short of it would see a declared absence and a silent break as the same silence.
+  'cross_checks',
 ];
 
 /** Bounded so a cyclic or pathological body cannot walk forever. */
@@ -267,6 +366,7 @@ export function noFacts(): Facts {
     capabilities: [],
     controls: [],
     dispatches: [],
+    cross_checks: [],
   };
 }
 
@@ -279,7 +379,8 @@ export function isEmpty(facts: Facts): boolean {
     facts.packs.length === 0 &&
     facts.capabilities.length === 0 &&
     facts.controls.length === 0 &&
-    facts.dispatches.length === 0
+    facts.dispatches.length === 0 &&
+    facts.cross_checks.length === 0
   );
 }
 
@@ -335,6 +436,8 @@ function absorb(value: Json | undefined, facts: Facts, depth: number): void {
   if (control !== undefined) facts.controls.push(control);
   const dispatch = asDispatch(value);
   if (dispatch !== undefined) facts.dispatches.push(dispatch);
+  const crossCheck = asCrossCheck(value);
+  if (crossCheck !== undefined) facts.cross_checks.push(crossCheck);
   for (const key of CONTAINERS) {
     if (key in value) absorb(value[key], facts, depth + 1);
   }
@@ -420,16 +523,33 @@ function asCapability(value: JsonObject): ObservedCapability | undefined {
   const name = value.name;
   const version = value.version;
   if (typeof name !== 'string' || typeof version !== 'string') return undefined;
+  const ports = [...portsOf(value.inputs), ...portsOf(value.outputs)];
   const capability: ObservedCapability = {
     name,
     version,
-    schema_ids: [...digestsOf(value.inputs), ...digestsOf(value.outputs)],
+    // The flattened projection stays the shape every digest comparison reads; `ports` keeps
+    // what that flattening loses, which §7.1 step 5 made load-bearing.
+    schema_ids: ports
+      .map((port) => port.schema_id)
+      .filter((digest): digest is string => digest !== undefined),
+    ports,
     deprecated: value.deprecated === true,
   };
   if (isJsonObject(value.cost) && typeof value.cost.est_units === 'number') {
     capability.est_units = value.cost.est_units;
   }
   if (typeof value.removed_at === 'string') capability.removed_at = value.removed_at;
+  // §2 names the field `removal_version`; `removed_at` is the spelling the pre-0.5.0 fixtures
+  // used and is kept so a card written against either text is read rather than silently
+  // treated as a deprecation that names no end (§7.3a: that is not a deprecation at all).
+  if (typeof value.removal_version === 'string') {
+    capability.removal_version = value.removal_version;
+    if (capability.removed_at === undefined) capability.removed_at = value.removal_version;
+  } else if (capability.removed_at !== undefined) {
+    capability.removal_version = capability.removed_at;
+  }
+  const binding = bindingOf(value.binding);
+  if (binding !== undefined) capability.binding = binding;
   if (typeof value.deprecated_at === 'string') capability.deprecated_at = value.deprecated_at;
   if (typeof value.rank === 'number') capability.rank = value.rank;
   if (typeof value.transport === 'string') capability.transport = value.transport;
@@ -482,6 +602,14 @@ function asControlFrame(value: JsonObject): ObservedControlFrame | undefined {
   if (typeof value.answer === 'string') frame.answer = value.answer;
   if (typeof value.lossless === 'boolean') frame.lossless = value.lossless;
   if (typeof value.basis === 'string') frame.basis = value.basis;
+  // KCB §7.3g's lifecycle frames ride this same channel, so their operands are read here:
+  // §7.3g makes the version NORMATIVE on three of the four frames, and a frame whose version
+  // went unread would announce a fact no assertion could name.
+  if (typeof value.version === 'string') frame.version = value.version;
+  if (typeof value.removal_version === 'string') frame.removal_version = value.removal_version;
+  const binding = bindingOf(value.binding);
+  if (binding !== undefined) frame.binding = binding;
+  if (Array.isArray(value.moved)) frame.moved = strings(value.moved);
   return frame;
 }
 
@@ -503,12 +631,50 @@ function asDispatch(value: JsonObject): ObservedDispatch | undefined {
   return dispatch;
 }
 
-/** The per-port `schema_id`s a capability entry declared (KCB §7.1), in declared order. */
-function digestsOf(ports: Json | undefined): string[] {
+/**
+ * The ports a capability entry declared (KCB §2.1), in declared order.
+ *
+ * A port with no `schema_id` is still a port and is still read: §7.1 says a missing digest
+ * means *no cross-check is available*, never *invalid manifest*, so dropping the entry here
+ * would turn a declared absence into a port that was never declared.
+ */
+function portsOf(ports: Json | undefined): ObservedPort[] {
   if (!Array.isArray(ports)) return [];
-  return ports
-    .map((port) => (isJsonObject(port) ? port.schema_id : undefined))
-    .filter((digest): digest is string => typeof digest === 'string');
+  return ports.filter(isJsonObject).map((port) => {
+    const observed: ObservedPort = {};
+    if (typeof port.plane === 'string') observed.plane = port.plane;
+    if (typeof port.schema_id === 'string') observed.schema_id = port.schema_id;
+    if (typeof port.payload_schema_id === 'string') {
+      observed.payload_schema_id = port.payload_schema_id;
+    }
+    return observed;
+  });
+}
+
+/** KCB §2.4's `binding` object, when the entry carries one. */
+function bindingOf(value: Json | undefined): ObservedBinding | undefined {
+  if (!isJsonObject(value)) return undefined;
+  const binding: ObservedBinding = {};
+  if (typeof value.tool === 'string') binding.tool = value.tool;
+  if (typeof value.endpoint === 'string') binding.endpoint = value.endpoint;
+  return binding.tool === undefined && binding.endpoint === undefined ? undefined : binding;
+}
+
+/**
+ * A consumer's cross-check verdict. `capability` + `verdict` is the minimum that says
+ * anything: a verdict naming no capability could not be attributed to the port it read, and a
+ * record naming a capability and reaching no verdict is a note rather than a cross-check.
+ */
+function asCrossCheck(value: JsonObject): ObservedCrossCheck | undefined {
+  if (typeof value.capability !== 'string' || typeof value.verdict !== 'string') return undefined;
+  const crossCheck: ObservedCrossCheck = {
+    capability: value.capability,
+    verdict: value.verdict,
+  };
+  if (typeof value.port === 'string') crossCheck.port = value.port;
+  if (typeof value.rule === 'string') crossCheck.rule = value.rule;
+  if (typeof value.reason === 'string') crossCheck.reason = value.reason;
+  return crossCheck;
 }
 
 /**
