@@ -1,0 +1,69 @@
+{
+  "project": "agora",
+  "category": "unblock",
+  "branchName": "chief/910-extend-the-two-encodings-that-predate-their-folds",
+  "dependsOn": [],
+  "crossRepo": [
+    "koine"
+  ],
+  "touches": [
+    "console",
+    "docs",
+    "ROADMAP.md"
+  ],
+  "iters": 9,
+  "warmup": [
+    "sed -n '/^## Conformance case/,/^## /p' ~/Development/koine/scenarios/e2e-live-schema-mutation.md | head -80",
+    "grep -n '^| \\*\\*F[0-9]' ~/Development/koine/scenarios/e2e-live-schema-mutation.md",
+    "sed -n '/^## Assertions/,/^## Findings/p' ~/Development/koine/scenarios/e2e-multi-authority.md | head -60",
+    "grep -n 'DR-7\\|DR-8' ~/Development/koine/docs/reference/promotability.md | cut -c1-300",
+    "wc -l console/src/kcs/scenarios/live-schema-mutation.ts console/src/kcs/scenarios/multi-authority.ts console/src/kcs/scenarios/index.ts console/src/kcs/scenarios/invariants.ts console/src/kcs/scenarios/coverage.test.ts console/src/fixtures/koine.ts console/src/scenarios/library.test.ts console/src/live/summary.test.ts console/src/live/evidence.test.ts",
+    "grep -n 'export const' console/src/kcs/versioning.ts console/src/kcs/authority.ts console/src/kcs/extensions.ts",
+    "grep -n 'toBe(\\|toEqual(' console/src/live/summary.test.ts console/src/live/evidence.test.ts | head -30",
+    "make help | head -40"
+  ],
+  "description": "EXTEND THE TWO KCS ENCODINGS THAT PREDATE THEIR FOLDS — koine's DR-7 and DR-8. THIS REPO OWNS IT, SETTLED 2026-09-11, AND IT IS THE ONLY THING STILL STANDING IN FRONT OF ONE SPEC'S PROMOTION.\n\nTHE FAILURE MODE, WHICH IS THE WHOLE POINT. Both encodings came back `green` over OPEN BLOCKING DELTAS — four in one case, six in the other — because an encoding deliberately does not assert a delta the contracts repo has not folded. Those deltas have since been folded, so re-running either encoding unchanged proves NOTHING about the fold: it asserts the same pre-fold subset and returns the same green. EACH MUST BE EXTENDED, NOT RE-RUN. Citing `green` as 'the spec holds' here is the `passes: true` error one layer down, and it is the specific mistake this work exists to stop.\n\nWHY IT IS THIS REPO'S. Under the contracts repo's ADR-0001 the encodings live downstream, and `console/src/kcs/scenarios/` already holds all twelve. So this is an EDIT IN THIS TREE and a RE-RUN IN THEIRS. Neither side records it as unowned any more.\n\nWHAT IT BLOCKS. One capability-bus count and the identity spec's promotion both wait on it, and the identity spec's prose leg was hand-walked clean on 2026-09-03 — so this encoding is the last thing in front of it.\n\nDR-7 — `kcs:live-schema-mutation`. The prose's `## Conformance case — the assertions the folded text requires` section is the target set: F1-F13. TEN OF THE THIRTEEN NEED DECLARED CONSOLE EXTENSIONS, which is exactly what that scenario's own finding V-8 measures the cost of. The extension mechanism already exists and must be reused, never widened into KCS §5: `console/src/kcs/versioning.ts` is the capability-lifecycle chapter, `authority.ts` the authority-boundary chapter, `flow.ts` and `posture.ts` the other two, and `extensions.ts` merges them. The three rules they are held to are non-negotiable — §5's vocabulary stays a closed list of seventeen cited upstream; extension names are REPORTED as extensions so a reader can see a scenario asserted something the conformance spec cannot say; and an unknown predicate still fails while a declared-but-unimplemented one is still pending. THE HATCH WIDENS WHAT CAN BE SAID, NEVER WHAT CAN QUIETLY PASS. A name may be declared in exactly one chapter.\n\nDR-8 — `kcs:multi-authority`. The encoding predates the identity spec's 0.4.0 fold and the media spec's 0.3.5 fold and asserts none of them. Five identity clauses have NO ENCODED ASSERTION AT ALL: the weakest-link rule, `world_aligns_with`, the fourth branch of the reconciliation rule, domain-scoped convergence, and the non-federated-commons statement with its collision rule. On the media side the 0.3.5 fold added optional `license`/`egress` and the §7.1 clauses that go with them. Extending this encoding is bounded in turn by its own finding MA-11 and the conformance spec's open question 1 — which is where an authority-boundary assertion vocabulary has to come from — so the same extension discipline applies.\n\nIT IS MORE THAN TWO FILES, AND THE ROADMAP SAYS SO. Budget for: `console/src/kcs/scenarios/index.ts`, `coverage.test.ts`, `invariants.ts` (all four invariant families PLUS a mutation that must turn the replay red at a named assertion), `console/src/fixtures/koine.ts`, `console/src/scenarios/library.test.ts`, the committed live-run evidence at `console/evidence/kcs-live-run.json`, and the `console/src/live/summary.test.ts` + `console/src/live/evidence.test.ts` tallies. Those tallies WILL move and restating them with measured values is part of the work — deleting a tally is not restating it.\n\nUPSTREAM IS NEVER EDITED FROM HERE. The contracts repo is the source of truth for the prose and the spec text. Read it, cite it, and change nothing in it: asserting a fold it has not made would be this runtime re-specifying a ratified contract, which is precisely what ADR-0001 forbids. Do not promote anything — an encoding is a PRECONDITION, never a promotion, and a status change stays the owner's deliberate act.",
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "kcs:live-schema-mutation asserts F1-F13, and the extensions it needs are declared as extensions",
+      "acceptanceCriteria": [
+        "`console/src/kcs/scenarios/live-schema-mutation.ts` asserts every one of F1-F13 from the upstream prose's `## Conformance case — the assertions the folded text requires` section. Its header table is rewritten to map each of F1-F13 to the predicate that carries it, replacing the current 1-10 pass-era table, and the notes list any F-row whose assertion could not be written together with the reason it is blocked rather than omitted.",
+        "Every predicate the extension needs is declared in `console/src/kcs/versioning.ts` and merged through `console/src/kcs/extensions.ts`, reported AS an extension and never added to the KCS §5 vocabulary. `console/src/kcs/assertions.test.ts` stays green, including its assertion that §5 remains a closed list of seventeen and its check that no name is declared in two chapters. The notes record how many of the thirteen needed an extension and compare that count to the upstream estimate of ten.",
+        "An unknown predicate still FAILS and a declared-but-unimplemented one is still PENDING — a test proves both, so the hatch is shown to widen what can be said and not what can quietly pass.",
+        "`console/src/kcs/scenarios/mutations.test.ts` gains a mutation that turns this encoding's replay RED at a named assertion, so the extended encoding is shown to be capable of failing. The notes name the assertion and quote the failure.",
+        "The encoding still parses at the pinned conformance-spec version and `console/src/kcs/scenarios/coverage.test.ts` stays green: twelve entries, distinct ids, distinct sources, and the upstream-directory comparison either passing or SKIPPING LOUDLY when no sibling checkout is reachable. It must not be made to pass by dropping the comparison.",
+        "GATES: `make check-console` exit 0, with the test counts recorded before and after."
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-2",
+      "title": "kcs:multi-authority asserts the folded clauses it was written before",
+      "acceptanceCriteria": [
+        "`console/src/kcs/scenarios/multi-authority.ts` gains an assertion for each of the five identity clauses the upstream record says have none today — the weakest-link rule, `world_aligns_with`, the reconciliation rule's fourth branch, domain-scoped convergence, and the non-federated-commons statement with its collision rule — and for the media-side clauses the 0.3.5 fold added (`license`/`egress` and the §7.1 clauses that read them). Each assertion CITES the clause it discharges, and the notes map clause to predicate, one line each.",
+        "Its header table, which currently records what the encoding deliberately does NOT assert because the deltas were unfolded, is rewritten to reflect what is now folded. Any step still left unasserted keeps an explicit written reason naming the delta that is still open — a step is never silently promoted from 'encoded but not asserted' to asserted.",
+        "Authority-boundary predicates come from `console/src/kcs/authority.ts` and are reported as extensions, under the same three rules as US-1. No predicate is added to §5.",
+        "A mutation in `console/src/kcs/scenarios/mutations.test.ts` turns this encoding's replay red at a named assertion, proving the new assertions can fail.",
+        "GATES: `make check-console` exit 0."
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-3",
+      "title": "Everything the encodings drag with them moves, with measured values",
+      "acceptanceCriteria": [
+        "`console/src/kcs/scenarios/invariants.ts` is updated for both encodings across all four invariant families, so no family is left proven only by declaration, and `invariants.test.ts` is green. The notes state, per family, which assertions now carry it for each of the two scenarios.",
+        "`console/src/fixtures/koine.ts` carries whatever new fixture data the extended assertions read, and `console/src/scenarios/library.test.ts` stays green — its ordered list of fourteen scenario ids is unchanged (this work extends two encodings, it adds none) and its neutral-cast allow-list still passes, so no real deployment's cast enters this public runtime.",
+        "The committed live-run evidence at `console/evidence/kcs-live-run.json` is regenerated with the repo's own evidence command, and `console/src/live/evidence.test.ts` passes against it including its `--check` leg. Every tally that moved is restated with the value MEASURED, not guessed: `console/src/live/summary.test.ts` and `evidence.test.ts` currently pin coverage at `{ live: 26, standin: 18, total: 44 }` / `59%` with verdict `partial-live`, and the notes record the before and after numbers side by side with the reason each changed. A tally is restated, never deleted.",
+        "Nothing in the contracts repo is modified. The notes confirm the diff is confined to this tree and state the upstream commit the F1-F13 set and the folded clauses were read at, so the extension is anchored to a named revision rather than to a moving target.",
+        "ROADMAP.md's row for this work is updated to name this tasklist and to state what is now asserted, replacing `(no tasklist authored)`. It does NOT claim any spec was promoted — the notes restate that an encoding is a precondition and that a status change is the owner's act upstream, and say which re-runs are now unblocked there.",
+        "GATES: `make check-console`, `make check`, `bash scripts/check-roadmap-truth.sh` and `node scripts/check-tasklist-categories.mjs` all exit 0, with counts recorded."
+      ],
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}
