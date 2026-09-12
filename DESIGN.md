@@ -192,19 +192,22 @@ so a re-run over the same fabric dedups and an id that *moved* is itself the fin
    a live feed. Decision 7 bounds it: an observer may register as a consumer but may not read the
    wire between two other peers. So the **data plane is covered today** while the **control plane
    is visible only where a provider emits exchange telemetry** — the monitor says so per source.
-   `console/src/kcs/spans.ts` is the strict reader for the emitted exchange record — a shape that is
-   **agora's own and un-ratified**, proposed to koine as a
-   [draft ADR](docs/reference/koine-adr-kcs-emitted-telemetry.md) rather than extended here. A
-   provider that emits nothing remains absent at the invoke level, rather than being inferred from
-   another plane.
+   `console/src/kcs/exchange.ts` is the strict reader for the emitted exchange record, and
+   `console/src/kcs/evidence.ts` decides what one is *worth* against an outcome the runner saw
+   itself. Both read **ratified koine text** — KCS **0.4.0** §9 and §5.1 — rather than a shape
+   agora minted. A provider that emits nothing remains absent at the invoke level, rather than
+   being inferred from another plane; §9(a) says that participant is fully conformant, and what §9
+   fixes is observation, not instrumentation.
 
-   > **Correction (2026-09-03) — this paragraph called the contract "ratified". It is not.**
-   > `make check-gated-ships` reports on every run that `koine/specs/conformance-scenario.md`
-   > contains none of *emitted telemetry*, *emitted-telemetry*, *observability*, *observed span*
-   > or *ObservedSpan*, and `chief/55` shipped the vocabulary anyway. `chief/82` corrected the
-   > same false claim in `console/README.md` and `studio/README.md` and its own record says it
-   > was fixed *"wherever agora documents it"* — this line is the place that was missed. The
-   > argument is in [`docs/reference/uncontracted-surfaces.md`](docs/reference/uncontracted-surfaces.md) §1.1.
+   > **Corrected twice, and the second correction is the close.** *(2026-09-03)* this paragraph
+   > called the contract "ratified" when it was not: `chief/55` declared itself gated on a koine
+   > extension and shipped `ObservedSpan` anyway, and `make check-gated-ships` reported it on every
+   > run. *(2026-09-12)* koine **folded the clause** — KCS 0.4.0 publishes §9, the exchange record,
+   > together with §5.1, the evidence-precedence rule that makes it safe — so the surface was
+   > rewritten against the ratified text, `spans.ts` was replaced, the KCS pin advanced off its
+   > declared hold and the gate's `55` entry was re-verdicted `ratified`. The whole history is in
+   > [`docs/reference/uncontracted-surfaces.md`](docs/reference/uncontracted-surfaces.md) §1.1,
+   > which keeps the entry rather than deleting it.
 
 **The scenarios that ship are illustrative, not normative.** The runner knows nothing about any
 particular cast — a scenario names its participants by KINP identity, and you write your own

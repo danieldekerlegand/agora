@@ -167,14 +167,19 @@
         {
           "kind": "exchange",
           "verb": "invoke",
-          "capability": "analyze-capture",
+          "capability": { "name": "analyze-capture", "version": "2.0.0" },
           "caller": "worldsim:agent:author",
-          "provider": "analyzer:agent:pipeline",
-          "tier": "paid",
+          "callee": "analyzer:agent:pipeline",
+          "world": "worldsim:world:alderforest",
+          "tier": "synthetic",
           "status": "ok",
-          "budget_units": 25000,
-          "actual_units": 400,
-          "entities": [
+          "ceiling": {
+            "budget_units": 25000,
+            "unit": "worldsim:credit",
+            "issuer": "worldsim:agent:author"
+          },
+          "spend": { "budget_units": 400, "unit": "worldsim:credit" },
+          "refs": [
             "worldsim:asset:blake3-a2b001",
             "analyzer:claim:sha256-ee05"
           ]
@@ -182,14 +187,19 @@
         {
           "kind": "exchange",
           "verb": "invoke",
-          "capability": "vision.describe",
+          "capability": { "name": "vision.describe", "version": "1.0.0" },
           "caller": "analyzer:agent:pipeline",
-          "provider": "provider:agent:vision-model",
-          "tier": "paid",
+          "callee": "provider:agent:vision-model",
+          "world": "worldsim:world:alderforest",
+          "tier": "synthetic",
           "status": "ok",
-          "budget_units": 25000,
-          "actual_units": 180,
-          "entities": [
+          "ceiling": {
+            "budget_units": 25000,
+            "unit": "worldsim:credit",
+            "issuer": "worldsim:agent:author"
+          },
+          "spend": { "budget_units": 180, "unit": "worldsim:credit" },
+          "refs": [
             "worldsim:asset:blake3-a2b001"
           ]
         }

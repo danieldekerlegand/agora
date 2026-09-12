@@ -184,7 +184,11 @@ export function Monitor({ sources, events, problems = [], busy, onRefresh }: Mon
               <td>{event.caller ?? '—'}</td>
               <td>{event.verb ?? '—'}</td>
               <td>{event.tier ?? '—'}</td>
-              <td>{event.cost === undefined ? '—' : `${event.cost} budget units`}</td>
+              <td>
+                {event.cost === undefined
+                  ? '—'
+                  : `${event.cost} ${event.costUnit ?? 'units (no unit stated)'}`}
+              </td>
               <td>{event.status ?? '—'}</td>
               <td>
                 {event.ids.map((id) => (

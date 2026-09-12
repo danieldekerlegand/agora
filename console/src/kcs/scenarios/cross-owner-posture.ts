@@ -314,7 +314,15 @@ export const CROSS_OWNER_POSTURE: ScenarioDocument = {
         '"What held" — §5’s grant and ceiling are correct and untouched. Every finding is ' +
         'about the axis §5 does not cover, and §4.3e’s chain rule is MODELLED on this one',
       predicate: 'cost_within_ceiling',
-      args: ['the-callees-exchange-telemetry', CEILING],
+      // The record is bound to the step it is ABOUT, not to the step that transported it.
+      // This argument used to name `the-callees-exchange-telemetry` — the subscribe leg the
+      // callee's record arrived on — which is binding by log adjacency, the one basis KCS
+      // §5.1(b) rules out by name. The record states `verb: invoke`, `capability:
+      // analyze-capture` and `callee: analyzer:agent:pipeline`, and those are the facts it
+      // binds on: they name the invoke leg below. The subscribe step is still how the record
+      // REACHES the console (ADR-0001 decision 7, and that is why it stays in the document);
+      // it is simply not what the record is evidence about.
+      args: ['analyze-capture-leg', CEILING],
     },
     {
       id: 'the-out-of-envelope-job-was-refused',

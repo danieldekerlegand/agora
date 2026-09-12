@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import { MessageAnimator, MessageViewer } from './MessageViewer.tsx';
 import { topologyOf } from './topology.ts';
 
@@ -11,14 +12,19 @@ const graph = topologyOf({
   },
 });
 
-const span = (id: string, payload?: unknown) => ({
-  id,
+// KCS §9(b)'s record. Correlation is W3C Trace Context (§9e), so `trace` is what
+// distinguishes two records here — §9 mints no record id, and the viewer keys off the
+// correlation rather than off an identifier the emitter was never asked to supply.
+const span = (id: string, payload?: unknown): ExchangeRecord & { payload?: unknown } => ({
   caller: 'caller',
-  provider: 'provider',
+  callee: 'provider',
   verb: 'invoke',
-  started_at: '2026-08-21T19:00:00Z',
-  duration_ms: 42,
-  entities: [],
+  status: 'ok',
+  started_at: '2026-08-21T19:00:00.000Z',
+  ended_at: '2026-08-21T19:00:00.042Z',
+  refs: [],
+  defects: [],
+  trace: { trace_id: id },
   ...(payload === undefined ? {} : { payload }),
 });
 
@@ -68,7 +74,8 @@ describe('MessageViewer', () => {
     const inspector = screen.getByRole('complementary', { name: 'message payload inspector' });
     expect(inspector.textContent).toContain('caller → provider');
     expect(inspector.textContent).toContain('a2a');
-    expect(inspector.textContent).toContain('2026-08-21T19:00:00Z');
+    // KGP §3.2's fixed form, which §9(b) reuses rather than re-minting: UTC, `Z`, milliseconds.
+    expect(inspector.textContent).toContain('2026-08-21T19:00:00.000Z');
     expect(inspector.textContent).toContain('42ms');
     expect(inspector.textContent).toContain('"prompt": "hello"');
     unmount();

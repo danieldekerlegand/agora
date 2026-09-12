@@ -29,7 +29,7 @@ import { FLOW_ASSERTIONS, FLOW_NAMES, isFlowExtension } from './flow.ts';
 import { ObservationLog } from './log.ts';
 
 const SCENARIO: ScenarioDocument = {
-  kcs_version: '0.3.0',
+  kcs_version: '0.4.0',
   id: 'kcs:test',
   title: 'test',
   participants: [{ identity: 'worldsim:agent:author' }],

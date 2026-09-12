@@ -16,7 +16,7 @@ describe('@agora/schemas', () => {
     expect(SPEC_VERSIONS.kgp).toBe('0.5.2');
     expect(SPEC_VERSIONS.kmi).toBe('0.3.5');
     expect(SPEC_VERSIONS.kft).toBe('0.7.0');
-    expect(SPEC_VERSIONS.kcs).toBe('0.3.0');
+    expect(SPEC_VERSIONS.kcs).toBe('0.4.0');
   });
 
   it('re-exports the relation-registry pin', () => {

@@ -20,7 +20,7 @@ import { useMemo } from 'react';
 import { SPEC_VERSIONS } from '@agora/schemas';
 
 import './App.css';
-import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
+import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import { Stage } from './Stage.tsx';
 import { backboneOf, type Backbone } from './backbone.ts';
 import type { TopologyQuery } from './topology.ts';
@@ -66,7 +66,7 @@ export interface AppProps {
    */
   cards?: Readonly<Record<string, unknown>>;
   /** Emitted KCS spans read by the host; Studio only projects the supplied records. */
-  spans?: readonly ObservedSpan[] | null;
+  spans?: readonly ExchangeRecord[] | null;
 }
 
 export function App({

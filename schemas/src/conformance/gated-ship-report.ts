@@ -158,15 +158,27 @@ export const GATE_DECLARATIONS: GateDeclaration[] = [
       'vocabulary against it."',
     doc: 'specs/conformance-scenario.md',
     clause: ['emitted telemetry', 'emitted-telemetry', 'observability', 'observed span', 'ObservedSpan'],
-    verdict: 'shipped-ahead',
+    verdict: 'ratified',
     note:
-      'It shipped the vocabulary anyway (mergedToMain 9ec7350): `console/src/kcs/spans.ts`’s ' +
-      'thirteen-field `ObservedSpan`, the two-carrier recognition rule, and the three KCS §5 ' +
-      'predicates that read a record when one is present (tier_resolved, cost_within_ceiling, ' +
-      'refused). It has since left the console into `studio/`, and koine’s own gate cites ' +
-      '`console/evidence/kcs-live-run.json` by content address — so koine depends on a ' +
-      'format koine never specified. Argued in docs/reference/uncontracted-surfaces.md §1.1.',
-    proposal: 'docs/reference/koine-adr-kcs-emitted-telemetry.md (+ its koine-side tasklist)',
+      'CLOSED, and closed the way this register says a gate closes: the surface was rewritten ' +
+      'against the ratified text and this entry was RE-VERDICTED rather than deleted. What it ' +
+      'shipped ahead (mergedToMain 9ec7350) was `console/src/kcs/spans.ts`’s thirteen-field ' +
+      '`ObservedSpan`, a two-carrier recognition rule and the three KCS §5 predicates that read ' +
+      'it — a format koine had never written, which koine’s own gate then cited by content ' +
+      'address. The proposal that carried it back, ' +
+      '`docs/reference/koine-adr-kcs-emitted-telemetry.md`, was ratified as **KCS 0.4.0 §9 (the ' +
+      'exchange record) and §5.1 (evidence precedence)**, read at koine `bcc9c48` (2026-09-12). ' +
+      'The surface now reads koine’s fields and no others: `spans.ts` is gone, replaced by ' +
+      '`console/src/kcs/exchange.ts` (§9’s `kind` discriminator, KCB §7.1’s `{ name, version }` ' +
+      'pair, `callee`/`refs`, the closed four-token `status`, §9c’s denominated amounts, §9e’s ' +
+      '`tier` as the provenance trust tier alone) and `console/src/kcs/evidence.ts` (§5.1’s ' +
+      'binding-on-facts, observation-outranks-record ordering, report-a-disagreement rule and ' +
+      'the no-evidence fail). Two things the rewrite CORRECTED rather than renamed: the old ' +
+      'reader read a record FIRST and fell back to the runner’s own outcome, which §5.1(a) ' +
+      'forbids; and this tree’s own sample emitters carried KCB price tiers and ladder rungs in ' +
+      '`tier`, which §9(e) makes a non-conformant record. The pin advanced to 0.4.0 in the same ' +
+      'change and its `DECLARED_LAGS` entry was deleted. Still argued, as history, in ' +
+      'docs/reference/uncontracted-surfaces.md §1.1.',
   },
   {
     tasklist: '56-kmi-media-map-complete-predicate',

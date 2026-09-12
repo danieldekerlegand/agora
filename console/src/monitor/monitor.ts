@@ -164,7 +164,7 @@ export class FabricMonitor {
     }
     const events = eventsFrom(this.log.entries().slice(before));
     for (const event of events) {
-      if (event.kind !== 'span') continue;
+      if (event.kind !== 'exchange') continue;
       const watch = this.watched.get(event.participant);
       if (watch !== undefined) watch.source.emitsTelemetry = true;
     }

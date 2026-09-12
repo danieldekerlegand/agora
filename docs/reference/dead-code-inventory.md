@@ -170,7 +170,7 @@ git ls-files '*.ts' '*.tsx' | grep -v '\.test\.' \
 
 - `named` — 3 identical copies, `console/src/kcs/` `flow.ts`, `posture.ts`, `versioning.ts`
 - `readString` — 2 identical copies, `console/src/kcs/` `a2a-wire.ts`, `mcp-wire.ts`
-- `strings` — 2 identical copies, `console/src/kcs/` `facts.ts`, `spans.ts`. The third,
+- `strings` — 2 identical copies, `console/src/kcs/` `facts.ts`, `exchange.ts`. The third,
   `resolver/src/grounding.ts`, accepts a bare string as a one-element list — **different
   behaviour under one name**, which is the worse half of this finding
 - `reasonOf` — 2 identical copies, `studio/src/` `checks.ts`, `connection.ts`

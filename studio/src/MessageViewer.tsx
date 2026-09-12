@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
+import { correlationOf, durationMs as exchangeDurationMs, type ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import { messagesOnTopology, type TopologyMessage } from './messages.ts';
 import type { Topology } from './topology.ts';
 
 const wallClock = () => Date.now();
-const EMPTY_SPANS: readonly ObservedSpan[] = [];
+const EMPTY_SPANS: readonly ExchangeRecord[] = [];
 
 export interface MessageAnimation {
   message: TopologyMessage;
@@ -35,11 +35,11 @@ export class MessageAnimator {
     this.durationMs = Math.max(1, options.durationMs ?? 1000);
   }
 
-  accept(spans: readonly ObservedSpan[] | null | undefined, startedAt: number): void {
+  accept(spans: readonly ExchangeRecord[] | null | undefined, startedAt: number): void {
     const projection = messagesOnTopology(spans, this.topology);
     for (const message of projection.messages) {
       const span = message.span as object;
-      const id = message.span.id?.trim();
+      const id = correlationOf(message.span);
       if (id ? this.seenIds.has(id) : this.seenSpans.has(span)) continue;
       if (id) this.seenIds.add(id);
       else this.seenSpans.add(span);
@@ -60,17 +60,17 @@ export class MessageAnimator {
 
 export interface MessageViewerProps {
   topology: Topology;
-  spans?: readonly ObservedSpan[] | null;
+  spans?: readonly ExchangeRecord[] | null;
   durationMs?: number;
   now?: () => number;
 }
 
-type InspectableSpan = ObservedSpan & {
+type InspectableSpan = ExchangeRecord & {
   /** Payload is optional because the reader preserves only fields emitted by telemetry. */
   payload?: unknown;
 };
 
-function payloadOf(span: ObservedSpan): unknown {
+function payloadOf(span: ExchangeRecord): unknown {
   return (span as InspectableSpan).payload;
 }
 
@@ -102,7 +102,7 @@ function MessageInspector({ message }: { message: TopologyMessage }) {
           <dt>timing</dt>
           <dd>
             {span.started_at ?? 'start not reported'}
-            {span.duration_ms === undefined ? '' : ` · ${span.duration_ms}ms`}
+            {exchangeDurationMs(span) === undefined ? '' : ` · ${exchangeDurationMs(span)}ms`}
           </dd>
         </div>
         <div>
@@ -115,7 +115,7 @@ function MessageInspector({ message }: { message: TopologyMessage }) {
 }
 
 export function useMessageAnimation(
-  spans: readonly ObservedSpan[] | null | undefined,
+  spans: readonly ExchangeRecord[] | null | undefined,
   topology: Topology,
   options: MessageAnimatorOptions & { now?: () => number } = {},
 ): MessageAnimation[] {
@@ -166,12 +166,12 @@ export function MessageViewer({
               className="studio-message"
               data-edge={`${message.edge.from}→${message.edge.to}`}
               data-progress={progress}
-              key={`${message.span.id ?? 'message'}-${index}`}
+              key={`${correlationOf(message.span) ?? 'message'}-${index}`}
             >
               <button
                 type="button"
                 className="studio-message-select"
-                aria-label={`inspect message ${message.span.id ?? index + 1}`}
+                aria-label={`inspect message ${correlationOf(message.span) ?? index + 1}`}
                 onClick={() => setSelected(message)}
               >
                 <span

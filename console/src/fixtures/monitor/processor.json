@@ -41,19 +41,19 @@
         },
         {
           "kind": "exchange",
-          "id": "processor:span:sha256-3f77c1",
-          "provider": "processor:agent:ingest",
-          "caller": "consumer:agent:composer",
           "verb": "invoke",
-          "capability": "media.analyse",
+          "capability": { "name": "media.analyse", "version": "1.2.0" },
+          "caller": "consumer:agent:composer",
+          "callee": "processor:agent:ingest",
           "world": "producer:world:sample",
-          "tier": "local-model",
+          "tier": "acquired",
           "status": "ok",
-          "budget_units": 120,
-          "actual_units": 18,
+          "ceiling": { "budget_units": 120, "unit": "consumer:credit" },
+          "spend": { "budget_units": 18, "unit": "consumer:credit" },
           "started_at": "2026-07-22T11:04:31.018Z",
-          "duration_ms": 2140,
-          "entities": ["processor:asset:blake3-7c19ab"]
+          "ended_at": "2026-07-22T11:04:33.158Z",
+          "refs": ["processor:asset:blake3-7c19ab"],
+          "trace": { "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "parent_id": "00f067aa0ba902b7" }
         }
       ]
     }

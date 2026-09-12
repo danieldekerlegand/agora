@@ -27,7 +27,7 @@ import {
   type ObservedPrefixAudit,
   type ObservedResolution,
 } from './facts.ts';
-import { idsInSpan, type ObservedSpan } from './spans.ts';
+import { idsInExchange, type ExchangeRecord } from './exchange.ts';
 
 /** Which side of a connection an entry recorded. */
 export type Direction = 'request' | 'response' | 'frame';
@@ -60,11 +60,13 @@ export interface Observation {
    */
   facts?: Facts | undefined;
   /**
-   * The exchange telemetry this entry carried, when the producer emitted any (`spans.ts`).
-   * This is the only way an entry can be *about* an exchange the console was not a party to —
-   * a passive observer may subscribe, never tap somebody else's wire (ADR-0001 decision 7).
+   * The KCS §9 exchange record this entry carried, when the emitter emitted one
+   * (`exchange.ts`). This is the only way an entry can be *about* an exchange the console
+   * was not a party to — a passive observer may subscribe, never tap somebody else's wire
+   * (ADR-0001 decision 7). §9(f) puts a record here and nowhere else: it is an entry in this
+   * §4 log, stamped like every other, recognised by its own `kind` discriminator.
    */
-  span?: ObservedSpan | undefined;
+  exchange?: ExchangeRecord | undefined;
 }
 
 /** What a caller hands {@link ObservationLog.record}; `seq` and `at` are the log's to stamp. */
@@ -90,7 +92,7 @@ export class ObservationLog {
     const facts = draft.facts;
     const touched = [
       ...(facts === undefined || isEmpty(facts) ? [] : idsIn(facts)),
-      ...(draft.span === undefined ? [] : idsInSpan(draft.span)),
+      ...(draft.exchange === undefined ? [] : idsInExchange(draft.exchange)),
     ];
     const entities =
       touched.length === 0 ? draft.entities : [...new Set([...draft.entities, ...touched])];
@@ -130,16 +132,17 @@ export class ObservationLog {
     return this.sightings((facts) => facts.links);
   }
 
-  /** Every emitted exchange record the run observed (KCS emitted-telemetry extension). */
-  spansSeen(): Sighting<ObservedSpan>[] {
+  /**
+   * Every KCS §9 exchange record the run observed, each with the entry that carried it.
+   *
+   * There is deliberately **no** `…ForStep` companion. A record is bound to a step on the
+   * facts it states (§5.1b) and never on log adjacency, which is precisely what filtering
+   * this list by `entry.step` would be — see `evidence.ts`'s `recordsBoundTo`.
+   */
+  exchangesSeen(): Sighting<ExchangeRecord>[] {
     return this.recorded.flatMap((entry) =>
-      entry.span === undefined ? [] : [{ entry, value: entry.span }],
+      entry.exchange === undefined ? [] : [{ entry, value: entry.exchange }],
     );
-  }
-
-  /** Emitted exchange records carried by one step, for control-plane assertions. */
-  spansForStep(id: string): Sighting<ObservedSpan>[] {
-    return this.spansSeen().filter((sighting) => sighting.entry.step === id);
   }
 
   /**

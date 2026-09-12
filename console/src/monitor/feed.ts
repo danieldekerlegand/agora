@@ -16,7 +16,7 @@ import type { Plane } from '@agora/schemas';
 
 import { worldOf } from '../kcs/facts.ts';
 import type { Observation } from '../kcs/log.ts';
-import { summariseSpan } from '../kcs/spans.ts';
+import { capabilityLabel, summariseExchange } from '../kcs/exchange.ts';
 
 /**
  * A feed row's plane. `control` is not a KCB `Plane` (§2.1 types ports by the three data
@@ -35,18 +35,32 @@ export interface FabricEvent {
   /** The peer whose stream delivered it. */
   participant: string;
   plane: FeedPlane;
-  kind: 'claim' | 'asset' | 'span';
+  kind: 'claim' | 'asset' | 'exchange';
   world?: string | undefined;
   /** Every KINP id the event links to (KINP §5) — what makes a row navigable. */
   ids: string[];
   summary: string;
-  /** The emitted-telemetry fields, present only on control-plane exchange rows. */
+  /** The KCS §9 exchange-record fields, present only on control-plane exchange rows. */
   provider?: string | undefined;
   caller?: string | undefined;
   verb?: string | undefined;
+  /** §9(e)'s provenance trust tier — never a price tier and never a ladder rung. */
   tier?: string | undefined;
+  /** §9(b)'s `spend`, in the emitter's own unit. */
   cost?: number | undefined;
+  /**
+   * The unit `cost` is denominated in, as the emitter stated it (§9c).
+   *
+   * Carried rather than assumed: `budget_units` is a quantity in the *issuing host's*
+   * governance, so a monitor that printed its own unit beside somebody else's number would
+   * be doing the conversion §9(c) forbids. Absent means the emitter denominated nothing,
+   * and that reads *unstated*.
+   */
+  costUnit?: string | undefined;
+  /** One of §9(d)'s four tokens; an unrecognised one reads `unknown`. */
   status?: string | undefined;
+  /** KCB §7.1's pair as `name@version`, or the bare name where none was stated. */
+  capability?: string | undefined;
   /** True when it came from a stand-in fixture rather than a live producer (KCS delta N). */
   standin: boolean;
 }
@@ -94,20 +108,23 @@ export function eventsFrom(entries: readonly Observation[]): FabricEvent[] {
         }`,
       });
     }
-    if (entry.span !== undefined) {
-      const span = entry.span;
+    if (entry.exchange !== undefined) {
+      const record = entry.exchange;
+      const world = typeof record.world === 'string' ? record.world : undefined;
       push({
         plane: 'control',
-        kind: 'span',
-        world: span.world,
-        ids: [span.provider, span.caller, span.world, ...span.entities].filter(isId),
-        summary: summariseSpan(span),
-        provider: span.provider,
-        caller: span.caller,
-        verb: span.verb,
-        tier: span.tier,
-        cost: span.actual_units,
-        status: span.status,
+        kind: 'exchange',
+        world,
+        ids: [record.callee, record.caller, world, ...record.refs].filter(isId),
+        summary: summariseExchange(record),
+        provider: record.callee,
+        caller: record.caller,
+        verb: record.verb,
+        tier: record.tier,
+        cost: record.spend?.budget_units,
+        costUnit: record.spend?.unit,
+        status: record.status,
+        capability: capabilityLabel(record.capability),
       });
     }
   }

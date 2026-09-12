@@ -931,7 +931,12 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
         'grant, restored: the meter that §4.2e made move is what has to catch it',
       fixture: FIREHOSE_WORLDSIM,
       injure: (document) => {
-        at(document, 'subscribe', 'worldsim:world:alderforest', 'frames', 4).actual_units = 60_000;
+        // KCS §9(b)'s `spend`, denominated (§9c) — an amount with no unit is not evidence
+        // at all, so an injury that stripped the unit would prove nothing about the meter.
+        at(document, 'subscribe', 'worldsim:world:alderforest', 'frames', 4).spend = {
+          budget_units: 60_000,
+          unit: 'worldsim:credit',
+        };
       },
       detectedBy: 'the-stream-was-metered-at-delivery',
     },

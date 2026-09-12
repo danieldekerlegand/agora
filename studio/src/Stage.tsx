@@ -20,7 +20,7 @@
  * names are text on a page, not buttons, because Studio watches this fabric rather than
  * driving it (ADR-0001 decision 7).
  */
-import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
+import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import { Analytics } from './Analytics.tsx';
 import { Connections } from './Connections.tsx';
 import { MessageViewer } from './MessageViewer.tsx';
@@ -51,7 +51,7 @@ export interface StageProps {
    */
   cards?: Readonly<Record<string, unknown>>;
   /** Emitted KCS telemetry supplied by the host; Studio never opens a transport to obtain it. */
-  spans?: readonly ObservedSpan[] | null;
+  spans?: readonly ExchangeRecord[] | null;
 }
 
 export function Stage({ backbone, topology, connections, cards = {}, spans = [] }: StageProps) {

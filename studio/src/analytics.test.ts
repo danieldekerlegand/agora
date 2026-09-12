@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { analyticsOf } from './analytics.ts';
-import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
+import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import type { Topology } from './topology.ts';
 
 const topology: Topology = {
@@ -30,14 +30,18 @@ const topology: Topology = {
   ],
 };
 
-const span = (duration_ms: number, started_at: string, caller = 'app', provider = 'service'): ObservedSpan => ({
-  duration_ms,
+// §9(b) mints no duration: it states `started_at` and `ended_at`, *together*, and a reader
+// derives the span between them. So a latency fixture states both instants.
+const span = (duration_ms: number, started_at: string, caller = 'app', provider = 'service'): ExchangeRecord => ({
   started_at,
+  ended_at: new Date(Date.parse(started_at) + duration_ms).toISOString().replace(/Z$/, 'Z'),
   caller,
-  provider,
+  callee: provider,
   verb: 'invoke',
-  capability: 'invoke',
-  entities: [],
+  capability: { name: 'invoke' },
+  status: 'ok',
+  refs: [],
+  defects: [],
 });
 
 describe('analyticsOf', () => {
@@ -62,7 +66,7 @@ describe('analyticsOf', () => {
   });
 
   it('keeps an explicitly unpriced capability out of spend totals', () => {
-    const data = analyticsOf([{ ...span(5, '2026-01-01T00:00:00.000Z'), capability: 'unknown', actual_units: 0 }], topology);
+    const data = analyticsOf([{ ...span(5, '2026-01-01T00:00:00.000Z'), capability: { name: 'unknown' }, spend: { budget_units: 0, unit: 'app:credit' } }], topology);
     expect(data.cost).toEqual({ count: 1, pricedCount: 0, unpricedCount: 1, units: 0, estimatedCount: 0 });
     expect(data.capabilities).toEqual([{ capability: 'unknown', count: 1 }]);
   });

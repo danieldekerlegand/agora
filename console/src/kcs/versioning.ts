@@ -57,6 +57,7 @@
 import type { Json } from '@agora/schemas';
 
 import type { AssertionContext, AssertionVerdict, Evaluator } from './assertions.ts';
+import { recordsBoundTo } from './evidence.ts';
 import type { ObservedCapability, ObservedControlFrame } from './facts.ts';
 import type { Observation, Sighting } from './log.ts';
 import { sightingsNamed, supportFor, unseenVerdict } from './verdict.ts';
@@ -416,10 +417,12 @@ export const EXTENSION_EVALUATORS: Record<string, Evaluator> = {
     const work =
       produced.assets.length + produced.claims.length + produced.packs.length;
     const billed = outcome.result?.cost;
-    const spans = context.log.spansForStep(id).filter(
-      (sighting) => (sighting.value.actual_units ?? 0) > 0,
+    // §5.1(b): bound on the facts the record states, never on which step the log happened
+    // to be recording when the frame arrived.
+    const billedRecords = recordsBoundTo(context.scenario, context.log, id).filter(
+      (sighting) => (sighting.value.spend?.budget_units ?? 0) > 0,
     );
-    const clean = work === 0 && billed === undefined && spans.length === 0;
+    const clean = work === 0 && billed === undefined && billedRecords.length === 0;
     return {
       ok: clean,
       detail: clean

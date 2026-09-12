@@ -12,7 +12,7 @@ import {
 import { noFacts, readFacts } from './facts.ts';
 import { ObservationLog } from './log.ts';
 import type { StepOutcome } from './outcome.ts';
-import { readSpan } from './spans.ts';
+import { readExchangeRecord } from './exchange.ts';
 import type * as extensions from './extensions.ts';
 import { EXTENSION_NAMES } from './extensions.ts';
 
@@ -555,63 +555,159 @@ describe('cost_within_ceiling', () => {
     expect(evaluateAssertion('cost_within_ceiling', ['completion', 0], context([lucky])).ok).toBe(false);
   });
 
+  /**
+   * Silence is not zero — and since KCS 0.4.0 the reason is §5.1(c)'s last row rather than
+   * this predicate's own reading: an assertion the runner holds no observation for and no
+   * bound §9 record for does not pass. Same verdict, stated by the clause that owns it.
+   */
   it('fails when no cost was reported — silence is not zero', () => {
     const silent = completion({ result: { tier: 'placeholder', raw: {} } });
     const verdict = evaluateAssertion('cost_within_ceiling', ['completion', 0], context([silent]));
     expect(verdict.ok).toBe(false);
-    expect(verdict.detail).toMatch(/not a zero cost/);
+    expect(verdict.detail).toMatch(/no evidence/);
+    expect(verdict.detail).toContain("§5.1(c)'s last row");
   });
 });
 
-describe('control-plane assertions over emitted telemetry', () => {
-  it('passes a KCS scenario guarantee from the provider-emitted exchange frame', () => {
-    const ctx = context([
-      completion({ id: 'provider-call' }),
-    ]);
-    const span = readSpan({
-      kind: 'exchange',
-      provider: 'agora:agent:provider-router',
-      caller: 'agora:agent:console',
-      verb: 'invoke',
-      capability: 'completion',
-      tier: 'placeholder',
-      status: 'ok',
-      budget_units: 0,
-      actual_units: 0,
-    });
-    expect(span).toBeDefined();
+describe('§5.1 evidence precedence over a §9 exchange record', () => {
+  /** A scenario whose one `invoke` step states the facts §5.1(b) binds a record on. */
+  const DIALED: ScenarioDocument = {
+    ...SCENARIO,
+    steps: [
+      {
+        id: 'provider-call',
+        kind: 'invoke',
+        participant: 'agora:agent:provider-router',
+        capability: 'completion',
+      },
+    ],
+  };
+
+  function bound(record: Json, outcomes: StepOutcome[]): AssertionContext {
+    const ctx: AssertionContext = { ...context(outcomes), scenario: DIALED };
+    const exchange = readExchangeRecord(record);
+    expect(exchange).toBeDefined();
     ctx.log.record({
       step: 'provider-call',
       participant: 'agora:agent:provider-router',
       direction: 'frame',
       entities: [],
       detail: {},
-      span,
+      exchange,
     });
+    return ctx;
+  }
 
-    expect(evaluateAssertion('tier_resolved', ['provider-call', 'placeholder'], ctx).ok).toBe(true);
-    expect(evaluateAssertion('cost_within_ceiling', ['provider-call', 0], ctx).ok).toBe(true);
+  const RECORD = {
+    kind: 'exchange',
+    verb: 'invoke',
+    capability: { name: 'completion', version: '1.0.0' },
+    caller: 'agora:agent:console',
+    callee: 'agora:agent:provider-router',
+    tier: 'curated',
+    status: 'ok',
+    ceiling: { budget_units: 10, unit: 'agora:credit' },
+    spend: { budget_units: 4, unit: 'agora:credit' },
+  };
+
+  /** Row 4 of §5.1(c): no observation, one bound record — decided by it, and ATTRIBUTED. */
+  it('decides off a bound record when the runner observed nothing, and says it is attributed', () => {
+    const blind = ran('provider-call');
+    const ctx = bound(RECORD, [blind]);
+    const tier = evaluateAssertion('tier_resolved', ['provider-call', 'curated'], ctx);
+    expect(tier.ok).toBe(true);
+    expect(tier.detail).toContain('attributed');
+    expect(tier.detail).toContain('agora:agent:provider-router');
+    expect(evaluateAssertion('cost_within_ceiling', ['provider-call', 10], ctx).ok).toBe(true);
   });
 
-  it('uses emitted refusal status when a provider declines a rejected call', () => {
-    const ctx = context([completion({ id: 'over-ceiling', expected: 'reject' })]);
-    const span = readSpan({
-      kind: 'exchange',
-      provider: 'agora:agent:provider-router',
-      verb: 'invoke',
-      capability: 'completion',
-      status: 'refused',
-    });
-    ctx.log.record({
-      step: 'over-ceiling',
-      participant: 'agora:agent:provider-router',
-      direction: 'frame',
-      entities: [],
-      detail: {},
-      span,
-    });
+  /** §5.1(b): the bind is on the record's own facts, never on which step the log was on. */
+  it('does not bind a record whose capability names another step', () => {
+    const ctx = bound({ ...RECORD, capability: { name: 'something-else' } }, [ran('provider-call')]);
+    const verdict = evaluateAssertion('tier_resolved', ['provider-call', 'curated'], ctx);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain('no evidence');
+  });
 
-    expect(evaluateAssertion('refused', ['over-ceiling'], ctx).ok).toBe(true);
+  /**
+   * §5.1(a): a direct observation OUTRANKS an attributed record, always. The old reader had
+   * this backwards — it read the record first and fell back to the outcome.
+   */
+  it('lets the observation decide, and records a record that agrees as corroboration only', () => {
+    const ctx = bound(
+      { ...RECORD, tier: 'curated' },
+      [completion({ id: 'provider-call', result: { tier: 'curated', raw: {} } })],
+    );
+    const verdict = evaluateAssertion('tier_resolved', ['provider-call', 'curated'], ctx);
+    expect(verdict.ok).toBe(true);
+    expect(verdict.detail).toContain('corroborated');
+    expect(verdict.detail).not.toContain('attributed');
+  });
+
+  /** §5.1(c) row 3 + (d): a disagreement FAILS and carries both readings, never resolved. */
+  it('fails on a disagreement and reports both readings', () => {
+    const ctx = bound(
+      { ...RECORD, tier: 'synthetic' },
+      [completion({ id: 'provider-call', result: { tier: 'curated', raw: {} } })],
+    );
+    const verdict = evaluateAssertion('tier_resolved', ['provider-call', 'curated'], ctx);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain('observed');
+    expect(verdict.detail).toContain('record from');
+    expect(verdict.detail).toContain('§5.1(d)');
+  });
+
+  /**
+   * §5.1(e): a record carrying another of the fabric's three *tier* axes is not a
+   * disagreement about the tier — it is a NON-CONFORMANT record, reported rather than
+   * compared. This tree's own sample emitters were shipping KCB price tiers in that field.
+   */
+  it('reports a price tier in `tier` as non-conformant instead of comparing it', () => {
+    const ctx = bound({ ...RECORD, tier: 'paid' }, [ran('provider-call')]);
+    const verdict = evaluateAssertion('tier_resolved', ['provider-call', 'curated'], ctx);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain('non-conformant');
+    expect(verdict.detail).toContain('§9(e)');
+  });
+
+  /**
+   * §9(c): an un-denominated amount is not evidence. It reads *unstated* — never *within*,
+   * never zero — so it supplies no reading and the absent-record row applies.
+   */
+  it('refuses to read an un-denominated spend as within the ceiling', () => {
+    const ctx = bound(
+      { ...RECORD, tier: 'curated', spend: { budget_units: 4 }, ceiling: { budget_units: 10 } },
+      [ran('provider-call')],
+    );
+    const verdict = evaluateAssertion('cost_within_ceiling', ['provider-call', 10], ctx);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain('non-conformant');
+  });
+
+  /** §9(d): `failed` is not `refused`, so it disagrees with an observed refusal. */
+  it('does not map `failed` onto `refused`', () => {
+    const refusedOutcome = ran('provider-call', {
+      expected: 'reject',
+      refused: { status: 403, reason: 'no grant' },
+    });
+    const agreeing = bound({ ...RECORD, status: 'refused' }, [refusedOutcome]);
+    expect(evaluateAssertion('refused', ['provider-call'], agreeing).ok).toBe(true);
+
+    const disagreeing = bound({ ...RECORD, status: 'failed' }, [refusedOutcome]);
+    const verdict = evaluateAssertion('refused', ['provider-call'], disagreeing);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain('§5.1(d)');
+  });
+
+  /**
+   * §5.1(c)'s last row — the one that CHANGES how an existing predicate evaluates. No
+   * observation and no record is a fail, not a pass on the ground that nothing refused it.
+   */
+  it('fails an assertion with no evidence at all', () => {
+    const ctx: AssertionContext = { ...context([ran('provider-call')]), scenario: DIALED };
+    const verdict = evaluateAssertion('cost_within_ceiling', ['provider-call', 10], ctx);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain("§5.1(c)'s last row");
   });
 });
 

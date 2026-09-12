@@ -28,6 +28,8 @@ import {
   type ObservedAsset,
   type ObservedClaim,
 } from './facts.ts';
+import { amountLabel } from './exchange.ts';
+import { decide, observed, reading, recordsBoundTo } from './evidence.ts';
 import type { Observation, ObservationLog, Sighting } from './log.ts';
 import type { StepOutcome } from './outcome.ts';
 import { EXTENSION_EVALUATORS, EXTENSION_NAMES } from './extensions.ts';
@@ -106,101 +108,110 @@ const EVALUATORS: Record<string, Evaluator> = {
     };
   },
 
+  /**
+   * **§5.1's first predicate.** The tier a step resolved to — and `tier` means §9(e)'s
+   * **provenance trust tier**, never KGP §5's dialect tier and never KCB's `cost.tier`
+   * price. A record carrying another axis's token in that field is not a disagreement about
+   * the tier; it is a non-conformant record, and `decide` reports it rather than comparing
+   * it (§5.1e).
+   */
   tier_resolved(args, context) {
     const [id, outcome] = step(args, context);
     const expected = args[1];
-    const telemetry = context.log.spansForStep(id);
-    if (telemetry.length > 0) {
-      const missing = telemetry.filter((sighting) => sighting.value.tier === undefined);
-      const wrong = telemetry.filter((sighting) => sighting.value.tier !== expected);
-      return {
-        ok: missing.length === 0 && wrong.length === 0,
-        detail:
-          missing.length > 0
-            ? `${id} emitted exchange telemetry without a tier`
-            : `${id} emitted tiers ${list(telemetry.map((sighting) => sighting.value.tier ?? 'none'))}, expected ${String(expected)}`,
-        support: support(telemetry),
-      };
-    }
-    if (outcome === undefined) return miss(id, context);
-    const actual = outcome.result?.tier;
-    return {
-      ok: actual !== undefined && actual === expected,
-      detail: `${id} resolved to tier ${String(actual)}, expected ${String(expected)}`,
-      support: context.log.forStep(id),
-    };
+    const records = recordsBoundTo(context.scenario, context.log, id);
+    return decide<Json>({
+      observation: observed(
+        outcome?.result?.tier as Json | undefined,
+        `${id} resolved to tier ${String(outcome?.result?.tier)}`,
+      ),
+      records,
+      fromRecord: (record) => reading(record, record.tier as Json | undefined, `tier ${record.tier}`),
+      holds: (r) => r.value === expected,
+      support: [...context.log.forStep(id), ...support(records)],
+      subject: `${id} expected tier ${String(expected)}`,
+    });
   },
 
   /**
-   * A ceiling is a promise about spend, so this reads the **actual** units the provider
-   * reported, and the projection too: a route that projected over the ceiling and got
-   * lucky is still a broken gate. An unreported cost fails — silence is not zero (US-AG3).
+   * A ceiling is a promise about spend, so this reads what was actually spent — and the
+   * projection too: a route that projected over the ceiling and got lucky is still a broken
+   * gate. An unreported cost fails; silence is not zero (US-AG3), and §5.1(c)'s last row now
+   * says the same thing for the case where neither kind of evidence exists at all.
+   *
+   * **§9(c) decides what a record contributes here.** An amount carrying no unit is *not
+   * evidence*: it reads unstated, never *within*, never zero, never the observer's own unit.
+   * So an un-denominated `spend` supplies no reading and the row of (c) that applies is the
+   * one for an absent record — it does not get defaulted into a comparison.
    */
   cost_within_ceiling(args, context) {
     const [id, outcome] = step(args, context);
     const ceiling = args[1];
-    const telemetry = context.log.spansForStep(id);
-    if (telemetry.length > 0) {
-      if (typeof ceiling !== 'number') {
-        return { ok: false, detail: `cost_within_ceiling needs a numeric ceiling`, support: support(telemetry) };
-      }
-      const unreported = telemetry.filter((sighting) => sighting.value.actual_units === undefined);
-      const over = telemetry.filter(
-        (sighting) =>
-          sighting.value.actual_units !== undefined && sighting.value.actual_units > ceiling,
-      );
-      return {
-        ok: unreported.length === 0 && over.length === 0,
-        detail:
-          unreported.length > 0
-            ? `${id} emitted exchange telemetry without actual cost — an unreported cost is not a zero cost`
-            : `${id} emitted ${telemetry.map((sighting) => `${sighting.value.actual_units} units`).join(', ')} against a ceiling of ${ceiling}`,
-        support: support(unreported.length === 0 && over.length === 0 ? telemetry : [...unreported, ...over]),
-      };
-    }
-    if (outcome === undefined) return miss(id, context);
-    const cost = outcome.result?.cost;
+    const records = recordsBoundTo(context.scenario, context.log, id);
     if (typeof ceiling !== 'number') {
-      return { ok: false, detail: `cost_within_ceiling needs a numeric ceiling`, support: [] };
-    }
-    if (cost === undefined) {
       return {
         ok: false,
-        detail: `${id} reported no cost — an unreported cost is not a zero cost`,
-        support: context.log.forStep(id),
+        detail: `cost_within_ceiling needs a numeric ceiling`,
+        support: support(records),
       };
     }
-    return {
-      ok: cost.actual_units <= ceiling && cost.projected_units <= ceiling,
-      detail: `${id} projected ${cost.projected_units} / spent ${cost.actual_units} ${cost.currency} against a ceiling of ${ceiling}`,
-      support: context.log.forStep(id),
-    };
+    const cost = outcome?.result?.cost;
+    return decide<number>({
+      observation:
+        cost === undefined
+          ? undefined
+          : {
+              kind: 'observation',
+              value: Math.max(cost.actual_units, cost.projected_units),
+              detail: `${id} projected ${cost.projected_units} / spent ${cost.actual_units} ${cost.currency}`,
+            },
+      records,
+      fromRecord: (record) =>
+        record.spend?.unit === undefined
+          ? undefined
+          : reading(
+              record,
+              record.spend.budget_units,
+              `a spend of ${amountLabel(record.spend)}`,
+            ),
+      holds: (r) => r.value <= ceiling,
+      support: [...context.log.forStep(id), ...support(records)],
+      subject: `${id} against a ceiling of ${ceiling}`,
+    });
   },
 
-  /** Delta O: the step declared `expect: reject` and the provider did refuse it. */
+  /**
+   * Delta O: the step declared `expect: reject` and the provider did refuse it.
+   *
+   * §9(d) is explicit that a refusal is **not** a failure — `failed` against an observed
+   * refusal (or the reverse) is a disagreement under §5.1(e), not a near-enough match — so
+   * the fact compared here is the boolean *a gate refused it*, and nothing else the record
+   * carries.
+   */
   refused(args, context) {
     const [id, outcome] = step(args, context);
-    const telemetry = context.log.spansForStep(id);
-    if (telemetry.length > 0) {
-      const refused = telemetry.filter((sighting) => sighting.value.status === 'refused');
-      return {
-        ok: outcome?.expected === 'reject' && refused.length === telemetry.length,
-        detail:
-          refused.length === telemetry.length
-            ? `${id} emitted refusal telemetry`
-            : `${id} emitted no refused exchange telemetry`,
-        support: support(telemetry),
-      };
-    }
-    if (outcome === undefined) return miss(id, context);
-    return {
-      ok: outcome.expected === 'reject' && outcome.refused !== undefined,
-      detail:
-        outcome.refused === undefined
-          ? `${id} was not refused`
-          : `${id} refused with ${outcome.refused.status}: ${outcome.refused.reason}`,
-      support: context.log.forStep(id),
-    };
+    const records = recordsBoundTo(context.scenario, context.log, id);
+    const expectedReject = outcome?.expected === 'reject';
+    return decide<boolean>({
+      observation:
+        outcome === undefined
+          ? undefined
+          : {
+              kind: 'observation',
+              value: outcome.refused !== undefined,
+              detail:
+                outcome.refused === undefined
+                  ? `${id} was not refused`
+                  : `${id} refused with ${outcome.refused.status}: ${outcome.refused.reason}`,
+            },
+      records,
+      fromRecord: (record) =>
+        record.status === 'unknown'
+          ? undefined
+          : reading(record, record.status === 'refused', `status ${record.status}`),
+      holds: (r) => expectedReject && r.value,
+      support: [...context.log.forStep(id), ...support(records)],
+      subject: `${id} expected a refusal`,
+    });
   },
 
   /**

@@ -66,6 +66,27 @@ function entryFor(tasklist: string): GateDeclaration {
   return entry;
 }
 
+/**
+ * `55` as it stood while its clause was still absent — the fixture the shipped-ahead half of
+ * this gate was written from.
+ *
+ * It is derived from the live entry rather than invented beside it, so the `doc` and `clause`
+ * it checks stay the real ones; only the verdict is rewound. **The live entry closed on
+ * 2026-09-12** — koine folded the clause as KCS 0.4.0 §9 + §5.1, the surface was rewritten
+ * against the ratified text and the entry was re-verdicted `ratified` — and the lifecycle it
+ * used to exercise is exactly what must go on being pinned: *reported not failed* while the
+ * gap is open, *red* the day it closes, and a remedy that terminates. Reading those three off
+ * the live register would have deleted the check in the same change that closed the gap.
+ */
+function fiftyFiveBeforeTheFold(): GateDeclaration {
+  return {
+    ...entryFor('55-kcs-observability-rewrite'),
+    verdict: 'shipped-ahead',
+    note: 'It shipped the `ObservedSpan` vocabulary anyway (mergedToMain 9ec7350).',
+    proposal: 'docs/reference/koine-adr-kcs-emitted-telemetry.md (+ its koine-side tasklist)',
+  };
+}
+
 /** A koine checkout that says exactly what the caller asked, and nothing else. */
 function fakeKoine(docs: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'agora-fake-koine-'));
@@ -124,20 +145,24 @@ describe(`agora's declared koine gates vs koine's own documents [${MODE}]`, () =
     'every declared gate in the corpus is accounted for — this is the ratchet',
     () => {
       // The one assertion that turns red when a NEW surface ships against a clause koine does not
-      // have, or when a disclosure stops describing koine. It is not a claim that nothing shipped
-      // ahead; `55` did, and is reported below.
+      // have, or when a disclosure stops describing koine. It is not a claim that nothing ever
+      // shipped ahead; `55` did, and its entry now records the clause that closed it.
       const audit = auditGates(realGates(), koineDocReader(koineRoot as string));
       expect(audit.failures.map((f) => f.message)).toEqual([]);
     },
   );
 
   it.runIf(koineRoot !== null && hasFiftyFive)(
-    'reports 55 as shipped ahead — and still exits 0, because this reports rather than blocks',
+    'reports 55 as ratified now that koine folded the clause and the surface was rewritten',
     () => {
-      const { code, err } = runCli([]);
+      // This test asserted SHIPPED AHEAD until 2026-09-12, which was the truth for as long as
+      // koine had no clause. koine folded it (KCS 0.4.0 §9 + §5.1), the surface was rewritten
+      // against the ratified text and the entry was re-verdicted — so what the register claims
+      // is now re-checked against koine's own document on every run instead.
+      const { code, out, err } = runCli([]);
       expect(code).toBe(0);
-      expect(err).toContain('55-kcs-observability-rewrite: SHIPPED AHEAD of koine (9ec7350)');
-      expect(err).toContain('docs/reference/koine-adr-kcs-emitted-telemetry.md');
+      expect(`${out}\n${err}`).toContain('55-kcs-observability-rewrite: RATIFIED');
+      expect(`${out}\n${err}`).toContain('koine/specs/conformance-scenario.md carries the clause');
     },
   );
 
@@ -183,7 +208,7 @@ describe('55 as it stood — the fixture this check was written from', () => {
     const audit = auditGates(
       [detectKoineGate(fiftyFive()) as DetectedGate],
       koineDocReader(koine),
-      [entryFor('55-kcs-observability-rewrite')],
+      [fiftyFiveBeforeTheFold()],
     );
     expect(audit.failures).toEqual([]);
     expect(audit.reported.map((f) => f.kind)).toEqual(['shipped-ahead']);
@@ -198,7 +223,7 @@ describe('55 as it stood — the fixture this check was written from', () => {
     const audit = auditGates(
       [detectKoineGate(fiftyFive()) as DetectedGate],
       koineDocReader(koine),
-      [entryFor('55-kcs-observability-rewrite')],
+      [fiftyFiveBeforeTheFold()],
     );
     expect(audit.reported).toEqual([]);
     expect(audit.failures[0]?.kind).toBe('stale');
@@ -219,7 +244,7 @@ describe('55 as it stood — the fixture this check was written from', () => {
       'specs/conformance-scenario.md': '# KCS\n\n## §9 The exchange record (emitted telemetry)\n',
     });
     const gate = detectKoineGate(fiftyFive()) as DetectedGate;
-    const stale = auditGates([gate], koineDocReader(koine), [entryFor('55-kcs-observability-rewrite')]);
+    const stale = auditGates([gate], koineDocReader(koine), [fiftyFiveBeforeTheFold()]);
     expect(stale.failures[0]?.message).not.toContain('DELETE this entry');
 
     // Take the message at its old word — delete the entry — and the gate is still red, at a

@@ -30,7 +30,7 @@ import type { StepOutcome } from './outcome.ts';
 const ASSET = 'mediastore:asset:blake3-a1b2c3';
 
 const SCENARIO: ScenarioDocument = {
-  kcs_version: '0.3.0',
+  kcs_version: '0.4.0',
   id: 'kcs:test',
   title: 'test',
   participants: [{ identity: 'assetstore:agent:store' }],

@@ -75,7 +75,7 @@ Named so a reader can tell a site that was examined from one that was missed.
 | `knowledge/src/sync.ts:133` | `pack.assertions.concat(pack.links).map((r) => r.id)` | Correct — the receipt lists **claim** ids, and it never touches `entities`. |
 | `resolver/src/grounding.ts` (link ingest) | `str(entry.claim) ?? str(entry.id)` | Correct, and *not* an instance: both name the same claim: `id` is the KINP envelope form `<producer>:claim:sha256-<hex>`, `claim` is the bare content address it ends with. The check that follows accepts either spelling deliberately. |
 | `resolver/src/authority.ts` — `readCandidates`, `dereferenced`, `types` | `entry.id`, `body.entity.id` | Not KGP records. These read an **OpenRefine reconciliation** response (KINP §4.5) and a KINP authority's dereference; `id` is that contract's key. A different contract that happens to share a field name. |
-| `console/src/kcs/*`, `studio/src/*` | `ObservedSpan.entities` | Not KGP records: a list of KINP id **strings** an exchange touched, not §2 entity records. Named here because `.entities` greps alike. |
+| `console/src/kcs/*`, `studio/src/*` | `ExchangeRecord.refs` (was `ObservedSpan.entities` until KCS 0.4.0 §9 named the field) | Not KGP records: a list of KINP id **strings** an exchange touched, not §2 entity records. Named here because `.entities` greps alike — and §9(b) spells it `refs`, which does not. |
 | `schemas/src/validator.ts` | validates a pack against the vendored koine schema | Reads no identifier; the schema's `required` already rejects an entity with no `csid`. |
 
 ---

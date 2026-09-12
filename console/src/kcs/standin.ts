@@ -24,7 +24,7 @@ import { isJsonObject, type Json, type JsonObject } from '@agora/schemas';
 import { noFacts, readFacts } from './facts.ts';
 import type { ObservedAsset } from './facts.ts';
 import { detail, type ObservationLog } from './log.ts';
-import { readSpan, summariseSpan } from './spans.ts';
+import { readExchangeRecord, summariseExchange } from './exchange.ts';
 import {
   assetFrom,
   collect,
@@ -194,21 +194,21 @@ export class Standin implements Peer {
     const summary: Subscription = { frames: 0, claims: [], assets: [], worlds: [] };
     for (const frame of canned.frames ?? []) {
       const facts = readFacts(frame);
-      const span = readSpan(frame);
+      const record = readExchangeRecord(frame);
       this.options.log.record({
         step: request.step,
         participant: this.identity,
         direction: 'frame',
-        plane: planeOfFrame(facts, span),
+        plane: planeOfFrame(facts, record),
         entities: [this.identity],
         detail: detail({
           standin: true,
           claims: facts.claims.length,
           assets: facts.assets.length,
-          exchange: span === undefined ? undefined : summariseSpan(span),
+          exchange: record === undefined ? undefined : summariseExchange(record),
         }),
         facts,
-        span,
+        exchange: record,
       });
       summary.frames += 1;
       collect(summary, facts);

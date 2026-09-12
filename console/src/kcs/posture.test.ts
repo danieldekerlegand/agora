@@ -34,7 +34,7 @@ import type { StepOutcome } from './outcome.ts';
 import { isPostureExtension, POSTURE_ASSERTIONS, POSTURE_NAMES } from './posture.ts';
 
 const SCENARIO: ScenarioDocument = {
-  kcs_version: '0.3.0',
+  kcs_version: '0.4.0',
   id: 'kcs:test',
   title: 'test',
   participants: [{ identity: 'analyzer:agent:pipeline' }],

@@ -1,4 +1,4 @@
-import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
+import { durationMs, type ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import type { Capability, CapabilityManifest } from '@agora/schemas';
 import type { Topology, TopologyEdge, TopologyNode } from './topology.ts';
 
@@ -46,15 +46,15 @@ export interface Analytics {
 
 /** Aggregate emitted KCS exchanges without opening a connection or inferring missing telemetry. */
 export function analyticsOf(
-  spans: readonly ObservedSpan[] | null | undefined,
+  spans: readonly ExchangeRecord[] | null | undefined,
   topology: Topology,
 ): Analytics {
   const records = (spans ?? []).filter((span) => span !== undefined);
   const edgeByPair = new Map(topology.edges.map((edge) => [pairOf(edge.from, edge.to), edge]));
-  const grouped = new Map<string, ObservedSpan[]>();
+  const grouped = new Map<string, ExchangeRecord[]>();
   for (const span of records) {
     const caller = span.caller?.trim();
-    const provider = span.provider?.trim();
+    const provider = span.callee?.trim();
     if (!caller || !provider) continue;
     const key = pairOf(caller, provider);
     if (!edgeByPair.has(key)) continue;
@@ -85,7 +85,7 @@ function pairOf(from: string, to: string): string {
   return `${from}\u0000${to}`;
 }
 
-function costOf(spans: readonly ObservedSpan[], nodes: readonly TopologyNode[]): CostStats {
+function costOf(spans: readonly ExchangeRecord[], nodes: readonly TopologyNode[]): CostStats {
   const result: CostStats = { count: spans.length, pricedCount: 0, unpricedCount: 0, units: 0, estimatedCount: 0 };
   for (const span of spans) {
     const capability = advertisedCapability(span, nodes);
@@ -93,7 +93,7 @@ function costOf(spans: readonly ObservedSpan[], nodes: readonly TopologyNode[]):
       result.unpricedCount += 1;
       continue;
     }
-    const actual = span.actual_units;
+    const actual = span.spend?.budget_units;
     const units = typeof actual === 'number' && Number.isFinite(actual) ? actual : capability.cost.est_units;
     result.pricedCount += 1;
     result.units += units;
@@ -103,19 +103,19 @@ function costOf(spans: readonly ObservedSpan[], nodes: readonly TopologyNode[]):
   return result;
 }
 
-function capabilityUsageOf(spans: readonly ObservedSpan[], nodes: readonly TopologyNode[]): CapabilityUsage[] {
+function capabilityUsageOf(spans: readonly ExchangeRecord[], nodes: readonly TopologyNode[]): CapabilityUsage[] {
   const counts = new Map<string, number>();
   for (const span of spans) {
-    const name = span.capability?.trim();
+    const name = span.capability?.name.trim();
     if (!name || !advertisedCapability(span, nodes)) continue;
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   return [...counts].map(([capability, count]) => ({ capability, count }));
 }
 
-function advertisedCapability(span: ObservedSpan, nodes: readonly TopologyNode[]): Capability | undefined {
-  const provider = span.provider?.trim();
-  const name = span.capability?.trim();
+function advertisedCapability(span: ExchangeRecord, nodes: readonly TopologyNode[]): Capability | undefined {
+  const provider = span.callee?.trim();
+  const name = span.capability?.name.trim();
   if (!provider || !name) return undefined;
   const node = nodes.find(({ identity }) => identity === provider);
   const manifest = node?.advertised;
@@ -133,7 +133,7 @@ function roundUnits(units: number): number {
   return Math.round(units * 1_000_000) / 1_000_000;
 }
 
-function trafficOf(spans: readonly ObservedSpan[]): TrafficStats {
+function trafficOf(spans: readonly ExchangeRecord[]): TrafficStats {
   const times = spans
     .map((span) => Date.parse(span.started_at ?? ''))
     .filter((time): time is number => Number.isFinite(time));
@@ -145,9 +145,9 @@ function trafficOf(spans: readonly ObservedSpan[]): TrafficStats {
   return traffic;
 }
 
-function latencyOf(spans: readonly ObservedSpan[]): LatencyStats | undefined {
+function latencyOf(spans: readonly ExchangeRecord[]): LatencyStats | undefined {
   const values = spans
-    .map((span) => span.duration_ms)
+    .map((span) => durationMs(span))
     .filter((duration): duration is number => duration !== undefined && Number.isFinite(duration));
   if (values.length === 0) return undefined;
   const sorted = [...values].sort((a, b) => a - b);
