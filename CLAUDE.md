@@ -181,9 +181,16 @@ for each one that **shipped**, requires a `GATE_DECLARATIONS` entry naming the k
 the clause phrases that appear in it iff the clause landed. It **reports** a surface that shipped
 ahead — loudly, on every run, exit 0, because shipping ahead of a contract is sometimes right. It
 **fails** only on a disclosure defect: an undisclosed gated ship, or an entry koine's own text no
-longer supports. Same delete-on-close rule as `DECLARED_LAGS`: when koine folds the clause, the
-run goes red until the surface is rewritten against the ratified text and the entry is deleted.
-See `docs/reference/uncontracted-surfaces.md` for the surfaces themselves.
+longer supports. Same cannot-outlive-its-gap rule as `DECLARED_LAGS` — when koine folds the clause,
+the run goes red until the surface is rewritten against the ratified text — but **not** the same
+close. A lag declaration is **deleted**; a gate declaration is **re-verdicted `ratified`**, carrying
+the koine version the fold was read at and the change that rewrote the surface. Deleting it is not
+a close and the gate proves it: the tasklist is retired, its document still declares the gate, it
+still shipped, so with no entry the next run fails the same tasklist as *undisclosed* instead.
+Deletion belongs to the other case only — a tasklist that stopped declaring a gate, which
+`orphaned` already fails on. See `docs/reference/uncontracted-surfaces.md` for the surfaces
+themselves; its own register's maintenance rule is the same one ("the entry stays and gains the
+clause that closed it; an entry is deleted only when the surface is").
 
 ## The contracts live in ../koine
 

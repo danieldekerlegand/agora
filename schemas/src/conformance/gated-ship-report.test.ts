@@ -203,7 +203,46 @@ describe('55 as it stood — the fixture this check was written from', () => {
     expect(audit.reported).toEqual([]);
     expect(audit.failures[0]?.kind).toBe('stale');
     expect(audit.failures[0]?.message).toContain('koine FOLDED this clause');
-    expect(audit.failures[0]?.message).toContain('DELETE this entry');
+    expect(audit.failures[0]?.message).toContain('re-verdict this entry `ratified`');
+  });
+
+  /**
+   * The remedy the stale-absent message names has to be a remedy. It said DELETE until
+   * 2026-09-12, and deleting is not a close for a tasklist that still declares a gate and still
+   * shipped — the entry goes away and the very next run fails the same tasklist as *undisclosed*
+   * instead. An instruction that swaps one red for another is worse than none: it sends the
+   * person who owns the rewrite down a path that cannot end, and the second failure names a
+   * different defect than the one they were fixing.
+   */
+  it.runIf(hasFiftyFive)('does not tell a reader to delete an entry deletion cannot close', () => {
+    const koine = fakeKoine({
+      'specs/conformance-scenario.md': '# KCS\n\n## §9 The exchange record (emitted telemetry)\n',
+    });
+    const gate = detectKoineGate(fiftyFive()) as DetectedGate;
+    const stale = auditGates([gate], koineDocReader(koine), [entryFor('55-kcs-observability-rewrite')]);
+    expect(stale.failures[0]?.message).not.toContain('DELETE this entry');
+
+    // Take the message at its old word — delete the entry — and the gate is still red, at a
+    // different defect. This is the whole reason the wording changed.
+    const deleted = auditGates([gate], koineDocReader(koine), []);
+    expect(deleted.failures.map((f) => f.kind)).toEqual(['undisclosed']);
+    expect(deleted.failures[0]?.message).toContain('GATE_DECLARATIONS says nothing about it');
+  });
+
+  it.runIf(hasFiftyFive)('goes green on the close it does name — the surface rewritten, the entry re-verdicted', () => {
+    const koine = fakeKoine({
+      'specs/conformance-scenario.md': '# KCS\n\n## §9 The exchange record (emitted telemetry)\n',
+    });
+    const closed: GateDeclaration = {
+      ...entryFor('55-kcs-observability-rewrite'),
+      verdict: 'ratified',
+      note: 'koine folded it as KCS 0.4.0 §9 (2026-09-12); the surface was rewritten against it.',
+    };
+    const audit = auditGates([detectKoineGate(fiftyFive()) as DetectedGate], koineDocReader(koine), [
+      closed,
+    ]);
+    expect(audit.failures).toEqual([]);
+    expect(audit.ratified[0]?.message).toContain('RATIFIED');
   });
 });
 
