@@ -1966,3 +1966,47 @@ tenth re-derivation of the same two blockers is the cost the bullet exists to st
 * **Do not invent scope to green a gate at the end of a branch.** RED 2 is one file away from
   green, and encoding it would contradict an acceptance criterion three stories already recorded
   as met. A red that belongs to another tasklist is disclosed, not absorbed.
+
+## Iteration 13 — one correction to the record: KFT 0.8.0 alone does NOT green RED 1
+
+All three stories remain `passes: true`. Working tree was clean; nothing but this section changed.
+Inputs re-measured, not re-derived, and none moved: koine unchanged at `bcc9c48` (2026-09-12),
+`git diff main --stat -- trainer/ console/src/kcs/scenarios/coverage.test.ts
+console/src/kcs/scenarios/index.ts` EMPTY, RED 1 `trainer/tests/test_schema_drift.py` **1 failed,
+5 passed** on the same file, RED 2 koine `scenarios/` holding 13 documents against
+`KOINE_SCENARIOS`' 12.
+
+**What this pass adds is a correction, and it is about the OWNER'S OPTIONS rather than the tree.**
+Iteration 12 closed by naming the owner's act as *"write the KFT 0.8.0 row (which closes both
+reds)"*. That parenthesis is wrong, and acting on it would leave the merge still blocked after a
+whole tasklist landed. RED 1 is **byte identity over one file**, and diffing it against koine
+directly (rather than trusting the summary) shows exactly two hunks owned by two DIFFERENT held
+rows:
+
+* `"description"` of `$defs.kinpId` — `orchestrator:activity:ft-run/9f2a` → `ft-run.9f2a`. That is
+  **KINP 0.5.0**'s §3.1 respelling, and it is the row that needs four languages plus the KMI 0.3.6
+  half.
+* `"enum"` of `modality` — gains `audio-text-to-text`. That is **KFT 0.8.0**, and
+  `agora_trainer.modality.MODALITIES` verifiably does not carry the token (grepped this pass), which
+  is why copying koine's bytes would ship a vendored schema admitting a modality the implementation
+  refuses — the precise defect the hold exists to prevent.
+
+Byte identity admits no partial copy, so **closing KFT 0.8.0 leaves the drift gate red on the KINP
+hunk**. Iteration 10 had this right ("neither row closes it alone; closing them is two other
+tasklists") and iteration 12 compressed it into an error. The owner's real options are therefore:
+land **KFT 0.8.0 and KINP 0.5.0** (KFT 0.8.0 also closes RED 2, since `kft-audio-modalities.md` is
+that fold's own scenario), or **waive the merge gate** for a branch already measured as
+regression-free against `main`.
+
+No code changed and no story was re-implemented. `make check` still cannot reach exit 0 on this
+branch for reasons no story here created, both reds are byte-for-byte main-equivalent, and
+`ROADMAP.md` line 126 already discloses the baseline in the durable place a human reads.
+
+### Learnings for future iterations
+
+* **A compressed summary of a refusal can lose the fact that makes it actionable.** Six iterations
+  of correct measurement were enough to produce one wrong sentence about what closes the gate.
+  When a later pass restates an earlier pass's conclusion, re-run the one-line measurement behind
+  it — here `diff <vendored> <koine>`, which takes seconds and names both owners.
+* **A byte-identity mirror gate has as many owners as it has hunks.** It cannot be closed by the
+  first row you find; enumerate the hunks before naming the tasklist that ends the hold.
