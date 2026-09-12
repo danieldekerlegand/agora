@@ -2101,3 +2101,21 @@ Eight passes have now returned identical numbers on an impasse whose owner is ou
 tasklist. When a re-measuring pass finds koine's SHA and `git diff main` both unchanged, the
 correct output is the measurement and nothing else; re-deriving the refusal is the cost the
 Codebase Patterns bullet from iteration 10 exists to stop.
+
+## Iteration 17 — re-measured; identical numbers for the ninth time
+
+All three stories remain `passes: true`, working tree CLEAN. Inputs measured directly; nothing
+moved, and per iteration 16's learning no reasoning is re-derived (iterations 10-15 hold it).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** on `finetune-job.schema.json`.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; koine `scenarios/`
+  still holds 14 `.md` (13 + README) against `KOINE_SCENARIOS`' 12, the gap still
+  `kft-audio-modalities.md` alone.
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the ninth run, for the unchanged reason: `make check` cannot reach
+exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126).
