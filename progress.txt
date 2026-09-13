@@ -2793,3 +2793,99 @@ nobody is measuring.
   `refkb` is in the committed cast, so the new scenario's lineage leg crossed a real socket on the
   first run. A new participant that is *not* in the cast is a stand-in, which is why the
   percentage fell — the number is a measure of adoption, not of effort.
+
+---
+
+## Iteration 38 (2026-09-12) — the ⚠️ block at the top of this file is FULLY CLEARED
+
+`chief verify` on `336c99d`: **exit 0, RECORDED** for tree
+`0a2d923be011fc3c789fabd144bbac9e43dd6b96`. That is the first green full gate on this branch,
+and the first on any branch cut from `main` since koine moved on 2026-09-12.
+
+The one failure iteration 37 left standing — `schemas/src/koine-fixture-drift.test.ts`, red
+because `koine/registry/relations.tsv` grew an `arg_types` column (**KGP 0.6.0**) — is **closed**,
+by doing the row's work rather than by refreshing the mirror. Refreshing alone was never an
+option and ROADMAP said so: it would publish a registry column no reader reads, which is exactly
+the failure the hold exists to prevent.
+
+### What landed
+
+KGP 0.6.0 is the argument-type fold, INT-3, and it is the one held row whose lag decided **bytes**
+rather than tolerated silence. §3.2 rule 1 moves the choice of canonicalization rule from the
+producer's judgement to the registry's `arg_types` token, and adds a NORMATIVE MUST NOT against
+inferring it from the value's syntax. `knowledge/src/claim.ts` made exactly that inference — its
+own doc stated it in terms ("an argument that is a plain `string` is an identifier").
+
+All four halves of the `DECLARED_LAGS` `until` clause, in one change:
+
+1. **`schemas/src/registry-schema.ts`** — `VOCABULARY_COLUMNS` is nine, `RelationRow.argTypes` is
+   the positional parallel of `argRoles`, validated against a closed six-token set (`ARG_TYPES`).
+   It is **in `relationSignature`**, so re-typing a published position is a signature change
+   `diffSignatures` refuses on the same grounds as re-ordering the roles: it moves the bytes of
+   every claim over it. `argTypes` is **optional** on the interface on purpose — §3.2 names the
+   untyped case, and an extension row a participant minted is the only way to reach it.
+2. **`knowledge/src/claim.ts`** — `canonicalArgument(argument, type)` takes the token and refuses
+   every disagreement instead of coercing one: a literal at an `id` position, a bare CURIE at a
+   literal position, rule 5's `^^` form (which "cannot arise for a claim argument"), and a
+   position **nothing** types. Two new rejection codes carry those to a producer,
+   `argument-type-mismatch` and `untyped-position`. `canonicalLiteral` keeps its `typed` branch,
+   because the `^^` form is still legal OUTSIDE `HASH_INPUT` — a §4.1 projection annotation.
+3. **The mirror** — regenerated from koine's own files. The regenerator now **discovers** koine's
+   `registry/relations/*.tsv` rather than listing four; that is how `relations/eval.tsv` had gone
+   unmirrored while the drift gate passed, since the gate compares only what the fixture declares.
+4. **Every pinned `claim` id re-derived** — and **none moved**. Measured, not assumed: 29 of
+   koine's 31 published positions type `id`, which is the rule agora already applied to a bare
+   string, so the bytes are identical everywhere the corpus was RIGHT. Where it was wrong it was
+   INT-3's own defect: `cine:reads` is typed `id|string` and `roundtrip.ts` was emitting integers,
+   decimals, booleans and datetimes at it.
+
+The pin advanced `0.5.2 → 0.6.0` and its `DECLARED_LAGS` entry was **deleted** — a lag closes by
+deletion, and an entry on a row that is no longer lagging is itself a gate failure.
+
+### Counts, measured
+
+| Gate | Before | After |
+|---|---|---|
+| `make check` | RED at `check-schemas` (fixture drift) | **exit 0** |
+| `@agora/schemas` | 238 passed, 2 skipped | **241 passed, 2 skipped** |
+| `@agora/knowledge` | 152 passed | **157 passed** |
+| `@agora/sdk` | 56 passed | 56 passed (one pin restated) |
+| `@agora/console` | 528 passed | 528 passed (untouched) |
+| `check-koine-pins` | 5 of 6 held | **3 of 6 held**, 3 match |
+| KGP evidence | 12 round trips / 4 packs / 34 ids | **15 / 5 / 42**, all re-derived |
+
+`bash scripts/check-roadmap-truth.sh` exit 0; `node scripts/check-tasklist-categories.mjs` exit 0;
+doc-links **0 dead vs 0 on main**.
+
+Erlang did NOT skip: the gate located the un-activated OTP at
+`~/.local/share/mise/installs/erlang/27.3.4.16`, ran compile + dialyzer + eunit (133) + ct (107
+passed, 1 user-skipped live-vendor case).
+
+### Learnings for future iterations
+
+- **A held koine row and its mirror close together, and the mirror is the LAST step.** Both
+  closes on this branch (KFT 0.8.0, KGP 0.6.0) took the same shape: implement the row, then
+  regenerate the mirror inside the same change. Running the regenerator first would have greened
+  a gate and made the tree *less* honest.
+- **Check what a mirror actually mirrors before trusting its gate.** `koine-fixture-drift.test.ts`
+  iterates `KOINE_VOCABULARY`, so a koine file the fixture never declared is invisible to it.
+  `relations/eval.tsv` had been published upstream and unmirrored, with the gate green throughout.
+  A generator that enumerates its inputs from the SOURCE cannot have that hole; one with a
+  hard-coded list always can.
+- **A generated mirror belongs in `docs/.linkignore`.** koine's `eval.tsv` description cites
+  `docs/reference/eval-relation-domain.md`, which exists in koine. The doc-link ratchet flagged it
+  as a regression the moment the file was mirrored. The path is correct where it was written, and
+  rewriting it would make the snapshot stop being koine's bytes — exactly the bar that file
+  states. Same shape as the Datalog headers already listed there.
+- **`relationSignature` is the honest place for a fold that decides bytes.** The temptation was to
+  carry `arg_types` as data and leave the signature alone, which would have kept every existing
+  signature string. But KGP §3.2 rule 1 puts the type beside arity and order, and the signature is
+  what `assertSignatureStability` refuses a change to — so leaving it out would have let a
+  registry silently re-type a position and move every dependent claim id.
+- **When a fold makes a fixture non-conformant, move the coverage — do not delete it.** The four
+  rule 5 branches koine types no position with are now carried by declared `fixture:` extension
+  rows, and the `^^` claim argument moved into a fifth corpus pack (`arg-types`) as something the
+  gate REFUSES. The corpus still covers every branch; it just no longer covers them by emitting
+  something rule 1 forbids.
+- **`node knowledge/src/evidence.ts` after any corpus change**, and `--check` is a test, so a
+  stale artifact turns `make check-knowledge` red rather than merely being out of date.
