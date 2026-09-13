@@ -2681,3 +2681,115 @@ Both are named in `ROADMAP.md`'s pins row, which this pass rewrote — including
   top of the runtime `progress.txt` listed `check-trainer` alone because `check` stops there. There
   were four; two are now gone. Run the gates *behind* the first failure before writing down how
   many blockers a branch has.
+
+---
+
+## Iteration 37 — encoded koine's THIRTEENTH pressure test (DR-14); the coverage gate is green
+
+**Commit:** `e0f7a9a` *feat: encode koine's thirteenth pressure test (DR-14) and green the
+coverage gate*
+
+### What the run found first
+
+The `⚠️ PRIOR VERIFICATION FAILED` block named `check-trainer`'s vendored
+`finetune-job.schema.json` drift. **That is fixed** — iteration 36 (`279b7e4`) closed the KFT
+0.8.0 row and refreshed the mirror — so `chief verify` now runs *past* the pin gate, past both
+Python areas and past Erlang, and dies later. Two failures were behind it, and only one of them
+was reachable from here:
+
+1. `console/src/kcs/scenarios/coverage.test.ts` — koine holds **13** scenarios, agora encoded
+   **12**. **Closed by this iteration.**
+2. `schemas/src/koine-fixture-drift.test.ts` — `registry/relations.tsv` gained an `arg_types`
+   column (KGP 0.6.0). **Still red, and still not this branch's:** `git diff main -- schemas/src/fixtures/
+   schemas/src/koine-fixture-drift.test.ts` is **empty**, so the mirror on this branch is
+   byte-identical to `main`'s and the drift is koine moving. Closing it is the KGP row's own
+   tasklist (`registry-schema.ts` carries `arg_types`, `knowledge/src/claim.ts` selects rule 3 vs
+   rule 5 from the **registry's token** rather than from the value, the `^^` form stops, and every
+   `claim` id this tree pins is re-derived) — and ROADMAP says in as many words that regenerating
+   the mirror alone is *"precisely the failure the hold exists to prevent"*.
+
+### The work: `kcs:audio-modalities`
+
+koine filed the absence itself, as **DR-14**, on the day `scenarios/kft-audio-modalities.md`
+landed: no encoding, downstream work under ADR-0001, unowned, and `coverage.test.ts`'s
+set-equality red on arrival. It also stated the hazard **in advance**, which is what shaped the
+encoding: *"it must assert the FOLDED text, not this leg's pre-fold reading — DR-7/DR-8's
+hazard."*
+
+All six of that leg's findings (**AU-1…AU-6**) are **open**, so the encoding is the mirror image
+of the two DR-7/DR-8 extensions this tasklist did: every step is encoded, including the ones that
+broke, and **only what koine recorded as HELD is asserted** — §4.2's egress union over a
+mixed-class paired corpus, §4.3's licence union and FT-B's base-model clause, FT-J's unsatisfiable
+pin, §3.4/FT-S's refusal of a gating fact in `hyperparams`, §8.1's two grades (`out-of-envelope`
+re-routable vs `invalid` terminal), §5.4's inheritance at publication, §6's telemetry and KMI
+delta H on the weights. Each open finding is named with the clause that blocks it:
+
+* **AU-1** (blocking) — `job-b` is *admitted* and its own answer records that it read the pairing
+  positionally. Nothing asserts that: §4.1's FT-I bullet types a row as *an asset id **and its
+  text***, so there is no clause to assert against. The **assertable half** is `hyperparams`,
+  which §3.4 already ruled on.
+* **AU-2** — a claim about which clauses of §4 each row reaches is a statement about prose; §5
+  asserts over an observation log.
+* **AU-3** — `capability_path_exists` says a path *exists*; §5 has no predicate for an *ambiguous*
+  one, which is the whole finding. The refusal's `route_to[]` naming both providers is recorded.
+* **AU-4** — the `over-budget` refusal of a run that fits is a **wrong answer a conformant reading
+  produces**. Asserting `refused` on it would encode the defect as a requirement.
+* **AU-5** — §3.3 binds a converter; this cast has none, and inventing one means picking one of
+  the two readings §3.3.4 cannot arbitrate.
+* **AU-6** — the weights envelope states `export_row: null` rather than claiming one of §5.3's
+  four rows.
+
+**No console extension was minted**, deliberately: `versioning.ts` / `authority.ts` / `flow.ts` /
+`posture.ts` each discharge a koine finding that says §5 *cannot* express a family. AU-1…AU-6 make
+no such claim — koine's own table says every delta is *"additive, field-free, and in KFT alone"* —
+and `kcs:resume-checkpoint` settled the same question the same way.
+
+**The third audio row is not walked.** `audio-text-to-text` is published at KFT 0.8.0 and closed
+in this tree by iteration 36, and koine explicitly **reserves** it (*"a job for it is the next
+extension of this leg"*). Encoding a row upstream has not pressure-tested would be agora writing
+koine's pass for it.
+
+### Measured
+
+| | before | after |
+|---|---|---|
+| `make check-console` | 503 passed, **1 failed** | **528 passed, 0 failed, exit 0** |
+| encoded scenarios | 12 | **13** |
+| shipped library | 14 | **15** |
+| replay cost, one sequential pass | ~10 ms | **14.8 ms** (budget 2,000 ms) |
+| live-run evidence | 26 live / 18 standin / 44, **59%** | **27 / 21 / 48, 56%** |
+
+`kcs:audio-modalities` replays **green: 16 assertions over 32 step outcomes**, 4 participants,
+**4 mutations** (one per invariant family, each red at a named assertion, each green clean).
+`bash scripts/check-roadmap-truth.sh` exit 0; `node scripts/check-tasklist-categories.mjs` exit 0.
+Read at koine `bcc9c48` (2026-09-12); **nothing in koine was modified**.
+
+**The evidence moved DOWN, and that is the finding.** 59% → 56%. The two DR-7/DR-8 extensions
+moved it by nothing, because a fold changes what a peer *says*; a new scenario changes *who is in
+the room*, and three of its four slots are recordings. A ratio that only ever rises is a ratio
+nobody is measuring.
+
+### Learnings for future iterations
+
+* **A count gate over a sibling repo's directory is a work queue, not a warning.** `coverage.test.ts`
+  went red the day koine committed a file. Nothing in this tree can make it green except the
+  encoding, and eleven iterations recorded it as *"its own unowned tasklist"* while the branch sat
+  unmergeable. When the only thing standing between a branch and a merge is work nobody has
+  assigned, the work is assigned.
+* **An encoding written while its deltas are OPEN is the easy case, not the hard one.** DR-7/DR-8
+  were hard because a green had already been banked over a subset. Arriving before the fold, the
+  rule is mechanical: assert what HELD, encode what broke, name the blocking clause per finding.
+  The expensive mistake is asserting a refusal that a *defect* produces (AU-4) — it reads exactly
+  like rigour and freezes the bug into the conformance suite.
+* **Adding a scenario touches nine places; CLAUDE.md lists eight of them.** In order:
+  `scenarios/<name>.ts`, `fixtures/koine/<name>/*.json`, `fixtures/koine.ts` (imports, path
+  consts, `KOINE_FIXTURES`), `scenarios/index.ts`, `coverage.test.ts`'s three counts,
+  `invariants.ts` (`LOAD_BEARING`), `scenarios/library.test.ts`'s ordered id list,
+  `live/summary.test.ts` (per-scenario ratio + totals + the printed line), `live/evidence.test.ts`
+  (totals + the printed line) and the regenerated artifact. The ninth is **prose**: `console/README.md`
+  is the one home for the count, and `DESIGN.md`, `docs/guides/walkthrough-wiring-a-project.md`
+  and `timing.ts` each carried a "twelve" that no gate would have caught.
+* **The live path exercises a new fixture for free, and it is worth reading the ratio it prints.**
+  `refkb` is in the committed cast, so the new scenario's lineage leg crossed a real socket on the
+  first run. A new participant that is *not* in the cast is a stand-in, which is why the
+  percentage fell — the number is a measure of adoption, not of effort.
