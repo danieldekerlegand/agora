@@ -8,7 +8,7 @@
     "kinpId": {
       "type": "string",
       "pattern": "^[a-z0-9-]+:[a-z0-9-]+:[^\\s]+$",
-      "description": "A KINP CURIE — namespace:kind:local (e.g. orchestrator:activity:ft-run/9f2a, refkb:model:qwen2.5-3b-instruct, kgp:pack:sha256-7b1e…, analyzer:asset:blake3-a1b2…)."
+      "description": "A KINP CURIE — namespace:kind:local (e.g. orchestrator:activity:ft-run.9f2a, refkb:model:qwen2.5-3b-instruct, kgp:pack:sha256-7b1e…, analyzer:asset:blake3-a1b2…)."
     }
   },
   "properties": {
@@ -31,7 +31,7 @@
     },
     "modality": {
       "type": "string",
-      "enum": ["text-generation", "image-text-to-text", "video-text-to-text", "text-to-image", "text-to-video", "text-to-audio", "audio-to-audio"],
+      "enum": ["text-generation", "image-text-to-text", "video-text-to-text", "text-to-image", "text-to-video", "text-to-audio", "audio-to-audio", "audio-text-to-text"],
       "description": "KFT §3.1 modality vocabulary. Registered in koine registry/. modality × method compatibility is validated at admission (FT-F)."
     },
     "method": {

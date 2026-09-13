@@ -158,8 +158,9 @@ class TestPorts:
             assert out["types"] == ["model", m.name]
 
 
-#: The two `modality` tokens KFT 0.7.0 added, which this build recognises and runs no rung for.
-AUDIO_MODALITIES = frozenset({"text-to-audio", "audio-to-audio"})
+#: The three audio `modality` tokens this build recognises and runs no rung for — the two KFT
+#: 0.7.0 added and the audio-understanding row 0.8.0 added.
+AUDIO_MODALITIES = frozenset({"text-to-audio", "audio-to-audio", "audio-text-to-text"})
 
 
 class TestEngineState:
@@ -177,14 +178,14 @@ class TestEngineState:
             if served:
                 assert all(row["reason"] == NO_ENGINE_REASON for row in served)
             else:
-                # A modality NO rung on the ladder claims — the two KFT 0.7.0 audio rows today.
+                # A modality NO rung on the ladder claims — the three audio rows today.
                 # Still `out-of-envelope` and still re-routable: the point of carrying a token
                 # this build does not run is that the refusal is graded, not terminal.
                 assert entry["modality"] in AUDIO_MODALITIES, entry["modality"]
                 assert all(row["reason"] == "unsupported-modality" for row in entry["envelope"])
 
     def test_the_audio_rows_are_carried_though_no_rung_runs_them(self) -> None:
-        """KFT 0.7.0's two tokens, and why omitting one would be the wrong answer.
+        """KFT 0.7.0's two tokens and 0.8.0's third, and why omitting one would be the wrong answer.
 
         §8.1 grades a refusal on whether *another* provider could take the job. An unknown
         token is `invalid` — terminal, no `route_to[]`, and a lie about a coherent job. A

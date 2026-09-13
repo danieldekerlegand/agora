@@ -258,6 +258,43 @@ class TestTheTwoRefusalsAreRepairedDifferently:
         assert problem["code"] == "unsupported-modality"
         assert problem["path"] == "/modality"
 
+    @pytest.mark.parametrize("method", ["lora", "qlora"])
+    def test_the_audio_understanding_row_is_re_routable_per_method(self, method: str) -> None:
+        """KFT 0.8.0's `audio-text-to-text`, and the wrong answer declaring it avoids (AUD-5).
+
+        This provider runs no audio rung and never claims to. The question §8.1 settles is which
+        refusal a conformant audio-understanding job earns, and the two answers are not
+        interchangeable: an UNKNOWN token is refused `invalid` at the schema gate — terminal, no
+        `route_to[]`, and a lie about a coherent job — while a known-but-unserved one is refused
+        `unsupported-modality` with the `out-of-envelope` grade, which a caller can re-route to a
+        provider that does serve it. Omitting the token collapses the second into the first and
+        blocks the whole audio-understanding arm, which is koine's AUD-5 finding.
+
+        So the assertion is per `modality × method`: BOTH methods §3.1 pairs with this modality
+        reach admission and are refused re-routably, rather than one pair standing in for a row.
+        """
+        app.dependency_overrides[get_ladder] = lambda: (PreferenceAdapter(),)
+        try:
+            job = valid_text_job(
+                modality="audio-text-to-text",
+                method=method,
+                # Both planes, because §3.1 pairs this row with `knowledge + media (KMI audio)` —
+                # so the refusal is demonstrably about the engine, not a malformed corpus.
+                dataset={
+                    "knowledge": ["kgp:pack:sha256-7b1e0f3c9a2d"],
+                    "media": ["analyzer:asset:blake3-aa"],
+                },
+            )
+            response = client.post(INVOKE_PATH, json=job)
+        finally:
+            app.dependency_overrides.pop(get_ladder, None)
+        assert response.status_code == 501, response.text
+        problem = response.json()["problems"][0]
+        assert problem["code"] == "unsupported-modality"
+        assert problem["path"] == "/modality"
+        # Not the terminal answer a stale enum would have given.
+        assert problem["code"] != "unknown-modality"
+
 
 class TestAContinuationLegIsRefusedRatherThanQuietlyRunCold:
     """KFT §3.4 (0.6.0): `resume` is a **gating input**, so it cannot be ignored.

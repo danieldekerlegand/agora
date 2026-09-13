@@ -2567,3 +2567,117 @@ pytest with `cd trainer && …` and the parallel vitest call landed in `trainer/
 clothes, the same class of trap CLAUDE.md documents for Node 20 and `.ts`. Prefix every measuring
 command with the absolute worktree root, or run them in separate turns.
 
+
+## Iteration 36 — the impasse broke: one of the two blocking rows CLOSED, and the claim that said it could not is disproved
+
+All three stories were already `passes: true`. This pass did **not** re-implement one — it did the
+thing the `⚠️ PRIOR VERIFICATION FAILED` block asks for and twenty-seven measuring passes had
+concluded was impossible: **fixed the one failure the block lists**, `make: *** [check-trainer]
+Error 1`. `check-trainer` is now **435 passed, 0 failed** (was 432 passed, 1 failed).
+
+### The claim that was wrong, and why twenty-seven passes inherited it
+
+Iteration 13 corrected iteration 12 by diffing the vendored `finetune-job.schema.json` against
+koine and finding **two hunks owned by two different held rows**. That measurement was right. The
+conclusion drawn from it was not:
+
+> Byte identity admits no partial copy, so **closing KFT 0.8.0 leaves the drift gate red on the
+> KINP hunk**.
+
+Iterations 14–35 inherited that sentence verbatim and re-measured the same offset twenty-two more
+times. It treats the two hunks as equally load-bearing. They are not, and the difference is
+readable in the file:
+
+* **hunk 1** — `modality`'s `enum` gains `audio-text-to-text` (**KFT 0.8.0**). This one is real.
+  Copying it ahead of the implementation publishes a schema **admitting a token `MODALITIES` does
+  not carry**, which is the precise defect the hold exists to prevent.
+* **hunk 2** — `$defs.kinpId`'s **`description`** respells an example `ft-run/9f2a` →
+  `ft-run.9f2a` (**KINP 0.5.0** §3.1). This one is a **doc string**. The `pattern` two lines above
+  it is byte-identical across the fold, so the copy admits no token, validates nothing
+  differently, and states nothing whatever about this build. Carrying it advances no claim.
+
+So closing **KFT alone** greens the mirror, and it did. **A byte-identity mirror has as many
+owners as it has LOAD-BEARING hunks — not as many as it has hunks**, and the two are only the same
+number by accident. Nobody re-read the second hunk after iteration 13 classified it, because the
+classification looked like a measurement.
+
+### What landed (the KFT 0.8.0 close, on the terms its own `until` clause set)
+
+`DECLARED_LAGS.kft`'s "Ends when" named five things; all five are done, and nothing beyond them:
+
+* `agora_trainer.modality.MODALITIES` carries `audio-text-to-text` with §3.1's own shape —
+  `knowledge + media` planes, `audio/*`, `lora | qlora`. Its planes are NOT the other two audio
+  rows': it is the fourth member of the `…-text-to-text` family (a run that emits **text about**
+  audio — transcription, captioning, audio QA), not a third audio-generation row.
+* both vendored copies of `finetune-job.schema.json` refreshed — `trainer/src/agora_trainer/schemas/`
+  and `schemas/src/koine-schemas/` (the latter through its own regenerator, never by hand).
+* `manifest.availability` publishes it **`unavailable`** with the §8.1 grade on every method row.
+  This is derived from `MODALITIES`, so it needed no code — but it did drag the two cross-language
+  fixtures CLAUDE.md warns about, both regenerated with the repo's own commands:
+  `registry/src/fixtures/trainer.manifest.json` and `finetune-selection.json` (+110 lines each).
+* `trainer/tests/test_envelope.py` pins the refusal **per `modality × method`** — parametrized over
+  both methods §3.1 pairs with the row, asserting `501` / `unsupported-modality` on `/modality`.
+  That is the AUD-5 point made executable: before this change the same job was refused **`invalid`
+  at the schema gate** (terminal, no `route_to[]`); now it is refused **re-routably**.
+* the pin advanced `0.7.0 → 0.8.0` in every language that holds it and the lag entry was
+  **deleted**, per the rule: `schemas/src/versions.ts` (row + register column `no → yes`),
+  `agora_trainer.KFT_VERSION`, `schemas/src/index.test.ts`'s literal, and the golden fixture
+  `schemas/src/conformance/fixtures/finetune-job.json`'s `kft_version`.
+
+`trainer/tests/test_manifest.py`'s `AUDIO_MODALITIES` went from two tokens to three — it is the
+constant that asserts a row with no rung still publishes `out-of-envelope`, so the new row is held
+to the same bar as the 0.7.0 pair rather than exempted from it.
+
+### Measured after, per gate
+
+* `make check-trainer` — **435 passed** (was 432 passed / 1 failed). **The listed failure is fixed.**
+* `make check-koine-pins` — **ENFORCED, exit 0**: 2 of 6 pins match koine, **4** held by
+  declaration (was 1 match / 5 held).
+* `make check-ts` — **exit 2**, `1 failed | 238 passed | 2 skipped` in `@agora/schemas` and
+  `1 failed | 516 passed` in `@agora/console`. Every other workspace green, `registry` (144 passed)
+  included — which is what says the two regenerated fixtures are consistent in both languages.
+* `bash scripts/check-roadmap-truth.sh` — exit 0 · `node scripts/check-tasklist-categories.mjs` —
+  exit 0 · `check-doc-links --ratchet --base main` — **0 dead vs 0 on main**.
+
+### The two reds that remain, and why neither is this branch's to close
+
+`make check` is still red, and the honest count is **two**, both main-equivalent
+(`git diff main --stat` over their files is empty), and both now precisely scoped:
+
+1. **`schemas/src/koine-fixture-drift.test.ts`** — koine's `registry/relations.tsv` grew an
+   `arg_types` column (**KGP 0.6.0**, held). This is the one that is genuinely large: its `until`
+   clause requires `registry-schema.ts` to carry the column, `knowledge/src/claim.ts` to select
+   rule 3 vs rule 5 from the **registry's token instead of the value's syntax** (a normative MUST
+   NOT), the `^^` form to stop being emitted, and **every `claim` id this tree pins in a fixture or
+   a pack to be re-derived in the same change**. It moves content addresses. Getting it wrong mints
+   silently-wrong ids, which is why it is its own tasklist and not a tail of this one.
+2. **`console/src/kcs/scenarios/coverage.test.ts`** — koine holds 13 scenarios, agora encodes 12.
+   The gap is `kft-audio-modalities.md`, and one thing about it **changed today**: it walks the KFT
+   0.8.0 fold, which this tree now builds, so it is no longer "encode a fold we have not
+   implemented" — it is encodable. It is still a **13th encoding**, with all the drag US-3 catalogued
+   (`index.ts`, the count, `invariants.ts`, the fixtures, `library.test.ts`, the evidence regen and
+   both tally sites), and this tasklist's own description is "extend the **two** encodings".
+
+Both are named in `ROADMAP.md`'s pins row, which this pass rewrote — including striking the
+"closing either row alone does not green it" sentence, since the branch now disproves it.
+
+### Learnings for future iterations
+
+* **A conclusion drawn from a measurement is not itself a measurement, and it does not inherit the
+  measurement's authority.** Iteration 13's `diff` was re-run twenty-two times; its *classification*
+  of the second hunk was re-run zero times. When a pass restates a prior pass's blocker, re-derive
+  the step that turned the observation into a refusal — that is where the error will be, because
+  the observation is the part that looks worth re-checking.
+* **Ask what a hunk ADMITS, not whether it differs.** A vendored mirror's hold exists to stop the
+  tree publishing a contract it cannot honour. A `description`, a comment, an example — these
+  differ without admitting anything, and a `pattern`, an `enum`, a `required` array do. Classify
+  the hunks before concluding a mirror cannot be refreshed.
+* **A `DECLARED_LAGS` `until` clause is a work order, and it is usually smaller than it looks.**
+  The KFT row's was five bullets and every one was a named file. Closing it took one vocabulary
+  entry, two mirror refreshes, two regenerated fixtures, one parametrized test and four pins.
+  Before recording a row as an owner decision, cost its `until` clause — some are `claim.ts`-sized
+  and some are one `Modality(...)`.
+* **When `make check` dies early, the failure it names may not be the only one.** The block at the
+  top of the runtime `progress.txt` listed `check-trainer` alone because `check` stops there. There
+  were four; two are now gone. Run the gates *behind* the first failure before writing down how
+  many blockers a branch has.
