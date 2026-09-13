@@ -7,8 +7,23 @@
     "capabilities": [
       {
         "name": "fetch.asset",
-        "inputs": [{ "plane": "entity", "types": ["asset"] }],
-        "outputs": [{ "plane": "media", "media_types": ["audio/wav"], "world_pattern": "*" }],
+        "inputs": [
+          {
+            "plane": "entity",
+            "types": [
+              "asset"
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "plane": "media",
+            "media_types": [
+              "audio/wav"
+            ],
+            "world_pattern": "*"
+          }
+        ],
         "cost": {
           "est_units": 1,
           "tier": "local-only",
@@ -26,7 +41,9 @@
     "lineage.after-replication": {
       "body": {
         "note": "KMI §7.1(d) — the replicated copy is recorded as HELD, not as derived. No §3 lineage edge and no synthesized envelope or prov: a copy is the same asset.",
-        "held": ["mediastore:asset:blake3-a1b2c3"],
+        "held": [
+          "mediastore:asset:blake3-a1b2c3"
+        ],
         "links": []
       }
     },
@@ -35,13 +52,48 @@
         "note": "KMI §7.1(f) — store A is gone and the timeline that references its asset is untouched: the id, the envelope and the reference all survive as a pending fetch.",
         "assets": [
           {
-            "kmi_version": "0.3.4",
+            "kmi_version": "0.3.5",
             "id": "mediastore:asset:blake3-a1b2c3",
             "media_type": "audio/wav",
             "bytes": 5292000,
             "source_world": "worldsim:world:alderforest",
-            "attaches_to": ["worldsim:world:alderforest:ent:npc-renaud"],
-            "produced_by": "mediastore:src:capture-4b71"
+            "attaches_to": [
+              "worldsim:world:alderforest:ent:npc-renaud"
+            ],
+            "produced_by": "mediastore:src:capture-4b71",
+            "license": "CC-BY-4.0",
+            "egress": "exportable"
+          }
+        ]
+      }
+    },
+    "envelope.describe": {
+      "body": {
+        "note": "KMI §2 / §7.1(d)(e) at 0.3.5 — what domain B's store actually holds. The replicated copy carries the pair that travelled with it, unchanged and on an unchanged id. The second asset is the case (e)'s third bullet governs: bytes retained from a copy taken before the clause, whose envelope this store never received. Its entry carries NEITHER field, and that absence is left standing rather than filled in — §2 makes absent meaningful and not `exportable`, and synthesizing the pair to pass the gate is what (d) forbids.",
+        "assets": [
+          {
+            "kmi_version": "0.3.5",
+            "id": "mediastore:asset:blake3-a1b2c3",
+            "media_type": "audio/wav",
+            "bytes": 5292000,
+            "source_world": "worldsim:world:alderforest",
+            "attaches_to": [
+              "worldsim:world:alderforest:ent:npc-renaud"
+            ],
+            "produced_by": "mediastore:src:capture-4b71",
+            "license": "CC-BY-4.0",
+            "egress": "exportable"
+          },
+          {
+            "kmi_version": "0.3.5",
+            "id": "mediastore:asset:blake3-3c0ea8",
+            "media_type": "audio/wav",
+            "bytes": 2646000,
+            "source_world": "worldsim:world:alderforest",
+            "attaches_to": [
+              "worldsim:world:alderforest:ent:npc-renaud"
+            ],
+            "produced_by": "mediastore:src:capture-2e55"
           }
         ]
       }
@@ -50,16 +102,20 @@
   "fetch": {
     "mediastore:asset:blake3-a1b2c3": {
       "body": {
-        "note": "KMI §7.1(a)(c) — replicated on reference from store A, verified against the id, retained. The id is byte-identical: the holder is not part of the identifier.",
+        "note": "KMI §7.1(a)(c)(d) — replicated on reference from store A, verified against the id, retained. The id is byte-identical: the holder is not part of the identifier. And the ONE thing (d) permits to accompany the bytes arrived with them: the §2 `license`/`egress` pair the SERVING participant evaluated under (e). It is a carry, not a synthesis — no envelope was fabricated, no lineage edge written, no prov minted, and the id did not move.",
         "assets": [
           {
-            "kmi_version": "0.3.4",
+            "kmi_version": "0.3.5",
             "id": "mediastore:asset:blake3-a1b2c3",
             "media_type": "audio/wav",
             "bytes": 5292000,
             "source_world": "worldsim:world:alderforest",
-            "attaches_to": ["worldsim:world:alderforest:ent:npc-renaud"],
-            "produced_by": "mediastore:src:capture-4b71"
+            "attaches_to": [
+              "worldsim:world:alderforest:ent:npc-renaud"
+            ],
+            "produced_by": "mediastore:src:capture-4b71",
+            "license": "CC-BY-4.0",
+            "egress": "exportable"
           }
         ]
       }
@@ -71,6 +127,10 @@
     "mediastore:asset:blake3-77d0aa": {
       "status": 404,
       "reason": "not held by this store, and store A is unreachable: the reference is a pending fetch, never a broken identifier (KMI §7.1f)"
+    },
+    "mediastore:asset:blake3-3c0ea8": {
+      "status": 403,
+      "reason": "served onward refused: this store holds the bytes of mediastore:asset:blake3-3c0ea8 from a copy taken before KMI 0.3.5 and never received the governing §2 envelope. A holder with bytes and no governing policy MUST NOT serve them across an authority-domain boundary, and MUST NOT synthesize the missing license/egress pair to pass the gate — §7.1(d) forbids that, and absent is not exportable (KMI §2, §7.1e)"
     }
   }
 }

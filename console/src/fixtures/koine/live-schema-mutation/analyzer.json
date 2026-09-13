@@ -22,12 +22,58 @@
             "outputs": [
               {
                 "plane": "media",
-                "media_types": ["audio/midi"],
+                "media_types": [
+                  "audio/midi"
+                ],
                 "world_pattern": "*",
                 "schema_id": "sha256-c27f80"
               }
             ],
-            "cost": { "est_units": 1200, "tier": "paid" }
+            "cost": {
+              "est_units": 1200,
+              "tier": "paid"
+            }
+          }
+        ]
+      }
+    },
+    "crosscheck.payload-digested": {
+      "body": {
+        "kcb_version": "0.5.0",
+        "cross_checks": [
+          {
+            "capability": "compose",
+            "port": "mood-descriptor",
+            "verdict": "moved",
+            "rule": "kcb2",
+            "reason": "the knowledge port publishes a payload_schema_id, so the redefinition behind the unchanged `shape` name moved it sha256-4b19aa -> sha256-91f7c2 and moved the port digest with it (KCB §7.1 step 1 keeps payload_schema_id under kcb2) — caught from bytes this consumer already had"
+          }
+        ]
+      }
+    },
+    "crosscheck.no-payload-digest": {
+      "body": {
+        "kcb_version": "0.5.0",
+        "cross_checks": [
+          {
+            "capability": "compose",
+            "port": "mood-descriptor",
+            "verdict": "no-cross-check-available",
+            "reason": "the knowledge port declares a `shape` name and no payload_schema_id, so KCB §7.1 makes this reader's verdict *no cross-check available*: the digest establishes what the port is FOR and not what it carries, and an unmoved schema_id is NOT evidence that the payload is unchanged"
+          }
+        ]
+      }
+    },
+    "crosscheck.unknown-rule": {
+      "body": {
+        "kcb_version": "0.5.0",
+        "cross_checks": [
+          {
+            "capability": "compose",
+            "port": "mood-descriptor",
+            "verdict": "no-cross-check-available",
+            "rule": "kcb7",
+            "reason": "the schema_id names canonicalization rule kcb7, which this consumer does not implement — KCB §7.1 step 5: comparison is meaningful only between digests computed under the same rule id, so this reads as incomparable, never as a defect and never as a §7.2 mutation"
           }
         ]
       }

@@ -37,6 +37,11 @@ export const LINK_RELATIONS: readonly string[] = [
   'media:variant_of',
   'media:excerpt_of',
   'media:perceptual_match',
+  // KINP 0.4.0's **one new core relation** (§4.2, MA-4), over two WORLD ids rather than two
+  // entities. It is read as a link because it is one — an ordinary §7.1 assertion carrying
+  // confidence, provenance and time — and because a relation nobody reads as an edge cannot
+  // be shown to have stayed on its own side of §4.3's firewall.
+  'world_aligns_with',
 ];
 
 /** The subset that records one asset being made from another (KMI §3, §5 attribution). */
@@ -72,6 +77,17 @@ export interface ObservedAsset {
   constituents: string[];
   /** KMI delta-I's asset-id to path projection map, when the asset carries one. */
   media_map?: ObservedMediaMapEntry[] | undefined;
+  /**
+   * KMI 0.3.5's optional §2 policy pair (MA-5) — the licence class governing THESE BYTES.
+   *
+   * `undefined` is the case the fold is **about**, and it is not a default: §2 states in
+   * terms that *absent is not `exportable`*, and §7.1(e)'s third bullet makes a holder with
+   * bytes and no governing policy fail closed at an authority boundary. Collapsing the two
+   * would hand the gate the operand MA-5 is the finding about it never having.
+   */
+  license?: string | undefined;
+  /** KMI 0.3.5's §2 egress class — `exportable` | `local-only`. Same absent-is-not-a-default rule. */
+  egress?: string | undefined;
   /** False when the CAS had no bytes for it: a dangling reference (KCB delta L). */
   present: boolean;
 }
@@ -88,6 +104,37 @@ export interface ObservedLink {
   to: string;
   world?: string | undefined;
   confidence?: number | undefined;
+}
+
+/**
+ * One declared port of a capability entry, as published (KCB §2.1 / §7.1).
+ *
+ * Only what the provider declared, and **exactly** as it declared it: a `schema_id` is kept
+ * with its prefix intact, because §7.1 step 5 puts the canonicalization **rule id** in that
+ * prefix and a reader that normalized it away would have thrown out the one field that says
+ * whether two digests are comparable at all.
+ */
+export interface ObservedPort {
+  plane?: string | undefined;
+  /** §7.1's port digest, prefix included (`sha256-…`, or `sha256/<rule>-…` since 0.5.0). */
+  schema_id?: string | undefined;
+  /**
+   * §2.1's OPTIONAL digest over the participant's own declaration of the payload.
+   *
+   * Absent is the case §7.1's V-2 fold is **about**: a knowledge port declaring a `shape` and
+   * no `payload_schema_id` says what it is *for* and not what it carries, so a consumer MUST
+   * read it as *no cross-check available* rather than as evidence the payload is unchanged.
+   * Collapsing absent into anything else would put the silent break back.
+   */
+  payload_schema_id?: string | undefined;
+}
+
+/** KCB §2.4's transport binding — a local addressing detail, never a discovery key. */
+export interface ObservedBinding {
+  /** The MCP tool id THIS entry is invocable at. */
+  tool?: string | undefined;
+  /** Where, when not the manifest's own `params.mcp`. */
+  endpoint?: string | undefined;
 }
 
 /**
@@ -112,6 +159,22 @@ export interface ObservedCapability {
   version: string;
   /** The port canonicalization digests the entry declared, in declaration order (§7.1). */
   schema_ids: string[];
+  /**
+   * Each port the entry declared, inputs then outputs, in declaration order.
+   *
+   * `schema_ids` above is the flattened projection of this and stays the shape every
+   * digest-comparison predicate reads. The ports themselves are kept because KCB 0.5.0's
+   * §7.1 step 5 made two properties **per-port** rather than per-entry: whether a knowledge
+   * port declares a `payload_schema_id` (which is what decides between the cross-check and
+   * this section's *no cross-check available* default), and which canonicalization **rule
+   * id** a digest was produced under. A flat list of digests cannot answer either, because
+   * it has lost which digest belongs to which declaration.
+   */
+  ports: ObservedPort[];
+  /** KCB §2.4's transport binding, when the entry declares one — never derived from a name. */
+  binding?: ObservedBinding | undefined;
+  /** §2 / §7.3a(iii): the version at which the obligation to serve this major ends. */
+  removal_version?: string | undefined;
   /** The projected spend the entry advertised (§2.1 delta K) — outside the digest (§7.1). */
   est_units?: number | undefined;
   /** §7.3d: the entry is marked deprecated. */
@@ -175,6 +238,52 @@ export interface ObservedControlFrame {
   lossless?: boolean | undefined;
   /** The content-addressed delta the subscriber last saw (§4.2c). */
   basis?: string | undefined;
+  /**
+   * The capability version the frame announces (§7.3g).
+   *
+   * The successor's version on a `successor_published`, the bound major on a `deprecated` or
+   * a `removal`, and the **new** version on an `entry_changed` — which §7.3g makes normative
+   * because it is the fact a pinned subscriber acts on.
+   */
+  version?: string | undefined;
+  /** §7.3a(iii)'s removal version, carried by the `deprecated` and `removal` frames. */
+  removal_version?: string | undefined;
+  /** §2.4's binding the frame hands over, where the successor is served elsewhere. */
+  binding?: ObservedBinding | undefined;
+  /** §7.3g's `entry_changed`: which declared non-shape operands moved. */
+  moved?: string[] | undefined;
+}
+
+/**
+ * One consumer-side **cross-check verdict**, as the consumer reported it (KCB §7.1).
+ *
+ * The record kind §7.1's V-2/V-9 fold needs and no other shape can hold. That fold is an
+ * obligation on the **reader**: a knowledge port declaring a `shape` and no
+ * `payload_schema_id` MUST be read as *no cross-check available*, a rule id the consumer does
+ * not know MUST be read the same way and never as a mutation, and an unretrievable
+ * declaration is **provider-attested** rather than checked. Every one of those is a verdict
+ * the *consumer* reaches and states — it is not a capability declaration, a claim, an asset or
+ * a link, and a provider cannot make it on the consumer's behalf.
+ *
+ * Recording it is what lets a replay tell a **declared absence** from a **silent break**, which
+ * is the whole of what the break-test demanded: the failure V-2 names is a consumer believing
+ * a digest covers something it never checked, and that belief is only observable where the
+ * consumer says what it concluded.
+ */
+export interface ObservedCrossCheck {
+  /** The capability whose port was cross-checked. */
+  capability: string;
+  /** The port, by the shape key or media type that names it. */
+  port?: string | undefined;
+  /**
+   * What the consumer concluded. §7.1's own vocabulary: `no-cross-check-available` (the
+   * declared-absence default), `moved`, `unchanged`, `attested`.
+   */
+  verdict: string;
+  /** The canonicalization rule id the digest was labelled with, where the verdict turns on it. */
+  rule?: string | undefined;
+  /** Why — in the consumer's own words, so a report says which clause it read. */
+  reason?: string | undefined;
 }
 
 /**
@@ -196,6 +305,92 @@ export interface ObservedDispatch {
   effect?: string | undefined;
 }
 
+/**
+ * One **§4 identity decision**, as the resolver that made it reported it (KINP §4.1, §4.5).
+ *
+ * The record kind KINP 0.4.0's federation fold needs and no other shape here can hold. Both
+ * clauses it covers state an obligation about *how a decision was reached*, not about the link
+ * that came out of it, and the link alone cannot distinguish them:
+ *
+ * * **§4.5's fourth branch (MA-2)** turns on whether an **operand** was resolvable. A
+ *   `based_on` emitted because the worlds differ (branch 1) and one emitted because the
+ *   candidate's world could not be resolved at all (branch 4) are the same edge on the wire,
+ *   and only the second is the fail-closed branch the fold added. So the trigger is recorded.
+ * * **§4.1's weakest-link rule (MA-1)** is about a **view**, computed at query time over links
+ *   several authorities issued. Nothing is written back over the sources — that is what makes an
+ *   over-wide closure recoverable — so the closure exists only as the consumer's own report of
+ *   it, and the operands the rule requires it to carry (the weakest issuer, the lowest
+ *   confidence, and which of the two permitted treatments of an imported link was applied) are
+ *   carried nowhere else.
+ *
+ * One interface with an explicit discriminator rather than two, because both are the same kind
+ * of thing — a §4 resolver stating what it decided and on what — and a reader should not have to
+ * know which shape a fixture reached for.
+ */
+export interface ObservedResolution {
+  /** Which decision this is: `reconcile` (§4.5) or `closure` (§4.1). */
+  resolution: string;
+  /** The candidate being linked (§4.5), or the entity the view is of (§4.1). */
+  of?: string | undefined;
+  /** §4.5: the entity the candidate was matched against. */
+  against?: string | undefined;
+  /** §4.5's fourth branch: the operand the resolver could not resolve. */
+  unresolvable?: string | undefined;
+  /** §4.5: the relation emitted. `undefined` where it emitted nothing, which the branch allows. */
+  emitted?: string | undefined;
+  /** §4.5 / §11 decision 2: the decision was routed to the review queue rather than applied. */
+  queued?: boolean | undefined;
+  /** §4.5: the match score — so *"irrespective of the match score"* is observable, not assumed. */
+  confidence?: number | undefined;
+  /** §4.1: the ids the query-time view reached. */
+  members?: string[] | undefined;
+  /** §4.1's two permitted treatments of an imported link: `cut` or `re-evaluate`. */
+  treatment?: string | undefined;
+  /** §4.1: the authority that issued the weakest link on the multi-authority path. */
+  weakest_issuer?: string | undefined;
+  /** §4.1: the lowest confidence on that path. */
+  weakest_confidence?: number | undefined;
+  /** §4.1 `re-evaluate` / §11 decision 2: the consumer's OWN threshold, which it judged against. */
+  threshold?: number | undefined;
+  /** §4.1 `cut`: what the view withheld at the boundary — reported, never silently dropped. */
+  withheld?: string[] | undefined;
+}
+
+/** One prefix two domains each registered to a different minting authority (KINP §3.4). */
+export interface ObservedPrefixCollision {
+  prefix: string;
+  /** The minting authorities that hold it, one per domain — what makes the defect reportable. */
+  authorities: string[];
+}
+
+/**
+ * One **prefix-disjointness audit**, as the participant merging a result set reported it
+ * (KINP §3.4, MA-7).
+ *
+ * §3.4 makes the prefix registry the one deliberately **non-federated** commons, and states
+ * the collision rule that follows: two domains that federate MUST establish prefix
+ * disjointness *before* merging any result set attributed by namespace, and a prefix held by a
+ * different authority in each domain is a **reportable defect** that MUST NOT be resolved by
+ * silently merging, by preferring either, or by rewriting one side.
+ *
+ * Every one of those is a property of the **merge**, not of any entry in it, which is why no
+ * existing shape reaches it: a silently merged collision and a clean merge produce the identical
+ * entry list. The audit is what makes the difference observable — which is also §3.4's own
+ * argument for why the defect is reportable rather than silent.
+ */
+export interface ObservedPrefixAudit {
+  /** The audit kind. §3.4's is `prefix-disjointness`. */
+  audit: string;
+  /** Whether disjointness was established over the set about to be merged. */
+  disjoint: boolean;
+  /** The namespaces the audit ranged over. */
+  prefixes: string[];
+  /** The collisions it found — empty is the clean case, not a missing field. */
+  collisions: ObservedPrefixCollision[];
+  /** Ids whose attribution the merger blocked rather than merging, preferring or rewriting. */
+  blocked: string[];
+}
+
 export interface Facts {
   claims: ObservedClaim[];
   assets: ObservedAsset[];
@@ -208,6 +403,12 @@ export interface Facts {
   controls: ObservedControlFrame[];
   /** Delegated legs a callee reported (KCB §4.3e). */
   dispatches: ObservedDispatch[];
+  /** Cross-check verdicts a consumer reported (KCB §7.1's reader obligation). */
+  cross_checks: ObservedCrossCheck[];
+  /** §4 identity decisions a resolver reported (KINP §4.1 closures, §4.5 reconciliations). */
+  resolutions: ObservedResolution[];
+  /** Prefix-disjointness audits a merger reported (KINP §3.4). */
+  prefix_audits: ObservedPrefixAudit[];
 }
 
 /** Containers a pack, a delta frame or a query result nests its records under. */
@@ -253,6 +454,17 @@ const CONTAINERS = [
   // widened a posture, as nothing at all.
   'control_frames',
   'dispatches',
+  // KCB §7.1's reader obligation. A consumer's cross-check verdict is the one record kind
+  // that says whether a digest was believed or declared uncheckable, and a walk that stopped
+  // short of it would see a declared absence and a silent break as the same silence.
+  'cross_checks',
+  // KINP §4's own record kinds. A closure is a query-time VIEW and a reconciliation verdict is
+  // a decision, so neither is written back anywhere — a walk that stopped at the links would
+  // see §4.1's weakest issuer and §4.5's missing operand as nothing at all.
+  'resolutions',
+  // KINP §3.4's prefix-disjointness audit. A silently merged collision and a clean merge carry
+  // the identical entry list, so the audit is the only place the difference is representable.
+  'prefix_audits',
 ];
 
 /** Bounded so a cyclic or pathological body cannot walk forever. */
@@ -267,6 +479,9 @@ export function noFacts(): Facts {
     capabilities: [],
     controls: [],
     dispatches: [],
+    cross_checks: [],
+    resolutions: [],
+    prefix_audits: [],
   };
 }
 
@@ -279,7 +494,10 @@ export function isEmpty(facts: Facts): boolean {
     facts.packs.length === 0 &&
     facts.capabilities.length === 0 &&
     facts.controls.length === 0 &&
-    facts.dispatches.length === 0
+    facts.dispatches.length === 0 &&
+    facts.cross_checks.length === 0 &&
+    facts.resolutions.length === 0 &&
+    facts.prefix_audits.length === 0
   );
 }
 
@@ -335,6 +553,12 @@ function absorb(value: Json | undefined, facts: Facts, depth: number): void {
   if (control !== undefined) facts.controls.push(control);
   const dispatch = asDispatch(value);
   if (dispatch !== undefined) facts.dispatches.push(dispatch);
+  const crossCheck = asCrossCheck(value);
+  if (crossCheck !== undefined) facts.cross_checks.push(crossCheck);
+  const resolution = asResolution(value);
+  if (resolution !== undefined) facts.resolutions.push(resolution);
+  const audit = asPrefixAudit(value);
+  if (audit !== undefined) facts.prefix_audits.push(audit);
   for (const key of CONTAINERS) {
     if (key in value) absorb(value[key], facts, depth + 1);
   }
@@ -385,6 +609,10 @@ function asAsset(value: JsonObject): ObservedAsset | undefined {
   // The distinction delta H turns on: stated-null (generated) vs. never stated at all.
   if (typeof value.source_world === 'string') asset.source_world = value.source_world;
   else if (value.source_world === null) asset.source_world = null;
+  // KMI 0.3.5's §2 pair, read exactly as declared. Neither is defaulted: §2 makes both
+  // OPTIONAL and makes absence meaningful, which is what §7.1(e) bullet 3 decides on.
+  if (typeof value.license === 'string') asset.license = value.license;
+  if (typeof value.egress === 'string') asset.egress = value.egress;
   if (isJsonObject(value.excerpt) && typeof value.excerpt.source === 'string') {
     asset.constituents.push(value.excerpt.source);
   }
@@ -420,16 +648,33 @@ function asCapability(value: JsonObject): ObservedCapability | undefined {
   const name = value.name;
   const version = value.version;
   if (typeof name !== 'string' || typeof version !== 'string') return undefined;
+  const ports = [...portsOf(value.inputs), ...portsOf(value.outputs)];
   const capability: ObservedCapability = {
     name,
     version,
-    schema_ids: [...digestsOf(value.inputs), ...digestsOf(value.outputs)],
+    // The flattened projection stays the shape every digest comparison reads; `ports` keeps
+    // what that flattening loses, which §7.1 step 5 made load-bearing.
+    schema_ids: ports
+      .map((port) => port.schema_id)
+      .filter((digest): digest is string => digest !== undefined),
+    ports,
     deprecated: value.deprecated === true,
   };
   if (isJsonObject(value.cost) && typeof value.cost.est_units === 'number') {
     capability.est_units = value.cost.est_units;
   }
   if (typeof value.removed_at === 'string') capability.removed_at = value.removed_at;
+  // §2 names the field `removal_version`; `removed_at` is the spelling the pre-0.5.0 fixtures
+  // used and is kept so a card written against either text is read rather than silently
+  // treated as a deprecation that names no end (§7.3a: that is not a deprecation at all).
+  if (typeof value.removal_version === 'string') {
+    capability.removal_version = value.removal_version;
+    if (capability.removed_at === undefined) capability.removed_at = value.removal_version;
+  } else if (capability.removed_at !== undefined) {
+    capability.removal_version = capability.removed_at;
+  }
+  const binding = bindingOf(value.binding);
+  if (binding !== undefined) capability.binding = binding;
   if (typeof value.deprecated_at === 'string') capability.deprecated_at = value.deprecated_at;
   if (typeof value.rank === 'number') capability.rank = value.rank;
   if (typeof value.transport === 'string') capability.transport = value.transport;
@@ -482,6 +727,14 @@ function asControlFrame(value: JsonObject): ObservedControlFrame | undefined {
   if (typeof value.answer === 'string') frame.answer = value.answer;
   if (typeof value.lossless === 'boolean') frame.lossless = value.lossless;
   if (typeof value.basis === 'string') frame.basis = value.basis;
+  // KCB §7.3g's lifecycle frames ride this same channel, so their operands are read here:
+  // §7.3g makes the version NORMATIVE on three of the four frames, and a frame whose version
+  // went unread would announce a fact no assertion could name.
+  if (typeof value.version === 'string') frame.version = value.version;
+  if (typeof value.removal_version === 'string') frame.removal_version = value.removal_version;
+  const binding = bindingOf(value.binding);
+  if (binding !== undefined) frame.binding = binding;
+  if (Array.isArray(value.moved)) frame.moved = strings(value.moved);
   return frame;
 }
 
@@ -503,12 +756,100 @@ function asDispatch(value: JsonObject): ObservedDispatch | undefined {
   return dispatch;
 }
 
-/** The per-port `schema_id`s a capability entry declared (KCB §7.1), in declared order. */
-function digestsOf(ports: Json | undefined): string[] {
+/**
+ * The ports a capability entry declared (KCB §2.1), in declared order.
+ *
+ * A port with no `schema_id` is still a port and is still read: §7.1 says a missing digest
+ * means *no cross-check is available*, never *invalid manifest*, so dropping the entry here
+ * would turn a declared absence into a port that was never declared.
+ */
+function portsOf(ports: Json | undefined): ObservedPort[] {
   if (!Array.isArray(ports)) return [];
-  return ports
-    .map((port) => (isJsonObject(port) ? port.schema_id : undefined))
-    .filter((digest): digest is string => typeof digest === 'string');
+  return ports.filter(isJsonObject).map((port) => {
+    const observed: ObservedPort = {};
+    if (typeof port.plane === 'string') observed.plane = port.plane;
+    if (typeof port.schema_id === 'string') observed.schema_id = port.schema_id;
+    if (typeof port.payload_schema_id === 'string') {
+      observed.payload_schema_id = port.payload_schema_id;
+    }
+    return observed;
+  });
+}
+
+/** KCB §2.4's `binding` object, when the entry carries one. */
+function bindingOf(value: Json | undefined): ObservedBinding | undefined {
+  if (!isJsonObject(value)) return undefined;
+  const binding: ObservedBinding = {};
+  if (typeof value.tool === 'string') binding.tool = value.tool;
+  if (typeof value.endpoint === 'string') binding.endpoint = value.endpoint;
+  return binding.tool === undefined && binding.endpoint === undefined ? undefined : binding;
+}
+
+/**
+ * A consumer's cross-check verdict. `capability` + `verdict` is the minimum that says
+ * anything: a verdict naming no capability could not be attributed to the port it read, and a
+ * record naming a capability and reaching no verdict is a note rather than a cross-check.
+ */
+function asCrossCheck(value: JsonObject): ObservedCrossCheck | undefined {
+  if (typeof value.capability !== 'string' || typeof value.verdict !== 'string') return undefined;
+  const crossCheck: ObservedCrossCheck = {
+    capability: value.capability,
+    verdict: value.verdict,
+  };
+  if (typeof value.port === 'string') crossCheck.port = value.port;
+  if (typeof value.rule === 'string') crossCheck.rule = value.rule;
+  if (typeof value.reason === 'string') crossCheck.reason = value.reason;
+  return crossCheck;
+}
+
+/**
+ * A KINP §4 resolver decision. `resolution` names which one, and a record that names neither
+ * §4.1 nor §4.5 is a note rather than a decision — so the discriminator is required.
+ */
+function asResolution(value: JsonObject): ObservedResolution | undefined {
+  if (typeof value.resolution !== 'string') return undefined;
+  const resolution: ObservedResolution = { resolution: value.resolution };
+  if (typeof value.of === 'string') resolution.of = value.of;
+  if (typeof value.against === 'string') resolution.against = value.against;
+  if (typeof value.unresolvable === 'string') resolution.unresolvable = value.unresolvable;
+  if (typeof value.emitted === 'string') resolution.emitted = value.emitted;
+  if (typeof value.queued === 'boolean') resolution.queued = value.queued;
+  if (typeof value.confidence === 'number') resolution.confidence = value.confidence;
+  if (Array.isArray(value.members)) resolution.members = strings(value.members);
+  if (typeof value.treatment === 'string') resolution.treatment = value.treatment;
+  if (typeof value.weakest_issuer === 'string') resolution.weakest_issuer = value.weakest_issuer;
+  if (typeof value.weakest_confidence === 'number') {
+    resolution.weakest_confidence = value.weakest_confidence;
+  }
+  if (typeof value.threshold === 'number') resolution.threshold = value.threshold;
+  if (Array.isArray(value.withheld)) resolution.withheld = strings(value.withheld);
+  return resolution;
+}
+
+/**
+ * A KINP §3.4 prefix-disjointness audit.
+ *
+ * `audit` + `disjoint` is the minimum that says anything: an audit that reached no verdict did
+ * not establish disjointness, and §3.4 requires it to be **established**, not attempted. The
+ * three lists default to empty rather than to absent, because an audit that found no collision
+ * and one that did not look are the same shape otherwise — and only the first is a pass.
+ */
+function asPrefixAudit(value: JsonObject): ObservedPrefixAudit | undefined {
+  if (typeof value.audit !== 'string' || typeof value.disjoint !== 'boolean') return undefined;
+  const collisions = (Array.isArray(value.collisions) ? value.collisions : [])
+    .filter(isJsonObject)
+    .flatMap((entry) =>
+      typeof entry.prefix === 'string'
+        ? [{ prefix: entry.prefix, authorities: strings(entry.authorities) }]
+        : [],
+    );
+  return {
+    audit: value.audit,
+    disjoint: value.disjoint,
+    prefixes: strings(value.prefixes),
+    collisions,
+    blocked: strings(value.blocked),
+  };
 }
 
 /**

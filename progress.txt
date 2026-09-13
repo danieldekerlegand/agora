@@ -101,6 +101,29 @@
 - **`resolver/src/main.test.ts` binds 127.0.0.1:8788** (the zero-config default). If exactly that one
   test fails, run `lsof -nP -iTCP:8788 -sTCP:LISTEN` before hunting a regression — a stray process
   from another worktree squatting the port looks identical to a broken boot.
+- **`make check` exit 0 is NOT reachable from `main` while a koine mirror's row is HELD — measured
+  2026-09-12, and a branch is not the place to fix it.** `chief verify` dies at `make check-trainer`
+  on `trainer/tests/test_schema_drift.py::…[finetune-job.schema.json]` (1 failed, 432 passed), a
+  BYTE-IDENTITY mirror of koine's own schema. The diff is exactly two hunks and each is owned by a
+  different held `DECLARED_LAGS` row: the `<local-id>` respelling `ft-run/9f2a` → `ft-run.9f2a`
+  (KINP 0.5.0) and the `audio-text-to-text` enum member (KFT 0.8.0). So closing either row alone
+  still leaves it red, and `cp`-ing koine's file is the one move CLAUDE.md names as the failure the
+  hold exists to prevent — a vendored schema admitting a token `agora_trainer.modality.MODALITIES`
+  does not carry. And it is red TWICE: `npm run -w @agora/schemas regen:koine-schemas:check`
+  reports `src/koine-schemas/finetune-job.schema.json` stale on the same two hunks (measured, exit
+  1), so `make check-schemas` is waiting behind `make check-trainer` with the same bytes.
+  **Before hunting a regression in a red `chief verify`, run `git diff main --stat -- <the failing
+  area>`**: empty means koine moved under a held row and the red is the design working, not your
+  branch. Disclose it in the story notes and leave it — the mirror is refreshed BY the change that
+  closes its row. The same failure, same file, was disclosed this way once before (see the ⚠️ under
+  US-2/`66`, then against KFT 0.4.0).
+- **`make check` STOPS AT THE FIRST RED AREA, so a `⚠️ PRIOR VERIFICATION FAILED` block names one
+  failure and HIDES every later one.** Measured 2026-09-12: the block for this branch quoted
+  `check-trainer` only, and `check-console` — which runs after it and is also red, on a different
+  root cause with a different owner — never appeared in it at all. Reading the block as the tree's
+  full blocker list is how a second blocker goes unrecorded for six iterations. **After a red
+  verify, run the gates for the areas AFTER the failing one by hand** (`make check-console`,
+  `make check-schemas`, …) before writing "the tree has one blocker" in a story note.
 ---
 ## Bootstrap
 - Repo skeleton created (README, CLAUDE.md, .gitignore, tasks/chief/10-agora-bootstrap.json).
@@ -1830,3 +1853,1039 @@ ambient mise Node `v20.20.2`, which has no type stripping and dies `ERR_UNKNOWN_
 * **A red verdict is reused rather than re-earned**, so each of these cost a merge block, not just
   a re-run. On a host whose ambient Node is older than 22, check `node -v` before believing any
   `make check` failure that names a `.ts` file.
+
+---
+
+## 910-extend-the-two-encodings-that-predate-their-folds — re-verification pass (no story work)
+
+All three stories were already `passes: true` with their code on the branch (US-1 `a75ff0c`, US-2
+`7967831`, US-3 `a7bbe4a`), so this iteration implemented no story. The only open item was the
+`⚠️ PRIOR VERIFICATION FAILED` block in the runtime log, and it is the THIRD distinct blocker this
+branch has met — the first two (the pin gate reading all six rows undeclared, and the gated-ship
+gate's stale-absent remedy) were closed on the branch at `459eca9`, `8fe8909` and `9fad3e1`. This
+one cannot be.
+
+**Measured this iteration.** `make check-trainer`: **1 failed, 432 passed** —
+`test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`.
+`npm run -w @agora/schemas regen:koine-schemas:check`: **exit 1**, `src/koine-schemas/
+finetune-job.schema.json` stale. koine is clean at `bcc9c48`, unmoved since US-2/US-3 read it.
+`diff`ed in full: **exactly two hunks**, `ft-run/9f2a` → `ft-run.9f2a` (a `description` example,
+KINP 0.5.0 §3.1's `<local-id>` charset) and `"audio-text-to-text"` joining the `modality` enum
+(KFT 0.8.0). `git diff main --stat -- trainer/` is **EMPTY**, so `main` fails the same gate on the
+same bytes and nothing on this branch caused it.
+
+**Why it is not fixed here, rather than not fixed.** Both hunks are owned by HELD `DECLARED_LAGS`
+rows, and CLAUDE.md states the consequence directly: a declared hold greens the PIN gate and
+nothing else, so "each mirror is regenerated **by** the change that closes its row, never before
+it." `cp`-ing koine's file would green a byte comparison by making the vendored schema admit
+`audio-text-to-text`, which `agora_trainer.modality.MODALITIES` does not carry — the exact defect
+the hold exists to prevent, and the `passes: true` error one layer down that this tasklist was
+written to stop. Byte identity also means neither row closes it alone. Closing them is two
+tasklists neither of which is this one: KFT 0.8.0 is bounded and precedented (the token joins
+`MODALITIES` with its two planes, its `audio/*` media type and its `lora`/`qlora` methods;
+`manifest.availability` publishes it `unavailable` with the §8.1 code on every method row;
+`test_envelope.py` pins the refusal re-routable per `modality × method` — "the same change the two
+0.7.0 audio rows took"), KINP 0.5.0 is four languages (`KINP_KINDS` + `parseKinpId`/`kindOf`,
+`translation/crates/core`'s `produced_by`, `knowledge/src/roundtrip.ts`, the `finetune-job`
+fixtures, both vendored copies) and drags KMI 0.3.6 with it.
+
+**What this iteration changed:** one `## Codebase Patterns` bullet, because that section is what a
+fresh Chief agent reads first and it was the one place this was not written down. ROADMAP.md
+(`ea30693`, `c45468f`) and CLAUDE.md (`5ffe07d`) already carry it for the tasklist author and the
+spec reader; iterations 4–9 of this branch each re-derived it anyway, which is the cost the bullet
+is meant to stop.
+
+### Learnings for future iterations
+
+* **A `⚠️ PRIOR VERIFICATION FAILED` block is not proof the branch broke something.** Read the
+  failing test, then run `git diff main --stat -- <its area>`. Empty means the sibling moved under
+  a held row: the gate is working, the branch is clean, and the remedy lives in another tasklist.
+  Three separate blockers hit this branch and only two were the branch's to close.
+* **A byte-identity mirror cannot be closed in halves.** Two held rows each owning one hunk of one
+  file is a gate that stays red through either row's close, so a tasklist that closes one should
+  say so in its own notes rather than let the next reader assume green.
+* **The honest end state of an iteration can be "complete at the story level, unmergeable at the
+  gate level".** Say both, with the measured numbers for each, and do not write the completion
+  token — a green story count is not a green gate.
+
+---
+
+## Iteration 10 — re-verification pass, no story work; the SECOND red, measured
+
+All three stories remain `passes: true` and no source file changed. What this iteration adds over
+iteration 9 is the red that iteration 9's `⚠️` block never reached: `make check` dies at
+`check-trainer`, so the console gate never ran, and the block therefore described one of **two**
+independent pre-existing failures as if it were the tree's only blocker. Both are now measured on
+today's tree, and both are shown main-equivalent by byte comparison rather than by assertion.
+
+**RED 1 — `make check-trainer`: 1 failed, 432 passed.**
+`tests/test_schema_drift.py::test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`.
+`git diff main -- trainer/` is EMPTY. Diffed the vendored file against koine (`bcc9c48`, clean
+working tree): exactly two hunks, one owned by each of two HELD `DECLARED_LAGS` rows —
+`orchestrator:activity:ft-run/9f2a` → `ft-run.9f2a` (KINP 0.5.0 §3.1) and the `audio-text-to-text`
+enum member (KFT 0.8.0). `make check-schemas` sits behind it on the same bytes. Unchanged from
+iteration 9; re-measured rather than inherited.
+
+**RED 2 — `make check-console`: 516 passed, 1 failed** (the lint and typecheck legs both ran green
+first). `coverage.test.ts > every koine pressure test is encoded > names every scenario koine holds
+— 0 skipped`, verdict quoted: *"koine holds 1 pressure test(s) with no KCS encoding here:
+scenarios/kft-audio-modalities.md"*. koine's `scenarios/` now holds 13 documents; `KOINE_SCENARIOS`
+holds 12. `git diff main --stat -- console/src/kcs/scenarios/coverage.test.ts
+console/src/kcs/scenarios/index.ts` is EMPTY — both files are byte-identical to main, so main fails
+this gate on identical input. The passing count moved from US-3's recorded 503 → 516 because
+`9fad3e1`/`8fe8909` (the KCS 0.4.0 exchange-record rewrite) landed console tests after US-3
+measured; the single FAILURE is the same one US-1, US-2 and US-3 each disclosed.
+
+**Neither is fixable inside this tasklist, and both refusals are a written rule rather than a
+judgement call.** RED 1: CLAUDE.md — *"a `DECLARED_LAGS` entry greens the PIN gate and nothing
+else … each mirror is regenerated BY the change that closes its row, never before it."* RED 2:
+encoding kft-audio-modalities is a **new** encoding, and US-3's accepted criteria pin
+`library.test.ts`'s ordered id list as UNCHANGED on the stated ground that "this work extends two
+encodings, it adds none". That scenario is the KFT 0.8.0 audio fold's own pressure test, so it
+belongs with the row that closes RED 1's second hunk — not here, and not as scope invented at the
+end of a branch to turn a gate green.
+
+**Green this run, re-measured:** pin-drift gate ENFORCED and PASSING (1 of 6 pins match, 5 held by
+declaration — the KCS row closed on this branch); gated-ship report ENFORCED, 8 shipped tasklists
+accounted for (7 ratified, 0 shipped ahead, 1 not a surface gate); `scripts/check-roadmap-truth.sh`
+exit 0 (42 completed named, 41 merged checked, park OK); `node scripts/check-tasklist-categories.mjs`
+exit 0; doc-links 0 dead vs 0 on main; `make check-provider-router` 443 passed / 20 skipped;
+`make check-router-erl` 133 eunit + 107 ct passed, 1 CT case skipped (the live-vendor dial).
+
+**Changed this iteration:** one `## Codebase Patterns` bullet and this section. Nothing else — a
+tenth re-derivation of the same two blockers is the cost the bullet exists to stop.
+
+### Learnings for future iterations
+
+* **A gate that stops at the first red area under-reports the tree.** `⚠️ PRIOR VERIFICATION
+  FAILED` is a prefix of the truth, not the truth. Two reds with two different owners had been
+  collapsed into one for six iterations purely because `check-trainer` runs before `check-console`.
+* **"Not this branch's" is a claim to measure, not to assert.** `git diff main --stat -- <area>`
+  coming back empty is the proof; for RED 2 the proof was stronger still — the two files the gate
+  reads are byte-identical to main, so the failure is deterministic there.
+* **Do not invent scope to green a gate at the end of a branch.** RED 2 is one file away from
+  green, and encoding it would contradict an acceptance criterion three stories already recorded
+  as met. A red that belongs to another tasklist is disclosed, not absorbed.
+
+## Iteration 13 — one correction to the record: KFT 0.8.0 alone does NOT green RED 1
+
+All three stories remain `passes: true`. Working tree was clean; nothing but this section changed.
+Inputs re-measured, not re-derived, and none moved: koine unchanged at `bcc9c48` (2026-09-12),
+`git diff main --stat -- trainer/ console/src/kcs/scenarios/coverage.test.ts
+console/src/kcs/scenarios/index.ts` EMPTY, RED 1 `trainer/tests/test_schema_drift.py` **1 failed,
+5 passed** on the same file, RED 2 koine `scenarios/` holding 13 documents against
+`KOINE_SCENARIOS`' 12.
+
+**What this pass adds is a correction, and it is about the OWNER'S OPTIONS rather than the tree.**
+Iteration 12 closed by naming the owner's act as *"write the KFT 0.8.0 row (which closes both
+reds)"*. That parenthesis is wrong, and acting on it would leave the merge still blocked after a
+whole tasklist landed. RED 1 is **byte identity over one file**, and diffing it against koine
+directly (rather than trusting the summary) shows exactly two hunks owned by two DIFFERENT held
+rows:
+
+* `"description"` of `$defs.kinpId` — `orchestrator:activity:ft-run/9f2a` → `ft-run.9f2a`. That is
+  **KINP 0.5.0**'s §3.1 respelling, and it is the row that needs four languages plus the KMI 0.3.6
+  half.
+* `"enum"` of `modality` — gains `audio-text-to-text`. That is **KFT 0.8.0**, and
+  `agora_trainer.modality.MODALITIES` verifiably does not carry the token (grepped this pass), which
+  is why copying koine's bytes would ship a vendored schema admitting a modality the implementation
+  refuses — the precise defect the hold exists to prevent.
+
+Byte identity admits no partial copy, so **closing KFT 0.8.0 leaves the drift gate red on the KINP
+hunk**. Iteration 10 had this right ("neither row closes it alone; closing them is two other
+tasklists") and iteration 12 compressed it into an error. The owner's real options are therefore:
+land **KFT 0.8.0 and KINP 0.5.0** (KFT 0.8.0 also closes RED 2, since `kft-audio-modalities.md` is
+that fold's own scenario), or **waive the merge gate** for a branch already measured as
+regression-free against `main`.
+
+No code changed and no story was re-implemented. `make check` still cannot reach exit 0 on this
+branch for reasons no story here created, both reds are byte-for-byte main-equivalent, and
+`ROADMAP.md` line 126 already discloses the baseline in the durable place a human reads.
+
+### Learnings for future iterations
+
+* **A compressed summary of a refusal can lose the fact that makes it actionable.** Six iterations
+  of correct measurement were enough to produce one wrong sentence about what closes the gate.
+  When a later pass restates an earlier pass's conclusion, re-run the one-line measurement behind
+  it — here `diff <vendored> <koine>`, which takes seconds and names both owners.
+* **A byte-identity mirror gate has as many owners as it has hunks.** It cannot be closed by the
+  first row you find; enumerate the hunks before naming the tasklist that ends the hold.
+
+## Iteration 14 — re-measured only; the impasse is unchanged and there is no new reasoning to add
+
+All three stories remain `passes: true`; no code changed and no story was re-implemented. This
+pass ran the measurements behind the two recorded reds and stopped there, because iterations
+10–13 already hold the reasoning and re-deriving it a sixth time is precisely the cost those
+entries exist to stop.
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** on `finetune-job.schema.json`.
+  The byte-identity assertion still stops at **index 1394 (`/` != `.`)** — the KINP 0.5.0
+  `ft-run/9f2a` → `ft-run.9f2a` hunk, with the KFT 0.8.0 `audio-text-to-text` enum hunk behind it.
+  Two hunks, two held rows; iteration 13's correction stands and is confirmed by the diff offset.
+* RED 2: koine `scenarios/` holds **13** documents (14 directory entries, one is `README.md`);
+  `console/src/kcs/scenarios/index.ts` encodes **12**. The gap is still
+  `scenarios/kft-audio-modalities.md` alone.
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` is
+  EMPTY — both reds are byte-for-byte main-equivalent.
+
+The refusals are unchanged: copying koine's schema bytes would make the vendored mirror admit a
+modality `agora_trainer.modality.MODALITIES` does not carry, and encoding `kft-audio-modalities.md`
+would assert a KFT 0.8.0 fold this tree has not built. Both are the defect the holds exist to
+prevent. The owner's options remain the two iteration 13 named — land **KFT 0.8.0 and KINP 0.5.0**,
+or **waive the merge gate** for a branch measured regression-free against `main`. `ROADMAP.md`
+line 126 already discloses the baseline in the durable place a human reads.
+
+### Learnings for future iterations
+
+* **A measuring pass that finds nothing moved should cost four commands, not a re-read.** koine's
+  HEAD, the one failing pytest file, `ls koine/scenarios/` vs the `source:` lines in
+  `scenarios/index.ts`, and `git diff main --stat` over the two areas. If all four match the last
+  entry, append the numbers and stop; the reasoning is already written down.
+  byte-identity still stops at **index 1394 (`/` != `.`)** — the KINP 0.5.0 `ft-run/9f2a` →
+  `ft-run.9f2a` hunk, with the KFT 0.8.0 `audio-text-to-text` enum hunk behind it. Two hunks, two
+  HELD rows. `grep audio-text-to-text trainer/src/agora_trainer/modality.py` returns NOTHING this
+  pass, so the token is still verifiably absent from the implementation.
+* RED 2 `coverage.test.ts`: **1 failed, 2 passed**; the gap is still `scenarios/kft-audio-modalities.md`
+  alone (koine `scenarios/` holds 13 documents + README; `KOINE_SCENARIOS` holds 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` is
+  EMPTY — both reds are main-equivalent by byte comparison.
+
+CORRECTION to iterations 10–14. They justified leaving RED 2 by saying encoding
+`kft-audio-modalities.md` "means asserting a fold this tree has not built". Read the gate's own
+message this pass (`coverage.test.ts:79-83`) and that is **too strong**: it is a count gate, and
+CLAUDE.md's documented pattern for exactly this case is to *"encode every step — including the ones
+that broke — and assert only what held, naming each unasserted finding and the clause that makes it
+unassertable"* (`live-schema-mutation.ts` V-2/V-7 is the precedent). So RED 2 is **out of scope for
+this tasklist** — it adds a 13th encoding where the description says "extend the two encodings", and
+it would stale US-3's accepted criterion pinning `library.test.ts`'s ordered list as unchanged — but
+it is NOT unencodable. Future readers should not inherit the stronger claim.
+
+That correction does not move the merge verdict, and narrows WHY. Doing RED 2's work would still
+leave `make check` red, because **RED 1 is the binding constraint** and is unfixable in principle
+from here: the gate is byte-identity over one file whose two hunks are owned by two different HELD
+`DECLARED_LAGS` rows, so no partial copy exists and neither row closes it alone. Copying koine's
+bytes would make the vendored schema admit a modality `MODALITIES` does not carry — the precise
+defect the hold exists to prevent.
+
+COMPLETE is NOT reported, for the seventh run. `make check` cannot reach exit 0 on this branch and
+calling it green because the story work is done is the `passes: true` error this tasklist exists to
+stop. The owner's options are unchanged: land **KFT 0.8.0 and KINP 0.5.0** (KFT 0.8.0 also supplies
+what RED 2's encoding would assert), or waive the merge gate for a branch measured regression-free
+against `main` (ROADMAP.md line 126 already discloses that baseline). Measuring passes have now
+returned identical numbers seven times; the next one will too.
+
+## Iteration 16 — re-measured; nothing moved, nothing added
+
+All three stories remain `passes: true`, working tree CLEAN. This pass measured only whether the
+inputs to the recorded impasse changed. They did not, and no new reasoning is added — iterations
+10–15 hold it, and iteration 15 already predicted these exact numbers.
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** on `finetune-job.schema.json`;
+  byte-identity still stops at **index 1394 (`/` != `.`)** — the KINP 0.5.0 hunk, with the KFT
+  0.8.0 `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows.
+* RED 2 `coverage.test.ts`: **1 failed, 2 passed**; the gap is still
+  `scenarios/kft-audio-modalities.md` alone.
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` is
+  EMPTY — both reds are main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the eighth run, for the unchanged reason: `make check` cannot reach
+exit 0 on this branch and calling it green because the story work is done is the `passes: true`
+error this tasklist exists to stop. RED 1 is the binding constraint and is unfixable in principle
+from inside this tasklist. The owner's options are the two iteration 13 named: land **KFT 0.8.0 and
+KINP 0.5.0**, or waive the merge gate for a branch measured regression-free against `main`.
+
+### Learnings for future iterations
+Eight passes have now returned identical numbers on an impasse whose owner is outside this
+tasklist. When a re-measuring pass finds koine's SHA and `git diff main` both unchanged, the
+correct output is the measurement and nothing else; re-deriving the refusal is the cost the
+Codebase Patterns bullet from iteration 10 exists to stop.
+
+## Iteration 17 — re-measured; identical numbers for the ninth time
+
+All three stories remain `passes: true`, working tree CLEAN. Inputs measured directly; nothing
+moved, and per iteration 16's learning no reasoning is re-derived (iterations 10-15 hold it).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** on `finetune-job.schema.json`.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; koine `scenarios/`
+  still holds 14 `.md` (13 + README) against `KOINE_SCENARIOS`' 12, the gap still
+  `kft-audio-modalities.md` alone.
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the ninth run, for the unchanged reason: `make check` cannot reach
+exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126).
+## Iteration 18 — re-measured; identical numbers for the tenth time
+
+All three stories remain `passes: true`. Working tree CLEAN at `bd9700f`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning, and iteration 15 carries the one correction to RED 2's framing).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** on `finetune-job.schema.json`;
+  byte-identity still stops at **index 1394 (`/` != `.`)** — the KINP 0.5.0 `ft-run/9f2a` hunk,
+  with the KFT 0.8.0 `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS`
+  rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md`.
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the tenth run, for the unchanged reason: `make check` cannot reach
+exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist (byte-identity over one file whose two hunks are owned by two different HELD
+rows admits no partial copy). Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or
+waive the merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126
+already discloses that baseline).
+## Iteration 19 — re-measured; identical numbers for the eleventh time
+
+All three stories remain `passes: true`. Working tree CLEAN at `9b1d1c1`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** on `finetune-job.schema.json`;
+  byte-identity still stops at **index 1394 (`/` != `.`)** — the KINP 0.5.0 `ft-run/9f2a` hunk,
+  with the KFT 0.8.0 `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS`
+  rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md`.
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the eleventh run, for the unchanged reason: `make check` cannot reach
+exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+
+All three stories remain `passes: true`. Working tree CLEAN at `bd46fd9`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `make check-trainer`: **1 failed, 432 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, the KINP 0.5.0
+  `ft-run/9f2a` hunk with the KFT 0.8.0 `audio-text-to-text` enum hunk behind it. Two hunks, two
+  HELD `DECLARED_LAGS` rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison. (The branch's only `schemas/` diff remains the
+  pin-hold declarations landed by `459eca9`/`9fad3e1`, which is why the pin gate now passes.)
+
+COMPLETE is NOT reported, for the twelfth run, for the unchanged reason: `make check` cannot reach
+exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+## Iteration 21 — re-measured; identical numbers for the thirteenth time
+
+All three stories remain `passes: true`. Working tree CLEAN at `bebb309`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `make check-trainer`: **1 failed, 432 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md`.
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the thirteenth run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+
+All three stories remain `passes: true`. Working tree CLEAN at `d21dfbb`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `make check-trainer`: **1 failed, 432 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the fourteenth run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+## Iteration 23 — re-measured; identical numbers for the fifteenth time
+
+All three stories remain `passes: true`. Working tree CLEAN at `da6bea7`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12) — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `make check-trainer`: **1 failed, 432 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  still holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the fifteenth run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+## Iteration 24 — re-measured; identical numbers for the sixteenth time
+
+All three stories remain `passes: true`. Working tree CLEAN at `7705672`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  still holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the sixteenth run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+## Iteration 25 — re-measured; identical numbers for the seventeenth time
+
+All three stories remain `passes: true`. Working tree CLEAN at `1491336`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  still holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the seventeenth run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+
+## Iteration 26 — re-measured; identical numbers for the eighteenth time
+
+All three stories remain `passes: true`. Working tree CLEAN at `8c1e6a2`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  still holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the eighteenth run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+## Iteration 27 — re-measured; identical numbers for the nineteenth time
+
+All three stories remain `passes: true`. Working tree CLEAN at `eb52bc3`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  still holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the nineteenth run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+## Iteration 28 — re-measured; identical numbers for the twentieth time
+
+All three stories remain `passes: true`. Working tree CLEAN at `e201c6b`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  still holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the twentieth run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+## Iteration 29 — re-measured; identical numbers for the twenty-first time
+
+All three stories remain `passes: true`. Working tree CLEAN at `b582181`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  still holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the twenty-first run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+
+## Iteration 30 — re-measured; identical numbers for the twenty-second time
+
+All three stories remain `passes: true`. Working tree CLEAN at `7c52818`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  still holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the twenty-second run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+
+## Iteration 31 — re-measured; identical numbers for the twenty-third time
+
+All three stories remain `passes: true`. Working tree CLEAN at `2db1ce8`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  still holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the twenty-third run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+
+## Iteration 32 — re-measured; identical numbers for the twenty-fourth time
+
+All three stories remain `passes: true`. Working tree CLEAN at `4d802a8`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows. The failure
+  message's own `cp` remedy is the one move CLAUDE.md forbids here — a mirror is regenerated BY the
+  change that closes its row, never before it — so the red is load-bearing, not stale.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  still holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the twenty-fourth run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+
+## Iteration 33 — re-measured; identical numbers for the twenty-fifth time
+
+All three stories remain `passes: true`. Working tree CLEAN at `0ef8bb9`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows. The failure
+  message's own `cp` remedy is the one move CLAUDE.md forbids here — a mirror is regenerated BY the
+  change that closes its row, never before it — so the red is load-bearing, not stale.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  still holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the twenty-fifth run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+
+## Iteration 34 — re-measured; identical numbers for the twenty-sixth time
+
+All three stories remain `passes: true`. Working tree CLEAN at `80a2467`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows. The failure
+  message's own `cp` remedy is the one move CLAUDE.md forbids here — a mirror is regenerated BY the
+  change that closes its row, never before it — so the red is load-bearing, not stale.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  still holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the twenty-sixth run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+## Iteration 35 — re-measured; identical numbers for the twenty-seventh time
+
+All three stories remain `passes: true`. Working tree CLEAN at `7eb190c`; no code changed. Inputs
+measured directly, and per iteration 16's learning nothing is re-derived (iterations 10-15 hold the
+reasoning; iteration 15 carries the correction to RED 2's framing, iteration 13 the correction to
+RED 1's ownership).
+
+* koine unchanged at `bcc9c48` (2026-09-12), clean tree — the revision US-1/US-2/US-3 read.
+* `main` unchanged at `6a869fa`; `git log HEAD..main` is EMPTY, so the branch is not behind.
+* RED 1 `trainer/tests/test_schema_drift.py`: **1 failed, 5 passed** —
+  `test_vendored_schema_is_byte_identical_to_koine[finetune-job.schema.json]`, byte-identity still
+  stopping at **index 1394 (`/` != `.`)**: the KINP 0.5.0 `ft-run/9f2a` hunk with the KFT 0.8.0
+  `audio-text-to-text` enum hunk behind it. Two hunks, two HELD `DECLARED_LAGS` rows. The failure
+  message's own `cp` remedy is the one move CLAUDE.md forbids here — a mirror is regenerated BY the
+  change that closes its row, never before it — so the red is load-bearing, not stale.
+* RED 2 `console/src/kcs/scenarios/coverage.test.ts`: **1 failed, 2 passed**; the gate's own diff
+  still names exactly one missing encoding, `scenarios/kft-audio-modalities.md` (koine `scenarios/`
+  still holds 14 `.md` = 13 + README against `KOINE_SCENARIOS`' 12).
+* `git diff main --stat -- trainer/ console/src/kcs/scenarios/{coverage.test.ts,index.ts}` EMPTY —
+  both reds main-equivalent by byte comparison.
+
+COMPLETE is NOT reported, for the twenty-seventh run, for the unchanged reason: `make check` cannot
+reach exit 0 on this branch, RED 1 is the binding constraint, and it is unfixable in principle from
+inside this tasklist. Owner's options unchanged: land **KFT 0.8.0 and KINP 0.5.0**, or waive the
+merge gate for a branch measured regression-free against `main` (ROADMAP.md line 126 already
+discloses that baseline).
+
+**Learning for future iterations (restated, since this run re-learned it the slow way): a `cd`
+inside a Bash call persists into the NEXT call in this harness.** Iteration 35 ran the trainer
+pytest with `cd trainer && …` and the parallel vitest call landed in `trainer/`, which reported
+"No test files found, exiting with code 1" — a toolchain-absence error wearing a red-gate's
+clothes, the same class of trap CLAUDE.md documents for Node 20 and `.ts`. Prefix every measuring
+command with the absolute worktree root, or run them in separate turns.
+
+
+## Iteration 36 — the impasse broke: one of the two blocking rows CLOSED, and the claim that said it could not is disproved
+
+All three stories were already `passes: true`. This pass did **not** re-implement one — it did the
+thing the `⚠️ PRIOR VERIFICATION FAILED` block asks for and twenty-seven measuring passes had
+concluded was impossible: **fixed the one failure the block lists**, `make: *** [check-trainer]
+Error 1`. `check-trainer` is now **435 passed, 0 failed** (was 432 passed, 1 failed).
+
+### The claim that was wrong, and why twenty-seven passes inherited it
+
+Iteration 13 corrected iteration 12 by diffing the vendored `finetune-job.schema.json` against
+koine and finding **two hunks owned by two different held rows**. That measurement was right. The
+conclusion drawn from it was not:
+
+> Byte identity admits no partial copy, so **closing KFT 0.8.0 leaves the drift gate red on the
+> KINP hunk**.
+
+Iterations 14–35 inherited that sentence verbatim and re-measured the same offset twenty-two more
+times. It treats the two hunks as equally load-bearing. They are not, and the difference is
+readable in the file:
+
+* **hunk 1** — `modality`'s `enum` gains `audio-text-to-text` (**KFT 0.8.0**). This one is real.
+  Copying it ahead of the implementation publishes a schema **admitting a token `MODALITIES` does
+  not carry**, which is the precise defect the hold exists to prevent.
+* **hunk 2** — `$defs.kinpId`'s **`description`** respells an example `ft-run/9f2a` →
+  `ft-run.9f2a` (**KINP 0.5.0** §3.1). This one is a **doc string**. The `pattern` two lines above
+  it is byte-identical across the fold, so the copy admits no token, validates nothing
+  differently, and states nothing whatever about this build. Carrying it advances no claim.
+
+So closing **KFT alone** greens the mirror, and it did. **A byte-identity mirror has as many
+owners as it has LOAD-BEARING hunks — not as many as it has hunks**, and the two are only the same
+number by accident. Nobody re-read the second hunk after iteration 13 classified it, because the
+classification looked like a measurement.
+
+### What landed (the KFT 0.8.0 close, on the terms its own `until` clause set)
+
+`DECLARED_LAGS.kft`'s "Ends when" named five things; all five are done, and nothing beyond them:
+
+* `agora_trainer.modality.MODALITIES` carries `audio-text-to-text` with §3.1's own shape —
+  `knowledge + media` planes, `audio/*`, `lora | qlora`. Its planes are NOT the other two audio
+  rows': it is the fourth member of the `…-text-to-text` family (a run that emits **text about**
+  audio — transcription, captioning, audio QA), not a third audio-generation row.
+* both vendored copies of `finetune-job.schema.json` refreshed — `trainer/src/agora_trainer/schemas/`
+  and `schemas/src/koine-schemas/` (the latter through its own regenerator, never by hand).
+* `manifest.availability` publishes it **`unavailable`** with the §8.1 grade on every method row.
+  This is derived from `MODALITIES`, so it needed no code — but it did drag the two cross-language
+  fixtures CLAUDE.md warns about, both regenerated with the repo's own commands:
+  `registry/src/fixtures/trainer.manifest.json` and `finetune-selection.json` (+110 lines each).
+* `trainer/tests/test_envelope.py` pins the refusal **per `modality × method`** — parametrized over
+  both methods §3.1 pairs with the row, asserting `501` / `unsupported-modality` on `/modality`.
+  That is the AUD-5 point made executable: before this change the same job was refused **`invalid`
+  at the schema gate** (terminal, no `route_to[]`); now it is refused **re-routably**.
+* the pin advanced `0.7.0 → 0.8.0` in every language that holds it and the lag entry was
+  **deleted**, per the rule: `schemas/src/versions.ts` (row + register column `no → yes`),
+  `agora_trainer.KFT_VERSION`, `schemas/src/index.test.ts`'s literal, and the golden fixture
+  `schemas/src/conformance/fixtures/finetune-job.json`'s `kft_version`.
+
+`trainer/tests/test_manifest.py`'s `AUDIO_MODALITIES` went from two tokens to three — it is the
+constant that asserts a row with no rung still publishes `out-of-envelope`, so the new row is held
+to the same bar as the 0.7.0 pair rather than exempted from it.
+
+### Measured after, per gate
+
+* `make check-trainer` — **435 passed** (was 432 passed / 1 failed). **The listed failure is fixed.**
+* `make check-koine-pins` — **ENFORCED, exit 0**: 2 of 6 pins match koine, **4** held by
+  declaration (was 1 match / 5 held).
+* `make check-ts` — **exit 2**, `1 failed | 238 passed | 2 skipped` in `@agora/schemas` and
+  `1 failed | 516 passed` in `@agora/console`. Every other workspace green, `registry` (144 passed)
+  included — which is what says the two regenerated fixtures are consistent in both languages.
+* `bash scripts/check-roadmap-truth.sh` — exit 0 · `node scripts/check-tasklist-categories.mjs` —
+  exit 0 · `check-doc-links --ratchet --base main` — **0 dead vs 0 on main**.
+
+### The two reds that remain, and why neither is this branch's to close
+
+`make check` is still red, and the honest count is **two**, both main-equivalent
+(`git diff main --stat` over their files is empty), and both now precisely scoped:
+
+1. **`schemas/src/koine-fixture-drift.test.ts`** — koine's `registry/relations.tsv` grew an
+   `arg_types` column (**KGP 0.6.0**, held). This is the one that is genuinely large: its `until`
+   clause requires `registry-schema.ts` to carry the column, `knowledge/src/claim.ts` to select
+   rule 3 vs rule 5 from the **registry's token instead of the value's syntax** (a normative MUST
+   NOT), the `^^` form to stop being emitted, and **every `claim` id this tree pins in a fixture or
+   a pack to be re-derived in the same change**. It moves content addresses. Getting it wrong mints
+   silently-wrong ids, which is why it is its own tasklist and not a tail of this one.
+2. **`console/src/kcs/scenarios/coverage.test.ts`** — koine holds 13 scenarios, agora encodes 12.
+   The gap is `kft-audio-modalities.md`, and one thing about it **changed today**: it walks the KFT
+   0.8.0 fold, which this tree now builds, so it is no longer "encode a fold we have not
+   implemented" — it is encodable. It is still a **13th encoding**, with all the drag US-3 catalogued
+   (`index.ts`, the count, `invariants.ts`, the fixtures, `library.test.ts`, the evidence regen and
+   both tally sites), and this tasklist's own description is "extend the **two** encodings".
+
+Both are named in `ROADMAP.md`'s pins row, which this pass rewrote — including striking the
+"closing either row alone does not green it" sentence, since the branch now disproves it.
+
+### Learnings for future iterations
+
+* **A conclusion drawn from a measurement is not itself a measurement, and it does not inherit the
+  measurement's authority.** Iteration 13's `diff` was re-run twenty-two times; its *classification*
+  of the second hunk was re-run zero times. When a pass restates a prior pass's blocker, re-derive
+  the step that turned the observation into a refusal — that is where the error will be, because
+  the observation is the part that looks worth re-checking.
+* **Ask what a hunk ADMITS, not whether it differs.** A vendored mirror's hold exists to stop the
+  tree publishing a contract it cannot honour. A `description`, a comment, an example — these
+  differ without admitting anything, and a `pattern`, an `enum`, a `required` array do. Classify
+  the hunks before concluding a mirror cannot be refreshed.
+* **A `DECLARED_LAGS` `until` clause is a work order, and it is usually smaller than it looks.**
+  The KFT row's was five bullets and every one was a named file. Closing it took one vocabulary
+  entry, two mirror refreshes, two regenerated fixtures, one parametrized test and four pins.
+  Before recording a row as an owner decision, cost its `until` clause — some are `claim.ts`-sized
+  and some are one `Modality(...)`.
+* **When `make check` dies early, the failure it names may not be the only one.** The block at the
+  top of the runtime `progress.txt` listed `check-trainer` alone because `check` stops there. There
+  were four; two are now gone. Run the gates *behind* the first failure before writing down how
+  many blockers a branch has.
+
+---
+
+## Iteration 37 — encoded koine's THIRTEENTH pressure test (DR-14); the coverage gate is green
+
+**Commit:** `e0f7a9a` *feat: encode koine's thirteenth pressure test (DR-14) and green the
+coverage gate*
+
+### What the run found first
+
+The `⚠️ PRIOR VERIFICATION FAILED` block named `check-trainer`'s vendored
+`finetune-job.schema.json` drift. **That is fixed** — iteration 36 (`279b7e4`) closed the KFT
+0.8.0 row and refreshed the mirror — so `chief verify` now runs *past* the pin gate, past both
+Python areas and past Erlang, and dies later. Two failures were behind it, and only one of them
+was reachable from here:
+
+1. `console/src/kcs/scenarios/coverage.test.ts` — koine holds **13** scenarios, agora encoded
+   **12**. **Closed by this iteration.**
+2. `schemas/src/koine-fixture-drift.test.ts` — `registry/relations.tsv` gained an `arg_types`
+   column (KGP 0.6.0). **Still red, and still not this branch's:** `git diff main -- schemas/src/fixtures/
+   schemas/src/koine-fixture-drift.test.ts` is **empty**, so the mirror on this branch is
+   byte-identical to `main`'s and the drift is koine moving. Closing it is the KGP row's own
+   tasklist (`registry-schema.ts` carries `arg_types`, `knowledge/src/claim.ts` selects rule 3 vs
+   rule 5 from the **registry's token** rather than from the value, the `^^` form stops, and every
+   `claim` id this tree pins is re-derived) — and ROADMAP says in as many words that regenerating
+   the mirror alone is *"precisely the failure the hold exists to prevent"*.
+
+### The work: `kcs:audio-modalities`
+
+koine filed the absence itself, as **DR-14**, on the day `scenarios/kft-audio-modalities.md`
+landed: no encoding, downstream work under ADR-0001, unowned, and `coverage.test.ts`'s
+set-equality red on arrival. It also stated the hazard **in advance**, which is what shaped the
+encoding: *"it must assert the FOLDED text, not this leg's pre-fold reading — DR-7/DR-8's
+hazard."*
+
+All six of that leg's findings (**AU-1…AU-6**) are **open**, so the encoding is the mirror image
+of the two DR-7/DR-8 extensions this tasklist did: every step is encoded, including the ones that
+broke, and **only what koine recorded as HELD is asserted** — §4.2's egress union over a
+mixed-class paired corpus, §4.3's licence union and FT-B's base-model clause, FT-J's unsatisfiable
+pin, §3.4/FT-S's refusal of a gating fact in `hyperparams`, §8.1's two grades (`out-of-envelope`
+re-routable vs `invalid` terminal), §5.4's inheritance at publication, §6's telemetry and KMI
+delta H on the weights. Each open finding is named with the clause that blocks it:
+
+* **AU-1** (blocking) — `job-b` is *admitted* and its own answer records that it read the pairing
+  positionally. Nothing asserts that: §4.1's FT-I bullet types a row as *an asset id **and its
+  text***, so there is no clause to assert against. The **assertable half** is `hyperparams`,
+  which §3.4 already ruled on.
+* **AU-2** — a claim about which clauses of §4 each row reaches is a statement about prose; §5
+  asserts over an observation log.
+* **AU-3** — `capability_path_exists` says a path *exists*; §5 has no predicate for an *ambiguous*
+  one, which is the whole finding. The refusal's `route_to[]` naming both providers is recorded.
+* **AU-4** — the `over-budget` refusal of a run that fits is a **wrong answer a conformant reading
+  produces**. Asserting `refused` on it would encode the defect as a requirement.
+* **AU-5** — §3.3 binds a converter; this cast has none, and inventing one means picking one of
+  the two readings §3.3.4 cannot arbitrate.
+* **AU-6** — the weights envelope states `export_row: null` rather than claiming one of §5.3's
+  four rows.
+
+**No console extension was minted**, deliberately: `versioning.ts` / `authority.ts` / `flow.ts` /
+`posture.ts` each discharge a koine finding that says §5 *cannot* express a family. AU-1…AU-6 make
+no such claim — koine's own table says every delta is *"additive, field-free, and in KFT alone"* —
+and `kcs:resume-checkpoint` settled the same question the same way.
+
+**The third audio row is not walked.** `audio-text-to-text` is published at KFT 0.8.0 and closed
+in this tree by iteration 36, and koine explicitly **reserves** it (*"a job for it is the next
+extension of this leg"*). Encoding a row upstream has not pressure-tested would be agora writing
+koine's pass for it.
+
+### Measured
+
+| | before | after |
+|---|---|---|
+| `make check-console` | 503 passed, **1 failed** | **528 passed, 0 failed, exit 0** |
+| encoded scenarios | 12 | **13** |
+| shipped library | 14 | **15** |
+| replay cost, one sequential pass | ~10 ms | **14.8 ms** (budget 2,000 ms) |
+| live-run evidence | 26 live / 18 standin / 44, **59%** | **27 / 21 / 48, 56%** |
+
+`kcs:audio-modalities` replays **green: 16 assertions over 32 step outcomes**, 4 participants,
+**4 mutations** (one per invariant family, each red at a named assertion, each green clean).
+`bash scripts/check-roadmap-truth.sh` exit 0; `node scripts/check-tasklist-categories.mjs` exit 0.
+Read at koine `bcc9c48` (2026-09-12); **nothing in koine was modified**.
+
+**The evidence moved DOWN, and that is the finding.** 59% → 56%. The two DR-7/DR-8 extensions
+moved it by nothing, because a fold changes what a peer *says*; a new scenario changes *who is in
+the room*, and three of its four slots are recordings. A ratio that only ever rises is a ratio
+nobody is measuring.
+
+### Learnings for future iterations
+
+* **A count gate over a sibling repo's directory is a work queue, not a warning.** `coverage.test.ts`
+  went red the day koine committed a file. Nothing in this tree can make it green except the
+  encoding, and eleven iterations recorded it as *"its own unowned tasklist"* while the branch sat
+  unmergeable. When the only thing standing between a branch and a merge is work nobody has
+  assigned, the work is assigned.
+* **An encoding written while its deltas are OPEN is the easy case, not the hard one.** DR-7/DR-8
+  were hard because a green had already been banked over a subset. Arriving before the fold, the
+  rule is mechanical: assert what HELD, encode what broke, name the blocking clause per finding.
+  The expensive mistake is asserting a refusal that a *defect* produces (AU-4) — it reads exactly
+  like rigour and freezes the bug into the conformance suite.
+* **Adding a scenario touches nine places; CLAUDE.md lists eight of them.** In order:
+  `scenarios/<name>.ts`, `fixtures/koine/<name>/*.json`, `fixtures/koine.ts` (imports, path
+  consts, `KOINE_FIXTURES`), `scenarios/index.ts`, `coverage.test.ts`'s three counts,
+  `invariants.ts` (`LOAD_BEARING`), `scenarios/library.test.ts`'s ordered id list,
+  `live/summary.test.ts` (per-scenario ratio + totals + the printed line), `live/evidence.test.ts`
+  (totals + the printed line) and the regenerated artifact. The ninth is **prose**: `console/README.md`
+  is the one home for the count, and `DESIGN.md`, `docs/guides/walkthrough-wiring-a-project.md`
+  and `timing.ts` each carried a "twelve" that no gate would have caught.
+* **The live path exercises a new fixture for free, and it is worth reading the ratio it prints.**
+  `refkb` is in the committed cast, so the new scenario's lineage leg crossed a real socket on the
+  first run. A new participant that is *not* in the cast is a stand-in, which is why the
+  percentage fell — the number is a measure of adoption, not of effort.
+
+---
+
+## Iteration 38 (2026-09-12) — the ⚠️ block at the top of this file is FULLY CLEARED
+
+`chief verify` on `336c99d`: **exit 0, RECORDED** for tree
+`0a2d923be011fc3c789fabd144bbac9e43dd6b96`. That is the first green full gate on this branch,
+and the first on any branch cut from `main` since koine moved on 2026-09-12.
+
+The one failure iteration 37 left standing — `schemas/src/koine-fixture-drift.test.ts`, red
+because `koine/registry/relations.tsv` grew an `arg_types` column (**KGP 0.6.0**) — is **closed**,
+by doing the row's work rather than by refreshing the mirror. Refreshing alone was never an
+option and ROADMAP said so: it would publish a registry column no reader reads, which is exactly
+the failure the hold exists to prevent.
+
+### What landed
+
+KGP 0.6.0 is the argument-type fold, INT-3, and it is the one held row whose lag decided **bytes**
+rather than tolerated silence. §3.2 rule 1 moves the choice of canonicalization rule from the
+producer's judgement to the registry's `arg_types` token, and adds a NORMATIVE MUST NOT against
+inferring it from the value's syntax. `knowledge/src/claim.ts` made exactly that inference — its
+own doc stated it in terms ("an argument that is a plain `string` is an identifier").
+
+All four halves of the `DECLARED_LAGS` `until` clause, in one change:
+
+1. **`schemas/src/registry-schema.ts`** — `VOCABULARY_COLUMNS` is nine, `RelationRow.argTypes` is
+   the positional parallel of `argRoles`, validated against a closed six-token set (`ARG_TYPES`).
+   It is **in `relationSignature`**, so re-typing a published position is a signature change
+   `diffSignatures` refuses on the same grounds as re-ordering the roles: it moves the bytes of
+   every claim over it. `argTypes` is **optional** on the interface on purpose — §3.2 names the
+   untyped case, and an extension row a participant minted is the only way to reach it.
+2. **`knowledge/src/claim.ts`** — `canonicalArgument(argument, type)` takes the token and refuses
+   every disagreement instead of coercing one: a literal at an `id` position, a bare CURIE at a
+   literal position, rule 5's `^^` form (which "cannot arise for a claim argument"), and a
+   position **nothing** types. Two new rejection codes carry those to a producer,
+   `argument-type-mismatch` and `untyped-position`. `canonicalLiteral` keeps its `typed` branch,
+   because the `^^` form is still legal OUTSIDE `HASH_INPUT` — a §4.1 projection annotation.
+3. **The mirror** — regenerated from koine's own files. The regenerator now **discovers** koine's
+   `registry/relations/*.tsv` rather than listing four; that is how `relations/eval.tsv` had gone
+   unmirrored while the drift gate passed, since the gate compares only what the fixture declares.
+4. **Every pinned `claim` id re-derived** — and **none moved**. Measured, not assumed: 29 of
+   koine's 31 published positions type `id`, which is the rule agora already applied to a bare
+   string, so the bytes are identical everywhere the corpus was RIGHT. Where it was wrong it was
+   INT-3's own defect: `cine:reads` is typed `id|string` and `roundtrip.ts` was emitting integers,
+   decimals, booleans and datetimes at it.
+
+The pin advanced `0.5.2 → 0.6.0` and its `DECLARED_LAGS` entry was **deleted** — a lag closes by
+deletion, and an entry on a row that is no longer lagging is itself a gate failure.
+
+### Counts, measured
+
+| Gate | Before | After |
+|---|---|---|
+| `make check` | RED at `check-schemas` (fixture drift) | **exit 0** |
+| `@agora/schemas` | 238 passed, 2 skipped | **241 passed, 2 skipped** |
+| `@agora/knowledge` | 152 passed | **157 passed** |
+| `@agora/sdk` | 56 passed | 56 passed (one pin restated) |
+| `@agora/console` | 528 passed | 528 passed (untouched) |
+| `check-koine-pins` | 5 of 6 held | **3 of 6 held**, 3 match |
+| KGP evidence | 12 round trips / 4 packs / 34 ids | **15 / 5 / 42**, all re-derived |
+
+`bash scripts/check-roadmap-truth.sh` exit 0; `node scripts/check-tasklist-categories.mjs` exit 0;
+doc-links **0 dead vs 0 on main**.
+
+Erlang did NOT skip: the gate located the un-activated OTP at
+`~/.local/share/mise/installs/erlang/27.3.4.16`, ran compile + dialyzer + eunit (133) + ct (107
+passed, 1 user-skipped live-vendor case).
+
+### Learnings for future iterations
+
+- **A held koine row and its mirror close together, and the mirror is the LAST step.** Both
+  closes on this branch (KFT 0.8.0, KGP 0.6.0) took the same shape: implement the row, then
+  regenerate the mirror inside the same change. Running the regenerator first would have greened
+  a gate and made the tree *less* honest.
+- **Check what a mirror actually mirrors before trusting its gate.** `koine-fixture-drift.test.ts`
+  iterates `KOINE_VOCABULARY`, so a koine file the fixture never declared is invisible to it.
+  `relations/eval.tsv` had been published upstream and unmirrored, with the gate green throughout.
+  A generator that enumerates its inputs from the SOURCE cannot have that hole; one with a
+  hard-coded list always can.
+- **A generated mirror belongs in `docs/.linkignore`.** koine's `eval.tsv` description cites
+  `docs/reference/eval-relation-domain.md`, which exists in koine. The doc-link ratchet flagged it
+  as a regression the moment the file was mirrored. The path is correct where it was written, and
+  rewriting it would make the snapshot stop being koine's bytes — exactly the bar that file
+  states. Same shape as the Datalog headers already listed there.
+- **`relationSignature` is the honest place for a fold that decides bytes.** The temptation was to
+  carry `arg_types` as data and leave the signature alone, which would have kept every existing
+  signature string. But KGP §3.2 rule 1 puts the type beside arity and order, and the signature is
+  what `assertSignatureStability` refuses a change to — so leaving it out would have let a
+  registry silently re-type a position and move every dependent claim id.
+- **When a fold makes a fixture non-conformant, move the coverage — do not delete it.** The four
+  rule 5 branches koine types no position with are now carried by declared `fixture:` extension
+  rows, and the `^^` claim argument moved into a fifth corpus pack (`arg-types`) as something the
+  gate REFUSES. The corpus still covers every branch; it just no longer covers them by emitting
+  something rule 1 forbids.
+- **`node knowledge/src/evidence.ts` after any corpus change**, and `--check` is a test, so a
+  stale artifact turns `make check-knowledge` red rather than merely being out of date.

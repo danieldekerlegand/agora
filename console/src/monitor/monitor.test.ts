@@ -174,7 +174,7 @@ describe('a sweep over the peers that have not adopted the bus', () => {
     const events = monitor.events();
     // An ingest claim + media event from Processor, an exchange Consumer had with Processor, and a
     // world delta from Producer — not one of which this console asked for.
-    expect(events.map((event) => event.kind)).toEqual(['claim', 'asset', 'span', 'claim']);
+    expect(events.map((event) => event.kind)).toEqual(['claim', 'asset', 'exchange', 'claim']);
     expect(new Set(events.map((event) => event.participant))).toEqual(
       new Set(['producer:agent:publisher', 'processor:agent:ingest']),
     );
@@ -184,7 +184,7 @@ describe('a sweep over the peers that have not adopted the bus', () => {
   it('renders an exchange between two other peers when the server emitted telemetry', async () => {
     const monitor = watching();
     await monitor.sweep();
-    const span = monitor.events().find((event) => event.kind === 'span');
+    const span = monitor.events().find((event) => event.kind === 'exchange');
     expect(span?.summary).toContain('consumer:agent:composer → processor:agent:ingest');
     expect(span?.plane).toBe('control');
     expect(span?.world).toBe('producer:world:sample');

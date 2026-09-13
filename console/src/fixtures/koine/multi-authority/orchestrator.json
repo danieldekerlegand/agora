@@ -8,9 +8,21 @@
       {
         "name": "compose",
         "inputs": [
-          { "plane": "knowledge", "shape": "mood-descriptor", "dialect": "grounding-only" }
+          {
+            "plane": "knowledge",
+            "shape": "mood-descriptor",
+            "dialect": "grounding-only"
+          }
         ],
-        "outputs": [{ "plane": "media", "media_types": ["audio/wav"], "world_pattern": "*" }],
+        "outputs": [
+          {
+            "plane": "media",
+            "media_types": [
+              "audio/wav"
+            ],
+            "world_pattern": "*"
+          }
+        ],
         "cost": {
           "est_units": 1200,
           "tier": "paid-model",
@@ -23,8 +35,11 @@
   "invoke": {
     "find.peered": {
       "body": {
-        "note": "KCB §3.1(b)(d) — registry A forwarded the QUERY to registry B and merged the ENTRIES. What comes back is addresses; no registry names itself as a capability's address, and the two authorities' entries are both returned, ranked by §3's rules, never collapsed.",
-        "query": { "port": "knowledge:mood-descriptor", "to": "media:audio/wav" },
+        "note": "KCB §3.1(b)(d) — registry A forwarded the QUERY to registry B and merged the ENTRIES. What comes back is addresses; no registry names itself as a capability's address, and the two authorities' entries are both returned, ranked by §3's rules, never collapsed. And, because the entries are attributed BY NAMESPACE, KINP §3.4's pre-merge obligation fires first: the prefix registry is the one deliberately non-federated commons, so two domains that federate after the fact must establish prefix disjointness before merging anything attributed that way.",
+        "query": {
+          "port": "knowledge:mood-descriptor",
+          "to": "media:audio/wav"
+        },
         "capabilities": [
           {
             "name": "compose",
@@ -33,9 +48,21 @@
             "deprecated": false,
             "served_by": "orchestrator:agent:host",
             "address": "mediastore:agent:store",
-            "inputs": [{ "plane": "knowledge", "schema_id": "blake3-b41c07" }],
-            "outputs": [{ "plane": "media", "schema_id": "blake3-2d9f88" }],
-            "cost": { "est_units": 1200 }
+            "inputs": [
+              {
+                "plane": "knowledge",
+                "schema_id": "blake3-b41c07"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "media",
+                "schema_id": "blake3-2d9f88"
+              }
+            ],
+            "cost": {
+              "est_units": 1200
+            }
           },
           {
             "name": "compose",
@@ -44,9 +71,35 @@
             "deprecated": false,
             "served_by": "coordinator:agent:host",
             "address": "assetstore:agent:store",
-            "inputs": [{ "plane": "knowledge", "schema_id": "blake3-b41c07" }],
-            "outputs": [{ "plane": "media", "schema_id": "blake3-51ac30" }],
-            "cost": { "est_units": 900 }
+            "inputs": [
+              {
+                "plane": "knowledge",
+                "schema_id": "blake3-b41c07"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "media",
+                "schema_id": "blake3-51ac30"
+              }
+            ],
+            "cost": {
+              "est_units": 900
+            }
+          }
+        ],
+        "prefix_audits": [
+          {
+            "audit": "prefix-disjointness",
+            "disjoint": true,
+            "prefixes": [
+              "orchestrator",
+              "coordinator",
+              "mediastore",
+              "assetstore"
+            ],
+            "collisions": [],
+            "blocked": []
           }
         ]
       }
@@ -57,6 +110,83 @@
         "issued_by": "orchestrator:agent:host",
         "authority_domain": "orchestrator",
         "budget_units": 2000
+      }
+    },
+    "find.peered.collision": {
+      "body": {
+        "note": "KINP §3.4's collision rule (MA-7, folded at 0.4.0) — the same merge over a second query, where both domains registered `provider` in good faith to DIFFERENT minting authorities. A prefix is reserved to exactly one minting authority and is immutable once published, so the defect is REPORTED and blocks attribution for every identifier under it. It is not resolved by silently merging the two, by preferring either, or by rewriting one side — a rewrite would change every identifier under the prefix. The defect is representable at all because a federated `find` attributes each entry to the peer that served it by KINP id (KCB §3, §3.1c).",
+        "query": {
+          "port": "media:audio/wav",
+          "to": "media:audio/flac"
+        },
+        "prefix_audits": [
+          {
+            "audit": "prefix-disjointness",
+            "disjoint": false,
+            "prefixes": [
+              "orchestrator",
+              "coordinator",
+              "provider"
+            ],
+            "collisions": [
+              {
+                "prefix": "provider",
+                "authorities": [
+                  "orchestrator:agent:host",
+                  "coordinator:agent:host"
+                ]
+              }
+            ],
+            "blocked": [
+              "provider:agent:transcoder",
+              "provider:agent:remaster"
+            ]
+          }
+        ],
+        "capabilities": [
+          {
+            "name": "transcode",
+            "version": "1.2.0",
+            "rank": 0,
+            "deprecated": false,
+            "served_by": "orchestrator:agent:host",
+            "address": "provider:agent:transcoder",
+            "attribution": "blocked: the `provider` prefix names a different minting authority in each domain (KINP §3.4)",
+            "inputs": [
+              {
+                "plane": "media",
+                "schema_id": "blake3-77aa10"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "media",
+                "schema_id": "blake3-c0de41"
+              }
+            ]
+          },
+          {
+            "name": "transcode",
+            "version": "1.2.0",
+            "rank": 1,
+            "deprecated": false,
+            "served_by": "coordinator:agent:host",
+            "address": "provider:agent:remaster",
+            "attribution": "blocked: the `provider` prefix names a different minting authority in each domain (KINP §3.4)",
+            "inputs": [
+              {
+                "plane": "media",
+                "schema_id": "blake3-77aa10"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "media",
+                "schema_id": "blake3-c0de41"
+              }
+            ]
+          }
+        ]
       }
     }
   }

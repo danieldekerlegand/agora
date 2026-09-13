@@ -55,13 +55,15 @@
         {
           "kind": "exchange",
           "verb": "subscribe",
-          "capability": "alderforest.stream",
+          "capability": { "name": "alderforest.stream", "version": "1.0.0" },
+          "caller": "analyzer:agent:pipeline",
+          "callee": "worldsim:agent:author",
           "world": "worldsim:world:alderforest",
-          "tier": "free",
+          "tier": "synthetic",
           "status": "ok",
-          "budget_units": 50000,
-          "actual_units": 12,
-          "entities": ["worldsim:world:alderforest"]
+          "ceiling": { "budget_units": 50000, "unit": "worldsim:credit" },
+          "spend": { "budget_units": 12, "unit": "worldsim:credit" },
+          "refs": ["worldsim:world:alderforest"]
         },
         {
           "delta": {
@@ -110,13 +112,15 @@
         {
           "kind": "exchange",
           "verb": "subscribe",
-          "capability": "alderforest.stream",
+          "capability": { "name": "alderforest.stream", "version": "1.0.0" },
+          "caller": "analyzer:agent:pipeline",
+          "callee": "worldsim:agent:author",
           "world": "worldsim:world:alderforest",
-          "tier": "free",
+          "tier": "synthetic",
           "status": "ok",
-          "budget_units": 50000,
-          "actual_units": 12,
-          "entities": ["worldsim:world:alderforest"]
+          "ceiling": { "budget_units": 50000, "unit": "worldsim:credit" },
+          "spend": { "budget_units": 12, "unit": "worldsim:credit" },
+          "refs": ["worldsim:world:alderforest"]
         }
       ]
     },

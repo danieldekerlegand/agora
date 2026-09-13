@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
+import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 
 import { topologyOf, type TopologyNode } from './topology.ts';
 import { messagesOnTopology } from './messages.ts';
 
-const span = (caller: string, provider: string, id: string): ObservedSpan => ({
+const span = (caller: string, provider: string, id: string): ExchangeRecord => ({
   caller,
-  provider,
-  id,
+  callee: provider,
+  trace: { trace_id: id },
   verb: 'invoke',
-  entities: [],
+  status: 'ok',
+  refs: [],
+  defects: [],
 });
 
 function topology() {

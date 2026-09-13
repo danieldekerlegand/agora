@@ -152,16 +152,23 @@ describe('the drift gate can actually go red', () => {
     );
   });
 
-  it('fails when koine has moved past a pin, naming spec, both versions and the file to edit', () => {
-    const moved = `${SPEC_VERSIONS.kgp}-moved`;
-    const { code, err } = runCli(['--specs', fakeKoineSpecs({ ...IN_SYNC, kgp: moved })]);
+  it('fails end to end when koine moves past a row, naming spec, both versions and the fix', () => {
+    // Which red branch the CLI can reach depends on the register it is compiled against, and
+    // since 2026-09-12 every row is HELD, so the reachable one is the stale declaration —
+    // exactly the failure this tree hit when koine published six specs in a day. The undeclared
+    // branch is proved below, where the lag set is injectable; between them both messages a
+    // reader could meet are covered.
+    const spec = Object.keys(DECLARED_LAGS)[0] as SpecKey;
+    const moved = `${IN_SYNC[spec]}-moved`;
+    const { code, err } = runCli(['--specs', fakeKoineSpecs({ ...IN_SYNC, [spec]: moved })]);
     expect(code).toBe(1);
     expect(err).toContain('koine pin drift gate: ENFORCED');
-    expect(err).toContain(`kgp: agora pins ${SPEC_VERSIONS.kgp}`);
-    expect(err).toContain(`koine/specs/${KOINE_SPEC_FILES.kgp} states ${moved}`);
-    expect(err).toContain('schemas/src/versions.ts');
-    // One report per drifted row, not a blanket "pins are stale".
-    expect(err).not.toContain('kcb: agora pins');
+    expect(err).toContain(`${spec}: the declared lag was recorded against koine ${IN_SYNC[spec]}`);
+    expect(err).toContain(`koine/specs/${KOINE_SPEC_FILES[spec]} now states ${moved}`);
+    expect(err).toContain('re-declare against that version or advance the pin');
+    // One report per drifted row, not a blanket "pins are stale": every OTHER row is still held
+    // by a declaration the gate accepted, and those print as HELD rather than as drift.
+    expect(err).toContain(`1 of ${SPEC_KEYS.length} pins disagree with koine`);
   });
 
   it('reports a spec whose header it cannot read, rather than treating it as agreement', () => {
@@ -286,9 +293,15 @@ describe('a deliberate lag is declared, dated, and expires on its own (versions.
     expect(drift[0]?.message).toContain('cannot be re-checked against anything');
   });
 
-  it('still fails an UNdeclared lag, and points at the register', () => {
+  it('still fails an UNdeclared lag, naming both versions, the file to edit and the register', () => {
+    // The branch the CLI test above can no longer reach while every row is declared. It is the
+    // first thing a reader meets when koine moves and nobody has written anything down, so it
+    // keeps its full message here rather than only its existence.
     const drift = specPinDrift(KOINE, PINS, NO_LAGS);
     expect(drift.map((one) => one.spec)).toEqual(['kgp']);
+    expect(drift[0]?.message).toContain(`kgp: agora pins ${PINS.kgp}`);
+    expect(drift[0]?.message).toContain(`koine/specs/${KOINE_SPEC_FILES.kgp} states ${KOINE.kgp}`);
+    expect(drift[0]?.message).toContain('schemas/src/versions.ts');
     expect(drift[0]?.message).toContain('DECLARED_LAGS');
     expect(drift[0]?.message).toContain('the condition that ends it');
   });

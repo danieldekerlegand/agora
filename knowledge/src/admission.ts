@@ -50,6 +50,10 @@ export const REJECTION_CODES = [
   'arity-mismatch',
   'malformed-argument',
   'malformed-world',
+  /** The registry types the position differently from the envelope the claim used (§3.2 rule 1). */
+  'argument-type-mismatch',
+  /** This registry copy types no such position, so the id is not derivable at all (§3.2). */
+  'untyped-position',
   'local-only',
   'dialect-exceeded',
   'license-missing',

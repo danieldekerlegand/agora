@@ -3,16 +3,26 @@
   "invoke": {
     "resolve.reconcile": {
       "body": {
-        "note": "MA-2 — archivekb runs KINP §4.5's relation-choice rule with the world operand UNRESOLVABLE: worldsim's inheritance metadata is published in domain A and no KCB verb returns it. §4.5's third branch covers low confidence, not a missing operand, so a 0.93 match falls through to same_as. Recorded so the exposure is visible; nothing below asserts the firewall held on this authority.",
+        "note": "KINP §4.5's FOURTH branch (MA-2, folded at 0.4.0) — archivekb runs the relation-choice rule with the world operand UNRESOLVABLE: worldsim's inheritance metadata is published in domain A and no KCB verb returns it. The third branch covers low CONFIDENCE; the fourth covers a missing OPERAND, and it is fail-closed. So a 0.93 match yields based_on and a review-queue entry, never same_as — irrespective of the score. A route by which a world's inheritance mode crosses an authority boundary is deliberately NOT specified (DEFER-A), so the branch degrades rather than stops.",
         "candidates": 1,
-        "operand_unresolvable": "worldsim:world:alderforest",
+        "resolutions": [
+          {
+            "resolution": "reconcile",
+            "of": "worldsim:world:alderforest:ent:npc-renaud",
+            "against": "archivekb:ent:bonaparte-napoleon",
+            "unresolvable": "worldsim:world:alderforest",
+            "emitted": "based_on",
+            "queued": true,
+            "confidence": 0.93
+          }
+        ],
         "links": [
           {
             "world": "archivekb:world:consensus-reality",
-            "subject": "archivekb:local:ent:e-2210",
-            "relation": "same_as",
+            "subject": "worldsim:world:alderforest:ent:npc-renaud",
+            "relation": "based_on",
             "object": "archivekb:ent:bonaparte-napoleon",
-            "confidence": 0.72,
+            "confidence": 0.93,
             "prov": {
               "agent": "archivekb:agent:resolver",
               "activity": "archivekb:src:reconcile-3f9",

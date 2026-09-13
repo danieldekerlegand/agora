@@ -28,12 +28,17 @@
  */
 import { createHash } from 'node:crypto';
 
-import type { Json, RelationRow } from '@agora/schemas';
+import type { ArgType, Json, RelationRow } from '@agora/schemas';
 
 /** Thrown when a claim cannot be reduced to a canonical byte string at all. */
 export class ClaimError extends Error {
   /** The rejection code `admitClaims` (./admission.ts) grades this failure as. */
-  readonly code: 'arity-mismatch' | 'malformed-argument' | 'malformed-world';
+  readonly code:
+    | 'arity-mismatch'
+    | 'malformed-argument'
+    | 'malformed-world'
+    | 'argument-type-mismatch'
+    | 'untyped-position';
 
   constructor(message: string, code: ClaimError['code'] = 'malformed-argument') {
     super(message);
@@ -43,9 +48,20 @@ export class ClaimError extends Error {
 }
 
 /**
- * A typed literal argument (§3.2 rule 5). An argument that is a plain `string` is an
- * **identifier** (a CURIE); a literal is always this envelope, so "the string `same_as`" and
- * "the entity `same_as`" can never canonicalize to the same bytes.
+ * A literal argument (§3.2 rule 5), in the envelope a producer hands it over in.
+ *
+ * **The envelope does not decide the rule — the registry does.** KGP 0.6.0 folded INT-3: rule 1's
+ * `arg_types` token at a position selects rule 3 or the rule 5 branch, and a producer "MUST NOT
+ * infer the type from the argument's own syntax, from a grammar's whitespace rule, or from what
+ * the value looks like". So this envelope is a *declaration* that is CHECKED against the
+ * registry's token ({@link canonicalArgument}) and refused when the two disagree; it is no longer
+ * what tells an identifier apart from a literal.
+ *
+ * `typed` is the one member with no `arg_types` token, and deliberately: rule 5 says the `^^`
+ * form "cannot arise for a claim argument", because rule 1 has already named the branch. It
+ * survives here because the form is still legal where a literal appears OUTSIDE `HASH_INPUT` — a
+ * §4.1 projection annotation, which `projection.ts` reads and writes — and {@link
+ * canonicalArgument} refuses it outright for a claim argument.
  */
 export type ClaimLiteral =
   | { readonly type: 'string'; readonly value: string }
@@ -53,10 +69,10 @@ export type ClaimLiteral =
   | { readonly type: 'decimal'; readonly value: number }
   | { readonly type: 'boolean'; readonly value: boolean }
   | { readonly type: 'datetime'; readonly value: string }
-  /** `value^^type-curie`, for when a bare literal would be ambiguous. */
+  /** `value^^type-curie` — legal in a §4.1 projection annotation, never in a claim argument. */
   | { readonly type: 'typed'; readonly value: string; readonly datatype: string };
 
-/** One argument of a claim: an identifier CURIE, or a typed literal. */
+/** One argument of a claim: an identifier CURIE, or a literal — the registry says which. */
 export type ClaimArgument = string | ClaimLiteral;
 
 /**
@@ -165,11 +181,56 @@ export function canonicalLiteral(literal: ClaimLiteral): string {
   }
 }
 
-/** One argument, whichever kind it is. */
-export function canonicalArgument(argument: ClaimArgument): string {
-  if (typeof argument === 'string') return canonicalIdentifier(argument);
+/**
+ * One argument, emitted under the rule the REGISTRY types its position with (§3.2 rule 1).
+ *
+ * `type` is the `arg_types` token at this position, and it is the only thing that selects the
+ * rule: `id` → rule 3, anything else → that branch of rule 5. The argument's own shape is checked
+ * against the token and never consulted to choose it — "the whitespace-free rendering of a short
+ * span is exactly the heuristic that produced the divergence this rule exists to stop" (INT-3).
+ *
+ * A disagreement is REFUSED rather than coerced. Coercing would mint a `claim` id under a rule the
+ * registry did not name, which is the same divergence wearing a helpful face.
+ */
+export function canonicalArgument(argument: ClaimArgument, type: ArgType): string {
+  if (type === 'id') {
+    if (typeof argument !== 'string') {
+      throw new ClaimError(
+        `the registry types this position \`id\` (§3.2 rule 3, a canonical CURIE) but the claim ` +
+          `carries a ${isClaimLiteral(argument) ? `${argument.type} literal` : 'non-identifier'} — ` +
+          `a producer emits an argument under the rule its position is typed with (rule 1)`,
+        'argument-type-mismatch',
+      );
+    }
+    return canonicalIdentifier(argument);
+  }
+  if (typeof argument === 'string') {
+    throw new ClaimError(
+      `the registry types this position \`${type}\` (§3.2 rule 5) but the claim carries a bare ` +
+        `identifier ${show(argument)} — a literal argument travels in its literal envelope, and ` +
+        `the registry's token is what names the branch (rule 1)`,
+      'argument-type-mismatch',
+    );
+  }
   if (!isClaimLiteral(argument)) {
-    throw new ClaimError(`${show(String(argument))} is neither an identifier nor a typed literal`);
+    throw new ClaimError(`${show(String(argument))} is neither an identifier nor a literal`);
+  }
+  if (argument.type === 'typed') {
+    throw new ClaimError(
+      `rule 5's \`value^^type-curie\` form cannot arise for a claim argument — rule 1 has the ` +
+        `registry name the branch (here: \`${type}\`), so the \`^^\` form is closed off inside ` +
+        `HASH_INPUT and remains available only in a §4.1 projection annotation, which carries no ` +
+        `claim identity`,
+      'argument-type-mismatch',
+    );
+  }
+  if (argument.type !== type) {
+    throw new ClaimError(
+      `the registry types this position \`${type}\` but the claim declares a ` +
+        `\`${argument.type}\` literal — the two must agree, and the registry is the one that ` +
+        `decides (§3.2 rule 1)`,
+      'argument-type-mismatch',
+    );
   }
   return canonicalLiteral(argument);
 }
@@ -178,9 +239,10 @@ export function canonicalArgument(argument: ClaimArgument): string {
  * `HASH_INPUT` for a claim (§3.1): `world · "|" · relation · "(" · arg1 · "," · … · ")"`, with
  * no insignificant whitespace anywhere (rule 6).
  *
- * `row` is the **registry's** published signature, so arity is checked and a symmetric
- * relation's operands are sorted ascending before emission (rule 2) — which is what makes
- * `same_as(a,b)` and `same_as(b,a)` one claim.
+ * `row` is the **registry's** published signature, so arity is checked, every argument is emitted
+ * under the rule that position's `arg_types` token names (rule 1), and a symmetric relation's
+ * operands are sorted ascending before emission (rule 2) — which is what makes `same_as(a,b)` and
+ * `same_as(b,a)` one claim.
  */
 export function canonicalClaim(claim: Claim, row: RelationRow): string {
   if (claim.relation !== row.relation) {
@@ -205,9 +267,35 @@ export function canonicalClaim(claim: Claim, row: RelationRow): string {
       'malformed-world',
     );
   }
-  const args = claim.args.map(canonicalArgument);
+  const types = claim.args.map((_, index) => argTypeAt(row, index));
+  const args = claim.args.map((argument, index) => canonicalArgument(argument, types[index]!));
   if (row.symmetric) args.sort(byBytes);
   return `${world}|${row.relation}(${args.join(',')})`;
+}
+
+/**
+ * The `arg_types` token typing one argument position, or a refusal (§3.2, "A position the registry
+ * does not type").
+ *
+ * **There is no default and no fallback.** `id` is not a default, `string` is not a default, and
+ * the value's own syntax is not evidence. A position the registry does not type is not
+ * canonicalizable, so a producer refuses to mint the id rather than guessing one no other
+ * participant would mint — failing closed is the cheap side of the trade, because the cost of
+ * refusing is fetching a current registry and the cost of guessing is a claim that merges with
+ * nothing and is discovered only by its absence.
+ */
+function argTypeAt(row: RelationRow, index: number): ArgType {
+  const type = row.argTypes?.[index];
+  if (type === undefined) {
+    throw new ClaimError(
+      `${row.relation} argument ${String(index + 1)} (${row.argRoles[index] ?? '?'}) carries no ` +
+        `\`arg_types\` token in this registry copy, so it is not canonicalizable (KGP §3.2): ` +
+        `there is no default and no fallback. Obtain a registry copy that types the position, or ` +
+        `publish the missing types, before asserting the claim`,
+      'untyped-position',
+    );
+  }
+  return type;
 }
 
 /** `sha256-<lowerhex>` of a `HASH_INPUT` (§3.1). SHA-256 is mandated for interoperability. */

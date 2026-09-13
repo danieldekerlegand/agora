@@ -23,20 +23,64 @@
     },
     "closure.merged": {
       "body": {
-        "note": "MA-1 — the query-time view (KINP §4.1) over the UNION of both authorities' link sets. No authority asserted this closure and no review gate saw it; it is recorded here so a reader can see the exposure, and nothing below asserts it is sound.",
+        "note": "KINP §4.1's weakest-link rule (MA-1, folded at 0.4.0) — the merged entity is still a query-time VIEW over the union of both authorities' links, never written back over the sources. What the fold added is what a consumer must do with an IMPORTED link: cut the closure at the authority boundary, or re-evaluate the link against its OWN threshold before traversing it. This consumer re-evaluates at 0.9. archivekb's 0.94 link clears it and is traversed; archivekb's own 0.72 link — conformant where it was issued, archivekb's threshold being 0.7 — does not, and is queued rather than folded into the view (§11 decision 2). Either way the view carries the weakest issuer and the lowest confidence on the path it did traverse.",
         "world": "refkb:world:consensus-reality",
-        "closure": [
-          "refkb:ent:napoleon-i",
-          "archivekb:ent:bonaparte-napoleon",
-          "archivekb:local:ent:e-2210",
-          "analyzer:local:ent:e-8842"
+        "resolutions": [
+          {
+            "resolution": "closure",
+            "of": "refkb:ent:napoleon-i",
+            "members": [
+              "refkb:ent:napoleon-i",
+              "analyzer:local:ent:e-8842",
+              "archivekb:ent:bonaparte-napoleon"
+            ],
+            "treatment": "re-evaluate",
+            "threshold": 0.9,
+            "weakest_issuer": "archivekb:agent:resolver",
+            "weakest_confidence": 0.94,
+            "withheld": [
+              "archivekb:local:ent:e-2210"
+            ]
+          }
         ],
-        "weakest_link": {
-          "confidence": 0.72,
-          "issuer": "archivekb:agent:resolver",
-          "threshold_at_issuer": 0.7,
-          "threshold_at_consumer": 0.9
-        }
+        "links": [
+          {
+            "world": "refkb:world:consensus-reality",
+            "subject": "analyzer:local:ent:e-8842",
+            "relation": "same_as",
+            "object": "refkb:ent:napoleon-i",
+            "confidence": 0.97,
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "refkb:src:reconcile-7c1",
+              "asserted": "2026-08-24T05:00:00Z"
+            }
+          },
+          {
+            "world": "refkb:world:consensus-reality",
+            "subject": "refkb:ent:napoleon-i",
+            "relation": "same_as",
+            "object": "archivekb:ent:bonaparte-napoleon",
+            "confidence": 0.94,
+            "prov": {
+              "agent": "archivekb:agent:resolver",
+              "activity": "archivekb:src:reconcile-8b4",
+              "asserted": "2026-08-24T05:04:00Z"
+            }
+          },
+          {
+            "world": "archivekb:world:consensus-reality",
+            "subject": "archivekb:local:ent:e-2210",
+            "relation": "same_as",
+            "object": "archivekb:ent:bonaparte-napoleon",
+            "confidence": 0.72,
+            "prov": {
+              "agent": "archivekb:agent:resolver",
+              "activity": "archivekb:src:reconcile-3f9",
+              "asserted": "2026-08-24T05:02:00Z"
+            }
+          }
+        ]
       }
     },
     "claim.reexpress": {

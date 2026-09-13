@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ObservationLog } from '../kcs/log.ts';
 import { readFacts } from '../kcs/facts.ts';
-import { readSpan } from '../kcs/spans.ts';
+import { readExchangeRecord } from '../kcs/exchange.ts';
 import { eventsFrom, feedFacets, filterFeed } from './feed.ts';
 
 const CLAIM = {
@@ -20,13 +20,14 @@ const ASSET = {
   attaches_to: ['producer:world:sample:ent:item-alpha'],
 };
 
-const SPAN = {
+const RECORD = {
   kind: 'exchange',
-  provider: 'processor:agent:ingest',
-  caller: 'consumer:agent:composer',
   verb: 'invoke',
-  capability: 'media.analyse',
+  capability: { name: 'media.analyse', version: '1.2.0' },
+  caller: 'consumer:agent:composer',
+  callee: 'processor:agent:ingest',
   world: 'producer:world:sample',
+  status: 'ok',
 };
 
 /** A log with one frame per producer, as a sweep would have recorded them. */
@@ -56,7 +57,7 @@ function loggedSweep(): ObservationLog {
     direction: 'frame',
     entities: ['processor:agent:ingest'],
     detail: {},
-    span: readSpan(SPAN),
+    exchange: readExchangeRecord(RECORD),
   });
   return log;
 }
@@ -64,7 +65,7 @@ function loggedSweep(): ObservationLog {
 describe('the feed', () => {
   it('projects claims, assets and spans into one row each, in observed order', () => {
     const events = eventsFrom(loggedSweep().entries());
-    expect(events.map((event) => event.kind)).toEqual(['claim', 'asset', 'span']);
+    expect(events.map((event) => event.kind)).toEqual(['claim', 'asset', 'exchange']);
     expect(events.map((event) => event.plane)).toEqual(['knowledge', 'media', 'control']);
   });
 
@@ -78,9 +79,9 @@ describe('the feed', () => {
   it('files an emitted exchange on the control plane, not the knowledge plane', () => {
     // `control` is not a KCB data plane (§2.1). Calling a span `knowledge` because that is the
     // default would make the plane filter claim telemetry is a knowledge-plane event.
-    const span = eventsFrom(loggedSweep().entries()).find((event) => event.kind === 'span');
+    const span = eventsFrom(loggedSweep().entries()).find((event) => event.kind === 'exchange');
     expect(span?.plane).toBe('control');
-    expect(span?.summary).toContain('invoke media.analyse');
+    expect(span?.summary).toContain('invoke media.analyse@1.2.0');
   });
 
   it('stamps the rows that came from a stand-in rather than a live producer', () => {

@@ -39,6 +39,25 @@
           }
         ]
       }
+    },
+    "world.align": {
+      "body": {
+        "note": "KINP §4.2 + §5 (MA-4, folded at 0.4.0) — each authority's `…:world:consensus-reality` is its own, and that two of them denote the same context is ASSERTED, never inferred from the local part. The equivalence layer's ONE new core relation, over two world ids, carrying confidence and provenance like every other link there (§7.1). It licenses no fact transfer and is not a shared hash: both worlds keep their own ids and both domains keep their own claim ids (§6).",
+        "links": [
+          {
+            "world": "refkb:world:consensus-reality",
+            "subject": "refkb:world:consensus-reality",
+            "relation": "world_aligns_with",
+            "object": "archivekb:world:consensus-reality",
+            "confidence": 1.0,
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "refkb:src:align-5e2",
+              "asserted": "2026-08-24T05:12:00Z"
+            }
+          }
+        ]
+      }
     }
   }
 }

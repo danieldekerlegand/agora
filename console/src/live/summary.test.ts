@@ -94,6 +94,9 @@ describe('a suite with part of the cast listening', () => {
       'kcs:finetune': '2/3',
       'kcs:finetune-multimodal': '1/3',
       'kcs:producer-exhaust-finetune': '1/3',
+      // The two the DR-7/DR-8 extensions rewrote (`910-…`). Both grew by roughly their own
+      // size in assertions — 16→44 and 13→27 — and by nothing here: a slot is a participant,
+      // and neither fold added one. Re-measured after the extension, left where it was.
       'kcs:live-schema-mutation': '2/4',
       'kcs:multi-authority': '3/6',
       // The three koine added after the encoding set was frozen at nine (DR-11/12/13). Two
@@ -102,10 +105,16 @@ describe('a suite with part of the cast listening', () => {
       'kcs:resume-checkpoint': '2/4',
       'kcs:subscription-firehose': '3/4',
       'kcs:cross-owner-posture': '2/4',
+      // The thirteenth, encoded on this branch because koine filed its absence as DR-14.
+      // Four peers, one of them (`refkb`) in the committed cast — so the suite ratio FALLS
+      // from 59% to 56% for the honest reason: a new scenario brings three more recordings
+      // and one more live slot, and a percentage that only ever rises is a percentage nobody
+      // is measuring.
+      'kcs:audio-modalities': '1/4',
       'kcs:format-stress': '1/2',
     });
-    expect(summary.coverage).toEqual({ live: 26, standin: 18, total: 44, ratio: 26 / 44 });
-    expect(percent(summary.coverage)).toBe('59%');
+    expect(summary.coverage).toEqual({ live: 27, standin: 21, total: 48, ratio: 27 / 48 });
+    expect(percent(summary.coverage)).toBe('56%');
     // Partly real is its own verdict: it is not a live pass, and it is not nothing either.
     expect(summary.verdict).toBe('partial-live');
     expect(summary.livePass).toBe(false);
@@ -144,7 +153,7 @@ describe('a suite with part of the cast listening', () => {
     const text = formatLiveSummary(await runLiveSuite({ scenarios: SUITE, cast: CAST }));
 
     expect(text.split('\n')[0]).toBe('KCS over live links — PARTIAL LIVE');
-    expect(text).toContain('59% of participant slots live (26 live, 18 stand-in, 44 total)');
+    expect(text).toContain('56% of participant slots live (27 live, 21 stand-in, 48 total)');
     expect(text).toContain('stand-in: mediastore:agent:composer ← fixtures/koine/format-stress/mediastore.json');
   }, 60_000);
 });

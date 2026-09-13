@@ -8,10 +8,21 @@
       {
         "name": "compose",
         "inputs": [
-          { "plane": "knowledge", "shape": "mood-descriptor", "dialect": "grounding-only" }
+          {
+            "plane": "knowledge",
+            "shape": "mood-descriptor",
+            "dialect": "grounding-only"
+          }
         ],
         "outputs": [
-          { "plane": "media", "media_types": ["audio/midi", "audio/wav"], "world_pattern": "*" }
+          {
+            "plane": "media",
+            "media_types": [
+              "audio/midi",
+              "audio/wav"
+            ],
+            "world_pattern": "*"
+          }
         ],
         "cost": {
           "est_units": 4000,
@@ -43,12 +54,18 @@
             "outputs": [
               {
                 "plane": "media",
-                "media_types": ["audio/midi", "audio/wav"],
+                "media_types": [
+                  "audio/midi",
+                  "audio/wav"
+                ],
                 "world_pattern": "*",
                 "schema_id": "sha256-41ee9c"
               }
             ],
-            "cost": { "est_units": 1200, "tier": "paid" }
+            "cost": {
+              "est_units": 1200,
+              "tier": "paid"
+            }
           }
         ]
       }
@@ -73,12 +90,18 @@
             "outputs": [
               {
                 "plane": "media",
-                "media_types": ["audio/midi", "audio/wav"],
+                "media_types": [
+                  "audio/midi",
+                  "audio/wav"
+                ],
                 "world_pattern": "*",
                 "schema_id": "sha256-41ee9c"
               }
             ],
-            "cost": { "est_units": 4000, "tier": "paid" }
+            "cost": {
+              "est_units": 4000,
+              "tier": "paid"
+            }
           }
         ]
       }
@@ -103,12 +126,17 @@
             "outputs": [
               {
                 "plane": "media",
-                "media_types": ["audio/wav"],
+                "media_types": [
+                  "audio/wav"
+                ],
                 "world_pattern": "*",
                 "schema_id": "sha256-0d5a13"
               }
             ],
-            "cost": { "est_units": 4000, "tier": "paid" }
+            "cost": {
+              "est_units": 4000,
+              "tier": "paid"
+            }
           }
         ]
       }
@@ -124,7 +152,9 @@
             "rank": 0,
             "outputs": [
               {
-                "media_types": ["audio/wav"],
+                "media_types": [
+                  "audio/wav"
+                ],
                 "world_pattern": "*",
                 "plane": "media",
                 "schema_id": "sha256-0d5a13"
@@ -138,7 +168,10 @@
                 "schema_id": "sha256-77b204"
               }
             ],
-            "cost": { "est_units": 4000, "tier": "paid" }
+            "cost": {
+              "est_units": 4000,
+              "tier": "paid"
+            }
           }
         ]
       }
@@ -152,7 +185,6 @@
             "version": "2.0.0",
             "deprecated": false,
             "rank": 0,
-            "transport": "compose@2",
             "inputs": [
               {
                 "plane": "knowledge",
@@ -160,26 +192,39 @@
                 "dialect": "grounding-only",
                 "schema_id": "sha256-77b204"
               },
-              { "plane": "entity", "types": ["ent"], "schema_id": "sha256-9c02de" }
+              {
+                "plane": "entity",
+                "types": [
+                  "ent"
+                ],
+                "schema_id": "sha256-9c02de"
+              }
             ],
             "outputs": [
               {
                 "plane": "media",
-                "media_types": ["audio/wav"],
+                "media_types": [
+                  "audio/wav"
+                ],
                 "world_pattern": "worldsim:world:*",
                 "schema_id": "sha256-b7761f"
               }
             ],
-            "cost": { "est_units": 4400, "tier": "paid" }
+            "cost": {
+              "est_units": 4400,
+              "tier": "paid"
+            },
+            "binding": {
+              "tool": "compose_2",
+              "endpoint": "https://mediastore.example/mcp/v2"
+            }
           },
           {
             "name": "compose",
             "version": "1.4.0",
             "deprecated": true,
             "deprecated_at": "2.0.0",
-            "removed_at": "2.1.0",
             "rank": 1,
-            "transport": "compose@1",
             "inputs": [
               {
                 "plane": "knowledge",
@@ -191,12 +236,21 @@
             "outputs": [
               {
                 "plane": "media",
-                "media_types": ["audio/wav"],
+                "media_types": [
+                  "audio/wav"
+                ],
                 "world_pattern": "*",
                 "schema_id": "sha256-0d5a13"
               }
             ],
-            "cost": { "est_units": 4000, "tier": "paid" }
+            "cost": {
+              "est_units": 4000,
+              "tier": "paid"
+            },
+            "binding": {
+              "tool": "compose"
+            },
+            "removal_version": "2.1.0"
           }
         ]
       }
@@ -232,6 +286,294 @@
     "compose.at-major-2": {
       "status": 403,
       "reason": "the invoke:compose grant was issued while compose was major 1 and does not authorize major 2 — refused at the gate, before the work (KCB 5/7.2, V-5)"
+    },
+    "compose_v2": {
+      "status": 404,
+      "reason": "no capability is served at the tool id `compose_v2` — KCB §2.4: a consumer READS a binding off the entry and MUST NOT derive a transport id from a capability's name and version"
+    },
+    "compose.no-version-operand": {
+      "status": 409,
+      "reason": "refused for want of a version (KCB §4.4c(3)): this provider publishes compose at 1.4.0 and 2.0.0, MUST NOT pick, and MUST NOT resolve to the highest published major — re-dispatch naming the major you mean"
+    },
+    "compose.pinned-to-major-1": {
+      "body": {
+        "kcb_version": "0.4.6",
+        "capabilities": [
+          {
+            "name": "compose",
+            "version": "1.4.0",
+            "deprecated": false,
+            "rank": 0,
+            "binding": {
+              "tool": "compose"
+            },
+            "inputs": [
+              {
+                "plane": "knowledge",
+                "shape": "mood-descriptor",
+                "dialect": "grounding-only",
+                "schema_id": "sha256-77b204"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "media",
+                "media_types": [
+                  "audio/wav"
+                ],
+                "world_pattern": "*",
+                "schema_id": "sha256-0d5a13"
+              }
+            ],
+            "cost": {
+              "est_units": 4000,
+              "tier": "paid"
+            }
+          }
+        ]
+      }
+    },
+    "compose.stale-quote": {
+      "status": 409,
+      "reason": "quote mismatch (KCB §4.4d): the invoke carried quoted_cost 1200 and the then-published cost of compose 1.4.0 is 4000 — the refusal names the real condition where a bare ceiling refusal names a symptom"
+    },
+    "describe.compose.payload-digested": {
+      "body": {
+        "kcb_version": "0.5.0",
+        "capabilities": [
+          {
+            "name": "compose",
+            "version": "1.5.0",
+            "deprecated": false,
+            "rank": 0,
+            "binding": {
+              "tool": "compose"
+            },
+            "inputs": [
+              {
+                "plane": "knowledge",
+                "shape": "mood-descriptor",
+                "dialect": "grounding-only",
+                "payload_schema_id": "sha256-4b19aa",
+                "schema_id": "sha256/kcb2-3ac901"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "media",
+                "media_types": [
+                  "audio/wav"
+                ],
+                "world_pattern": "*",
+                "schema_id": "sha256-0d5a13"
+              }
+            ],
+            "cost": {
+              "est_units": 4000,
+              "tier": "paid"
+            }
+          }
+        ]
+      }
+    },
+    "describe.compose.payload-redefined": {
+      "body": {
+        "kcb_version": "0.5.0",
+        "capabilities": [
+          {
+            "name": "compose",
+            "version": "1.5.0",
+            "deprecated": false,
+            "rank": 0,
+            "binding": {
+              "tool": "compose"
+            },
+            "inputs": [
+              {
+                "plane": "knowledge",
+                "shape": "mood-descriptor",
+                "dialect": "grounding-only",
+                "payload_schema_id": "sha256-91f7c2",
+                "schema_id": "sha256/kcb2-d17e40"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "media",
+                "media_types": [
+                  "audio/wav"
+                ],
+                "world_pattern": "*",
+                "schema_id": "sha256-0d5a13"
+              }
+            ],
+            "cost": {
+              "est_units": 4000,
+              "tier": "paid"
+            }
+          }
+        ]
+      }
+    },
+    "describe.compose.unknown-rule": {
+      "body": {
+        "kcb_version": "0.5.0",
+        "capabilities": [
+          {
+            "name": "compose",
+            "version": "1.5.0",
+            "deprecated": false,
+            "rank": 0,
+            "binding": {
+              "tool": "compose"
+            },
+            "inputs": [
+              {
+                "plane": "knowledge",
+                "shape": "mood-descriptor",
+                "dialect": "grounding-only",
+                "payload_schema_id": "sha256-91f7c2",
+                "schema_id": "sha256/kcb7-55ab10"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "media",
+                "media_types": [
+                  "audio/wav"
+                ],
+                "world_pattern": "*",
+                "schema_id": "sha256-0d5a13"
+              }
+            ],
+            "cost": {
+              "est_units": 4000,
+              "tier": "paid"
+            }
+          }
+        ]
+      }
+    },
+    "describe.compose.across-the-rule-boundary": {
+      "body": {
+        "kcb_version": "0.5.0",
+        "capabilities": [
+          {
+            "name": "compose",
+            "version": "1.4.0",
+            "deprecated": false,
+            "rank": 0,
+            "binding": {
+              "tool": "compose"
+            },
+            "inputs": [
+              {
+                "plane": "knowledge",
+                "shape": "mood-descriptor",
+                "dialect": "grounding-only",
+                "schema_id": "sha256-77b204"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "media",
+                "media_types": [
+                  "audio/wav"
+                ],
+                "world_pattern": "*",
+                "schema_id": "sha256-0d5a13"
+              }
+            ],
+            "cost": {
+              "est_units": 4000,
+              "tier": "paid"
+            }
+          }
+        ]
+      }
+    },
+    "describe.compose.corrected-window": {
+      "body": {
+        "kcb_version": "0.5.0",
+        "capabilities": [
+          {
+            "name": "compose",
+            "version": "2.0.0",
+            "deprecated": false,
+            "rank": 0,
+            "binding": {
+              "tool": "compose_2",
+              "endpoint": "https://mediastore.example/mcp/v2"
+            },
+            "inputs": [
+              {
+                "plane": "knowledge",
+                "shape": "mood-descriptor",
+                "dialect": "grounding-only",
+                "schema_id": "sha256-77b204"
+              },
+              {
+                "plane": "entity",
+                "types": [
+                  "ent"
+                ],
+                "schema_id": "sha256-9c02de"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "media",
+                "media_types": [
+                  "audio/wav"
+                ],
+                "world_pattern": "worldsim:world:*",
+                "schema_id": "sha256-b7761f"
+              }
+            ],
+            "cost": {
+              "est_units": 4400,
+              "tier": "paid"
+            }
+          },
+          {
+            "name": "compose",
+            "version": "1.4.0",
+            "deprecated": true,
+            "deprecated_at": "2.0.0",
+            "removal_version": "3.0.0",
+            "rank": 1,
+            "binding": {
+              "tool": "compose"
+            },
+            "inputs": [
+              {
+                "plane": "knowledge",
+                "shape": "mood-descriptor",
+                "dialect": "grounding-only",
+                "schema_id": "sha256-77b204"
+              }
+            ],
+            "outputs": [
+              {
+                "plane": "media",
+                "media_types": [
+                  "audio/wav"
+                ],
+                "world_pattern": "*",
+                "schema_id": "sha256-0d5a13"
+              }
+            ],
+            "cost": {
+              "est_units": 4000,
+              "tier": "paid"
+            }
+          }
+        ]
+      }
+    },
+    "compose.after-the-removal": {
+      "status": 410,
+      "reason": "compose 1.4.0 was removed at 3.0.0 — KCB §7.3f ends the obligation to emit or accept it; the subscriber was told on §4.2d's channel before this, not by this"
     }
   },
   "fetch": {
@@ -245,7 +587,10 @@
       "frames": [
         {
           "kind": "score",
-          "stems": ["strings", "brass"],
+          "stems": [
+            "strings",
+            "brass"
+          ],
           "assets": [
             {
               "kmi_version": "0.3.2",
@@ -255,6 +600,33 @@
               "attaches_to": []
             }
           ]
+        },
+        {
+          "control": "successor_published",
+          "direction": "to-subscriber",
+          "version": "2.0.0",
+          "binding": {
+            "tool": "compose_2",
+            "endpoint": "https://mediastore.example/mcp/v2"
+          }
+        },
+        {
+          "control": "deprecated",
+          "direction": "to-subscriber",
+          "version": "1.4.0",
+          "removal_version": "2.1.0"
+        },
+        {
+          "control": "deprecated",
+          "direction": "to-subscriber",
+          "version": "1.4.0",
+          "removal_version": "3.0.0"
+        },
+        {
+          "control": "removal",
+          "direction": "to-subscriber",
+          "version": "1.4.0",
+          "removal_version": "3.0.0"
         }
       ]
     }

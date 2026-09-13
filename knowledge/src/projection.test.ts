@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DialectTier, RelationRow } from '@agora/schemas';
+import type { ArgType, DialectTier, RelationRow } from '@agora/schemas';
 
 import type { RelationLookup } from './admission.ts';
 import { assertionId, hashClaimInput } from './claim.ts';
@@ -20,13 +20,17 @@ import {
  * The published signatures the recovered ids are re-derived under (§3.2 rule 1). `same_as` is
  * symmetric on purpose: its operands are sorted before hashing, so it is the one row whose
  * absence a reader could not paper over by guessing.
+ *
+ * Every position is TYPED, because rule 1 (folded at KGP 0.6.0) makes the type half of what the
+ * registry fixes: the token selects rule 3 or the rule 5 branch, so a row that types nothing is a
+ * row no claim over it can be re-derived under at all — which is its own test, below.
  */
 const ROWS: readonly RelationRow[] = [
-  signature('reg:commands', ['commander', 'unit']),
-  signature('reg:garrison_size', ['unit', 'size']),
-  signature('reg:named', ['subject', 'name']),
-  signature('same_as', ['left', 'right'], { symmetric: true, domain: 'core' }),
-  signature('reg:traded_with_via', ['from', 'to', 'via']),
+  signature('reg:commands', ['commander', 'unit'], ['id', 'id']),
+  signature('reg:garrison_size', ['unit', 'size'], ['id', 'integer']),
+  signature('reg:named', ['subject', 'name'], ['string', 'string']),
+  signature('same_as', ['left', 'right'], ['id', 'id'], { symmetric: true, domain: 'core' }),
+  signature('reg:traded_with_via', ['from', 'to', 'via'], ['id', 'id', 'id']),
 ];
 
 const relations: RelationLookup = (relation) => ROWS.find((row) => row.relation === relation);
@@ -34,12 +38,14 @@ const relations: RelationLookup = (relation) => ROWS.find((row) => row.relation 
 function signature(
   relation: string,
   argRoles: readonly string[],
+  argTypes: readonly ArgType[],
   extra: { symmetric?: boolean; domain?: string; tier?: DialectTier } = {},
 ): RelationRow {
   return {
     relation,
     arity: argRoles.length,
     argRoles,
+    argTypes,
     symmetric: extra.symmetric ?? false,
     tier: extra.tier ?? 'grounding-only',
     domain: extra.domain ?? relation.split(':')[0] ?? 'core',
@@ -63,12 +69,13 @@ function identify(record: Omit<PackAssertion, 'id' | 'claim'>): PackAssertion {
 
 /**
  * A pack whose every claim is inside §4.1's binary core, and which between them touches every
- * shape the mapping has to carry: identifier arguments, each of §3.2's literal types, a `typed`
- * literal, an OWL-Time `valid_time`, an embedding model, non-scalar `prov` fields, a link record
- * and an entity record.
+ * shape the mapping has to carry: identifier arguments, literal arguments under two different
+ * rule 5 branches, an OWL-Time `valid_time`, an embedding model, non-scalar `prov` fields, a link
+ * record and an entity record. A `^^` typed literal is deliberately NOT among them — see the
+ * §3.2-rule-1 tests at the bottom of this file, which is where that form's story now lives.
  */
 const pack: GroundingPack = {
-  kgp_version: '0.5.2',
+  kgp_version: '0.6.0',
   pack_id: 'sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   producer: 'analyzer',
   worlds: ['worldsim:world:alderforest'],
@@ -116,8 +123,11 @@ const pack: GroundingPack = {
     identify({
       world: 'worldsim:world:alderforest',
       relation: 'reg:named',
-      args: [{ type: 'string', value: 'Renaud' }, { type: 'typed', value: '3', datatype: 'ex:rank' }],
-      hash_input: 'worldsim:world:alderforest|reg:named("Renaud","3"^^ex:rank)',
+      // Both positions are typed `string`, so both travel under rule 5's string branch. The
+      // `^^` form is NOT here any more: rule 1 names the branch, so rule 5's typed-literal form
+      // "cannot arise for a claim argument" (KGP 0.6.0). It survives only outside HASH_INPUT.
+      args: [{ type: 'string', value: 'Renaud' }, { type: 'string', value: '3' }],
+      hash_input: 'worldsim:world:alderforest|reg:named("Renaud","3")',
       provenance: { source: 'analyzer', confidence: 0.75, note: null },
       license: 'CC-BY-SA-4.0',
       egress: 'exportable',
@@ -281,7 +291,7 @@ describe.each(ENCODINGS)('reading a $name projection back (§4.1 rule 1)', ({ vi
     expect(recovered.assertions).toHaveLength(3);
     expect(recovered.links).toHaveLength(1);
     expect(recovered.assertions[1]?.args[1]).toEqual({ type: 'integer', value: 4200 });
-    expect(recovered.assertions[2]?.args[1]).toEqual({ type: 'typed', value: '3', datatype: 'ex:rank' });
+    expect(recovered.assertions[2]?.args[1]).toEqual({ type: 'string', value: '3' });
     expect(recovered.assertions[0]?.provenance.window).toEqual({ from: 12, to: 44 });
     expect(recovered.assertions[0]?.provenance.extracted).toBe(true);
   });
@@ -396,7 +406,7 @@ describe('what §4.1 rule 2 rejects, and what it takes to check at all', () => {
     // same projection under a registry that calls it asymmetric and the id no longer re-derives:
     // the signature really is doing work here, not decorating the call.
     const asymmetric: RelationLookup = (relation) =>
-      relation === 'same_as' ? signature('same_as', ['left', 'right']) : relations(relation);
+      relation === 'same_as' ? signature('same_as', ['left', 'right'], ['id', 'id']) : relations(relation);
     expect(readProjection(ENCODINGS[0]!.view(pack), { relations }).pack.links).toHaveLength(1);
     expect(() => readProjection(ENCODINGS[0]!.view(pack), { relations: asymmetric })).toThrow(
       /re-derives/,

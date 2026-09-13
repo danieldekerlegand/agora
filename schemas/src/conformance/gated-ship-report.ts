@@ -37,8 +37,10 @@
  * 1. **Undisclosed** — a shipped tasklist declares a koine gate and the register says nothing
  *    about it. This is `55` as it stood, and it is the case the story exists for.
  * 2. **Stale-absent** — an entry claims the clause is missing and koine now has it. The surface
- *    is running against text nobody read; rewrite it and delete the entry. Same delete-on-close
- *    rule as `DECLARED_LAGS` in `schemas/src/versions.ts`.
+ *    is running against text nobody read; rewrite it and re-verdict the entry `ratified`. Same
+ *    disclosure-cannot-outlive-its-gap rule as `DECLARED_LAGS` in `schemas/src/versions.ts` —
+ *    but NOT the same close: a lag declaration is deleted, this entry is re-verdicted, because
+ *    the tasklist underneath it goes on declaring a gate it went on shipping (see the register).
  * 3. **Stale-present** — an entry claims koine ratified the clause and koine's document does not
  *    contain it. The gate was recorded as held when it was not.
  * 4. **Orphaned** — an entry names a tasklist that no longer declares a gate (or no longer
@@ -112,9 +114,17 @@ export interface GateDeclaration {
  * The register. One entry per shipped tasklist that declared a koine gate — no more, no fewer,
  * both directions enforced (an undisclosed gate fails, an orphaned entry fails).
  *
- * Adding an entry is a claim, re-checked on every run against koine's own text. Deleting one is
- * how a closed gate leaves: when koine folds a `shipped-ahead` clause, the run goes red until the
- * surface is rewritten against the ratified text and the entry is removed.
+ * Adding an entry is a claim, re-checked on every run against koine's own text. **Re-verdicting**
+ * one is how a closed gate leaves: when koine folds a `shipped-ahead` clause, the run goes red
+ * until the surface is rewritten against the ratified text and the entry becomes `ratified`,
+ * carrying the koine version the fold was read at and the change that rewrote the surface.
+ *
+ * Deleting it is NOT the close, and that is checkable rather than a matter of taste: the tasklist
+ * is retired, its document still declares the gate, and it still shipped — so with no entry the
+ * very next run fails it as **undisclosed** instead. Deletion belongs to the other case only, an
+ * entry whose tasklist stopped declaring a gate, which `orphaned` already fails on. This is the
+ * same maintenance rule `docs/reference/uncontracted-surfaces.md` states for its own register:
+ * the entry stays and gains the clause that closed it; it is deleted only when the surface is.
  */
 export const GATE_DECLARATIONS: GateDeclaration[] = [
   {
@@ -148,15 +158,27 @@ export const GATE_DECLARATIONS: GateDeclaration[] = [
       'vocabulary against it."',
     doc: 'specs/conformance-scenario.md',
     clause: ['emitted telemetry', 'emitted-telemetry', 'observability', 'observed span', 'ObservedSpan'],
-    verdict: 'shipped-ahead',
+    verdict: 'ratified',
     note:
-      'It shipped the vocabulary anyway (mergedToMain 9ec7350): `console/src/kcs/spans.ts`’s ' +
-      'thirteen-field `ObservedSpan`, the two-carrier recognition rule, and the three KCS §5 ' +
-      'predicates that read a record when one is present (tier_resolved, cost_within_ceiling, ' +
-      'refused). It has since left the console into `studio/`, and koine’s own gate cites ' +
-      '`console/evidence/kcs-live-run.json` by content address — so koine depends on a ' +
-      'format koine never specified. Argued in docs/reference/uncontracted-surfaces.md §1.1.',
-    proposal: 'docs/reference/koine-adr-kcs-emitted-telemetry.md (+ its koine-side tasklist)',
+      'CLOSED, and closed the way this register says a gate closes: the surface was rewritten ' +
+      'against the ratified text and this entry was RE-VERDICTED rather than deleted. What it ' +
+      'shipped ahead (mergedToMain 9ec7350) was `console/src/kcs/spans.ts`’s thirteen-field ' +
+      '`ObservedSpan`, a two-carrier recognition rule and the three KCS §5 predicates that read ' +
+      'it — a format koine had never written, which koine’s own gate then cited by content ' +
+      'address. The proposal that carried it back, ' +
+      '`docs/reference/koine-adr-kcs-emitted-telemetry.md`, was ratified as **KCS 0.4.0 §9 (the ' +
+      'exchange record) and §5.1 (evidence precedence)**, read at koine `bcc9c48` (2026-09-12). ' +
+      'The surface now reads koine’s fields and no others: `spans.ts` is gone, replaced by ' +
+      '`console/src/kcs/exchange.ts` (§9’s `kind` discriminator, KCB §7.1’s `{ name, version }` ' +
+      'pair, `callee`/`refs`, the closed four-token `status`, §9c’s denominated amounts, §9e’s ' +
+      '`tier` as the provenance trust tier alone) and `console/src/kcs/evidence.ts` (§5.1’s ' +
+      'binding-on-facts, observation-outranks-record ordering, report-a-disagreement rule and ' +
+      'the no-evidence fail). Two things the rewrite CORRECTED rather than renamed: the old ' +
+      'reader read a record FIRST and fell back to the runner’s own outcome, which §5.1(a) ' +
+      'forbids; and this tree’s own sample emitters carried KCB price tiers and ladder rungs in ' +
+      '`tier`, which §9(e) makes a non-conformant record. The pin advanced to 0.4.0 in the same ' +
+      'change and its `DECLARED_LAGS` entry was deleted. Still argued, as history, in ' +
+      'docs/reference/uncontracted-surfaces.md §1.1.',
   },
   {
     tasklist: '56-kmi-media-map-complete-predicate',
@@ -497,8 +519,12 @@ export function auditGates(
         message:
           `${gate.id}: koine FOLDED this clause — koine/${docPath} now carries ` +
           `${entry.clause.join(' / ')}, and the register still says it is absent. Rewrite the ` +
-          'surface against the ratified text, then DELETE this entry: a disclosure that outlives ' +
-          'its gap reads as a gap nobody re-checked (same rule as DECLARED_LAGS)',
+          "surface against the ratified text, then re-verdict this entry `ratified` with a note " +
+          'naming the koine version the fold was read at and the change that rewrote the ' +
+          'surface: a disclosure that outlives its gap reads as a gap nobody re-checked. Do NOT ' +
+          'delete it — this tasklist still declares a gate and still shipped, so an absent entry ' +
+          'fails again as undisclosed. Deleting is for an entry whose tasklist stopped declaring ' +
+          'a gate, which is what `orphaned` already covers',
       });
       continue;
     }

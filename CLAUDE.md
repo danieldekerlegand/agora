@@ -164,8 +164,13 @@ the lag**; a declaration on a row that is no longer lagging is itself a gate fai
 suppressed either way: every held row is printed on every run, red or green.
 
 The same vendor-with-drift-gate shape covers koine's JSON Schemas
-(`scripts/regen-koine-schemas.mjs --check`) — anything mirrored from koine gets a gate that fails
-when the mirror rots.
+(`scripts/regen-koine-schemas.mjs --check`) and its vocabulary TSVs
+(`schemas/src/koine-fixture-drift.test.ts`) — anything mirrored from koine gets a gate that fails
+when the mirror rots. **A `DECLARED_LAGS` entry greens the PIN gate and nothing else**, and that is
+the design: the mirrors read koine's bytes rather than its `**Spec version:**` headers, so a held
+row whose fold also widened a mirror leaves that mirror red. Regenerating one on its own is the
+failure the hold exists to prevent — a vendored schema admitting a token the implementation does
+not carry — so each mirror is regenerated **by** the change that closes its row, never before it.
 
 **A tasklist that says it is gated on koine is a claim, and `check-gated-ships` re-checks it.**
 The pin gate catches a *version* that outran koine; `schemas/src/conformance/gated-ship-report.ts`
@@ -176,9 +181,16 @@ for each one that **shipped**, requires a `GATE_DECLARATIONS` entry naming the k
 the clause phrases that appear in it iff the clause landed. It **reports** a surface that shipped
 ahead — loudly, on every run, exit 0, because shipping ahead of a contract is sometimes right. It
 **fails** only on a disclosure defect: an undisclosed gated ship, or an entry koine's own text no
-longer supports. Same delete-on-close rule as `DECLARED_LAGS`: when koine folds the clause, the
-run goes red until the surface is rewritten against the ratified text and the entry is deleted.
-See `docs/reference/uncontracted-surfaces.md` for the surfaces themselves.
+longer supports. Same cannot-outlive-its-gap rule as `DECLARED_LAGS` — when koine folds the clause,
+the run goes red until the surface is rewritten against the ratified text — but **not** the same
+close. A lag declaration is **deleted**; a gate declaration is **re-verdicted `ratified`**, carrying
+the koine version the fold was read at and the change that rewrote the surface. Deleting it is not
+a close and the gate proves it: the tasklist is retired, its document still declares the gate, it
+still shipped, so with no entry the next run fails the same tasklist as *undisclosed* instead.
+Deletion belongs to the other case only — a tasklist that stopped declaring a gate, which
+`orphaned` already fails on. See `docs/reference/uncontracted-surfaces.md` for the surfaces
+themselves; its own register's maintenance rule is the same one ("the entry stays and gains the
+clause that closed it; an entry is deleted only when the surface is").
 
 ## The contracts live in ../koine
 

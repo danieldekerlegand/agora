@@ -1,0 +1,57 @@
+{
+  "identity": "refkb:agent:resolver",
+  "invoke": {
+    "resolve.lineage": {
+      "body": {
+        "links": [
+          {
+            "id": "refkb:claim:sha256-a10d41",
+            "relation": "based_on",
+            "subject": "orchestrator:model:sfx-lora-v1",
+            "object": "refkb:model:audio-diffusion-open",
+            "confidence": 1,
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "refkb:src:lineage-walk",
+              "asserted": "2026-09-05T12:00:00Z"
+            }
+          },
+          {
+            "id": "refkb:claim:sha256-b2e155",
+            "relation": "based_on",
+            "subject": "orchestrator:model:voice-convert-v1",
+            "object": "refkb:model:voice-convert-base",
+            "confidence": 1,
+            "prov": {
+              "agent": "refkb:agent:resolver",
+              "activity": "refkb:src:lineage-walk",
+              "asserted": "2026-09-05T12:00:00Z"
+            }
+          }
+        ],
+        "entities": [
+          {
+            "id": "refkb:model:audio-diffusion-open",
+            "kind": "model",
+            "modality": "text-to-audio",
+            "external_anchor": "ext:hf:audio-diffusion-open",
+            "license": "Apache-2.0",
+            "egress": "exportable"
+          },
+          {
+            "id": "refkb:model:voice-convert-base",
+            "kind": "model",
+            "modality": "audio-to-audio",
+            "external_anchor": null,
+            "license": "CC-BY-NC-4.0",
+            "egress": "exportable",
+            "note": "a community checkpoint with no Hub coordinate, and non-commercially licensed - which by FT-B's base-model clause makes the finetuned model non-commercial however permissive the corpus. For audio-to-audio, whose typical bases are community checkpoints rather than foundation models, that is the ORDINARY case"
+          }
+        ],
+        "registry": {
+          "entity_types": "registry/entity-types.tsv refines a model entity by modality against enums/modality.tsv, and both audio tokens are in that file - so a model entity for an audio base or a finetuned voice model is expressible with NO registry edit"
+        }
+      }
+    }
+  }
+}

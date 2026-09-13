@@ -8,6 +8,7 @@ import {
   bridgedProjectsOf,
   crossesAsClaim,
   diffSignatures,
+  isArgType,
   isRegistryDocument,
   parseRegistry,
   parseVocabulary,
@@ -115,9 +116,48 @@ describe('the real koine registry', () => {
     expect(names).toContain('soc:parent_of');
     expect(new Set(names).size).toBe(names.length);
     const parentOf = relations.find((row) => row.relation === 'soc:parent_of');
-    expect(parentOf && relationSignature(parentOf)).toBe('soc:parent_of · 2 · parent|child · false');
+    expect(parentOf && relationSignature(parentOf)).toBe(
+      'soc:parent_of · 2 · parent|child · id|id · false',
+    );
     // An inverse is a reading, not a relation: it is named but never given a row.
     expect(names).not.toContain('soc:child_of');
+  });
+
+  it('types every published position, which is what makes a claim id derivable (§3.2 rule 1)', () => {
+    // KGP 0.6.0 made the `arg_types` token the ONLY thing that selects an argument's rule, and
+    // §3.2's "a position the registry does not type" clause says a producer refuses to mint over
+    // an untyped one. koine publishes none: every row is typed at every position, and the spec
+    // states the count. If that ever stops being true, the refusal path is the one that runs.
+    for (const row of relations) {
+      expect(row.argTypes, row.relation).toHaveLength(row.arity);
+      for (const token of row.argTypes ?? []) expect(isArgType(token)).toBe(true);
+    }
+    // The two positions koine types with a literal token — the only rows where rule 1 changes
+    // which branch an argument takes, and therefore the only rows INT-3 could have bitten.
+    const literalTyped = relations
+      .filter((row) => (row.argTypes ?? []).some((token) => token !== 'id'))
+      .map((row) => `${row.relation}:${(row.argTypes ?? []).join('|')}`);
+    expect(literalTyped).toEqual(['cine:says:id|string', 'cine:reads:id|string']);
+  });
+
+  it('rejects a token that names no rule, rather than reading it as a literal', () => {
+    const header = KOINE_VOCABULARY[0]?.text.split('\n')[0] ?? '';
+    expect(() =>
+      parseVocabulary([
+        {
+          path: 'test.tsv',
+          text: `${header}\nlikes\t2\ta|b\tid|uuid\tfalse\thorn-safe\tcore\t\tNo such rule\n`,
+        },
+      ]),
+    ).toThrow(/selects the canonicalization rule/);
+    expect(() =>
+      parseVocabulary([
+        {
+          path: 'test.tsv',
+          text: `${header}\nlikes\t2\ta|b\tid\tfalse\thorn-safe\tcore\t\tOne token, two roles\n`,
+        },
+      ]),
+    ).toThrow(/positionally parallel/);
   });
 });
 
@@ -221,8 +261,8 @@ const FOREIGN_VOCABULARY = [
   {
     path: 'registry/relations.tsv',
     text:
-      `relation\tarity\targ_roles\tsymmetric\ttier\tdomain\tinverse\tdescription\n` +
-      `moored_in\t2\tvessel|harbour\tfalse\thorn-safe\tcore\t\tA vessel is moored in a harbour\n`,
+      `relation\tarity\targ_roles\targ_types\tsymmetric\ttier\tdomain\tinverse\tdescription\n` +
+      `moored_in\t2\tvessel|harbour\tid|id\tfalse\thorn-safe\tcore\t\tA vessel is moored in a harbour\n`,
   },
 ];
 
@@ -292,28 +332,30 @@ describe('parseVocabulary', () => {
   it('rejects a row that dropped a tab', () => {
     // The empty `inverse` column is two tabs; an edit that collapses them yields 7 columns.
     expect(() =>
-      parseVocabulary(withRow('likes\t2\ta|b\tfalse\thorn-safe\tcore\tSomeone likes someone')),
+      parseVocabulary(withRow('likes\t2\ta|b\tid|id\tfalse\thorn-safe\tcore\tSomeone likes someone')),
     ).toThrow(/tab-separated columns/);
   });
 
   it('rejects an arity that disagrees with the roles, and a tier that is not one', () => {
     expect(() =>
-      parseVocabulary(withRow('likes\t3\ta|b\tfalse\thorn-safe\tcore\t\tArity lies')),
+      parseVocabulary(withRow('likes\t3\ta|b\tid|id\tfalse\thorn-safe\tcore\t\tArity lies')),
     ).toThrow(/arg_roles/);
     expect(() =>
-      parseVocabulary(withRow('likes\t2\ta|b\tfalse\tlocal-only\tcore\t\tNot a dialect tier')),
+      parseVocabulary(withRow('likes\t2\ta|b\tid|id\tfalse\tlocal-only\tcore\t\tNot a dialect tier')),
     ).toThrow(/dialect tier/);
   });
 
   it('rejects a symmetric relation that claims an inverse', () => {
     expect(() =>
-      parseVocabulary(withRow('likes\t2\ta|b\ttrue\thorn-safe\tcore\tliked_by\tIts own inverse')),
+      parseVocabulary(withRow('likes\t2\ta|b\tid|id\ttrue\thorn-safe\tcore\tliked_by\tIts own inverse')),
     ).toThrow(/its own inverse/);
   });
 
   it('rejects a domain that disagrees with the namespace, and a duplicate name', () => {
     expect(() =>
-      parseVocabulary(withRow('cine:pans\t2\tshot|subject\tfalse\thorn-safe\tcore\t\tWrong domain')),
+      parseVocabulary(
+        withRow('cine:pans\t2\tshot|subject\tid|id\tfalse\thorn-safe\tcore\t\tWrong domain'),
+      ),
     ).toThrow(/disagrees with the relation's namespace/);
     const twice = KOINE_VOCABULARY[3];
     expect(twice).toBeDefined();
@@ -327,7 +369,7 @@ describe('parseVocabulary', () => {
       file.path.endsWith('social.tsv')
         ? {
             ...file,
-            text: `${file.text}soc:child_of\t2\tchild|parent\tfalse\thorn-safe\tsoc\t\tThe inverse, again\n`,
+            text: `${file.text}soc:child_of\t2\tchild|parent\tid|id\tfalse\thorn-safe\tsoc\t\tThe inverse, again\n`,
           }
         : file,
     );
@@ -361,6 +403,7 @@ describe('signature immutability', () => {
           relation: 'soc:befriends',
           arity: 2,
           argRoles: ['a', 'b'],
+          argTypes: ['id', 'id'],
           symmetric: true,
           tier: 'horn-safe',
           domain: 'soc',
@@ -386,8 +429,8 @@ describe('signature immutability', () => {
       {
         kind: 'relation',
         name: 'soc:parent_of',
-        published: 'soc:parent_of · 2 · parent|child · false',
-        candidate: 'soc:parent_of · 2 · child|parent · false',
+        published: 'soc:parent_of · 2 · parent|child · id|id · false',
+        candidate: 'soc:parent_of · 2 · child|parent · id|id · false',
       },
     ]);
     expect(() => {

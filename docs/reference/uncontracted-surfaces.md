@@ -30,7 +30,7 @@ entry is in the first class today.
 
 | # | Surface | Where | Read outside agora? |
 |---|---|---|---|
-| 1 | The emitted-exchange (span) vocabulary | `console/src/kcs/spans.ts` | No — but it has already crossed a package boundary *inside* agora |
+| 1 | ~~The emitted-exchange (span) vocabulary~~ — **CLOSED 2026-09-12**: koine folded it as KCS 0.4.0 §9 + §5.1, and the surface was rewritten against the ratified text | was `console/src/kcs/spans.ts`; now `console/src/kcs/exchange.ts` + `console/src/kcs/evidence.ts` | No — and there is nothing left to read that koine does not specify |
 | 2 | The KCS run-evidence document and its content address | `console/evidence/kcs-live-run.json`, `console/src/live/evidence.ts`, `console/src/kcs/archive.ts` | **YES — koine's ratification gate cites the path and quotes the `sha256-…`** |
 | 3 | The §5 vocabulary drift: `media_map_complete` in, `structure_matches` out | `console/src/kcs/assertions.ts:58` | **YES — koine wrote it down as finding DR-10 and named the fix as downstream work** |
 | 4 | How a spend ceiling travels, and how spend is reported back | `clients/sdk/src/openai.ts:40`, `schemas/src/manifest.ts:97`, `provider-router/src/agora_provider_router/router.py:110` | Exported on the one publishable SDK surface; no known external consumer |
@@ -62,8 +62,7 @@ What shipped:
   (`SPAN_KINDS`, `spans.ts:53`) or nests its fields under a `span` key (`SPAN_CONTAINERS`,
   `spans.ts:56`), *and* names a `verb` or a `capability`.
 - **Three of KCS §5's five control-plane predicates evaluated off it.** `tier_resolved`,
-  `cost_within_ceiling` and `refused` call `context.log.spansForStep(id)`
-  (`assertions.ts:112`, `:142`, `:183`). §5 is ratified text and its predicates are koine's.
+  `cost_within_ceiling` and `refused` called `context.log.spansForStep(id)`. §5 is ratified text and its predicates are koine's.
   **Corrected 2026-08-26** (this entry first said the shape was the *only* evidence agora accepts —
   it is not): each predicate falls back to the step's own outcome when no record is present, but
   where a record **is** present it *dominates*, and a record missing the operand fails the assertion
@@ -89,10 +88,48 @@ Three things make this the sharpest instance rather than one more item on a list
    capability-usage panels are computed from it. Every consumer that reads the shape from agora
    rather than from koine makes the reconciliation more expensive.
 
-**Verdict: BELONGS IN KOINE.** Not "delete it" — the vocabulary is real, in use, and the rewrite
-that produced it was sound work. What is missing is the contract half, and it is now drafted:
-[the emitted-exchange record, proposed to koine](koine-adr-kcs-emitted-telemetry.md), with
-[the koine-side tasklist](koine-tasklist-kcs-emitted-telemetry.json) it needs.
+**Verdict: BELONGS IN KOINE — and it went there. CLOSED 2026-09-12.**
+
+Not "delete it" then, and not deleted now: this register's own maintenance rule is that *the entry
+stays and gains the clause that closed it; an entry is deleted only when the surface is*. Everything
+above stands as the record of what was true until koine ratified the clause, and what follows is the
+close.
+
+koine published **KCS 0.4.0** on 2026-09-12 (read here at `bcc9c48`), folding
+[the proposal](koine-adr-kcs-emitted-telemetry.md) as **§9, the exchange record**, together with
+**§5.1, the evidence-precedence rule** — which koine published *with* it, on the argument §3f of
+that draft makes: §9 is unsafe without a stated precedence, because two conformant runners resolving
+one disagreement differently produce different conformance reports from one run.
+
+**The clause that closed it, and what the rewrite had to correct.** `spans.ts` is gone.
+`console/src/kcs/exchange.ts` reads §9's fields and no others — §9(b)'s `kind` discriminator (the
+`span:` envelope was agora's own and koine minted none), KCB §7.1's `{ name, version }` pair rather
+than the bare `capability` name, `callee` and `refs` under koine's spellings, §9(c)'s `ceiling` and
+`spend` as amounts that each **state their unit**, §9(d)'s CLOSED four-token `status`, and §9(e)'s
+`tier` as the **provenance trust tier** and no other axis. `console/src/kcs/evidence.ts` is §5.1.
+Three of the corrections are defects this register did not have the contract to name:
+
+1. **The precedence was backwards.** The correction dated 2026-08-26 above is the fact; §5.1(a) is
+   the rule it was missing. A record *dominated* the runner's own observation, and §5.1(a) says a
+   direct observation outranks an attributed record **always** and forbids the reverse ordering —
+   because emission is optional and droppable, so a record is a declaration and not a measurement,
+   and conformance evidence a subject can author is not evidence.
+2. **The binding was by log adjacency.** `spansForStep(id)` filtered records by which step the log
+   happened to be recording — the one basis §5.1(b) rules out by name. Records now bind on the facts
+   they state, which moved one real assertion: `kcs:cross-owner-posture` asserted
+   `cost_within_ceiling` over the *subscribe leg the record arrived on* rather than the *invoke leg
+   the record is about*.
+3. **agora's own sample emitters were non-conformant.** They carried KCB **price** tiers (`free`,
+   `paid`) and **ladder rungs** (`local-model`) in `tier`, which §9(e) reserves for the provenance
+   trust tier. §5.1(e) is explicit that such a record is not a disagreement about the tier — it is a
+   non-conformant record, reported rather than compared — so the reader reports it and the fixtures
+   were corrected.
+
+The KCS pin advanced 0.3.0 → 0.4.0 in the same change, its `DECLARED_LAGS` entry was deleted, and
+`GATE_DECLARATIONS`' `55` entry was **re-verdicted `ratified`** (not deleted — a deleted entry fails
+the same tasklist again as *undisclosed*). Point 3 above — *it is a reader with no writer* — is
+unchanged by the fold and is no longer a defect: §9(a) says in terms that a participant emitting no
+record is fully conformant, and what §9 fixes is observation, not instrumentation.
 
 *Not in scope of that ADR, and named here so it is not mistaken for part of it:* the console's
 `FeedPlane` value `'control'` (`console/src/monitor/feed.ts:26`) is a fourth bucket beside KCB

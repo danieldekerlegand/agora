@@ -29,3 +29,13 @@ translation/crates/core/fixtures/golden/datalog/graph.dl
 translation/crates/core/fixtures/golden/datalog/graph.pl
 translation/crates/core/fixtures/golden/datalog/graph.problog.pl
 translation/crates/core/canonical-schema.json
+
+# --- the koine relation-registry snapshot -------------------------------------------------
+# Added 2026-09-12, with the KGP 0.6.0 `arg_types` close. The fixture is emitted VERBATIM from
+# koine's own `registry/*.tsv` by `schemas/scripts/regen-koine-fixture.mjs`, and a relation's
+# `description` cell may cite a koine document — `registry/relations/eval.tsv` cites
+# `docs/reference/eval-relation-domain.md`, which exists in koine and never did here. The path is
+# correct where it was written; rewriting it would make the snapshot stop being koine's bytes,
+# which is the one property a drift mirror has. Same shape as the Datalog headers above: the file
+# is a byte-exact artifact of another repo's text, so it is not checked as a citer.
+schemas/src/fixtures/koine-registry.ts

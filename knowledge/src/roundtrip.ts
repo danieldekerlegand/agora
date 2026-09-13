@@ -13,6 +13,7 @@
  * | §7 | the confidence, license-class and `local-only` filters, **per encoding** | {@link FILTER_CLAIMS} |
  * | §4.1 | `valid_time` through OWL-Time (`time:hasTime` → `ProperInterval`) | {@link BINARY_CORE_CLAIMS} |
  * | §4.1 | a relation outside the binary core, omitted **with a report** | {@link ARITY_3_CLAIMS} |
+ * | §3.2 rule 1 | the registry's `arg_types` token selects the rule, and nothing else may | {@link ARG_TYPE_CLAIMS} |
  *
  * **The packs are built, never typed out.**  Every one goes through {@link admitClaims} and
  * {@link buildPack}, so the corpus is packs this bridge actually produces: the §7 filters really
@@ -21,8 +22,11 @@
  * prove only that the reader can read what the same file wrote.
  *
  * **The registry is koine's**, snapshotted (`@agora/schemas/fixtures`) rather than invented — with
- * exactly one declared exception, {@link ARITY_3_EXTENSION}, because koine publishes no relation
- * of arity > 2 and §4.1's "omitted with a report" arm needs one to refuse.
+ * the declared exceptions in {@link FIXTURE_EXTENSIONS}, each of which exists because koine's
+ * published registry has no row that reaches the arm being exercised: no relation of arity > 2 for
+ * §4.1's "omitted with a report", no position typed `integer` / `decimal` / `boolean` / `datetime`
+ * for the rule 5 branches, and — necessarily — no untyped position at all, since koine types every
+ * one it publishes.
  *
  * Nothing here is a test: `roundtrip.test.ts` asserts on it and `evidence.ts` writes it down, so
  * the same corpus backs both the gate and the artifact koine cites.
@@ -30,6 +34,7 @@
 import {
   canonicalJson,
   parseVocabulary,
+  type ArgType,
   type Json,
   type RelationRow,
 } from '@agora/schemas';
@@ -71,26 +76,92 @@ const CREATED = '2026-08-28T00:00:00.000Z';
  * It is marked `fixture` in its own domain, and it is the only row here a reader should not
  * expect to find in koine.
  */
-export const ARITY_3_EXTENSION: RelationRow = {
-  relation: 'fixture:traded_with_via',
-  arity: 3,
-  argRoles: ['from', 'to', 'via'],
+export const ARITY_3_EXTENSION: RelationRow = extension(
+  'fixture:traded_with_via',
+  ['from', 'to', 'via'],
+  ['id', 'id', 'id'],
+  'the arity>2 case §4.1 omits with a report',
+);
+
+/**
+ * The rule 5 branches koine's own registry does not reach.
+ *
+ * KGP §3.2 rule 1 (folded at 0.6.0) hands the choice of rule to the registry's `arg_types` token,
+ * and koine's thirty-one published rows type twenty-nine positions `id` and two `string` — so the
+ * `integer`, `decimal`, `boolean` and `datetime` branches have no published relation to be
+ * exercised over. Declaring one apiece is the honest way to keep covering them: the alternative is
+ * emitting an integer at a position koine types `string`, which is precisely what rule 1 forbids.
+ */
+export const LITERAL_EXTENSIONS: readonly RelationRow[] = [
+  extension('fixture:frame_index', ['frame', 'index'], ['id', 'integer'], "rule 5's integer branch"),
+  extension(
+    'fixture:frame_confidence',
+    ['frame', 'score'],
+    ['id', 'decimal'],
+    "rule 5's decimal branch",
+  ),
+  extension('fixture:frame_is_key', ['frame', 'flag'], ['id', 'boolean'], "rule 5's boolean branch"),
+  extension(
+    'fixture:frame_captured_at',
+    ['frame', 'at'],
+    ['id', 'datetime'],
+    "rule 5's date/time branch",
+  ),
+];
+
+/**
+ * The one row that types NOTHING — the case §3.2's "A position the registry does not type" exists
+ * for, and the only way to reach it, since every row koine publishes is typed at every position.
+ * A claim over it is refused rather than guessed at: there is no default and no fallback.
+ */
+export const UNTYPED_EXTENSION: RelationRow = {
+  relation: 'fixture:untyped_link',
+  arity: 2,
+  argRoles: ['a', 'b'],
   symmetric: false,
   tier: 'grounding-only',
   domain: 'fixture',
   description:
-    'A registry EXTENSION declared by agora for this corpus only (KGP §3.2): the arity>2 case ' +
-    '§4.1 omits with a report. Not a koine relation.',
+    'A registry EXTENSION declared by agora for this corpus only (KGP §3.2): a relation a ' +
+    'participant minted and did not type, which is one of the two cases §3.2 names. Not a koine ' +
+    'relation.',
   source: 'agora:knowledge/src/roundtrip.ts',
 };
 
-const KOINE_ROWS = new Map(parseVocabulary(KOINE_VOCABULARY).map((row) => [row.relation, row]));
+/** Every row this corpus declares that koine does not publish, in one place a reader can check. */
+export const FIXTURE_EXTENSIONS: readonly RelationRow[] = [
+  ARITY_3_EXTENSION,
+  ...LITERAL_EXTENSIONS,
+  UNTYPED_EXTENSION,
+];
 
-/** koine's published registry, plus the one declared extension. */
+function extension(
+  relation: string,
+  argRoles: readonly string[],
+  argTypes: readonly ArgType[],
+  why: string,
+): RelationRow {
+  return {
+    relation,
+    arity: argRoles.length,
+    argRoles,
+    argTypes,
+    symmetric: false,
+    tier: 'grounding-only',
+    domain: 'fixture',
+    description:
+      `A registry EXTENSION declared by agora for this corpus only (KGP §3.2): ${why}. ` +
+      'Not a koine relation.',
+    source: 'agora:knowledge/src/roundtrip.ts',
+  };
+}
+
+const KOINE_ROWS = new Map(parseVocabulary(KOINE_VOCABULARY).map((row) => [row.relation, row]));
+const EXTENSION_ROWS = new Map(FIXTURE_EXTENSIONS.map((row) => [row.relation, row]));
+
+/** koine's published registry, plus the declared extensions. */
 export const ROUNDTRIP_RELATIONS: RelationLookup = (relation) =>
-  relation === ARITY_3_EXTENSION.relation
-    ? ARITY_3_EXTENSION
-    : KOINE_ROWS.get(relation);
+  EXTENSION_ROWS.get(relation) ?? KOINE_ROWS.get(relation);
 
 /* ── the packs ───────────────────────────────────────────────────────────────────────── */
 
@@ -99,6 +170,11 @@ export const ROUNDTRIP_RELATIONS: RelationLookup = (relation) =>
  *
  * `cine:commands` is the pressure test's own relation (koine `registry/relations/cinematography.tsv`),
  * which is why §3.3's worked example is written over it.
+ *
+ * "Every shape" is now read off the REGISTRY, not off the values: rule 1 (KGP 0.6.0) types each
+ * position, so each claim here sits on a relation whose token names the branch it travels under.
+ * The `^^` typed-literal form is absent because rule 5 closed it off for a claim argument —
+ * {@link ARG_TYPE_CLAIMS} is where it appears now, as something the gate refuses.
  */
 export const BINARY_CORE_CLAIMS: readonly Claim[] = [
   {
@@ -127,39 +203,43 @@ export const BINARY_CORE_CLAIMS: readonly Claim[] = [
     prov: { source: 'worldsim', confidence: 1 },
   },
   {
+    // koine types `cine:reads`'s second position `string`, so the OCR text travels under rule 5's
+    // string branch — not because it looks like prose, but because the registry says so (rule 1).
     world: WORLD,
     relation: 'cine:reads',
+    args: [`${WORLD}:ent:frame-8842`, { type: 'string', value: 'GARRISON 4200' }],
+    license: 'CC0-1.0',
+    prov: { source: 'analyzer', confidence: 0.8 },
+  },
+  // The four rule 5 branches koine's registry types no position with, over the extension rows
+  // declared for exactly that gap. Emitting these at `cine:reads` instead would be the INT-3
+  // defect itself: one observation, two producers, two renderings, two claim ids.
+  {
+    world: WORLD,
+    relation: 'fixture:frame_index',
     args: [`${WORLD}:ent:frame-8842`, { type: 'integer', value: 4200 }],
     license: 'CC0-1.0',
     prov: { source: 'analyzer', confidence: 0.8 },
   },
   {
     world: WORLD,
-    relation: 'cine:reads',
+    relation: 'fixture:frame_confidence',
     args: [`${WORLD}:ent:frame-8843`, { type: 'decimal', value: 0.5 }],
     license: 'CC0-1.0',
     prov: { source: 'analyzer', confidence: 0.8 },
   },
   {
     world: WORLD,
-    relation: 'cine:reads',
+    relation: 'fixture:frame_is_key',
     args: [`${WORLD}:ent:frame-8844`, { type: 'boolean', value: true }],
     license: 'CC0-1.0',
     prov: { source: 'analyzer', confidence: 0.8 },
   },
   {
     world: WORLD,
-    relation: 'cine:reads',
+    relation: 'fixture:frame_captured_at',
     args: [`${WORLD}:ent:frame-8845`, { type: 'datetime', value: '2026-03-04T05:06:07.000Z' }],
     license: 'CC0-1.0',
-    prov: { source: 'analyzer', confidence: 0.8 },
-  },
-  {
-    world: WORLD,
-    // §3.2 rule 5's `value^^type-curie`, for a literal a bare one would make ambiguous.
-    relation: 'cine:reads',
-    args: [`${WORLD}:ent:frame-8846`, { type: 'typed', value: '3', datatype: 'ex:rank' }],
-    license: 'CC-BY-4.0',
     prov: { source: 'analyzer', confidence: 0.8 },
   },
   {
@@ -279,6 +359,66 @@ export const ARITY_3_CLAIMS: readonly Claim[] = [
   },
 ];
 
+/**
+ * §3.2 rule 1, folded at KGP 0.6.0 — **the registry types the position, and nothing else may.**
+ *
+ * INT-3 is the finding this closes: three participants rendered one observation three ways because
+ * each read the argument's own syntax to decide whether it was a CURIE or a literal, so one fact
+ * minted three claim ids and merged with nothing. The fold makes the `arg_types` token the only
+ * evidence, and makes every other source of evidence a MUST NOT — the value's syntax, a grammar's
+ * whitespace rule, what the value looks like.
+ *
+ * One claim crosses and four are refused, each refusal naming a different way the rule can be
+ * broken. They are in the corpus rather than only in a unit test because a rule that has never
+ * been seen to bite on a real pack is a rule nobody can cite.
+ */
+export const ARG_TYPE_CLAIMS: readonly Claim[] = [
+  {
+    // Conformant: koine types `cine:says` `id|string`, and that is how it travels.
+    world: WORLD,
+    relation: 'cine:says',
+    args: [`${WORLD}:ent:npc-renaud`, { type: 'string', value: 'The ford holds.' }],
+    license: 'CC0-1.0',
+    prov: { source: 'worldsim', confidence: 1 },
+  },
+  {
+    // The INT-3 defect itself: an utterance that happens to have no whitespace, emitted as a bare
+    // identifier because it "looks like" one. The registry types the position `string`.
+    world: WORLD,
+    relation: 'cine:says',
+    args: [`${WORLD}:ent:npc-renaud`, 'cs:phrase:hold'],
+    license: 'CC0-1.0',
+    prov: { source: 'analyzer', confidence: 0.6 },
+  },
+  {
+    // The mirror image: an entity operand wrapped in a literal envelope at a position typed `id`.
+    world: WORLD,
+    relation: 'cine:commands',
+    args: [`${WORLD}:ent:npc-renaud`, { type: 'string', value: `${WORLD}:ent:army-of-ash` }],
+    license: 'CC0-1.0',
+    prov: { source: 'analyzer', confidence: 0.6 },
+  },
+  {
+    // Rule 5's `value^^type-curie`, which "cannot arise for a claim argument" once rule 1 has the
+    // registry name the branch. Still legal in a §4.1 projection annotation; never inside
+    // HASH_INPUT.
+    world: WORLD,
+    relation: 'cine:reads',
+    args: [`${WORLD}:ent:frame-8846`, { type: 'typed', value: '3', datatype: 'ex:rank' }],
+    license: 'CC-BY-4.0',
+    prov: { source: 'analyzer', confidence: 0.8 },
+  },
+  {
+    // The other case §3.2 names: a relation a participant minted and did not type. Not
+    // canonicalizable — no default, no fallback, and the value's own syntax is not evidence.
+    world: WORLD,
+    relation: UNTYPED_EXTENSION.relation,
+    args: [`${WORLD}:ent:npc-renaud`, `${WORLD}:ent:army-of-ash`],
+    license: 'CC0-1.0',
+    prov: { source: 'analyzer', confidence: 0.6 },
+  },
+];
+
 /** One pack in the corpus, with the obligation it is here to exercise. */
 export interface CorpusPack {
   readonly name: string;
@@ -307,7 +447,7 @@ function corpusPack(
   };
 }
 
-/** The corpus: four packs, each answering one of the properties §4.1 lists as unexercised. */
+/** The corpus: five packs, each answering one property §4.1 or §3.2 lists as unexercised. */
 export const ROUNDTRIP_CORPUS: readonly CorpusPack[] = [
   corpusPack(
     'binary-core',
@@ -339,6 +479,15 @@ export const ROUNDTRIP_CORPUS: readonly CorpusPack[] = [
       'pack still crosses.',
     'koine/specs/grounding-pack.md §4.1 mapping table',
     ARITY_3_CLAIMS,
+    'analyzer',
+  ),
+  corpusPack(
+    'arg-types',
+    'KGP §3.2 rule 1 (0.6.0, INT-3): the registry\'s arg_types token selects the rule an argument ' +
+      'is emitted under, and a producer that reads the value instead — or reaches for the `^^` ' +
+      'form, or asserts over a position nothing types — is refused at pack construction.',
+    'koine/specs/grounding-pack.md §3.2 rule 1, rule 5',
+    ARG_TYPE_CLAIMS,
     'analyzer',
   ),
 ];

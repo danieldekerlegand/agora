@@ -69,6 +69,14 @@
       "shape": "finetuned-model"
     },
     {
+      "plane": "entity",
+      "types": [
+        "model",
+        "audio-text-to-text"
+      ],
+      "shape": "finetuned-model"
+    },
+    {
       "plane": "media",
       "media_types": [
         "application/vnd.koine.model+safetensors",
@@ -132,6 +140,14 @@
       "types": [
         "model",
         "audio-to-audio"
+      ],
+      "shape": "base-model"
+    },
+    {
+      "plane": "entity",
+      "types": [
+        "model",
+        "audio-text-to-text"
       ],
       "shape": "base-model"
     },
@@ -816,6 +832,100 @@
           "types": [
             "model",
             "audio-to-audio"
+          ],
+          "shape": "finetuned-model"
+        },
+        {
+          "plane": "media",
+          "media_types": [
+            "application/vnd.koine.model+safetensors",
+            "application/vnd.koine.model+gguf"
+          ],
+          "world_pattern": "*",
+          "shape": "weights"
+        }
+      ],
+      "cost": {
+        "tier": "local",
+        "meter": "gpu-seconds",
+        "est_units": 0,
+        "basis": "no reference run: this deployment serves no rung for this modality, so it quotes no estimate rather than an invented one (KCB \u00a72.1 `unpriced`; the per-method `envelope` carries the KFT \u00a78.1 refusal)",
+        "unpriced": true
+      }
+    },
+    {
+      "name": "finetune",
+      "endpoint": "http://127.0.0.1:8001/invoke",
+      "modality": "audio-text-to-text",
+      "methods": [
+        "lora",
+        "qlora"
+      ],
+      "effect": {
+        "reversibility": "irreversible",
+        "visibility": "external",
+        "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT \u00a74.2 burst); a local-only corpus stays in-tier by the \u00a74.2 gate, which refuses rather than downgrades"
+      },
+      "state": "unavailable",
+      "envelope": [
+        {
+          "method": "lora",
+          "runs": false,
+          "code": "out-of-envelope",
+          "reason": "unsupported-modality"
+        },
+        {
+          "method": "qlora",
+          "runs": false,
+          "code": "out-of-envelope",
+          "reason": "unsupported-modality"
+        }
+      ],
+      "unavailable": {
+        "code": "out-of-envelope",
+        "reason": "unsupported-modality",
+        "detail": "this deployment runs some of this modality's KFT \u00a73.1 methods and refuses the rest; the per-method `envelope` says which, and names the \u00a78.1 problem code each refused method is answered with, so a caller can tell before dispatching whether ITS job runs here",
+        "methods": [
+          "lora",
+          "qlora"
+        ]
+      },
+      "inputs": [
+        {
+          "plane": "entity",
+          "types": [
+            "model",
+            "audio-text-to-text"
+          ],
+          "shape": "base-model"
+        },
+        {
+          "plane": "knowledge",
+          "dialect": "grounding-only",
+          "shape": "training-set"
+        },
+        {
+          "plane": "media",
+          "media_types": [
+            "audio/*"
+          ],
+          "shape": "training-set"
+        },
+        {
+          "plane": "media",
+          "media_types": [
+            "application/vnd.koine.dataset+jsonl"
+          ],
+          "world_pattern": "*",
+          "shape": "training-records"
+        }
+      ],
+      "outputs": [
+        {
+          "plane": "entity",
+          "types": [
+            "model",
+            "audio-text-to-text"
           ],
           "shape": "finetuned-model"
         },

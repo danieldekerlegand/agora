@@ -7,8 +7,8 @@
 // to refresh the fixture.
 //
 // It (re)writes, verbatim from koine:
-//   - src/fixtures/koine-registry.ts                     — the four vocabulary TSVs, machine-emitted
-//                                                          as the CORE/CINE/MEDIA/SOCIAL literals
+//   - src/fixtures/koine-registry.ts                     — every vocabulary TSV koine publishes,
+//                                                          machine-emitted as one literal each
 //   - src/fixtures/koine-registry/predicate-mapping.json — koine's bridge mappings, byte-for-byte,
 //                                                          ONLY while koine still publishes them
 //
@@ -26,8 +26,8 @@
 // Wired as `npm run -w @agora/schemas regen:koine-fixture[:check]`.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // schemas/scripts
@@ -35,27 +35,35 @@ const SCHEMAS_DIR = resolve(HERE, '..'); // schemas
 const FIXTURE_JSON = join(SCHEMAS_DIR, 'src', 'fixtures', 'koine-registry', 'predicate-mapping.json');
 const FIXTURE_TS = join(SCHEMAS_DIR, 'src', 'fixtures', 'koine-registry.ts');
 
-// The vocabulary TSVs, in the order the loader fetches them: core first, then the domains.
-// `const` is the TS binding the fixture emits; `koinePath` / `registryPath` are the paths within
-// koine's `registry/` and the fixture's declared `path`, which the loader keys on.
-const VOCABULARY = [
-  { const: 'CORE_RELATIONS', koinePath: 'relations.tsv', registryPath: 'registry/relations.tsv' },
-  {
-    const: 'CINEMATOGRAPHY_RELATIONS',
-    koinePath: 'relations/cinematography.tsv',
-    registryPath: 'registry/relations/cinematography.tsv',
-  },
-  {
-    const: 'MEDIA_RELATIONS',
-    koinePath: 'relations/media.tsv',
-    registryPath: 'registry/relations/media.tsv',
-  },
-  {
-    const: 'SOCIAL_RELATIONS',
-    koinePath: 'relations/social.tsv',
-    registryPath: 'registry/relations/social.tsv',
-  },
-];
+// The vocabulary TSVs, in the order the loader fetches them: core first, then the domains in
+// filename order. The domains are DISCOVERED from koine's own `registry/relations/` directory
+// rather than listed here, because a hard-coded list silently under-snapshots: koine published
+// `relations/eval.tsv` and the fixture went on mirroring four files and passing its own drift
+// gate, which compares only what the fixture declares. Discovery makes a new domain file a
+// regeneration away instead of a code change away.
+//
+// `const` is the TS binding the fixture emits, derived from the file's basename
+// (`cinematography.tsv` → `CINEMATOGRAPHY_RELATIONS`); `koinePath` / `registryPath` are the paths
+// within koine's `registry/` and the fixture's declared `path`, which the loader keys on.
+const CORE = {
+  const: 'CORE_RELATIONS',
+  koinePath: 'relations.tsv',
+  registryPath: 'registry/relations.tsv',
+};
+
+function vocabularyFiles(koineDir) {
+  const domains = readdirSync(join(koineDir, 'relations'))
+    .filter((name) => name.endsWith('.tsv'))
+    .sort();
+  return [
+    CORE,
+    ...domains.map((name) => ({
+      const: `${basename(name, '.tsv').toUpperCase().replace(/[^A-Z0-9]/g, '_')}_RELATIONS`,
+      koinePath: `relations/${name}`,
+      registryPath: `registry/relations/${name}`,
+    })),
+  ];
+}
 
 /**
  * koine's canonical `registry/` directory — the source this fixture is generated from. koine is
@@ -93,13 +101,13 @@ function asTemplateLiteral(text) {
 }
 
 /** The full text of the generated koine-registry.ts, given koine's TSVs keyed by const name. */
-function renderFixtureTs(tsvByConst) {
-  const literals = VOCABULARY.map(
-    (v) => `const ${v.const} = ${asTemplateLiteral(tsvByConst[v.const])};\n`,
-  ).join('\n');
-  const entries = VOCABULARY.map(
-    (v) => `  { path: '${v.registryPath}', text: ${v.const} },`,
-  ).join('\n');
+function renderFixtureTs(vocabulary, tsvByConst) {
+  const literals = vocabulary
+    .map((v) => `const ${v.const} = ${asTemplateLiteral(tsvByConst[v.const])};\n`)
+    .join('\n');
+  const entries = vocabulary
+    .map((v) => `  { path: '${v.registryPath}', text: ${v.const} },`)
+    .join('\n');
   return `/**
  * A snapshot of the real koine relation registry, for tests only.
  *
@@ -149,11 +157,12 @@ function main() {
   // vocabulary — which koine does still publish — is refreshed regardless.
   const koineMappingPath = join(koineDir, 'predicate-mapping.json');
   const koineJson = existsSync(koineMappingPath) ? readFileSync(koineMappingPath) : null;
+  const vocabulary = vocabularyFiles(koineDir);
   const tsvByConst = {};
-  for (const v of VOCABULARY) {
+  for (const v of vocabulary) {
     tsvByConst[v.const] = readFileSync(join(koineDir, v.koinePath), 'utf8');
   }
-  const fixtureTs = renderFixtureTs(tsvByConst);
+  const fixtureTs = renderFixtureTs(vocabulary, tsvByConst);
 
   if (check) {
     const drifted = [];

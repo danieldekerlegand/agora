@@ -1,0 +1,89 @@
+{
+  "identity": "provider:agent:general-trainer",
+  "manifest": {
+    "kcb_version": "0.4.8",
+    "identity": "provider:agent:general-trainer",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "finetune",
+        "modality": "text-to-audio",
+        "methods": ["lora", "full"],
+        "inputs": [
+          { "plane": "knowledge", "shape": "finetune-job", "dialect": "grounding-only" },
+          {
+            "plane": "media",
+            "media_types": ["image/*", "video/*", "audio/*"],
+            "shape": "training-set"
+          }
+        ],
+        "outputs": [
+          {
+            "plane": "media",
+            "media_types": ["application/vnd.koine.model+safetensors"],
+            "world_pattern": "*"
+          }
+        ],
+        "cost": {
+          "est_units": 96000,
+          "tier": "paid-model",
+          "unit": "gpu-seconds",
+          "basis": "8 epochs over 24,000 caption-audio rows"
+        }
+      }
+    ]
+  },
+  "invoke": {
+    "finetune.job-a": {
+      "body": {
+        "agora": {
+          "tier": "exportable",
+          "provider": "provider",
+          "model": "audio-diffusion-open",
+          "cost": {
+            "currency": "gpu-seconds",
+            "budget_units": 240000,
+            "projected_units": 96000,
+            "actual_units": 96000
+          }
+        },
+        "kft_version": "0.7.1",
+        "job": "orchestrator:activity:ft-run.a1d0",
+        "admission": {
+          "effective_egress": "exportable",
+          "carriers_enumerated": {
+            "media": ["mediastore:asset:blake3-sfx1", "mediastore:asset:blake3-sfx2"],
+            "records": ["mediastore:asset:blake3-cap9"],
+            "base_model": "refkb:model:audio-diffusion-open"
+          },
+          "union_license": "CC-BY-4.0",
+          "base_model_license": "Apache-2.0",
+          "placement": "single-gpu-a100-80gb",
+          "note": "4.2 first bullet takes the most restrictive class across ALL training data - every media asset, every records file header, and the base-model entity's own egress class (FT-B). All four carriers read exportable, so the cloud placement the manifest asked for is admitted"
+        },
+        "pairing": {
+          "carrier": "dataset.records[]",
+          "rows": 24000,
+          "note": "4.1's FT-I bullet types a row as a KMI asset id AND its text, which is exactly the caption-audio shape - so text-to-audio's supervision has a stated home"
+        }
+      }
+    },
+    "finetune.job-a-local-only-caption": {
+      "status": 422,
+      "reason": "out-of-envelope: one row of mediastore:asset:blake3-cap9 reads local-only, and 4.1/FT-N makes a records file's egress the MOST RESTRICTIVE over its rows - so the file reads local-only, the run's effective class is local-only, and 4.2's fourth bullet forbids the single-gpu-a100-80gb placement this job asked for. Reported, never silently downgraded to a tier the operator did not choose"
+    },
+    "finetune.job-b-to-the-general-trainer": {
+      "status": 422,
+      "reason": "out-of-envelope (8.1, re-routable): this provider's finetune accepts text-to-audio; audio-to-audio is in 3.1's enum and outside THIS envelope, which is a different grade from invalid. route_to names every provider advertising an audio media input port - including this one - because 3.1's Data-plane port column gives both audio rows the same value and 2's told-apart-by-their-ports cannot discriminate them (AU-3)",
+      "route_to": [
+        "provider:agent:general-trainer",
+        "provider:agent:specialist-trainer"
+      ]
+    },
+    "finetune.unknown-modality": {
+      "status": 400,
+      "reason": "invalid (8.1, terminal): audio-to-midi is not a token of 3.1's closed modality vocabulary. An unknown token is invalid and an in-enum token outside this envelope is out-of-envelope - 8.1's grades needed nothing minted for audio, and a provider-side string like unknown-modality is that provider's own wording, never a KFT code",
+      "route_to": []
+    }
+  }
+}

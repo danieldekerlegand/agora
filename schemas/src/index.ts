@@ -32,6 +32,7 @@
 export { SPEC_VERSIONS } from './versions.ts';
 export { RELATION_REGISTRY } from './relation-registry.ts';
 export {
+  ARG_TYPES,
   assertRelationsResolve,
   assertSignatureStability,
   bridgedProjectsOf,
@@ -39,6 +40,7 @@ export {
   CLAIM_KINDS,
   crossesAsClaim,
   diffSignatures,
+  isArgType,
   isCanonicalKind,
   isCompatibleRegistryVersion,
   isRegistryDocument,
@@ -48,6 +50,7 @@ export {
   RegistryError,
   relationSignature,
   VOCABULARY_COLUMNS,
+  type ArgType,
   type CanonicalKind,
   type MappingEntry,
   type ProjectMappings,

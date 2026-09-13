@@ -104,10 +104,10 @@ MODALITIES: tuple[Modality, ...] = (
         media_types=("video/*",),
         methods=("lora",),
     ),
-    # The two KFT 0.7.0 audio rows. Declared so a conformant audio job is refused
-    # `out-of-envelope` (re-routable) rather than `invalid` (terminal) — see the module note.
-    # No rung serves either, so `manifest.availability` publishes them `unavailable` with the
-    # §8.1 code on every method row; nothing here claims agora trains audio.
+    # The three audio rows — two from KFT 0.7.0, one from 0.8.0. Declared so a conformant audio
+    # job is refused `out-of-envelope` (re-routable) rather than `invalid` (terminal) — see the
+    # module note. No rung serves any of them, so `manifest.availability` publishes them
+    # `unavailable` with the §8.1 code on every method row; nothing here claims agora trains audio.
     Modality(
         "text-to-audio",
         planes=(DataPlane.MEDIA,),
@@ -119,6 +119,17 @@ MODALITIES: tuple[Modality, ...] = (
         planes=(DataPlane.MEDIA,),
         media_types=("audio/*",),
         methods=("full", "lora"),
+    ),
+    # KFT 0.8.0's audio-understanding row, and why its planes are not the other two's.
+    # `audio-text-to-text` is the fourth member of the `…-text-to-text` family, not a third
+    # audio-GENERATION row: it names a run that adapts a model to emit TEXT about audio
+    # (transcription, captioning, audio QA), so its training set rides knowledge AND media —
+    # the pairing `image-text-to-text` and `video-text-to-text` already use (KFT §3.1).
+    Modality(
+        "audio-text-to-text",
+        planes=(DataPlane.KNOWLEDGE, DataPlane.MEDIA),
+        media_types=("audio/*",),
+        methods=("lora", "qlora"),
     ),
 )
 

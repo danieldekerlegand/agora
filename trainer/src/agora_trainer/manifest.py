@@ -141,9 +141,10 @@ PARTIAL_DETAIL = (
 #:
 #: A modality absent from this table has **no reference run to price**, and is published
 #: ``unpriced`` rather than given an invented figure — KCB §2.1's own field for "the provider
-#: could not price this route", explicitly "not the same as free". The two KFT 0.7.0 audio rows
-#: are exactly that: recognised so an audio job is refused re-routably (§8.1), with no rung
-#: behind them and therefore no run this deployment has ever measured.
+#: could not price this route", explicitly "not the same as free". The three audio rows — KFT
+#: 0.7.0's two generative ones and 0.8.0's `audio-text-to-text` — are exactly that: recognised so
+#: an audio job is refused re-routably (§8.1), with no rung behind them and therefore no run this
+#: deployment has ever measured.
 NOMINAL_GPU_SECONDS: dict[str, int] = {
     "text-generation": 1_800_000,
     "image-text-to-text": 1_200_000,

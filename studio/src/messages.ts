@@ -5,13 +5,13 @@
  * second observability plane. A span is drawable only when its caller and provider identify the
  * two ends of an edge in the current topology; unknown participants are intentionally omitted.
  */
-import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
+import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 
 import type { Topology, TopologyEdge } from './topology.ts';
 
 /** A KCS exchange that has been resolved to a connection the topology can draw. */
 export interface TopologyMessage {
-  span: ObservedSpan;
+  span: ExchangeRecord;
   edge: TopologyEdge;
 }
 
@@ -29,7 +29,7 @@ export interface MessageProjection {
  * rather than causing Studio to invent a participant or connection.
  */
 export function messagesOnTopology(
-  spans: readonly ObservedSpan[] | null | undefined,
+  spans: readonly ExchangeRecord[] | null | undefined,
   topology: Topology,
 ): MessageProjection {
   const byEndpoints = new Map(
@@ -40,7 +40,7 @@ export function messagesOnTopology(
 
   for (const span of spans ?? []) {
     const caller = span.caller?.trim();
-    const provider = span.provider?.trim();
+    const provider = span.callee?.trim();
     const edge =
       caller === undefined || provider === undefined
         ? undefined

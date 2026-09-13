@@ -21,10 +21,13 @@ import {
   type ObservedCapability,
   type ObservedClaim,
   type ObservedControlFrame,
+  type ObservedCrossCheck,
   type ObservedDispatch,
   type ObservedLink,
+  type ObservedPrefixAudit,
+  type ObservedResolution,
 } from './facts.ts';
-import { idsInSpan, type ObservedSpan } from './spans.ts';
+import { idsInExchange, type ExchangeRecord } from './exchange.ts';
 
 /** Which side of a connection an entry recorded. */
 export type Direction = 'request' | 'response' | 'frame';
@@ -57,11 +60,13 @@ export interface Observation {
    */
   facts?: Facts | undefined;
   /**
-   * The exchange telemetry this entry carried, when the producer emitted any (`spans.ts`).
-   * This is the only way an entry can be *about* an exchange the console was not a party to —
-   * a passive observer may subscribe, never tap somebody else's wire (ADR-0001 decision 7).
+   * The KCS §9 exchange record this entry carried, when the emitter emitted one
+   * (`exchange.ts`). This is the only way an entry can be *about* an exchange the console
+   * was not a party to — a passive observer may subscribe, never tap somebody else's wire
+   * (ADR-0001 decision 7). §9(f) puts a record here and nowhere else: it is an entry in this
+   * §4 log, stamped like every other, recognised by its own `kind` discriminator.
    */
-  span?: ObservedSpan | undefined;
+  exchange?: ExchangeRecord | undefined;
 }
 
 /** What a caller hands {@link ObservationLog.record}; `seq` and `at` are the log's to stamp. */
@@ -87,7 +92,7 @@ export class ObservationLog {
     const facts = draft.facts;
     const touched = [
       ...(facts === undefined || isEmpty(facts) ? [] : idsIn(facts)),
-      ...(draft.span === undefined ? [] : idsInSpan(draft.span)),
+      ...(draft.exchange === undefined ? [] : idsInExchange(draft.exchange)),
     ];
     const entities =
       touched.length === 0 ? draft.entities : [...new Set([...draft.entities, ...touched])];
@@ -127,16 +132,17 @@ export class ObservationLog {
     return this.sightings((facts) => facts.links);
   }
 
-  /** Every emitted exchange record the run observed (KCS emitted-telemetry extension). */
-  spansSeen(): Sighting<ObservedSpan>[] {
+  /**
+   * Every KCS §9 exchange record the run observed, each with the entry that carried it.
+   *
+   * There is deliberately **no** `…ForStep` companion. A record is bound to a step on the
+   * facts it states (§5.1b) and never on log adjacency, which is precisely what filtering
+   * this list by `entry.step` would be — see `evidence.ts`'s `recordsBoundTo`.
+   */
+  exchangesSeen(): Sighting<ExchangeRecord>[] {
     return this.recorded.flatMap((entry) =>
-      entry.span === undefined ? [] : [{ entry, value: entry.span }],
+      entry.exchange === undefined ? [] : [{ entry, value: entry.exchange }],
     );
-  }
-
-  /** Emitted exchange records carried by one step, for control-plane assertions. */
-  spansForStep(id: string): Sighting<ObservedSpan>[] {
-    return this.spansSeen().filter((sighting) => sighting.entry.step === id);
   }
 
   /**
@@ -166,6 +172,34 @@ export class ObservationLog {
     return this.sightings((facts) => facts.dispatches);
   }
 
+  /**
+   * Every cross-check verdict a consumer reported (KCB §7.1's reader obligation).
+   *
+   * A sequence, and with the entry that saw it, for the same reason as `capabilitiesSeen`:
+   * the property under test is *which step the consumer said this in*, since §7.1's fold
+   * turns on a consumer reaching the right verdict about a port it has just read.
+   */
+  crossChecksSeen(): Sighting<ObservedCrossCheck>[] {
+    return this.sightings((facts) => facts.cross_checks);
+  }
+
+  /**
+   * Every §4 identity decision a resolver reported (KINP §4.1 closures, §4.5 reconciliations).
+   *
+   * With the entry that saw it, for the reason `capabilitiesSeen` is: §4.1's rule is about the
+   * view **one step** computed, and §4.5's fourth branch about the verdict **one step** reached,
+   * so a predicate that could not say which step a decision came from could not tell two
+   * authorities' answers to the same question apart.
+   */
+  resolutionsSeen(): Sighting<ObservedResolution>[] {
+    return this.sightings((facts) => facts.resolutions);
+  }
+
+  /** Every prefix-disjointness audit a merger reported (KINP §3.4). */
+  prefixAuditsSeen(): Sighting<ObservedPrefixAudit>[] {
+    return this.sightings((facts) => facts.prefix_audits);
+  }
+
   /** The facts one step produced, merged — what a per-step assertion evaluates over. */
   factsForStep(id: string): Facts {
     const merged = noFacts();
@@ -178,6 +212,9 @@ export class ObservationLog {
       merged.capabilities.push(...entry.facts.capabilities);
       merged.controls.push(...entry.facts.controls);
       merged.dispatches.push(...entry.facts.dispatches);
+      merged.cross_checks.push(...entry.facts.cross_checks);
+      merged.resolutions.push(...entry.facts.resolutions);
+      merged.prefix_audits.push(...entry.facts.prefix_audits);
     }
     return merged;
   }

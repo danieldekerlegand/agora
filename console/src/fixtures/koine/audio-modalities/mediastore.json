@@ -1,0 +1,86 @@
+{
+  "identity": "mediastore:agent:store",
+  "fetch": {
+    "mediastore:asset:blake3-sfx1": {
+      "body": {
+        "kmi_version": "0.3.5",
+        "id": "mediastore:asset:blake3-sfx1",
+        "media_type": "audio/wav",
+        "bytes": 2646044,
+        "source_world": null,
+        "attaches_to": ["mediastore:ent:sfx-corpus-cc-by"],
+        "license": "CC-BY-4.0",
+        "egress": "exportable",
+        "prov": {
+          "agent": "mediastore:agent:store",
+          "activity": "mediastore:src:sfx-ingest",
+          "asserted": "2026-09-04T08:00:00Z"
+        },
+        "note": "2's media input port advertises audio/* with shape training-set, so an audio/wav asset routes to it with no change - and audio/wav is IANA's, not koine's to mint, exactly as video/mp4 is"
+      }
+    },
+    "mediastore:asset:blake3-cap9": {
+      "body": {
+        "kmi_version": "0.3.5",
+        "id": "mediastore:asset:blake3-cap9",
+        "media_type": "application/vnd.koine.dataset+jsonl",
+        "bytes": 1884213,
+        "source_world": null,
+        "attaches_to": ["mediastore:ent:sfx-corpus-cc-by"],
+        "license": "CC-BY-4.0",
+        "egress": "exportable",
+        "header": {
+          "record": "header",
+          "datasetKind": "captions",
+          "egress": "exportable",
+          "license": "CC-BY-4.0",
+          "tier": "curated",
+          "recordCount": 24000
+        },
+        "prov": {
+          "agent": "mediastore:agent:store",
+          "activity": "mediastore:src:caption-pass",
+          "asserted": "2026-09-04T08:10:00Z"
+        },
+        "note": "the caption side of a text-to-audio corpus, in the slot 4.1's FT-I bullet names: a row references both a KMI asset id AND its text. The positional header[] gives the provider its axes before a byte moves (FT-O)"
+      }
+    },
+    "mediastore:asset:blake3-src0": {
+      "body": {
+        "kmi_version": "0.3.5",
+        "id": "mediastore:asset:blake3-src0",
+        "media_type": "audio/wav",
+        "bytes": 5292088,
+        "source_world": null,
+        "attaches_to": ["mediastore:ent:vc-corpus-consented"],
+        "license": "CC-BY-NC-4.0",
+        "egress": "local-only",
+        "tier": "personal",
+        "prov": {
+          "agent": "mediastore:agent:store",
+          "activity": "mediastore:src:vc-ingest",
+          "asserted": "2026-09-04T09:00:00Z"
+        },
+        "note": "the source side of one of 6,000 pairs: a consented personal voice sample, local-only, which is what pins the whole run in-tier. The personal tier travels as a descriptive signal and is NOT read as a gate (FT-N)"
+      }
+    },
+    "mediastore:asset:blake3-tgt0": {
+      "body": {
+        "kmi_version": "0.3.5",
+        "id": "mediastore:asset:blake3-tgt0",
+        "media_type": "audio/wav",
+        "bytes": 5292088,
+        "source_world": null,
+        "attaches_to": ["mediastore:ent:vc-corpus-consented"],
+        "license": "CC-BY-NC-4.0",
+        "egress": "exportable",
+        "prov": {
+          "agent": "mediastore:agent:store",
+          "activity": "mediastore:src:vc-ingest",
+          "asserted": "2026-09-04T09:00:00Z"
+        },
+        "note": "the target side of the same pair, exportable - so the corpus is mixed and 4.2's most-restrictive rule is doing real work. WHICH source goes with WHICH target is stated nowhere in either envelope, which is AU-1 seen from the media plane"
+      }
+    }
+  }
+}

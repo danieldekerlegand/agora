@@ -226,8 +226,11 @@ describe('the live fabric monitor (passive mode)', () => {
     expect(within(feed).getAllByText('processor:agent:ingest').length).toBeGreaterThan(0);
     expect(within(feed).getAllByText('consumer:agent:composer').length).toBeGreaterThan(0);
     expect(within(feed).getAllByText('invoke').length).toBeGreaterThan(0);
-    expect(within(feed).getByText('local-model')).toBeTruthy();
-    expect(within(feed).getByText('18 budget units')).toBeTruthy();
+    // KCS §9(e): `tier` is the provenance trust tier and no other axis — this emitter used
+    // to put a ladder rung (`local-model`) in it, which is a non-conformant record. And the
+    // spend is printed in the unit the emitter stated (§9c), never in the observer's own.
+    expect(within(feed).getByText('acquired')).toBeTruthy();
+    expect(within(feed).getByText('18 consumer:credit')).toBeTruthy();
     expect(within(feed).getByText('ok')).toBeTruthy();
     expect(within(feed).getByText(/consumer:agent:composer → processor:agent:ingest/)).toBeTruthy();
     expect(screen.getByTestId('source-producer:agent:publisher').textContent).toContain(

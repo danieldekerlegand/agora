@@ -1,10 +1,10 @@
 import { analyticsOf, type CostStats, type LatencyStats, type TrafficStats } from './analytics.ts';
-import type { ObservedSpan } from '../../console/src/kcs/spans.ts';
+import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import type { Topology } from './topology.ts';
 
 export interface AnalyticsProps {
   topology: Topology;
-  spans?: readonly ObservedSpan[] | null;
+  spans?: readonly ExchangeRecord[] | null;
 }
 
 export function Analytics({ topology, spans = [] }: AnalyticsProps) {

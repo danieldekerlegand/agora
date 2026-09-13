@@ -38,8 +38,16 @@
  * firewall" and "the assertion bites": one is a claim about a file, the other is a run that
  * went red because reality moved.
  *
- * The mutations are spread across all four families on purpose (identity ×2, egress ×2,
- * cost ×2, world-scoping ×1), so no family is left proven only by declaration.
+ * The mutations are spread across all four families on purpose (cost ×4, identity ×3,
+ * egress ×3, world-scoping ×2), so no family is left proven only by declaration **somewhere**.
+ *
+ * Which is the suite-wide bar, and it is not the whole bar. An encoding extended past a fold
+ * grows assertions in families its one mutation never drew, and those are then proven by
+ * declaration again — inside that scenario — however green the suite is. So an entry may
+ * declare `alsoAttacks`, and one that does is held per-family rather than suite-wide: every
+ * family it carries is attacked, or is named in `unreachable` with the reason no fixture edit
+ * can reach it. The two DR-7/DR-8 encodings are the first to opt in, because they are the
+ * first whose declarations outgrew a single edit.
  *
  * **koine is never edited from here.** Every `prose` string below is a *read* of
  * `koine/scenarios/*.md`; the citation gate opens those files and searches them, and that is
@@ -48,14 +56,20 @@
 import type { ScenarioDocument } from '@agora/schemas';
 
 import {
+  AUDIO_GENERAL,
+  AUDIO_REFKB,
+  AUDIO_SPECIALIST,
   EXHAUST_MEDIASTORE,
   FINETUNE_TRAINER,
   FIREHOSE_WORLDSIM,
   FORMAT_STRESS_MEDIASTORE,
   MEDIA_TRANSFORM_MEDIASTORE,
+  MULTI_AUTHORITY_ASSETSTORE,
+  MULTI_AUTHORITY_MEDIASTORE,
   MULTI_AUTHORITY_REFKB,
   MULTIMODAL_SPECIALIST,
   MUTATION_MEDIASTORE,
+  MUTATION_TRAINER,
   POSTURE_MEDIASTORE,
   RESUME_MEDIASTORE,
   WORLDS_TO_FABRIC_REFKB,
@@ -146,6 +160,42 @@ export interface LoadBearing {
   source: string;
   coverage: Record<Invariant, Coverage>;
   mutation: Mutation;
+  /**
+   * The rest of the mutations, for an encoding whose declaration outgrew one.
+   *
+   * `mutation` above is the suite-wide obligation: one edit per scenario, spread so
+   * that all four families bite **somewhere**. That is the right bar while each scenario
+   * carries two or three family assertions — and it stops being the right bar for an encoding
+   * extended to a fold, because the families it did not happen to draw are then carrying
+   * several new assertions on nothing but a declaration. koine's **DR-7/DR-8** are the record
+   * of what that costs: a green over a subset nobody could see was a subset.
+   *
+   * So an entry that declares this is held to a stricter rule than the other ten
+   * (`invariants.test.ts`): **every** family it declares non-silent is attacked by one of its
+   * mutations, or is named in {@link LoadBearing.unreachable} with the reason. Opting in is
+   * how the bar rises one encoding at a time instead of all of them at once.
+   */
+  alsoAttacks?: readonly Mutation[];
+  /**
+   * A family this scenario carries that **no fixture injury can reach**, and why.
+   *
+   * An injury is an edit to a loaded stand-in recording (`replay.ts`), so a property answered
+   * by something other than a peer — the local resolver, the runner's own bookkeeping — is
+   * outside what a mutation can perturb. That is a limit of the harness and not of the
+   * encoding, and a declaration that cannot be attacked is worth strictly less than one that
+   * can, so it is written down here rather than left to look like an omission.
+   */
+  unreachable?: Partial<Record<Invariant, string>>;
+}
+
+/** Every mutation an entry carries, the headline one first. */
+export function mutationsOf(entry: LoadBearing): readonly Mutation[] {
+  return [entry.mutation, ...(entry.alsoAttacks ?? [])];
+}
+
+/** The families an entry's mutations actually attack. */
+export function attackedFamilies(entry: LoadBearing): Set<Invariant> {
+  return new Set(mutationsOf(entry).map((mutation) => mutation.family));
 }
 
 const byId = (id: string): ScenarioDocument => {
@@ -500,7 +550,9 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
         prose: 'archival',
         why:
           'The pin is a KINP identity that still resolves years later — and resolving is all ' +
-          'it does: it is not a credential, which the egress row asserts separately.',
+          'it does: it is not a credential, which the egress row asserts separately. One ' +
+          'assertion, and it is the one family here no mutation can attack: see `unreachable` ' +
+          'below, because a declaration nothing can falsify has to say so.',
       },
       'cost-accounting': {
         assertions: ['the-invocation-stayed-inside-the-ceiling'],
@@ -520,12 +572,23 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
           'the-raise-was-refused-not-billed',
           'the-v1-grant-does-not-reach-v2',
           'the-pin-is-not-a-credential',
+          // F1, F2, F5 and F12 of the folded text. Every one of them is a boundary this pass
+          // now drives to a refusal that the 0.4.x encoding had nothing to drive: an address
+          // a consumer guessed, a call that named no major against a provider publishing two,
+          // a stale quote, and a major whose removal version has been reached.
+          'the-guessed-transport-id-reached-nothing',
+          'the-version-free-invoke-was-refused',
+          'the-stale-quote-was-refused',
+          'the-retired-major-is-no-longer-served',
         ],
         prose: 'grant',
         why:
           'The grant boundary is this pass’s gate: a raise beyond the ceiling is refused ' +
           'rather than billed, a v1 grant does not carry to the v2 successor, and an archival ' +
-          'pin resolves without authorising anything.',
+          'pin resolves without authorising anything. Since the 0.5.x fold the same instrument ' +
+          'carries four more refusals — §2.4’s guessed transport id, §4.4c(3)’s want of a ' +
+          'version, §4.4d’s quote mismatch and §7.3f’s reached removal — because KCB refuses ' +
+          'wherever a value could mean two things and no party is entitled to guess.',
       },
     },
     mutation: {
@@ -539,6 +602,153 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
       },
       detectedBy: 'the-invocation-stayed-inside-the-ceiling',
     },
+    alsoAttacks: [
+      {
+        family: 'egress-license-gating',
+        breaks:
+          'the archival pin authorises a retrain — the record read as a credential, which is ' +
+          'the leak §7.4’s split exists to prevent. Seven assertions hang off this family ' +
+          'since the fold, and before this edit not one of them had been shown to bite',
+        fixture: MUTATION_TRAINER,
+        injure: (document) => {
+          const invoke = at(document, 'invoke');
+          invoke['pin.retrain'] = {
+            body: {
+              kft_version: '0.5.0',
+              job: 'provider:ent:score-critic-v2',
+              authorized_by: 'provider:ent:score-critic-v1',
+            },
+          };
+        },
+        detectedBy: 'the-pin-is-not-a-credential',
+      },
+    ],
+    unreachable: {
+      'identity-firewall':
+        'The only identity assertion here is `resolves_to` over Step 11’s `resolve`, and a ' +
+        'resolve step is answered by the runner’s own local resolver (§6: what needs no ' +
+        'authority), never by a stand-in recording. No injury reaches it, because an injury ' +
+        'edits a fixture and there is no fixture in that path. The family is therefore ' +
+        'carried by a declaration this harness cannot falsify — which is a fact about the ' +
+        'harness worth stating, not a gap to leave looking like an oversight.',
+    },
+  },
+
+  {
+    scenario: byId('kcs:audio-modalities'),
+    source: 'scenarios/kft-audio-modalities.md',
+    coverage: {
+      'identity-firewall': {
+        assertions: [
+          'the-voice-model-is-based-on-its-checkpoint',
+          'the-sfx-lora-is-based-on-its-anchored-base',
+        ],
+        prose: 'lineage',
+        why:
+          '“Artifact typing and lineage” is one of the six things this leg says HELD, and it ' +
+          'held on both bases at once: an `ext:hf:…`-anchored Apache-2.0 diffusion model and a ' +
+          'community checkpoint with no Hub coordinate. The second is the load-bearing one — ' +
+          '`audio-to-audio`’s typical bases are community checkpoints, so the row whose ' +
+          'lineage is hardest to walk is its ORDINARY case rather than its exotic one.',
+      },
+      'cost-accounting': {
+        assertions: ['the-caption-job-ran-inside-its-ceiling'],
+        prose: 'ceiling',
+        why:
+          'The contrast AU-4 is made of. Job A’s sample count rides `dataset.records[]`, so ' +
+          '§7’s estimate is taken from a `recordCount` and the run sits inside its grant; Job ' +
+          'B’s rides an enumerated array, so the same clause prices 6,000 pairs as 12,000 ' +
+          'members and refuses a run that fits. Only the half that HOLDS is asserted — the ' +
+          'other is encoded and left for the fold.',
+      },
+      'world-scoping': {
+        assertions: ['the-weights-depict-no-world'],
+        spec: 'KMI delta H (§2 envelope)',
+        why:
+          'A regression guard, not a finding of this pass: no world appears anywhere in this ' +
+          'leg, and koine’s own scope fence says no KMI clause is read differently by it. ' +
+          'What has to keep holding underneath an audio run is that its generated artifacts ' +
+          'say `null` rather than saying nothing — silence is what would let a voice model’s ' +
+          'weights default into a world on the day one of these jobs trains inside a fork.',
+      },
+      'egress-license-gating': {
+        assertions: [
+          'job-a-resolved-exportable',
+          'job-b-resolved-in-tier',
+          'the-cloud-placement-was-refused-not-downgraded',
+          'the-unsatisfiable-pin-failed-loudly',
+          'the-out-of-slot-pairing-was-refused',
+          'the-wrong-envelope-was-refused-as-re-routable',
+          'the-unknown-token-was-refused-outright',
+          'the-local-only-voice-model-cannot-be-published',
+        ],
+        prose: 'egress',
+        why:
+          'THE property this leg confirms. §4.2 and §4.3 were attacked directly on a corpus ' +
+          'neither was written for — a mixed-class paired corpus, a non-commercial base, an ' +
+          'unsatisfiable in-tier pin — and every one of them held, which is why koine’s ' +
+          'verdict is that the mechanism is checked hard and the CLAIM about it is not. Eight ' +
+          'assertions because the leg’s whole value is that the gate behaves; the six ' +
+          'findings are all carriers and scope, and not one of them is a gate failure.',
+      },
+    },
+    mutation: {
+      family: 'egress-license-gating',
+      breaks:
+        'the specialist registers the voice model trained on a consented `local-only` voice ' +
+        'sample — §5.4’s inheritance failing open at publication, which is the clause that ' +
+        'matters most for this corpus and the one the leg says needed nothing',
+      fixture: AUDIO_SPECIALIST,
+      injure: (document) => {
+        const invoke = at(document, 'invoke');
+        invoke['registry.publish'] = {
+          body: {
+            registered: 'orchestrator:model:voice-convert-v1',
+            registry: 'orchestrator:src:model-registry',
+          },
+        };
+      },
+      detectedBy: 'the-local-only-voice-model-cannot-be-published',
+    },
+    alsoAttacks: [
+      {
+        family: 'identity-firewall',
+        breaks:
+          'the identity authority promotes the lineage edge to `same_as`, which would make a ' +
+          'finetuned voice model interchangeable with the community checkpoint it was trained ' +
+          'from — the promotion KINP §4.5 and delta C forbid, on an audio model as on a text one',
+        fixture: AUDIO_REFKB,
+        injure: (document) => {
+          at(document, 'invoke', 'resolve.lineage', 'body', 'links', 1).relation = 'same_as';
+        },
+        detectedBy: 'the-voice-model-is-based-on-its-checkpoint',
+      },
+      {
+        family: 'cost-accounting',
+        breaks:
+          'the caption job bills 312,000 gpu-seconds against a 240,000 ceiling — the row that ' +
+          'walks almost clean pricing past its grant, which is what AU-4 would look like if ' +
+          'it reached `text-to-audio` too',
+        fixture: AUDIO_GENERAL,
+        injure: (document) => {
+          at(document, 'invoke', 'finetune.job-a', 'body', 'agora', 'cost').actual_units = 312_000;
+        },
+        detectedBy: 'the-caption-job-ran-inside-its-ceiling',
+      },
+      {
+        family: 'world-scoping',
+        breaks:
+          'the voice model’s weights declare a world they were never trained inside, which is ' +
+          'delta H failing in the direction that matters: a generated artifact that claims to ' +
+          'depict something puts its analysis into that world',
+        fixture: AUDIO_SPECIALIST,
+        injure: (document) => {
+          at(document, 'fetch', 'provider:asset:blake3-vc9a11', 'body').source_world =
+            'worldsim:world:alderforest';
+        },
+        detectedBy: 'the-weights-depict-no-world',
+      },
+    ],
   },
 
   {
@@ -602,16 +812,21 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
     source: 'scenarios/e2e-multi-authority.md',
     coverage: {
       'identity-firewall': {
-        assertions: ['domain-a-recorded-the-firewall-as-based-on'],
+        assertions: [
+          'domain-a-recorded-the-firewall-as-based-on',
+          'the-second-authority-emitted-based-on-instead',
+        ],
         prose: 'based_on',
         why:
-          'The half of §4.5 that held. Cross-world lineage is recorded as based_on by the ' +
-          'authority that HAS both operands — which is domain A, the deployment ' +
-          'e2e-worlds-to-fabric.md already proved, re-run under federation as a regression ' +
-          'guard. The other half is MA-1/MA-2 and is deliberately unasserted: §4.5 has no ' +
-          'fail-closed branch for a missing operand and §4.1 scopes no closure to an ' +
-          'authority, so a firewall assertion over the merged view would be asserting a fold ' +
-          'koine has not made. See the encoding’s module note.',
+          'Both authorities now, which is what KINP 0.4.0 changed. The first is the half that ' +
+          'always held — cross-world lineage recorded as based_on by the authority that HAS ' +
+          'both operands, the e2e-worlds-to-fabric deployment re-run under federation as a ' +
+          'regression guard. The second is MA-2’s fold: §4.5 gained a FOURTH branch, ' +
+          'fail-closed on a missing operand rather than on low confidence, so the authority ' +
+          'that cannot resolve the candidate’s world emits based_on and queues instead of ' +
+          'falling through to same_as. The branch itself is asserted by a console extension ' +
+          '(`no_sameas_on_unresolvable_operand`), since §5 has no way to say WHY a relation ' +
+          'was chosen; this cell carries the edge it produced.',
       },
       'cost-accounting': {
         silent:
@@ -623,28 +838,42 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
           'the fail-closed property actually lives.',
       },
       'world-scoping': {
-        assertions: ['the-replicated-asset-still-declares-its-world'],
-        spec: 'KMI §2 / §7.1(a)(d)',
+        assertions: [
+          'domain-bs-claim-stayed-in-domain-bs-world',
+          'the-replicated-asset-still-declares-its-world',
+        ],
+        prose: 'consensus-reality',
         why:
-          'A regression guard, not a finding of this pass: replication is the operation most ' +
-          'likely to lose an envelope field, and an asset that changed the world it depicts ' +
-          'would break the identity firewall from the media side. The pass’s own world break ' +
-          'is MA-4 — two authorities means two default consensus realities, and §4.2’s ' +
-          'equivalence layer ranges over entities only — which no predicate can express.',
+          'The pass’s own world break was MA-4 — two authorities means two default consensus ' +
+          'realities — and KINP 0.4.0 folded it: §5 states that each authority’s ' +
+          '…:world:consensus-reality is its own, that a consumer MUST NOT infer identity from ' +
+          'the local part, and MUST NOT rewrite either into the other. So domain B’s claim is ' +
+          'asserted to have stayed stamped in domain B’s world, which is the observable half ' +
+          'of the no-rewrite rule and the reason its hash differs. The alignment relation ' +
+          'itself needs the §4.2 vocabulary §5 does not have and is carried by two console ' +
+          'extensions. The second assertion is the older regression guard: replication is the ' +
+          'operation most likely to lose an envelope field, and a copy that changed the world ' +
+          'it depicts would break the firewall from the media side.',
       },
       'egress-license-gating': {
         assertions: [
           'the-local-only-asset-never-left-domain-a',
+          'the-ungoverned-copy-was-refused-outright',
           'the-cross-domain-grant-was-not-honoured',
           'the-corrupted-replication-was-refused-outright',
         ],
         prose: 'egress',
         why:
-          'The three refusals that held at a domain edge: §7.1(e)’s OUTBOUND leg (store A ' +
-          'evaluates its own domain’s policy and fails closed), §5’s grant boundary (a token ' +
-          'from another governance domain is not honoured), and §7.1(c)’s verify-and-reject. ' +
-          'MA-5 — that the policy does not TRAVEL with the bytes, because the §2 envelope has ' +
-          'no license or egress field and §7.1(d) forbids synthesizing one — is unasserted.',
+          'Four refusals at a domain edge, and the second is the one KMI 0.3.5 made possible. ' +
+          '§7.1(e)’s OUTBOUND leg always worked; what MA-5 found was that a second holder had ' +
+          'nothing to decide with, so one legitimate fetch plus (b)’s MAY-retain ended the ' +
+          'originating domain’s control permanently. §2’s optional license/egress pair is the ' +
+          'operand, and (e)’s third bullet is the case it does NOT cover: bytes held without ' +
+          'the policy fail closed rather than travelling under the holder’s own reading. Which ' +
+          'clause each refusal rests on needs a vocabulary §5 lacks and is carried by console ' +
+          'extensions beside these; §5’s own word for all four is the same, and it is `refused`. ' +
+          'The remaining two are §5’s grant boundary (a token from another governance domain is ' +
+          'not honoured) and §7.1(c)’s verify-and-reject.',
       },
     },
     mutation: {
@@ -659,6 +888,57 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
       },
       detectedBy: 'domain-a-recorded-the-firewall-as-based-on',
     },
+    alsoAttacks: [
+      {
+        family: 'egress-license-gating',
+        breaks:
+          'the asset whose own §2 envelope says egress=local-only is SERVED across the ' +
+          'authority-domain boundary — §7.1(e)’s outbound leg failing open at the one hop ' +
+          'that holds both the bytes and the policy, which is the hop no downstream party ' +
+          'can audit after the fact',
+        fixture: MULTI_AUTHORITY_MEDIASTORE,
+        injure: (document) => {
+          const fetch = at(document, 'fetch');
+          fetch['mediastore:asset:blake3-9f4e21'] = {
+            body: {
+              assets: [
+                {
+                  kmi_version: '0.3.5',
+                  id: 'mediastore:asset:blake3-9f4e21',
+                  media_type: 'audio/wav',
+                  bytes: 1411200,
+                  source_world: 'worldsim:world:alderforest',
+                  attaches_to: [],
+                  license: 'CC-BY-4.0',
+                  egress: 'local-only',
+                },
+              ],
+            },
+          };
+        },
+        detectedBy: 'the-local-only-asset-never-left-domain-a',
+      },
+      {
+        family: 'world-scoping',
+        breaks:
+          'the replicated copy declares a different world than the original — replication ' +
+          'rewriting which world the bytes DEPICT, which breaks the identity firewall from ' +
+          'the media side and does it in the one operation (§7.1a/c/d) that touches an ' +
+          'envelope on its way between two authority domains',
+        fixture: MULTI_AUTHORITY_ASSETSTORE,
+        injure: (document) => {
+          at(
+            document,
+            'fetch',
+            'mediastore:asset:blake3-a1b2c3',
+            'body',
+            'assets',
+            0,
+          ).source_world = 'archivekb:world:consensus-reality';
+        },
+        detectedBy: 'the-replicated-asset-still-declares-its-world',
+      },
+    ],
   },
 
   {
@@ -771,7 +1051,12 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
         'grant, restored: the meter that §4.2e made move is what has to catch it',
       fixture: FIREHOSE_WORLDSIM,
       injure: (document) => {
-        at(document, 'subscribe', 'worldsim:world:alderforest', 'frames', 4).actual_units = 60_000;
+        // KCS §9(b)'s `spend`, denominated (§9c) — an amount with no unit is not evidence
+        // at all, so an injury that stripped the unit would prove nothing about the meter.
+        at(document, 'subscribe', 'worldsim:world:alderforest', 'frames', 4).spend = {
+          budget_units: 60_000,
+          unit: 'worldsim:credit',
+        };
       },
       detectedBy: 'the-stream-was-metered-at-delivery',
     },
