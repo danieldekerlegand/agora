@@ -12,7 +12,7 @@ describe('@agora/resolver', () => {
     expect(describeResolver()).toEqual({
       identity: RESOLVER_IDENTITY,
       kinpVersion: '0.4.0',
-      kgpVersion: '0.5.2',
+      kgpVersion: '0.6.0',
       implemented: true,
       verbs: ['resolve', 'reconcile'],
       ingests: ['grounding-pack'],

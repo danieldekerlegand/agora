@@ -56,7 +56,9 @@ describe('loadRelationRegistry', () => {
     ]);
     expect(registry.document.registryVersion).toBe(RELATION_REGISTRY.version);
     expect(registry.relation('cine:shows')?.arity).toBe(2);
-    expect(registry.signature('soc:parent_of')).toBe('soc:parent_of · 2 · parent|child · false');
+    expect(registry.signature('soc:parent_of')).toBe(
+      'soc:parent_of · 2 · parent|child · id|id · false',
+    );
     // Not a guess: an unknown relation is a bug in the caller or a stale registry.
     expect(registry.relation('soc:befriends')).toBeUndefined();
     expect(registry.signature('soc:befriends')).toBeUndefined();

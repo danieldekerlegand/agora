@@ -5,11 +5,11 @@
  * the tooling that reads it (ADR-0001). It validates the two artifacts together, because
  * neither is well-formed alone:
  *
- * - the **vocabulary** — `relations.tsv` + `relations/<domain>.tsv`, eight tab-separated
- *   columns per row. A row's `relation · arity · ordered arg_roles · symmetric` is its
- *   **signature**, and a signature is immutable once published: changing it silently changes
- *   every dependent claim id (KGP §3), so a change means a new relation name. {@link
- *   diffSignatures} is what catches an edit that changed one instead.
+ * - the **vocabulary** — `relations.tsv` + `relations/<domain>.tsv`, nine tab-separated
+ *   columns per row. A row's `relation · arity · ordered arg_roles · ordered arg_types ·
+ *   symmetric` is its **signature**, and a signature is immutable once published: changing it
+ *   silently changes every dependent claim id (KGP §3), so a change means a new relation name.
+ *   {@link diffSignatures} is what catches an edit that changed one instead.
  * - the **bridge mappings** — `predicate-mapping.json`, one entry per bridged-project
  *   predicate family. An entry coins no relation: if it crosses as a claim (`edge` /
  *   `derived-rule`) it must *name* vocabulary relations in `koineRelations`, and if it does
@@ -25,11 +25,12 @@ import { RELATION_REGISTRY } from './relation-registry.ts';
 
 /* ── the vocabulary (relations.tsv) ──────────────────────────────────────────────────── */
 
-/** The eight columns of a vocabulary row, in order. A row with any other shape is junk. */
+/** The nine columns of a vocabulary row, in order. A row with any other shape is junk. */
 export const VOCABULARY_COLUMNS = [
   'relation',
   'arity',
   'arg_roles',
+  'arg_types',
   'symmetric',
   'tier',
   'domain',
@@ -37,12 +38,44 @@ export const VOCABULARY_COLUMNS = [
   'description',
 ] as const;
 
+/**
+ * The closed set of canonical argument types (KGP §3.2 rule 1, folded at 0.6.0). The token at
+ * position *i* of `arg_types` types argument *i* and **selects the rule it is emitted under**:
+ * `id` selects rule 3 (the canonical CURIE), and every other token selects the rule 5 branch it
+ * names. There is no `typed` token — rule 5's `^^` form "cannot arise for a claim argument".
+ */
+export const ARG_TYPES = [
+  'id',
+  'string',
+  'integer',
+  'decimal',
+  'boolean',
+  'datetime',
+] as const;
+
+export type ArgType = (typeof ARG_TYPES)[number];
+
+export function isArgType(value: unknown): value is ArgType {
+  return typeof value === 'string' && (ARG_TYPES as readonly string[]).includes(value);
+}
+
 /** One relation: a name that may appear in a claim, plus the signature that normalizes it. */
 export interface RelationRow {
   readonly relation: string;
   readonly arity: number;
   /** Argument roles in order — the order is part of the signature (KGP §3.2 rule 1). */
   readonly argRoles: readonly string[];
+  /**
+   * Argument types in order, positionally parallel to {@link argRoles} — the other half of what
+   * rule 1 fixes, and what decides the canonicalization rule each position is emitted under.
+   *
+   * **Optional, because the absence is a case the spec names.** Every row koine publishes is
+   * typed at every position, so a current copy always carries this; a relation a participant
+   * minted in an extension of its own may not. A position with no token is **not
+   * canonicalizable** — there is no default and no fallback, and the value's own syntax is not
+   * evidence — so a producer refuses to mint a claim over it (`canonicalClaim`, knowledge/).
+   */
+  readonly argTypes?: readonly ArgType[];
   /** Symmetric relations sort their operands before hashing, so they take no inverse. */
   readonly symmetric: boolean;
   /** The dialect tier a consumer needs to evaluate this relation (KGP §5). */
@@ -256,16 +289,8 @@ function parseVocabularyRow(line: string, path: string, lineNumber: number): Rel
         `${String(cells.length)} (an empty column still needs its tab)`,
     );
   }
-  const [relation, arity, argRoles, symmetric, tier, domain, inverse, description] = cells as [
-    string,
-    string,
-    string,
-    string,
-    string,
-    string,
-    string,
-    string,
-  ];
+  const [relation, arity, argRoles, argTypes, symmetric, tier, domain, inverse, description] =
+    cells as [string, string, string, string, string, string, string, string, string];
   if (!/^(?:[a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$/.test(relation)) {
     throw new RegistryError(`${at}: ${show(relation)} is not a relation name (\`[domain:]name\`)`);
   }
@@ -282,6 +307,22 @@ function parseVocabularyRow(line: string, path: string, lineNumber: number): Rel
   }
   if (new Set(roles).size !== roles.length) {
     throw new RegistryError(`${at}: arg_roles must be distinct — they name argument positions`);
+  }
+  const types = argTypes.split('|');
+  if (types.length !== count) {
+    throw new RegistryError(
+      `${at}: arg_types must be ${String(count)} \`|\`-separated tokens, positionally parallel ` +
+        `to arg_roles (KGP §3.2 rule 1), got ${show(argTypes)}`,
+    );
+  }
+  for (const [index, token] of types.entries()) {
+    if (!isArgType(token)) {
+      throw new RegistryError(
+        `${at}: arg_types[${String(index)}] (${roles[index] ?? '?'}) is ${show(token)}, not one ` +
+          `of ${ARG_TYPES.join(' / ')} — the token selects the canonicalization rule, so an ` +
+          `unknown one has no rule to select`,
+      );
+    }
   }
   if (symmetric !== 'true' && symmetric !== 'false') {
     throw new RegistryError(`${at}: symmetric must be \`true\` or \`false\`, got ${show(symmetric)}`);
@@ -305,6 +346,7 @@ function parseVocabularyRow(line: string, path: string, lineNumber: number): Rel
     relation,
     arity: count,
     argRoles: roles,
+    argTypes: types as readonly ArgType[],
     symmetric: symmetric === 'true',
     tier,
     domain,
@@ -543,11 +585,24 @@ function splitTopLevel(text: string): readonly string[] {
 
 /* ── immutability ────────────────────────────────────────────────────────────────────── */
 
-/** A relation's identity for hashing purposes: `relation · arity · arg_roles · symmetric`. */
+/**
+ * A relation's identity for hashing purposes: `relation · arity · arg_roles · arg_types ·
+ * symmetric`.
+ *
+ * `arg_types` is in here because KGP §3.2 rule 1 puts it there: the token at a position selects
+ * the rule that position is emitted under, so re-typing a published position moves the bytes of
+ * every claim over it exactly as re-ordering the roles would. A row that types no position
+ * renders as `—`, which is itself a signature — a relation that gains types later has changed
+ * what it fixes, and {@link diffSignatures} says so.
+ */
 export function relationSignature(row: RelationRow): string {
-  return [row.relation, String(row.arity), row.argRoles.join('|'), String(row.symmetric)].join(
-    ' · ',
-  );
+  return [
+    row.relation,
+    String(row.arity),
+    row.argRoles.join('|'),
+    row.argTypes === undefined ? '—' : row.argTypes.join('|'),
+    String(row.symmetric),
+  ].join(' · ');
 }
 
 /** Something that was published one way and now reads another way. */

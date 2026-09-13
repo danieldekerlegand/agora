@@ -24,6 +24,12 @@ import {
   type RdfStarProjection,
 } from './projection.ts';
 import {
+  canonicalClaim,
+  ClaimError,
+  type Claim,
+} from './claim.ts';
+import {
+  ARG_TYPE_CLAIMS,
   censusOf,
   ENCODINGS,
   isGreen,
@@ -32,6 +38,7 @@ import {
   ROUNDTRIP_RELATIONS,
   roundTripEncoding,
   runRoundTrip,
+  UNTYPED_EXTENSION,
   type Encoding,
 } from './roundtrip.ts';
 
@@ -91,15 +98,16 @@ describe('the round-trip corpus', () => {
       'convergence',
       'filters',
       'arity-3',
+      'arg-types',
     ]);
     for (const entry of ROUNDTRIP_CORPUS) {
       expect(validate('grounding-pack', entry.pack), entry.name).toEqual([]);
     }
   });
 
-  it('is green in all twelve round trips', () => {
+  it('is green in all fifteen round trips', () => {
     const results = runRoundTrip();
-    expect(results).toHaveLength(4);
+    expect(results).toHaveLength(5);
     for (const pack of results) {
       expect(pack.encodings.map((entry) => entry.encoding)).toEqual([...ENCODINGS]);
       for (const entry of pack.encodings) {
@@ -293,5 +301,61 @@ describe.each(ENCODINGS)('§4.1\'s arity>2 row in the %s encoding', (encoding) =
     expect(recovered.assertions.map((record) => record.relation)).not.toContain(
       'fixture:traded_with_via',
     );
+  });
+});
+
+describe("§3.2 rule 1 — the registry types the position, and nothing else may", () => {
+  const entry = ROUNDTRIP_CORPUS.find((candidate) => candidate.name === 'arg-types');
+  const pack = entry?.pack as GroundingPack;
+
+  it('refuses each of the four ways the rule can be broken, naming which one it was', () => {
+    // One crossed; four were refused BEFORE any encoding, each with a reported code. INT-3 is
+    // what happens when any one of them is quietly coerced instead.
+    expect(pack.assertions).toHaveLength(1);
+    expect(entry?.rejected.map((rejection) => rejection.code)).toEqual([
+      'argument-type-mismatch', // an utterance emitted as a bare CURIE because it "looks like" one
+      'argument-type-mismatch', // an entity operand wrapped in a literal envelope
+      'argument-type-mismatch', // rule 5's `^^` form, closed off inside HASH_INPUT
+      'untyped-position', // a relation the minting participant never typed
+    ]);
+  });
+
+  it('says WHY in each refusal, so a producer can fix the emitter rather than guess', () => {
+    const reasons = entry?.rejected.map((rejection) => rejection.reason) ?? [];
+    expect(reasons[0]).toContain('the registry types this position `string`');
+    expect(reasons[1]).toContain('the registry types this position `id`');
+    expect(reasons[2]).toContain('cannot arise for a claim argument');
+    expect(reasons[3]).toContain('no default and no fallback');
+  });
+
+  it('reads the branch off the registry, never off the value (the MUST NOT that closes INT-3)', () => {
+    // The same utterance under the registry's own `id|string` typing is a rule 5 string — the
+    // quotes are there because `cine:says` says so, not because the value contains a space.
+    const spaceless: Claim = {
+      world: 'worldsim:world:alderforest',
+      relation: 'cine:says',
+      args: ['worldsim:world:alderforest:ent:npc-renaud', { type: 'string', value: 'Hold' }],
+      prov: { source: 'worldsim' },
+    };
+    const row = ROUNDTRIP_RELATIONS('cine:says')!;
+    expect(canonicalClaim(spaceless, row)).toBe(
+      'worldsim:world:alderforest|cine:says(worldsim:world:alderforest:ent:npc-renaud,"Hold")',
+    );
+  });
+
+  it('refuses to mint over an untyped position rather than defaulting it either way', () => {
+    // Not "it guessed `id` and was wrong" — it did not guess. `id` is not a default, `string` is
+    // not a default, and the value's own syntax is not evidence (§3.2).
+    const claim = ARG_TYPE_CLAIMS.at(-1)!;
+    expect(() => canonicalClaim(claim, UNTYPED_EXTENSION)).toThrow(ClaimError);
+    expect(() => canonicalClaim(claim, UNTYPED_EXTENSION)).toThrow(/not canonicalizable/);
+  });
+
+  it('still round-trips the one claim that was conformant, in every encoding', () => {
+    for (const encoding of ENCODINGS) {
+      const result = roundTripEncoding(pack, encoding);
+      expect(isGreen(result), `${encoding}: ${result.error ?? ''}`).toBe(true);
+      expect(result.claims_projected).toBe(1);
+    }
   });
 });

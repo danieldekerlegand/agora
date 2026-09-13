@@ -1,5 +1,5 @@
 {
-  "kgp_version": "0.5.2",
+  "kgp_version": "0.6.0",
   "pack_id": "sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "producer": "pinakes",
   "worlds": ["pinakes:world:consensus-reality"],

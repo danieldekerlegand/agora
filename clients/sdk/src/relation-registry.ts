@@ -10,7 +10,8 @@
  * What the loader adds over the validator is the two indexes a consumer actually needs:
  *
  * - {@link LoadedRegistry.relation} — a relation's published signature, for normalizing and
- *   hashing a claim (KGP §3.2);
+ *   hashing a claim (KGP §3.2). Since 0.6.0 that signature carries `arg_types` too, which is what
+ *   selects the canonicalization rule each argument position is emitted under (rule 1);
  * - {@link LoadedRegistry.egressFor} — a project's predicates ⇄ their KGP §7.2 egress class,
  *   which is exactly the `RelationEgress` lookup `filterPackForEgress` and `assertPackEgress`
  *   take. The registry is where egress is *declared*; those two are where it is enforced.
@@ -67,7 +68,7 @@ export class RegistryFetchError extends Error {
 export interface LoadedRegistry extends RegistrySnapshot {
   /** A published relation, or `undefined` — never a guess: an unknown relation is a bug. */
   relation(name: string): RelationRow | undefined;
-  /** `relation · arity · arg_roles · symmetric`, the thing that must never change. */
+  /** `relation · arity · arg_roles · arg_types · symmetric`, the thing that must never change. */
   signature(name: string): string | undefined;
   /** One bridged project's mapping entries, in published order. */
   entries(project: string): readonly MappingEntry[];
