@@ -2,7 +2,7 @@
  * Every encoded koine pressure test, replayed.
  *
  * A conformance document that has never been run is a document, not a test — so the suite
- * here is deliberately uniform: each of the twelve replays against its bundled stand-ins with
+ * here is deliberately uniform: each encoding replays against its bundled stand-ins with
  * no network, and every step and every assertion has to hold. What that proves is narrow and
  * worth stating: the encoding is *executable*, the fixtures are fabric-shaped enough for the
  * production fact extraction to read them, and the §5 evaluators find what the prose says is
@@ -38,7 +38,7 @@ describe.each(KOINE_SCENARIOS.map((entry) => [entry.scenario.id, entry] as const
     });
 
     it('says out loud that no participant was live (delta N)', async () => {
-      // Every peer in these twelve is stood in for. A green run that did not announce that
+      // Every peer in every one of them is stood in for. A green run that did not announce that
       // would be the most misleading artifact the commons could publish — and the flag is
       // also delta N's only observable, since §5 has no vocabulary for how a peer was reached.
       const report = await replay(entry.scenario);

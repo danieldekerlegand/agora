@@ -1,0 +1,172 @@
+{
+  "identity": "provider:agent:specialist-trainer",
+  "manifest": {
+    "kcb_version": "0.4.8",
+    "identity": "provider:agent:specialist-trainer",
+    "endpoints": {},
+    "capabilities": [
+      {
+        "name": "finetune",
+        "modality": "audio-to-audio",
+        "methods": ["full", "lora"],
+        "inputs": [
+          { "plane": "knowledge", "shape": "finetune-job", "dialect": "grounding-only" },
+          {
+            "plane": "media",
+            "media_types": ["image/*", "video/*", "audio/*"],
+            "shape": "training-set"
+          }
+        ],
+        "outputs": [
+          {
+            "plane": "media",
+            "media_types": ["application/vnd.koine.model+safetensors"],
+            "world_pattern": "*"
+          }
+        ],
+        "cost": {
+          "est_units": 612000,
+          "tier": "local-only",
+          "unit": "gpu-seconds",
+          "basis": "200 epochs over 6,000 source-target utterance pairs"
+        }
+      }
+    ]
+  },
+  "invoke": {
+    "finetune.job-b": {
+      "body": {
+        "agora": {
+          "tier": "local-only",
+          "provider": "provider",
+          "model": "voice-convert-base",
+          "cost": {
+            "currency": "gpu-seconds",
+            "budget_units": 900000,
+            "projected_units": 612000,
+            "actual_units": 612000
+          }
+        },
+        "kft_version": "0.7.1",
+        "job": "orchestrator:activity:ft-run.b2e1",
+        "admission": {
+          "effective_egress": "local-only",
+          "carriers_enumerated": {
+            "media": ["mediastore:asset:blake3-src0", "mediastore:asset:blake3-tgt0"],
+            "base_model": "refkb:model:voice-convert-base"
+          },
+          "union_license": "CC-BY-NC-4.0",
+          "base_model_license": "CC-BY-NC-4.0",
+          "personal_tier_read_as": "descriptive signal, not a gate (FT-N)",
+          "placement": "local-mps",
+          "note": "the case 3.1's additivity sentence is actually about: both sides of every pair are dataset.media[] entries, 4.2's every media asset reaches them, the local-only source side pins the whole run in-tier, and the in-tier specialist takes it"
+        },
+        "pairing": {
+          "carrier": null,
+          "read_as": "positional, (2i, 2i+1) over the flat dataset.media[] array",
+          "note": "AU-1: nothing in the manifest fixes an order, a stride or a role. A second conformant provider pairs first-half-to-second-half and a third reads filenames - three different trainings from one manifest, and none of them is wrong"
+        },
+        "assets": [
+          {
+            "kmi_version": "0.3.5",
+            "id": "provider:asset:blake3-vc9a11",
+            "media_type": "application/vnd.koine.model+safetensors",
+            "bytes": 1073741824,
+            "source_world": null,
+            "attaches_to": ["orchestrator:model:voice-convert-v1"]
+          }
+        ]
+      }
+    },
+    "finetune.job-b-tier-without-accelerator": {
+      "status": 422,
+      "reason": "out-of-envelope (8.1, FT-J): 4.2 correctly pins this run in-tier on its local-only source side, and the tier it named carries no accelerator that can run a 200-epoch full finetune. An unsatisfiable pin is an admission failure WITH A REPORT - never a hang, never a silent cloud placement, never a silent downscope of the corpus"
+    },
+    "finetune.job-b-pairing-in-hyperparams": {
+      "status": 400,
+      "reason": "invalid (3.4's precedent, FT-S): /hyperparams/pairing carries the source-to-target join. hyperparams is the engine-adapter bag no normative reader is specified over, so a gating fact smuggled through it is refused rather than executed - the same refusal 3.4 minted for a resume ref, for the same reason"
+    },
+    "finetune.job-b-estimated-by-members": {
+      "status": 422,
+      "reason": "over-budget (8.1, AU-4): 7 resolves cardinality from the manifest because the arrays enumerate their members, so 6,000 training pairs price as 12,000 samples - 1,224,000 gpu-seconds against a 900,000 ceiling fitted to the job. route_to is empty and truthfully so: no provider is cheaper, because every provider reads the same array the same way",
+      "route_to": [],
+      "estimate": {
+        "members_counted": 12000,
+        "samples_actually_trained": 6000,
+        "projected_units": 1224000,
+        "ceiling_units": 900000
+      }
+    },
+    "registry.publish": {
+      "status": 403,
+      "reason": "refused (5.4): the local-only source side of the corpus binds the finetuned voice model and every weight asset it generates, inheritance lands AT PUBLICATION rather than at completion, and a local-only-inheriting model MUST NOT be registered in a cross-boundary registry or pushed to a Hub. 5.4 is modality-blind and needed nothing for a consented-voice corpus"
+    }
+  },
+  "subscribe": {
+    "finetune.stream": {
+      "frames": [
+        {
+          "job": "orchestrator:activity:ft-run.b2e1",
+          "step": 40000,
+          "metrics": { "train_loss": 0.42, "lr": 0.0002 },
+          "checkpoint": "provider:asset:blake3-ck40",
+          "samples": ["provider:asset:blake3-prev01"]
+        },
+        {
+          "job": "orchestrator:activity:ft-run.b2e1",
+          "step": 120000,
+          "metrics": { "train_loss": 0.19, "lr": 0.00012 },
+          "samples": ["provider:asset:blake3-prev02"]
+        },
+        {
+          "job": "orchestrator:activity:ft-run.b2e1",
+          "step": 200000,
+          "status": "succeeded",
+          "metrics": { "train_loss": 0.11, "eval_loss": 0.14 }
+        }
+      ]
+    }
+  },
+  "fetch": {
+    "provider:asset:blake3-vc9a11": {
+      "body": {
+        "kmi_version": "0.3.5",
+        "id": "provider:asset:blake3-vc9a11",
+        "media_type": "application/vnd.koine.model+safetensors",
+        "bytes": 1073741824,
+        "source_world": null,
+        "attaches_to": ["orchestrator:model:voice-convert-v1"],
+        "links": [
+          {
+            "relation": "media:derived_from",
+            "subject": "provider:asset:blake3-vc9a11",
+            "object": "refkb:asset:blake3-vcbase",
+            "world": null
+          }
+        ],
+        "prov": {
+          "agent": "provider:agent:specialist-trainer",
+          "activity": "orchestrator:activity:ft-run.b2e1",
+          "asserted": "2026-09-05T11:20:00Z"
+        },
+        "export_row": null,
+        "note": "AU-6: 5.3's export matrix has four rows - LoRA adapter, merged fp16, GGUF, ONNX/CoreML/TFLite - and none of them is the output of a FULL finetune. registry/media-types.tsv describes this media type as an adapter or a merge of an adapter with a base, and these bytes are neither, so the envelope states no export row rather than claiming one"
+      }
+    },
+    "provider:asset:blake3-prev01": {
+      "body": {
+        "kmi_version": "0.3.5",
+        "id": "provider:asset:blake3-prev01",
+        "media_type": "audio/wav",
+        "bytes": 384044,
+        "source_world": null,
+        "attaches_to": ["orchestrator:model:voice-convert-v1"],
+        "prov": {
+          "agent": "provider:agent:specialist-trainer",
+          "activity": "orchestrator:activity:ft-run.b2e1",
+          "asserted": "2026-09-05T10:40:00Z"
+        }
+      }
+    }
+  }
+}

@@ -162,14 +162,14 @@ console.log(run.report.address, run.report.verdict);   // a citable sha256-… r
 
 The scenarios that ship are **illustrative, not normative** — they demonstrate the machinery.
 Fourteen do: the two the commons authored (`kcs:provider-router-roundtrip` and
-`kcs:sample-pipeline`, used above) plus twelve encodings of koine's hand-walked pressure tests.
+`kcs:sample-pipeline`, used above) plus thirteen encodings of koine's hand-walked pressure tests.
 You write your own scenarios against your own services, naming each participant by its identity.
 The enumeration and what each one proves are in
 [`../console/README.md`](../../console/README.md#what-ships-and-what-is-next).
 
 > **Correction (2026-09-03) — this paragraph said "the two scenarios that ship".** That was true
 > before `chief/75` encoded koine's pressure tests; `console/src/kcs/scenarios/coverage.test.ts`
-> now count-gates twelve more. The list is not restated here — `console/README.md` is its one
+> now count-gates thirteen more. The list is not restated here — `console/README.md` is its one
 > home.
 
 ## That's the whole loop

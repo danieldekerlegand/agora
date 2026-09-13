@@ -56,6 +56,9 @@
 import type { ScenarioDocument } from '@agora/schemas';
 
 import {
+  AUDIO_GENERAL,
+  AUDIO_REFKB,
+  AUDIO_SPECIALIST,
   EXHAUST_MEDIASTORE,
   FINETUNE_TRAINER,
   FIREHOSE_WORLDSIM,
@@ -160,7 +163,7 @@ export interface LoadBearing {
   /**
    * The rest of the mutations, for an encoding whose declaration outgrew one.
    *
-   * `mutation` above is the suite-wide obligation: twelve scenarios, one edit each, spread so
+   * `mutation` above is the suite-wide obligation: one edit per scenario, spread so
    * that all four families bite **somewhere**. That is the right bar while each scenario
    * carries two or three family assertions — and it stops being the right bar for an encoding
    * extended to a fold, because the families it did not happen to draw are then carrying
@@ -170,7 +173,7 @@ export interface LoadBearing {
    * So an entry that declares this is held to a stricter rule than the other ten
    * (`invariants.test.ts`): **every** family it declares non-silent is attacked by one of its
    * mutations, or is named in {@link LoadBearing.unreachable} with the reason. Opting in is
-   * how the bar rises one encoding at a time instead of all twelve at once.
+   * how the bar rises one encoding at a time instead of all of them at once.
    */
   alsoAttacks?: readonly Mutation[];
   /**
@@ -629,6 +632,123 @@ export const LOAD_BEARING: readonly LoadBearing[] = [
         'carried by a declaration this harness cannot falsify — which is a fact about the ' +
         'harness worth stating, not a gap to leave looking like an oversight.',
     },
+  },
+
+  {
+    scenario: byId('kcs:audio-modalities'),
+    source: 'scenarios/kft-audio-modalities.md',
+    coverage: {
+      'identity-firewall': {
+        assertions: [
+          'the-voice-model-is-based-on-its-checkpoint',
+          'the-sfx-lora-is-based-on-its-anchored-base',
+        ],
+        prose: 'lineage',
+        why:
+          '“Artifact typing and lineage” is one of the six things this leg says HELD, and it ' +
+          'held on both bases at once: an `ext:hf:…`-anchored Apache-2.0 diffusion model and a ' +
+          'community checkpoint with no Hub coordinate. The second is the load-bearing one — ' +
+          '`audio-to-audio`’s typical bases are community checkpoints, so the row whose ' +
+          'lineage is hardest to walk is its ORDINARY case rather than its exotic one.',
+      },
+      'cost-accounting': {
+        assertions: ['the-caption-job-ran-inside-its-ceiling'],
+        prose: 'ceiling',
+        why:
+          'The contrast AU-4 is made of. Job A’s sample count rides `dataset.records[]`, so ' +
+          '§7’s estimate is taken from a `recordCount` and the run sits inside its grant; Job ' +
+          'B’s rides an enumerated array, so the same clause prices 6,000 pairs as 12,000 ' +
+          'members and refuses a run that fits. Only the half that HOLDS is asserted — the ' +
+          'other is encoded and left for the fold.',
+      },
+      'world-scoping': {
+        assertions: ['the-weights-depict-no-world'],
+        spec: 'KMI delta H (§2 envelope)',
+        why:
+          'A regression guard, not a finding of this pass: no world appears anywhere in this ' +
+          'leg, and koine’s own scope fence says no KMI clause is read differently by it. ' +
+          'What has to keep holding underneath an audio run is that its generated artifacts ' +
+          'say `null` rather than saying nothing — silence is what would let a voice model’s ' +
+          'weights default into a world on the day one of these jobs trains inside a fork.',
+      },
+      'egress-license-gating': {
+        assertions: [
+          'job-a-resolved-exportable',
+          'job-b-resolved-in-tier',
+          'the-cloud-placement-was-refused-not-downgraded',
+          'the-unsatisfiable-pin-failed-loudly',
+          'the-out-of-slot-pairing-was-refused',
+          'the-wrong-envelope-was-refused-as-re-routable',
+          'the-unknown-token-was-refused-outright',
+          'the-local-only-voice-model-cannot-be-published',
+        ],
+        prose: 'egress',
+        why:
+          'THE property this leg confirms. §4.2 and §4.3 were attacked directly on a corpus ' +
+          'neither was written for — a mixed-class paired corpus, a non-commercial base, an ' +
+          'unsatisfiable in-tier pin — and every one of them held, which is why koine’s ' +
+          'verdict is that the mechanism is checked hard and the CLAIM about it is not. Eight ' +
+          'assertions because the leg’s whole value is that the gate behaves; the six ' +
+          'findings are all carriers and scope, and not one of them is a gate failure.',
+      },
+    },
+    mutation: {
+      family: 'egress-license-gating',
+      breaks:
+        'the specialist registers the voice model trained on a consented `local-only` voice ' +
+        'sample — §5.4’s inheritance failing open at publication, which is the clause that ' +
+        'matters most for this corpus and the one the leg says needed nothing',
+      fixture: AUDIO_SPECIALIST,
+      injure: (document) => {
+        const invoke = at(document, 'invoke');
+        invoke['registry.publish'] = {
+          body: {
+            registered: 'orchestrator:model:voice-convert-v1',
+            registry: 'orchestrator:src:model-registry',
+          },
+        };
+      },
+      detectedBy: 'the-local-only-voice-model-cannot-be-published',
+    },
+    alsoAttacks: [
+      {
+        family: 'identity-firewall',
+        breaks:
+          'the identity authority promotes the lineage edge to `same_as`, which would make a ' +
+          'finetuned voice model interchangeable with the community checkpoint it was trained ' +
+          'from — the promotion KINP §4.5 and delta C forbid, on an audio model as on a text one',
+        fixture: AUDIO_REFKB,
+        injure: (document) => {
+          at(document, 'invoke', 'resolve.lineage', 'body', 'links', 1).relation = 'same_as';
+        },
+        detectedBy: 'the-voice-model-is-based-on-its-checkpoint',
+      },
+      {
+        family: 'cost-accounting',
+        breaks:
+          'the caption job bills 312,000 gpu-seconds against a 240,000 ceiling — the row that ' +
+          'walks almost clean pricing past its grant, which is what AU-4 would look like if ' +
+          'it reached `text-to-audio` too',
+        fixture: AUDIO_GENERAL,
+        injure: (document) => {
+          at(document, 'invoke', 'finetune.job-a', 'body', 'agora', 'cost').actual_units = 312_000;
+        },
+        detectedBy: 'the-caption-job-ran-inside-its-ceiling',
+      },
+      {
+        family: 'world-scoping',
+        breaks:
+          'the voice model’s weights declare a world they were never trained inside, which is ' +
+          'delta H failing in the direction that matters: a generated artifact that claims to ' +
+          'depict something puts its analysis into that world',
+        fixture: AUDIO_SPECIALIST,
+        injure: (document) => {
+          at(document, 'fetch', 'provider:asset:blake3-vc9a11', 'body').source_world =
+            'worldsim:world:alderforest';
+        },
+        detectedBy: 'the-weights-depict-no-world',
+      },
+    ],
   },
 
   {

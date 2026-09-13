@@ -3,7 +3,7 @@
  *
  * ## Why this list is the artifact
  *
- * `koine/scenarios/` holds twelve hand-written pressure tests. Each is a story a person
+ * `koine/scenarios/` holds thirteen hand-written pressure tests. Each is a story a person
  * walked, marking what *held* and what *broke*, and each break became a numbered delta that
  * had to be folded into a spec before that spec could be promoted. They are the gate — but
  * until now they were **prose**: nothing replayed them, so nothing caught the day one
@@ -39,6 +39,7 @@
  */
 import type { ScenarioDocument } from '@agora/schemas';
 
+import { AUDIO_MODALITIES } from './audio-modalities.ts';
 import { CROSS_OWNER_POSTURE } from './cross-owner-posture.ts';
 import { FINETUNE } from './finetune.ts';
 import { FINETUNE_MULTIMODAL } from './finetune-multimodal.ts';
@@ -157,6 +158,14 @@ export const KOINE_SCENARIOS: readonly EncodedScenario[] = [
       'refused before dispatch, and the delegated leg cannot widen what it was invoked under.',
   },
   {
+    source: 'scenarios/kft-audio-modalities.md',
+    scenario: AUDIO_MODALITIES,
+    gates: 'KFT §3.1 (fifth pass)',
+    summary:
+      'The two audio rows are exercised and are not clean: the gates hold on a corpus none ' +
+      'of them was written for, and the sentences about them do not.',
+  },
+  {
     source: 'scenarios/kcs-format-stress.md',
     scenario: FORMAT_STRESS,
     gates: 'KCS',
@@ -172,6 +181,7 @@ export function encodingOf(source: string): EncodedScenario | undefined {
 }
 
 export {
+  AUDIO_MODALITIES,
   CROSS_OWNER_POSTURE,
   FINETUNE,
   FINETUNE_MULTIMODAL,

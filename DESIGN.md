@@ -213,9 +213,9 @@ so a re-run over the same fabric dedups and an id that *moved* is itself the fin
 particular cast — a scenario names its participants by KINP identity, and you write your own
 against your own peers.
 
-Fourteen ship: the two the commons authored — `kcs:provider-router-roundtrip` (the ladder
+Fifteen ship: the two the commons authored — `kcs:provider-router-roundtrip` (the ladder
 completes under a zero-unit ceiling) and `kcs:sample-pipeline` (the identity firewall across a
-media→knowledge bridge) — plus the twelve encodings of koine's hand-walked pressure tests. The
+media→knowledge bridge) — plus the thirteen encodings of koine's hand-walked pressure tests. The
 enumeration with what each one proves lives in
 [`console/README.md`](console/README.md#what-ships-and-what-is-next), which is its one home; it is
 not restated here, because a second hand-written copy is how a menu and a gate drift apart.

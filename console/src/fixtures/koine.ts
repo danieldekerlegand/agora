@@ -4,7 +4,7 @@
  * Kept apart from `standins.ts`'s neutral sample cast for one reason: these belong to
  * documents whose source of truth is a file in *another repository*
  * (`koine/scenarios/*.md`). Grouping them here means the whole koine-derived surface —
- * eleven casts covering the twelve encoded pressure tests (`kcs:kmi-otio-roundtrip` needs
+ * twelve casts covering the thirteen encoded pressure tests (`kcs:kmi-otio-roundtrip` needs
  * none: it drives the translation engine, not a peer), their peers, their recorded
  * exchanges — is one directory a reader can diff against the prose, rather than a set of
  * entries interleaved with the commons' own sample.
@@ -70,6 +70,10 @@ import postureWorldsim from './koine/cross-owner-posture/worldsim.json' with { t
 import postureAnalyzer from './koine/cross-owner-posture/analyzer.json' with { type: 'json' };
 import postureTrainer from './koine/cross-owner-posture/trainer-local.json' with { type: 'json' };
 import postureMediastore from './koine/cross-owner-posture/mediastore.json' with { type: 'json' };
+import audioGeneral from './koine/audio-modalities/general-trainer.json' with { type: 'json' };
+import audioSpecialist from './koine/audio-modalities/specialist-trainer.json' with { type: 'json' };
+import audioMediastore from './koine/audio-modalities/mediastore.json' with { type: 'json' };
+import audioRefkb from './koine/audio-modalities/refkb.json' with { type: 'json' };
 
 /** `kcs:worlds-to-fabric` — `koine/scenarios/e2e-worlds-to-fabric.md`. */
 export const WORLDS_TO_FABRIC_WORLDSIM = 'fixtures/koine/worlds-to-fabric/worldsim.json';
@@ -151,6 +155,25 @@ export const POSTURE_ANALYZER = 'fixtures/koine/cross-owner-posture/analyzer.jso
 export const POSTURE_TRAINER = 'fixtures/koine/cross-owner-posture/trainer-local.json';
 export const POSTURE_MEDIASTORE = 'fixtures/koine/cross-owner-posture/mediastore.json';
 
+/**
+ * `kcs:audio-modalities` — `koine/scenarios/kft-audio-modalities.md`.
+ *
+ * The thirteenth prose pass, and the first whose encoding koine filed as **missing** rather
+ * than as late: DR-14 is the record that this directory held twelve casts while
+ * `koine/scenarios/` held thirteen documents, and that the count gate would stay red until
+ * one landed. So this cast is here for a *scenario* that was added, which is the one case the
+ * rule at the top of this file does not cover — a fold extends a recording, and a new pressure
+ * test brings its own.
+ *
+ * Four peers rather than koine's five: `orchestrator` issues the grant and hosts the registry
+ * in the prose, and no step of this leg observes it (the ceiling rides `budget_units`, and the
+ * §5.4 publication refusal is answered by the provider that would have pushed).
+ */
+export const AUDIO_GENERAL = 'fixtures/koine/audio-modalities/general-trainer.json';
+export const AUDIO_SPECIALIST = 'fixtures/koine/audio-modalities/specialist-trainer.json';
+export const AUDIO_MEDIASTORE = 'fixtures/koine/audio-modalities/mediastore.json';
+export const AUDIO_REFKB = 'fixtures/koine/audio-modalities/refkb.json';
+
 /** Every koine-derived fixture, by the path its scenario names it at. */
 export const KOINE_FIXTURES: Record<string, unknown> = {
   [WORLDS_TO_FABRIC_WORLDSIM]: worldsToFabricWorldsim,
@@ -193,4 +216,8 @@ export const KOINE_FIXTURES: Record<string, unknown> = {
   [POSTURE_ANALYZER]: postureAnalyzer,
   [POSTURE_TRAINER]: postureTrainer,
   [POSTURE_MEDIASTORE]: postureMediastore,
+  [AUDIO_GENERAL]: audioGeneral,
+  [AUDIO_SPECIALIST]: audioSpecialist,
+  [AUDIO_MEDIASTORE]: audioMediastore,
+  [AUDIO_REFKB]: audioRefkb,
 };

@@ -108,15 +108,18 @@ describe('producing it', () => {
     expect(evidence.generated_at).toBe(STAMP());
     expect(evidence.green).toBe(true);
     expect(evidence.transport_failures).toEqual([]);
-    // Re-measured, not inherited, after the DR-7/DR-8 encoding extensions (`910-…`): those
-    // took `kcs:live-schema-mutation` from 16 assertions to 44 and `kcs:multi-authority` from
-    // 13 to 27, and moved this by nothing. The unit is the **participant slot** — who was
-    // listening — and a fold changes what a conformant peer says, not who is in the room. A
-    // number that held is restated here rather than dropped, because "unchanged" is a
-    // measurement and only looks like an omission.
-    expect(evidence.coverage).toEqual({ live: 26, standin: 18, total: 44, percent: '59%' });
+    // Re-measured twice on the `910-…` branch, and the contrast is the point. The DR-7/DR-8
+    // encoding EXTENSIONS took `kcs:live-schema-mutation` from 16 assertions to 44 and
+    // `kcs:multi-authority` from 13 to 27 and moved this by **nothing**: the unit is the
+    // participant slot — who was listening — and a fold changes what a conformant peer says,
+    // not who is in the room. Encoding koine's thirteenth pressure test (DR-14) moved it for
+    // exactly the opposite reason — a new scenario brings four more slots, three of them
+    // recordings and one of them `refkb`, which is in the committed cast. So the ratio FALLS,
+    // 59% → 56%, on a branch that added conformance coverage. That is the honest direction: a
+    // percentage that only ever rises is a percentage nobody is measuring.
+    expect(evidence.coverage).toEqual({ live: 27, standin: 21, total: 48, percent: '56%' });
     // Partly real is its own verdict, and it is not a live pass: the artifact must not read
-    // like proof the whole fabric holds when eighteen slots were recordings.
+    // like proof the whole fabric holds when twenty-one slots were recordings.
     expect(evidence.verdict).toBe('partial-live');
     expect(evidence.live_pass).toBe(false);
     // The same run, again, mints the same id — which is what makes "stale" detectable at all.
@@ -127,7 +130,7 @@ describe('producing it', () => {
     const lines = formatEvidence(committed as LiveRunEvidence).split('\n');
 
     expect(lines[0]).toContain('PARTIAL LIVE');
-    expect(lines[1]).toContain('59% of participant slots live');
+    expect(lines[1]).toContain('56% of participant slots live');
     expect(lines[2]).toBe((committed as LiveRunEvidence).evidence_id);
     expect(lines[3]).toContain(EVIDENCE_COMMAND);
   });

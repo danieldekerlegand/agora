@@ -3,7 +3,7 @@
  *
  * A conformance document that has never gone red is a demo. Every check in this tree so far
  * runs the encodings against fixtures built to satisfy them, which proves the encoding is
- * executable and proves nothing at all about whether it would *notice*. So each of the twelve
+ * executable and proves nothing at all about whether it would *notice*. So each encoding
  * carries one surgical edit to one loaded fixture — a `based_on` flipped to `same_as`, a
  * refusal turned into a 200, a cost pushed past its ceiling — and the run has to go red **at
  * a named assertion**, not merely somewhere.
@@ -131,7 +131,7 @@ describe('the mutation suite as a whole', () => {
  * And the same discipline applied to the **extension** predicates, which the table above
  * cannot reach.
  *
- * `LOAD_BEARING` carries one mutation per scenario and spreads the twelve across the four
+ * `LOAD_BEARING` carries one mutation per scenario and spreads them across the four
  * invariant families, so every family is shown to bite. That is the right shape for the
  * families — and it says nothing about `kcs:live-schema-mutation`'s F1–F13 block, whose
  * predicates belong to **no** family: `majors_addressable_apart` is not a firewall, a cost, a
