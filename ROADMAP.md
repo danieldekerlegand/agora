@@ -396,6 +396,20 @@ the always-completes ladder's correctness, so it re-proves the §2.3 guards on e
 
 *Depends on:* none in-repo (`67` is consumed by, not dependent on, pinakes; `68` re-proves existing guards). Sources: `koine/specs/capability-bus.md` §5, `docs/explanation/spike-litellm-leaf.md` N2/N3, `docs/archive/router-hand-built-behaviours.md` §2.3.
 
+### The router streams — ⬜ authored 2026-09-23
+
+Insimul is building a chat surface in its editor and its engine plugins, and a chat is tokens
+arriving. Measured 2026-09-23: every generation route here answers a whole JSON body, the MCP GET
+stream is refused `405` by design, and downstream `insimul/pipelines/server/config/llm-router.ts`
+implements a streaming provider interface that yields exactly one chunk with a comment saying why.
+The alternative to streaming here is a second model client downstream holding vendor keys — which
+every repo in this ecosystem is currently measured NOT to do. The stream belongs here, once.
+
+| Status | Milestone | Tasklist |
+|---|---|---|
+| ⬜ | **The router streams a completion** — OpenAI-shaped SSE on `/v1/chat/completions`, opt-in per request, with the routing report, the budget ledger and the tier ladder all surviving it; a non-streaming backend re-emitted as one chunk rather than failing · `feature` | `86-the-router-streams-a-completion` |
+| ⬜ | **A request can demand a local tier** — per-request tier declaration, so a caller holding `local-only` content can require a rung on this host instead of expressing privacy as a budget of zero; refused honestly when no such rung is configured · `feature` | `87-a-request-can-demand-a-local-tier` *(after `86`)* |
+
 ### Ongoing — steady-state, not a phase — 🚧 continuous
 
 | Status | Milestone | Tasklist |

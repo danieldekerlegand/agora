@@ -1,0 +1,45 @@
+{
+  "project": "agora",
+  "category": "feature",
+  "branchName": "chief/87-a-request-can-demand-a-local-tier",
+  "dependsOn": [
+    "86-the-router-streams-a-completion"
+  ],
+  "crossRepo": [],
+  "touches": [
+    "provider-router",
+    "docs"
+  ],
+  "iters": 10,
+  "warmup": [
+    "sed -n '1,60p' provider-router/src/agora_provider_router/ladder.py",
+    "sed -n '1,80p' provider-router/src/agora_provider_router/budget.py"
+  ],
+  "description": "A CALLER HOLDING RESTRICTED DATA CANNOT SAY \"LOCAL ONLY\" FOR ONE REQUEST.\n\nMEASURED 2026-09-23. Tier preference is a PROCESS-WIDE setting: `AGORA_PREFER_LOCAL=1` fronts the zero-spend rungs and `AGORA_LADDER_<MODALITY>` reorders the ladder for the whole service (`ladder.py:7,100-101`). The only per-request lever is `X-Agora-Budget-Units: 0`, which lands on the free PLACEHOLDER rung — a deterministic stand-in, not a local model — so a caller that needs a real answer computed on this host has no way to ask for one.\n\nWHY NOW. Insimul is about to send world context to a model from its editor. Its own egress register (`insimul/docs/reference/world-corpus-egress.md`) and koine's KGP §7.2 class the content `exportable` or `local-only`, and a `local-only` fact MUST NOT cross a boundary — the consumer classifies before the prompt is built, which is right, but it then needs a way to say so on the call. Expressing \"this request may not leave the host\" as a budget of zero is a coincidence, not a contract.",
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "A request may declare the tiers it will accept",
+      "description": "Per-request, refused honestly when it cannot be served.",
+      "acceptanceCriteria": [
+        "A request may declare an acceptable tier set (a header and/or body operand, named and documented) — for example local-only. The ladder then selects only within it.",
+        "When no rung in the declared set is configured on this host, the request is REFUSED with a reason naming the declared set and what is configured — never silently downgraded to a hosted rung, and never quietly answered by the placeholder.",
+        "The declaration composes with the budget ceiling rather than replacing it: both are honoured, the tighter wins, and a test covers each combination.",
+        "The routing report names the declared set beside the tier that answered, so an auditor can see the constraint the call was made under."
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-2",
+      "title": "The doctor and the manifest report it",
+      "description": "Discoverable, and testable before a caller depends on it.",
+      "acceptanceCriteria": [
+        "`/doctor` reports which tiers are configured and therefore which declarations this host can honour.",
+        "The capability manifest declares the operand, and the reference doc states it alongside the budget headers, including the explicit statement that a zero budget is not a privacy control."
+      ],
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}

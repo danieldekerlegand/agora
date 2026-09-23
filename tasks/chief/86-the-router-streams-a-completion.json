@@ -1,0 +1,56 @@
+{
+  "project": "agora",
+  "category": "feature",
+  "branchName": "chief/86-the-router-streams-a-completion",
+  "dependsOn": [],
+  "crossRepo": [],
+  "touches": [
+    "provider-router",
+    "docs"
+  ],
+  "iters": 14,
+  "warmup": [
+    "sed -n '170,260p' provider-router/src/agora_provider_router/app.py",
+    "grep -n 'stream' provider-router/src/agora_provider_router/*.py | head -20",
+    "sed -n '30,60p' provider-router-erl/src/apr_routes.erl"
+  ],
+  "description": "EVERY CONSUMER OF THIS ROUTER FAKES A STREAM, BECAUSE THE ROUTER HAS NONE.\n\nMEASURED 2026-09-23. The router answers whole JSON bodies on all five generation routes — `app.py:241` is explicit that the shape is \"the upstream body plus the routing report\" — and the MCP GET stream is refused `405` by design (`app.py:175-181`), with A2A serving only `message/send`. Downstream, insimul's seam implements a streaming provider interface and yields ONE chunk with a comment saying why (`insimul/pipelines/server/config/llm-router.ts:80-82`), and its `completeText` collapses it again.\n\nWHY NOW. Insimul is building a chat surface in its editor and its engine plugins: a chat is tokens arriving, and a turn that appears all at once after thirty seconds reads as a hang. The alternative to streaming here is a second model client downstream holding vendor keys — which every repo in this ecosystem is currently measured NOT to do, and which would be the expensive mistake. The stream belongs at the router, once.\n\nWHAT MUST SURVIVE IT. The ladder's tier selection, the budget ledger's tightest-ceiling rule, and the routing report. A streamed response still has to say which tier answered and what it cost — that report is what makes the ladder auditable, and it must not become optional when streaming is on.",
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "`/v1/chat/completions` streams when asked, and answers as before when not",
+      "description": "OpenAI-compatible SSE, opt-in per request.",
+      "acceptanceCriteria": [
+        "With `\"stream\": true` the route answers `text/event-stream` with OpenAI-shaped chunk events and a terminal `[DONE]`; without it the response is byte-identical to today's, proven by a test that compares a non-streaming body before and after this change.",
+        "The routing report survives: the tier that answered, the model, and the cost are delivered on the stream (a final event, or a documented header) — a streamed call is as auditable as a whole-body one. The doc states where the report rides.",
+        "An upstream that cannot stream is not a failure: the router falls back to a whole-body upstream call and re-emits it as a single chunk plus the terminal event, reporting that it did so. A test covers a non-streaming backend.",
+        "The local rungs (mlx-serve, ollama) stream natively where they can, and the placeholder floor emits its deterministic text as one chunk — the floor stays the floor."
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-2",
+      "title": "Cancellation and the budget hold behave under a stream",
+      "description": "The two things a stream changes about accounting.",
+      "acceptanceCriteria": [
+        "A client disconnecting mid-stream stops the upstream call rather than leaking it; a test asserts the upstream was actually cancelled, not merely ignored.",
+        "The budget ledger is charged for what was actually delivered, and a request that exceeds its declared ceiling mid-stream is ended with a named event rather than truncated silently. The tightest-ceiling rule is unchanged.",
+        "The Erlang mirror's route table is updated in the same commit or its drift gate is made to state the difference — the two surfaces are byte-pinned to each other, and a silent divergence here is the failure this pinning exists to prevent."
+      ],
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-3",
+      "title": "The contract and the doctor say so",
+      "description": "A capability nobody can discover is a capability nobody uses.",
+      "acceptanceCriteria": [
+        "The agent card / capability manifest declares that chat completions may stream, and `/doctor` reports per-tier whether streaming is available on this host.",
+        "The reference doc for the router states the request flag, the event shapes, where the routing report rides, the cancellation behaviour and the non-streaming fallback."
+      ],
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}
