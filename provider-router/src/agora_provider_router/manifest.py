@@ -12,7 +12,7 @@ named **extension** of the provider's A2A AgentCard (§2/§6), served at
 extension whose ``uri`` is :data:`KCB_MANIFEST_EXTENSION_URI` (mirrored from
 ``schemas/src/agent-card.ts``); the card is the document a peer or the registry fetches.
 
-Three deliberate choices:
+Four deliberate choices:
 
 * **Cost is advertised for the tier that is actually resolved right now.** A keyless router
   advertises ``{"tier": "placeholder", "est_units": 0}``; the same binary with an OpenAI key
@@ -38,6 +38,16 @@ Three deliberate choices:
   Note it is **not** spelled as A2A's own ``capabilities.streaming`` on the surrounding card.
   That flag means ``message/stream``, which :mod:`~agora_provider_router.a2a` does not serve —
   setting it would be advertising an absent surface in the very field a peer trusts.
+
+* **A per-request operand is declared once, at body level.** ``accept_tiers`` — the tier set
+  a request will be served from (:func:`~agora_provider_router.ladder.accept_declaration`) —
+  is not a property of one capability the way streaming is: every capability here honours it,
+  so declaring it five times would be five copies of one fact. What it says is the operand's
+  *shape*, deployment-independent like every other byte of this document: both spellings,
+  the tokens, the group aliases, and that a declaration this host cannot serve is refused
+  rather than downgraded. **Which of those tokens a given deployment can honour is not here**
+  — that is configuration, it changes with the environment, and it is ``/doctor``'s to answer
+  (:func:`~agora_provider_router.ladder.honoured_tiers`), exactly as per-rung streaming is.
 """
 
 from __future__ import annotations
@@ -50,7 +60,7 @@ from .a2a import A2A_PATH, A2A_PROTOCOL_VERSION
 from .backends import ENDPOINTS
 from .budget import BUDGET_ID_HEADER, BUDGET_ID_KEY
 from .cost import BUDGET_HEADER, BUDGET_KEY, project
-from .ladder import MODALITIES
+from .ladder import MODALITIES, accept_declaration
 from .mcp import MCP_PATH
 from .placeholder import MEDIA_TYPES
 from .router import Router
@@ -190,6 +200,9 @@ def manifest_body(router: Router) -> dict[str, Any]:
                 "id_header": BUDGET_ID_HEADER,
             },
         },
+        # The fourth deliberate choice above: the other per-request operand, declared once
+        # at body level because it holds for every capability here.
+        "accept_tiers": accept_declaration(),
     }
 
 

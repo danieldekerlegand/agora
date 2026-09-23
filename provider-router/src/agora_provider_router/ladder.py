@@ -16,7 +16,9 @@ and the per-modality vendor preference moves into :data:`PAID_PROVIDERS`.
 
 This module also owns the tier vocabulary's *request* side (:func:`parse_accept_tiers`):
 a deployment configures the order, and one request may narrow the set it will be served
-from. Both halves read the same tokens, which is why they live in one file.
+from. Both halves read the same tokens, which is why they live in one file — and so does
+the third, how each is discovered (:func:`accept_declaration` for the manifest,
+:func:`honoured_tiers` for ``/doctor``).
 
 Pure stdlib; :func:`resolve_all` never raises, so ``/doctor`` always answers.
 """
@@ -241,3 +243,80 @@ def take_accept_tiers(payload: Mapping[str, Any]) -> tuple[dict[str, Any], tuple
     if ACCEPT_TIERS_KEY not in body:
         return body, None
     return body, parse_accept_tiers(body.pop(ACCEPT_TIERS_KEY))
+
+
+# --- the discovery half -----------------------------------------------------------------
+#
+# An operand nobody can find is an operand nobody uses, and the alternative to finding it
+# here is a caller sending ``accept_tiers: ["mlx"]`` at a deployment to see whether it comes
+# back 503. The two questions split the way the streaming ones do
+# (:func:`~agora_provider_router.streaming.declaration` / ``availability``): the manifest
+# declares the operand — the same wherever this router runs, because it describes the
+# surface — and ``/doctor`` answers this host's half, which tiers are configured and
+# therefore which declarations can be honoured here.
+
+#: What a caveated host is told about the gap between the tier and the network, on the one
+#: report where an operator can act on it. ``local-only`` names a TIER; a local rung an
+#: operator pointed at a non-loopback address is still reached over a network, so a host in
+#: this shape honours the declaration in the tier sense and not in the boundary sense.
+OFF_HOST_LOCAL = (
+    "a local rung on this host is bound off-box, so a request that declares local-only is "
+    "served by a tier that is local in kind and still reached over a network — see "
+    "docs/reference/local-backend-posture.md"
+)
+
+
+def accept_declaration() -> dict[str, Any]:
+    """What the capability manifest declares about the operand (KCB §2).
+
+    Every key is a fact a client needs *before* it dials: both spellings, every token it may
+    name, the group aliases it may name instead, and — the one that is not guessable — that
+    a declaration this host cannot serve is REFUSED rather than downgraded. Deployment-
+    independent by construction: which of these tokens *this* host can honour is a
+    configuration fact, and that is ``/doctor``'s to answer, not the card's.
+    """
+    return {
+        "supported": True,
+        "request_key": ACCEPT_TIERS_KEY,
+        "header": ACCEPT_TIERS_HEADER,
+        "tiers": list(ACCEPTABLE_TIERS),
+        "groups": {name: list(tiers) for name, tiers in TIER_GROUPS.items()},
+        "unserved": "refused",
+    }
+
+
+def honoured_tiers(tiers: list[dict[str, Any]]) -> dict[str, Any]:
+    """The ``/doctor`` report for one modality: which declarations this host can honour.
+
+    Read off the *described* resolutions the same report already publishes, rather than
+    re-resolved from the environment — so "which tiers are configured" and "which
+    declarations can be honoured" cannot disagree inside one body.
+
+    A tier is honourable when a rung for it resolved; every other acceptable token is named
+    too, because a caller needs to know that ``mlx`` is a token this router understands and
+    a rung this host has not got. A group is honourable when any of its members is — the
+    declaration asks to be served *within* the set, not from all of it.
+    """
+    ready = [t["tier"] for t in tiers if t.get("status") == "ready"]
+    report: dict[str, Any] = {
+        "supported": True,
+        "honoured": ready,
+        "unconfigured": [t for t in ACCEPTABLE_TIERS if t not in ready],
+        "groups": {
+            name: {
+                "tiers": list(members),
+                "honoured": any(m in ready for m in members),
+                "ready": [m for m in members if m in ready],
+            }
+            for name, members in TIER_GROUPS.items()
+        },
+    }
+    off_box = {
+        t["tier"]: t["bind"]
+        for t in tiers
+        if t.get("status") == "ready" and t.get("bind") == "remote"
+    }
+    if off_box:
+        report["bind"] = off_box
+        report["caveat"] = OFF_HOST_LOCAL
+    return report

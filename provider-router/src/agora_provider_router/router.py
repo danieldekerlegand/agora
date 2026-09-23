@@ -80,7 +80,14 @@ from .backends import (
 from .budget import BudgetOutcome, Ledger, take_budget_id
 from .config import RouterConfig
 from .cost import Cost, meter, project, refusal, settle, take_ceiling, within
-from .ladder import MODALITIES, PLACEHOLDER, parse_accept_tiers, safe_resolve, take_accept_tiers
+from .ladder import (
+    MODALITIES,
+    PLACEHOLDER,
+    honoured_tiers,
+    parse_accept_tiers,
+    safe_resolve,
+    take_accept_tiers,
+)
 from .litellm_dispatch import enabled as litellm_enabled
 from .litellm_dispatch import transport as litellm_transport
 from .placeholder import complete as placeholder_complete
@@ -392,9 +399,10 @@ class Router:
         report: dict[str, Any] = {}
         for modality in MODALITIES:
             resolutions, error = self.resolutions(modality)
+            described = [r.describe() for r in resolutions]
             entry: dict[str, Any] = {
                 "ladder": [r.tier for r in resolutions],
-                "tiers": [r.describe() for r in resolutions],
+                "tiers": described,
                 "resolves_to": self.resolve(modality).describe(),
                 # Per *ready* tier, how a stream on it would be produced — the host-specific
                 # half of the manifest's declaration. The card says the capability may
@@ -403,6 +411,12 @@ class Router:
                 "streaming": availability(
                     modality, [r.backend for r in resolutions if r.backend is not None]
                 ),
+                # …and the other host-specific half: which tier sets a request may declare
+                # and be served from here (:class:`TierRefusal` is what a declaration
+                # outside this gets). The card says the operand exists; this says whether
+                # *this* deployment can honour a given declaration, which is the question
+                # a caller holding restricted data has to answer before it dials.
+                "accept_tiers": honoured_tiers(described),
             }
             if error:
                 entry["error"] = error

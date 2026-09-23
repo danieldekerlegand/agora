@@ -74,6 +74,13 @@ The chain order is a *preference*; the per-request budget ceiling is a *constrai
 `X-Agora-Budget-Units` (or a `budget_units` field in the request body) and any rung whose
 projected cost exceeds it is **refused without being contacted**, falling through to a cheaper —
 ultimately zero-cost — rung. That is how a caller caps spend before a single vendor call is made.
+
+A ceiling of `0` caps spend and **is not a privacy control** — it lands on the placeholder, a
+deterministic stand-in rather than a model running on this host. To say *where* a request may be
+computed, declare the tiers it will accept (`X-Agora-Accept-Tiers: local-only`, or `accept_tiers`
+in the body): a host with no rung in the declared set refuses rather than answering from a hosted
+one. See [the tier-declaration reference](../reference/router-tier-declarations.md).
+
 Details in [`../provider-router/README.md`](../../provider-router/README.md) and
 [`../provider-router-erl/README.md`](../../provider-router-erl/README.md).
 

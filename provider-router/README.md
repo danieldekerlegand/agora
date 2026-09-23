@@ -129,6 +129,34 @@ not quotes**; override any of them with `AGORA_PRICE_<MODALITY>_<PROVIDER>` (e.g
 - **A ceiling only ever fails safe.** A negative one clamps to zero; an unreadable one is a `422`,
   not a silently-unbudgeted request. Dropping it would turn a typo into unlimited spend authority.
 
+## Tier declarations (`accept_tiers`)
+
+A ceiling bounds what a request may **cost**; it says nothing about where the computation
+happens. A request states that separately, as `accept_tiers` in the body or
+`X-Agora-Accept-Tiers` in a header — the tokens are `paid`, `mlx`, `local`, `placeholder`, plus
+the group alias `local-only` (= `mlx,local`). Body wins, and the key is stripped before dispatch,
+exactly as the ceiling is.
+
+```sh
+curl localhost:8000/v1/chat/completions -H 'content-type: application/json' \
+  -H 'X-Agora-Accept-Tiers: local-only' \
+  -d '{"messages":[{"role":"user","content":"a local-only fact"}],"max_tokens":256}'
+# → served by mlx-serve or Ollama, or REFUSED 503 if this host has neither
+```
+
+The ladder still decides which acceptable rung is tried first; the two operands compose by
+intersection and the tighter wins. When the intersection is empty the request is **refused**, and
+the refusal names the declared set and every tier's configured status — never downgraded to a
+hosted rung, and never quietly answered by the placeholder.
+
+**A zero budget is not a privacy control.** `budget_units: 0` lands on the placeholder, which is
+a deterministic stand-in rather than a model running on this host — and a hosted rung that
+happens to be free satisfies a zero ceiling while crossing exactly the boundary the caller meant
+to keep. Say which tiers you accept, and read what this deployment can honour off `/doctor` (per
+modality) or the operand's declaration on the AgentCard. The whole contract, both declarations
+and the caveat that `local-only` names a tier rather than a network:
+[docs/reference/router-tier-declarations.md](../docs/reference/router-tier-declarations.md).
+
 ## Borrowed vendor adapters (optional)
 
 Seven paid vendors are declared with `wire="native"` — their HTTP surface is not OpenAI-shaped, so

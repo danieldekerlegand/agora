@@ -15,6 +15,8 @@
 
 -define(STREAM, <<"/v1/chat/completions">>).
 -define(DOCTOR, <<"/doctor">>).
+-define(STREAMING_KEY, <<"streaming">>).
+-define(ACCEPT_KEY, <<"accept_tiers">>).
 
 %% --- the declaration --------------------------------------------------------
 
@@ -33,6 +35,15 @@ every_declared_divergence_says_what_ends_it_test() ->
                             [Trigger, Python, Erlang, Ends])
       end,
       apr_routes:divergences()).
+
+the_tier_set_divergence_is_still_declared_test() ->
+    %% The two entries agora:87 US-2 wrote down — the card and `/doctor', both declaring that
+    %% this build reads no `accept_tiers'. They go when the operand lands here, not before.
+    Entries = [D || #{substitute := #{key := ?ACCEPT_KEY}} = D <- apr_routes:divergences()],
+    ?assertEqual(2, length(Entries)),
+    lists:foreach(
+      fun(#{ends := Ends}) -> ?assertMatch({_, _}, binary:match(Ends, <<"agora:87">>)) end,
+      [hd(Entries)]).
 
 the_streaming_divergence_is_still_declared_test() ->
     %% The one entry agora:86 US-2 wrote down. It goes when SSE lands here, not before — and
@@ -87,20 +98,30 @@ a_request_that_did_not_ask_for_a_stream_has_no_stream_block_test() ->
 %% rewriting itself does what the replay trusts it to do.
 
 both_declaration_surfaces_are_declared_test() ->
+    %% Two operands this build does not read (SSE, `accept_tiers'), each declared on both
+    %% surfaces a peer reads before dialing — so four entries over two paths.
     Declared = [Path || #{path := Path, substitute := _} <- apr_routes:divergences()],
-    ?assertEqual(lists:sort([apr_manifest:manifest_path(), ?DOCTOR]), lists:sort(Declared)).
+    ?assertEqual(lists:sort([apr_manifest:manifest_path(), apr_manifest:manifest_path(),
+                             ?DOCTOR, ?DOCTOR]),
+                 lists:sort(Declared)).
+
+every_substituted_member_is_declared_for_both_surfaces_test() ->
+    %% A member declared on the card and not on `/doctor' would leave the other body
+    %% mirroring an optimistic Python value with nothing saying so.
+    ?assertEqual([?STREAMING_KEY, ?ACCEPT_KEY], substituted_keys(apr_manifest:manifest_path())),
+    ?assertEqual([?STREAMING_KEY, ?ACCEPT_KEY], substituted_keys(?DOCTOR)).
 
 the_declared_bytes_are_the_bytes_the_card_serves_test() ->
     %% A declaration quoting bytes nobody emits would rewrite the Python body into an answer
     %% this router never gives, and the replay would then be green for the wrong reason.
     Card = apr_json:encode(apr_manifest:agent_card(apr_config:from_env())),
-    [#{value := Value}] = apr_routes:substitutions(apr_manifest:manifest_path()),
-    ?assertMatch({_, _}, binary:match(Card, Value)).
+    lists:foreach(fun(#{value := Value}) -> ?assertMatch({_, _}, binary:match(Card, Value)) end,
+                  apr_routes:substitutions(apr_manifest:manifest_path())).
 
 the_declared_bytes_are_the_bytes_doctor_serves_test() ->
     Doctor = apr_json:encode(apr_router:doctor(apr_config:from_env())),
-    [#{value := Value}] = apr_routes:substitutions(?DOCTOR),
-    ?assertMatch({_, _}, binary:match(Doctor, Value)).
+    lists:foreach(fun(#{value := Value}) -> ?assertMatch({_, _}, binary:match(Doctor, Value)) end,
+                  apr_routes:substitutions(?DOCTOR)).
 
 only_generate_text_carries_the_declaration_test() ->
     %% `manifest.py' declares it on the one capability that serves it; a mirror that spread it
@@ -117,6 +138,55 @@ the_card_does_not_claim_the_a2a_streaming_capability_test() ->
                                 apr_manifest:agent_card(apr_config:from_env())),
     ?assertEqual(undefined, apr_json:get(<<"streaming">>, Capabilities)).
 
+%% --- the tier-set declaration -----------------------------------------------
+
+the_tier_set_is_declared_not_supported_test() ->
+    %% The value itself: a mirrored `true' here would tell a caller holding local-only
+    %% material that a declaration will be honoured, and this build honours none.
+    ?assertEqual(false, apr_accept_tiers:supported()),
+    ?assertEqual(false, apr_json:get(<<"supported">>, apr_accept_tiers:report())).
+
+the_reason_says_what_happens_to_a_request_that_declares_one_test() ->
+    %% "Not supported" alone leaves a reader to guess between refused and ignored, and only
+    %% one of those is safe to guess wrong. This build ignores it, and says so.
+    Reason = apr_accept_tiers:reason(),
+    ?assertMatch({_, _}, binary:match(Reason, <<"served as if it had not">>)),
+    ?assertMatch({_, _}, binary:match(Reason, <<"apr_routes:divergences/0">>)).
+
+the_tier_set_is_declared_once_at_body_level_test() ->
+    %% `manifest.py' declares this operand on the body, not per capability — every
+    %% capability honours it there. A mirror that spread it over all five would differ from
+    %% the Python card in shape, which no substitution covers.
+    Body = apr_manifest:body(apr_config:from_env()),
+    ?assertEqual(apr_accept_tiers:report(), apr_json:get(?ACCEPT_KEY, Body)),
+    lists:foreach(
+      fun(C) -> ?assertEqual(undefined, apr_json:get(?ACCEPT_KEY, C)) end,
+      apr_json:get(<<"capabilities">>, Body)).
+
+every_modality_carries_the_tier_set_declaration_test() ->
+    %% `/doctor' answers it per modality in the Python router because the ladder is per
+    %% modality; the shape is mirrored even though this build's answer is one answer.
+    Modalities = apr_json:get(<<"modalities">>, apr_router:doctor(apr_config:from_env())),
+    lists:foreach(
+      fun(Modality) ->
+              Entry = apr_json:get(atom_to_binary(Modality, utf8), Modalities),
+              ?assertEqual(apr_accept_tiers:report(), apr_json:get(?ACCEPT_KEY, Entry))
+      end,
+      apr_ladder:modalities()).
+
+the_operand_is_not_taken_off_the_body_test() ->
+    %% The behaviour half of the declaration, where it is observable without a ladder. Every
+    %% agora extension this build reads is split off the payload before dispatch — the
+    %% ceiling, the budget id, the stream flag. `accept_tiers' is not, because nothing here
+    %% reads it, so it rides on as an ordinary member: "served as if it had not". When the
+    %% operand lands, this test inverts and the declarations go.
+    Body = {obj, [{<<"model">>, <<"m">>}, {?ACCEPT_KEY, <<"local-only">>}]},
+    ?assertEqual({Body, undefined}, apr_cost:take_ceiling(Body)),
+    ?assertEqual({Body, undefined}, apr_budget:take_budget_id(Body)),
+    ?assertEqual({Body, false}, apr_router:take_stream(Body)).
+
+%% --- the rewriting ----------------------------------------------------------
+
 substitution_rewrites_every_occurrence_test() ->
     %% `/doctor' carries the member once per modality, so a rewriter that stopped at the first
     %% would leave four Python answers in a body compared byte for byte.
@@ -124,7 +194,7 @@ substitution_rewrites_every_occurrence_test() ->
              "\"b\":{\"streaming\":{\"supported\":true,\"tiers\":{\"paid\":\"native\"}}}}">>,
     {Rewritten, Count} = apr_routes:substitute(?DOCTOR, Body),
     ?assertEqual(2, Count),
-    [#{value := Value}] = apr_routes:substitutions(?DOCTOR),
+    Value = substitution_for(?DOCTOR, ?STREAMING_KEY),
     ?assertEqual(<<"{\"a\":{\"streaming\":", Value/binary, "},",
                    "\"b\":{\"streaming\":", Value/binary, "}}">>, Rewritten).
 
@@ -141,6 +211,14 @@ a_path_with_no_declaration_is_returned_untouched_test() ->
                  apr_routes:substitute(<<"/health">>, <<"{\"streaming\":1}">>)).
 
 %% --- helpers ----------------------------------------------------------------
+
+%% The members declared for `Path', in declaration order.
+substituted_keys(Path) -> [Key || #{key := Key} <- apr_routes:substitutions(Path)].
+
+%% The bytes declared for one member of one path.
+substitution_for(Path, Key) ->
+    [Value] = [V || #{key := K, value := V} <- apr_routes:substitutions(Path), K =:= Key],
+    Value.
 
 %% A completion shaped as the walk leaves one, with no ladder and no network involved: the
 %% routing report is a pure function of it.

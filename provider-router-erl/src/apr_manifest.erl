@@ -125,7 +125,12 @@ body(Config) ->
                            %% without having to try it.
                            {<<"accumulates">>, true},
                            {<<"id_request_key">>, apr_budget:budget_id_key()},
-                           {<<"id_header">>, apr_budget:budget_id_header()}]}}]}}]}.
+                           {<<"id_header">>, apr_budget:budget_id_header()}]}}]}},
+           %% `manifest.py''s fourth deliberate choice: the other per-request operand,
+           %% declared once at body level because it holds for every capability. Carried
+           %% over in *shape* only, like the streaming one — there it says the operand is
+           %% honoured, here that it is not ({@link apr_accept_tiers}).
+           {<<"accept_tiers">>, apr_accept_tiers:report()}]}.
 
 %% @doc The router's public base URL, trailing slash stripped.
 -spec base_url(apr_config:config()) -> binary().

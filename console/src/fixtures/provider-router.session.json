@@ -218,6 +218,24 @@
         "id_request_key": "budget_id",
         "id_header": "X-Agora-Budget-Id"
       }
+    },
+    "accept_tiers": {
+      "supported": true,
+      "request_key": "accept_tiers",
+      "header": "X-Agora-Accept-Tiers",
+      "tiers": [
+        "paid",
+        "mlx",
+        "local",
+        "placeholder"
+      ],
+      "groups": {
+        "local-only": [
+          "mlx",
+          "local"
+        ]
+      },
+      "unserved": "refused"
     }
   },
   "exchange": {

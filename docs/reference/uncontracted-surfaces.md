@@ -290,6 +290,13 @@ Two things make this a finding rather than a detail:
   judged, here as everywhere — but it is the gap between what the operand is called and what a
   KGP §7.2 caller wants, and it exists because the operand can only speak the vocabulary agora has.
 
+The operand is declared where a caller can read it before dialing — the manifest body carries its
+shape (`supported`, both spellings, the tokens, the aliases, and `unserved: "refused"`) and
+`/doctor` carries what this host can honour, per modality. Those declarations inherit this
+finding: they are agora's vocabulary in a KCB document a peer indexes, and the shape a *contracted*
+version would take is koine's to choose. The full surface, both declarations and the refusal, is
+in [the tier-declaration reference](router-tier-declarations.md).
+
 **Verdict: BELONGS IN KOINE.** The refusal is the part that must be agreed: a peer that answers a
 `local-only` request from a hosted model has not failed a preference, it has crossed a boundary.
 
