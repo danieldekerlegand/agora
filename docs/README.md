@@ -26,6 +26,7 @@ because a relative path out of this repository resolves for nobody reading it he
 *information-oriented — what it is*
 
 - [The local backend posture — bind, auth, and the default that is never inherited](reference/local-backend-posture.md)
+- [The router streams a completion — the flag, the events, and where the report rides](reference/router-streaming.md)
 - [Which modalities dial, and where — the live matrix](reference/live-modalities.md)
 - [What the reference engine does not do — the gap to a general trainer](reference/reference-dpo-engine-gap.md)
 - [What a real engine found in KFT's two-provider split — findings for koine](reference/kft-findings-for-koine.md)

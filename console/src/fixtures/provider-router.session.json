@@ -73,7 +73,15 @@
         },
         "endpoint": "http://127.0.0.1:8000/v1/chat/completions",
         "provider": "placeholder",
-        "model": "placeholder-text"
+        "model": "placeholder-text",
+        "streaming": {
+          "supported": true,
+          "request_key": "stream",
+          "media_type": "text/event-stream",
+          "event_object": "chat.completion.chunk",
+          "terminator": "[DONE]",
+          "report": "trailing-chunk"
+        }
       },
       {
         "name": "generate.image",

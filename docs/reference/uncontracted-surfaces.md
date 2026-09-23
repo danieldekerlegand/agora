@@ -1,6 +1,6 @@
 # What agora ships that koine does not specify — the sorted register
 
-> **Status:** Current · **Updated:** 2026-08-26 · **Owner:** agora
+> **Status:** Current · **Updated:** 2026-09-23 · **Owner:** agora
 
 `koine specifies, agora implements` is the rule (ADR-0001,
 `../../../koine/decisions/ADR-0001-control-plane-topology.md`). Where agora ships a behaviour no
@@ -270,6 +270,7 @@ how to be agora.
 | The tier ladder — `paid → mlx → local → placeholder`, the unconditional terminal tier, `AGORA_<MODALITY>_LADDER`, `AGORA_PREFER_LOCAL` | `provider-router/src/agora_provider_router/ladder.py`, `provider-router-erl/src/apr_ladder.erl` | koine has no ladder concept. This is one gateway's answer to "which backend next"; a conformant peer may have one backend or none. |
 | The out-of-band routing report and its headers — `X-Agora-Tier`, `X-Agora-Provider`, `X-Agora-Cost-Units`, `X-Agora-Model`, and `routing.attempts[]` | `router.py:110`, `apr_*_handler.erl` | An OpenAI-compatible gateway's own story about a call it served. Nothing in KCB asks for it and nothing outside the router reads it. (`X-Agora-Budget-Units` is **not** here — see §1.4.) |
 | `/doctor` and `apr_router:dispatch_state/0` | `provider-router*/` | Operator introspection, pinned byte-for-byte between the two routers by `apr_conformance_SUITE` — an agora-internal contract, deliberately. |
+| The SSE surface on `POST /v1/chat/completions` — the `"stream": true` opt-in, the chunk shape, the routing-report trailer — **and the `streaming` block the manifest declares it with** (agora:86) | `provider-router/src/agora_provider_router/streaming.py`, `manifest.py`, `provider-router-erl/src/apr_streaming.erl` | The route is OpenAI's, not koine's: KCB §4 `invoke` is request/response on MCP and A2A, and this router's SSE lives on neither. A declaration *about* a surface koine does not specify is not koine's to specify either. **Caveat:** the capability block does ride in a KCB manifest a peer indexes, so the general question — how a KCB capability says an invocation may be delivered incrementally — is real; it belongs with KCB §4.2 subscription flow, not with this key, and is not raised as a finding on the strength of one gateway's OpenAI route. |
 | The `AGORA_*` env prefix and `RouterConfig.env`'s retain-only-that-prefix rule | `config.py` | Deployment configuration, plus a secrets-hygiene rule about `repr`. |
 | `agora.studio.config/v1` | `studio/src/config.ts:57`, `examples/local-inference/src/topologies.ts:48` | **Excluded from this sweep by name** (see §4). A UI shell's own document for "which peers am I looking at"; Studio ships with no cast and this is how a user supplies one. |
 | Studio's topology / health / analytics model | `studio/src/{backbone,checks,analytics}.ts` | An observer's view model. *Caveat:* `analytics.ts` is typed on `ObservedSpan` and therefore inherits §1.1 — the view model is local, the shape it reads is not. |

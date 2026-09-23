@@ -23,6 +23,14 @@ what is *left*, and once nothing is left the paid rungs are refused undialed and
 completes on the free tier. Exhaustion is reported, not raised: the routing report carries
 a ``budget`` block naming what was spent and how many dispatches completed under it.
 
+**Streaming.** :meth:`Router.open_stream` is the same walk with a different delivery shape:
+one ``_begin``/``_rungs`` pair resolves the ladder and applies the ceiling for both, so a
+streamed request is routed by exactly the ladder a whole-body one is. What it adds is that a
+rung gets two chances before it counts as unanswered — the stream, then the whole body on that
+same rung, re-emitted as a single chunk — and that the walk finishes *before* the response
+begins, since a ``200 text/event-stream`` already sent cannot fall through
+(:mod:`agora_provider_router.streaming`).
+
 Dispatch is one code path for all four tiers because every dialable backend speaks the
 OpenAI wire format (see :mod:`agora_provider_router.backends`). Transport is injected, so
 tests exercise fallthrough without a network and without patching internals — and so the
@@ -35,7 +43,7 @@ placeholder, because none of those live below the transport boundary.
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -52,11 +60,30 @@ from .backends import (
 )
 from .budget import BudgetOutcome, Ledger, take_budget_id
 from .config import RouterConfig
-from .cost import Cost, project, refusal, settle, take_ceiling, within
+from .cost import Cost, meter, project, refusal, settle, take_ceiling, within
 from .ladder import MODALITIES, PLACEHOLDER, safe_resolve
 from .litellm_dispatch import enabled as litellm_enabled
 from .litellm_dispatch import transport as litellm_transport
 from .placeholder import complete as placeholder_complete
+from .streaming import (
+    BUDGET_EXHAUSTED,
+    CLIENT_GONE,
+    STREAM_KEY,
+    Delivered,
+    StreamMode,
+    StreamOutcome,
+    StreamTransport,
+    availability,
+    close_stream,
+    done,
+    event,
+    http_stream_transport,
+    named_event,
+    report_chunk,
+    single_chunk,
+    stop_chunk,
+    without_stream,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +143,9 @@ class Completion:
     #: for a request that declared no ``budget_id`` — which is every request that predates
     #: the ledger, so the report is unchanged for them.
     budget: BudgetOutcome | None = None
+    #: How the response was delivered, when it was streamed. ``None`` for a whole-body
+    #: request — which is every request that predates SSE, so their report is unchanged.
+    stream: StreamOutcome | None = None
 
     @property
     def tier(self) -> str:
@@ -133,6 +163,8 @@ class Completion:
         }
         if self.budget is not None:
             report["budget"] = self.budget.describe()
+        if self.stream is not None:
+            report["stream"] = self.stream.describe()
         return report
 
     def cost(self) -> dict[str, object]:
@@ -181,6 +213,38 @@ def default_transport(config: RouterConfig) -> Transport:
     return http_transport
 
 
+def default_stream_transport(config: RouterConfig) -> StreamTransport:
+    """The streaming transport a router uses when none is injected.
+
+    Plain SSE over HTTP, for every rung whose wire it can speak — which is the OpenAI-wire
+    paid vendors and both local tiers, since mlx-serve and Ollama serve OpenAI SSE natively.
+    The borrowed adapter is deliberately *not* wrapped here: a native-wire vendor dialed
+    through LiteLLM refuses the stream before a socket is opened
+    (:func:`~agora_provider_router.streaming.streamable`) and answers through the whole-body
+    fallback instead, which is that rung honestly reporting what it can do rather than this
+    module guessing at a library's streaming surface.
+    """
+    return http_stream_transport
+
+
+@dataclass
+class _Walk:
+    """One ladder walk in progress: the request as resolved, and what has been tried.
+
+    Shared by :meth:`Router.complete` and :meth:`Router.open_stream` so that tier selection,
+    the tightest-ceiling rule and the attempt log are one piece of code rather than two that
+    drift — a streamed request is routed by exactly the ladder a whole-body one is.
+    """
+
+    modality: str
+    payload: dict[str, Any]
+    declared: float | None
+    budget: str | None
+    ceiling: float | None
+    resolutions: list[TierResolution]
+    attempts: list[Attempt] = field(default_factory=list)
+
+
 class Router:
     """Ladder resolution + dispatch over one configuration snapshot."""
 
@@ -189,9 +253,14 @@ class Router:
         config: RouterConfig,
         transport: Transport | None = None,
         ledger: Ledger | None = None,
+        stream_transport: StreamTransport | None = None,
     ) -> None:
         self.config = config
         self._transport = transport or default_transport(config)
+        #: The streaming half. Injected separately from ``transport`` because the two are
+        #: different capabilities of the same rung: a backend can answer whole bodies and
+        #: refuse to stream, and the router has to be able to exercise both in a test.
+        self._stream_transport = stream_transport or default_stream_transport(config)
         #: Cumulative spend per declared ``budget_id``. Owned by the router because the
         #: router is the only thing that sees every paid call across providers; injectable
         #: so a test can start from an empty one rather than from the process's history.
@@ -233,6 +302,13 @@ class Router:
                 "ladder": [r.tier for r in resolutions],
                 "tiers": [r.describe() for r in resolutions],
                 "resolves_to": self.resolve(modality).describe(),
+                # Per *ready* tier, how a stream on it would be produced — the host-specific
+                # half of the manifest's declaration. The card says the capability may
+                # stream; this says which of this deployment's rungs would relay chunks,
+                # which would be re-emitted from a whole body, and which is the floor.
+                "streaming": availability(
+                    modality, [r.backend for r in resolutions if r.backend is not None]
+                ),
             }
             if error:
                 entry["error"] = error
@@ -270,6 +346,84 @@ class Router:
         and an exhausted budget is emphatically not one. It is an outcome: the walk lands
         on the free tier, answers 200, and reports what was spent.
         """
+        walk = self._begin(modality, payload, budget_units, budget_id)
+        for backend, projected in self._rungs(walk):
+            if backend.tier == PLACEHOLDER:
+                response = placeholder_complete(walk.modality, walk.payload, backend.model)
+                walk.attempts.append(Attempt(tier=backend.tier, provider=backend.provider, ok=True))
+                return self._completed(walk, backend, response, projected)
+            # Held for the duration of the dial, so a second dispatch under the same budget
+            # reads a remaining figure that already accounts for this outstanding call.
+            reserved = self.ledger.reserve(walk.budget, projected.units) if walk.budget else 0.0
+            try:
+                response = await self._transport(backend, {"model": backend.model, **walk.payload})
+            except Exception as exc:  # noqa: BLE001 — any failure is just the next rung
+                if walk.budget:
+                    self.ledger.charge(walk.budget, reserved, projected.units)
+                reason = _reason(exc, backend)
+                # The backend, never the payload or the key: a request body can carry user
+                # content and a header can carry a secret.
+                logger.warning(
+                    "tier %s (%s) unavailable for %s: %s",
+                    backend.tier,
+                    backend.provider,
+                    walk.modality,
+                    reason,
+                )
+                walk.attempts.append(
+                    Attempt(
+                        tier=backend.tier,
+                        provider=backend.provider,
+                        ok=False,
+                        reason=reason,
+                        projected=projected,
+                    )
+                )
+                continue
+            malformed = _malformed(response)
+            if malformed is not None:
+                if walk.budget:
+                    self.ledger.charge(walk.budget, reserved, projected.units)
+                logger.warning(
+                    "tier %s (%s) answered %s for %s",
+                    backend.tier,
+                    backend.provider,
+                    malformed,
+                    walk.modality,
+                )
+                walk.attempts.append(
+                    Attempt(
+                        tier=backend.tier,
+                        provider=backend.provider,
+                        ok=False,
+                        reason=malformed,
+                        projected=projected,
+                    )
+                )
+                continue
+            walk.attempts.append(
+                Attempt(tier=backend.tier, provider=backend.provider, ok=True, projected=projected)
+            )
+            return self._completed(walk, backend, response, projected, reserved)
+        # Unreachable: resolutions always ends with the ready placeholder, which is free and
+        # therefore survives every ceiling (a negative one having clamped to zero).
+        raise AssertionError("the placeholder tier is missing from the ladder")
+
+    # --- the shared walk --------------------------------------------------------
+
+    def _begin(
+        self,
+        modality: str,
+        payload: dict[str, Any],
+        budget_units: float | None,
+        budget_id: str | None,
+    ) -> _Walk:
+        """Read the request's ceiling and budget, then resolve the ladder it will walk.
+
+        Everything in here is policy both delivery shapes share, which is why it is one
+        function: the ceiling a streamed request declares binds exactly as it would on a
+        whole-body one, and the ladder is ranked by the same cost function.
+        """
         if modality not in MODALITIES:
             raise ValueError(f"unknown modality {modality!r}")
         payload, body_ceiling = take_ceiling(payload)
@@ -284,16 +438,34 @@ class Router:
             self.ledger.declare(budget, declared)
             ceiling = self.ledger.remaining(budget)
         env = self.config.env
+        body = payload
 
         def rank(candidate: Backend) -> float:
-            return project(modality, candidate.provider, payload, env, model=candidate.model).units
+            return project(modality, candidate.provider, body, env, model=candidate.model).units
 
         resolutions, _ = self.resolutions(modality, rank if ceiling is not None else None)
-        attempts: list[Attempt] = []
-        for resolution in resolutions:
+        return _Walk(
+            modality=modality,
+            payload=payload,
+            declared=declared,
+            budget=budget,
+            ceiling=ceiling,
+            resolutions=resolutions,
+        )
+
+    def _rungs(self, walk: _Walk) -> Iterator[tuple[Backend, Cost]]:
+        """Each rung that survives configuration and the ceiling, in ladder order.
+
+        The ones that do not are recorded on ``walk.attempts`` as they are passed over —
+        unconfigured with ``dialed`` false, over-budget with ``dialed`` false *and* the
+        projection that refused them, since a budget audit has to tell "never contacted"
+        from "contacted and failed". A rung yielded from here has been priced and may be
+        dialed; how it is dialed is the caller's business.
+        """
+        for resolution in walk.resolutions:
             backend = resolution.backend
             if backend is None:
-                attempts.append(
+                walk.attempts.append(
                     Attempt(
                         tier=resolution.tier,
                         provider="-",
@@ -303,18 +475,26 @@ class Router:
                     )
                 )
                 continue
-            projected = project(modality, backend.provider, payload, env, model=backend.model)
-            if not within(projected, ceiling):
-                assert ceiling is not None  # noqa: S101 — `within` only refuses under one
-                reason = refusal(projected, ceiling, modality, backend.provider, budget)
+            projected = project(
+                walk.modality,
+                backend.provider,
+                walk.payload,
+                self.config.env,
+                model=backend.model,
+            )
+            if not within(projected, walk.ceiling):
+                assert walk.ceiling is not None  # noqa: S101 — `within` only refuses under one
+                reason = refusal(
+                    projected, walk.ceiling, walk.modality, backend.provider, walk.budget
+                )
                 logger.info(
                     "tier %s (%s) refused for %s: %s",
                     backend.tier,
                     backend.provider,
-                    modality,
+                    walk.modality,
                     reason,
                 )
-                attempts.append(
+                walk.attempts.append(
                     Attempt(
                         tier=backend.tier,
                         provider=backend.provider,
@@ -325,118 +505,360 @@ class Router:
                     )
                 )
                 continue
+            yield backend, projected
+
+    # --- streaming --------------------------------------------------------------
+
+    async def open_stream(
+        self,
+        modality: str,
+        payload: dict[str, Any],
+        *,
+        budget_units: float | None = None,
+        budget_id: str | None = None,
+    ) -> StreamSession:
+        """Walk the ladder for an opted-in request and hand back the stream, already opened.
+
+        *Opened* means the winning rung has been chosen **and** has produced something — a
+        first chunk, or a whole body to re-emit. That matters because an HTTP response's
+        status and headers go out before its first byte of body: once the router has started
+        answering ``200 text/event-stream`` there is no falling through to a cheaper rung, so
+        the fallthrough happens here, before anything is sent.
+
+        Same invariant as :meth:`complete`: it does not raise on runtime state. A rung that
+        will not stream is answered whole-body on that same rung and re-emitted as one chunk
+        (``mode: "fallback"``); a rung that answers neither way is the next rung; the
+        placeholder floor emits its deterministic text as one chunk and is terminal.
+        """
+        walk = self._begin(modality, without_stream(payload), budget_units, budget_id)
+        for backend, projected in self._rungs(walk):
             if backend.tier == PLACEHOLDER:
-                response = placeholder_complete(modality, payload, backend.model)
-                attempts.append(Attempt(tier=backend.tier, provider=backend.provider, ok=True))
-                return self._completed(
-                    modality, backend, response, payload, projected, declared, attempts, budget
+                body = placeholder_complete(walk.modality, walk.payload, backend.model)
+                walk.attempts.append(Attempt(tier=backend.tier, provider=backend.provider, ok=True))
+                return StreamSession(
+                    router=self,
+                    walk=walk,
+                    backend=backend,
+                    projected=projected,
+                    mode="synthetic",
+                    reason=None,
+                    opening=[single_chunk(body, backend.model)],
                 )
-            # Held for the duration of the dial, so a second dispatch under the same budget
-            # reads a remaining figure that already accounts for this outstanding call.
-            reserved = self.ledger.reserve(budget, projected.units) if budget else 0.0
-            try:
-                response = await self._transport(backend, {"model": backend.model, **payload})
-            except Exception as exc:  # noqa: BLE001 — any failure is just the next rung
-                if budget:
-                    self.ledger.charge(budget, reserved, projected.units)
-                reason = _reason(exc, backend)
-                # The backend, never the payload or the key: a request body can carry user
-                # content and a header can carry a secret.
-                logger.warning(
-                    "tier %s (%s) unavailable for %s: %s",
-                    backend.tier,
-                    backend.provider,
-                    modality,
-                    reason,
-                )
-                attempts.append(
+            reserved = self.ledger.reserve(walk.budget, projected.units) if walk.budget else 0.0
+            source, first, refused = await self._open(backend, walk)
+            if source is not None and first is not None:
+                walk.attempts.append(
                     Attempt(
-                        tier=backend.tier,
-                        provider=backend.provider,
-                        ok=False,
-                        reason=reason,
-                        projected=projected,
+                        tier=backend.tier, provider=backend.provider, ok=True, projected=projected
                     )
                 )
-                continue
-            malformed = _malformed(response)
-            if malformed is not None:
-                if budget:
-                    self.ledger.charge(budget, reserved, projected.units)
-                logger.warning(
-                    "tier %s (%s) answered %s for %s",
-                    backend.tier,
-                    backend.provider,
-                    malformed,
-                    modality,
+                return StreamSession(
+                    router=self,
+                    walk=walk,
+                    backend=backend,
+                    projected=projected,
+                    mode="native",
+                    reason=None,
+                    opening=[first],
+                    source=source,
+                    reserved=reserved,
                 )
-                attempts.append(
+            logger.info(
+                "tier %s (%s) will not stream %s: %s",
+                backend.tier,
+                backend.provider,
+                walk.modality,
+                refused,
+            )
+            whole, failure = await self._whole_body(backend, walk)
+            if whole is not None:
+                walk.attempts.append(
                     Attempt(
-                        tier=backend.tier,
-                        provider=backend.provider,
-                        ok=False,
-                        reason=malformed,
-                        projected=projected,
+                        tier=backend.tier, provider=backend.provider, ok=True, projected=projected
                     )
                 )
-                continue
-            attempts.append(
-                Attempt(tier=backend.tier, provider=backend.provider, ok=True, projected=projected)
+                return StreamSession(
+                    router=self,
+                    walk=walk,
+                    backend=backend,
+                    projected=projected,
+                    mode="fallback",
+                    reason=refused,
+                    opening=[single_chunk(whole, backend.model)],
+                    reserved=reserved,
+                )
+            if walk.budget:
+                self.ledger.charge(walk.budget, reserved, projected.units)
+            logger.warning(
+                "tier %s (%s) unavailable for %s: %s",
+                backend.tier,
+                backend.provider,
+                walk.modality,
+                failure,
             )
-            return self._completed(
-                modality,
-                backend,
-                response,
-                payload,
-                projected,
-                declared,
-                attempts,
-                budget,
-                reserved,
+            walk.attempts.append(
+                Attempt(
+                    tier=backend.tier,
+                    provider=backend.provider,
+                    ok=False,
+                    reason=f"{refused}; {failure}",
+                    projected=projected,
+                )
             )
-        # Unreachable: resolutions always ends with the ready placeholder, which is free and
-        # therefore survives every ceiling (a negative one having clamped to zero).
+        # Unreachable, for the reason `complete` states: the placeholder ends every ladder.
         raise AssertionError("the placeholder tier is missing from the ladder")
+
+    async def _open(
+        self, backend: Backend, walk: _Walk
+    ) -> tuple[AsyncIterator[dict[str, Any]] | None, dict[str, Any] | None, str]:
+        """Try to start a native stream on ``backend``; say why not when it did not start.
+
+        The first chunk is pulled here rather than left to the delivery loop, because that is
+        the only moment at which "this rung will not stream" is still a recoverable answer.
+        An abandoned source is closed rather than left to a collector.
+        """
+        try:
+            source = self._stream_transport(
+                backend, {"model": backend.model, **walk.payload, STREAM_KEY: True}
+            )
+        except Exception as exc:  # noqa: BLE001 — any failure is just the whole body, then
+            return None, None, _reason(exc, backend)
+        try:
+            first = await anext(source)
+        except StopAsyncIteration:
+            await close_stream(source)
+            return None, None, f"{backend.provider} opened a stream and sent nothing"
+        except Exception as exc:  # noqa: BLE001 — any failure is just the whole body, then
+            await close_stream(source)
+            return None, None, _reason(exc, backend)
+        malformed = _malformed(first)
+        if malformed is not None:
+            await close_stream(source)
+            return None, None, malformed
+        return source, dict(first), ""
+
+    async def _whole_body(self, backend: Backend, walk: _Walk) -> tuple[dict[str, Any] | None, str]:
+        """The non-streaming call on a rung that would not stream. ``None`` means it failed.
+
+        Dialed *without* the opt-in — the flag was stripped in :func:`.without_stream` and is
+        only ever re-added by :meth:`_open` — so this is byte for byte the call
+        :meth:`complete` would have made, and it is held to the same "a reply that is not a
+        JSON object is not a reply" rule.
+        """
+        try:
+            response = await self._transport(backend, {"model": backend.model, **walk.payload})
+        except Exception as exc:  # noqa: BLE001 — any failure is just the next rung
+            return None, _reason(exc, backend)
+        malformed = _malformed(response)
+        if malformed is not None:
+            return None, malformed
+        return response, ""
 
     def _completed(
         self,
-        modality: str,
+        walk: _Walk,
         backend: Backend,
         response: dict[str, Any],
-        payload: Mapping[str, Any],
         projected: Cost,
-        declared: float | None,
-        attempts: list[Attempt],
-        budget: str | None = None,
         reserved: float = 0.0,
+        stream: StreamOutcome | None = None,
+        actual: Cost | None = None,
     ) -> Completion:
         """Settle the actual cost against the response and assemble the result.
 
-        ``declared`` is the ceiling *this request* stated, which is what the ``cost`` block
-        has always reported; when a budget was named, what the ledger now binds and what is
-        left of it ride in the ``budget`` block instead.
+        ``walk.declared`` is the ceiling *this request* stated, which is what the ``cost``
+        block has always reported; when a budget was named, what the ledger now binds and
+        what is left of it ride in the ``budget`` block instead. ``stream`` is set only for a
+        streamed delivery, and on one the ``response`` settled against is the body the
+        delivered chunks add up to — the ledger is charged for what actually arrived.
+
+        ``actual`` is the already-priced cost, which only a stream passes: it is metered from
+        what was delivered (:meth:`StreamSession._settle`) rather than settled from the
+        request, because a stream that was cut short delivered less than the request asked
+        for. Every whole-body call leaves it ``None`` and settles here exactly as before.
         """
-        actual = settle(
-            modality,
-            backend.provider,
-            payload,
-            response,
-            self.config.env,
-            model=backend.model,
-        )
+        if actual is None:
+            actual = settle(
+                walk.modality,
+                backend.provider,
+                walk.payload,
+                response,
+                self.config.env,
+                model=backend.model,
+            )
         outcome: BudgetOutcome | None = None
-        if budget:
-            self.ledger.settle(budget, reserved, actual.units)
-            outcome = self.ledger.outcome(budget)
+        if walk.budget:
+            self.ledger.settle(walk.budget, reserved, actual.units)
+            outcome = self.ledger.outcome(walk.budget)
         return Completion(
-            modality=modality,
+            modality=walk.modality,
             backend=backend,
             response=response,
             projected=projected,
             actual=actual,
-            budget_units=declared,
-            attempts=attempts,
+            budget_units=walk.declared,
+            attempts=walk.attempts,
             budget=outcome,
+            stream=stream,
+        )
+
+
+@dataclass
+class StreamSession:
+    """An opened stream: the rung that answered, and the events still to be delivered.
+
+    Handed back by :meth:`Router.open_stream` *after* the ladder has settled, so the caller
+    can put the tier, provider and model in response headers before the first byte of body
+    goes out. What cannot ride a header is the cost, which is not known until the last chunk
+    has arrived — so the whole routing report is delivered on the stream instead, as the
+    trailing chunk :func:`~agora_provider_router.streaming.report_chunk` builds.
+    """
+
+    router: Router
+    walk: _Walk
+    backend: Backend
+    projected: Cost
+    mode: StreamMode
+    reason: str | None
+    #: Chunks already pulled before the response began — the first one of a native stream,
+    #: or the single re-emission of a whole body. Always at least one: a session exists only
+    #: because a rung produced something.
+    opening: list[dict[str, Any]]
+    source: AsyncIterator[dict[str, Any]] | None = None
+    reserved: float = 0.0
+    #: Set when the stream ends, by the same settlement a whole-body response goes through.
+    completion: Completion | None = None
+    #: What actually went out, accumulated chunk by chunk — what the ledger is charged for
+    #: and what the running ceiling check is measured against.
+    delivered: Delivered = field(default_factory=Delivered)
+    #: Why the stream ended early, when it did: :data:`~agora_provider_router.streaming.
+    #: BUDGET_EXHAUSTED` or :data:`~agora_provider_router.streaming.CLIENT_GONE`. ``None``
+    #: means it ran to the upstream's own end.
+    stop: str | None = None
+    #: The sentence behind :attr:`stop` — for a ceiling, the same refusal a whole-body request
+    #: would have been given.
+    detail: str | None = None
+    #: The upstream ran out of chunks of its own accord. Distinguishes "the answer ended" from
+    #: "the reader left", which the ledger settles identically but the report must not.
+    finished: bool = False
+    #: :meth:`aclose` has run. Two callers race for it — see there.
+    closed: bool = False
+
+    async def events(self) -> AsyncGenerator[bytes, None]:
+        """The SSE body: every chunk, the stop if there was one, the routing report, ``[DONE]``.
+
+        Settlement happens in a ``finally`` and the trailers are emitted after it, which is the
+        only ordering that survives a client hanging up: a disconnect closes this generator
+        mid-loop, so the ledger must be charged where no further ``yield`` is possible. The
+        upstream is closed on the same path rather than left for a collector — see
+        :meth:`aclose`, which both this and the response's background task go through.
+
+        The ceiling is checked **before each chunk goes out**, against the cost of delivering
+        it (:func:`~agora_provider_router.cost.meter`). A stream that would cross it stops
+        there and says so by name rather than simply ceasing to produce text
+        (:func:`~agora_provider_router.streaming.stop_chunk`) — silence is indistinguishable
+        from a finished answer, which is the failure that shape exists to prevent.
+        """
+        try:
+            for chunk in self.opening:
+                self.delivered.add(chunk)
+                yield event(chunk)
+            if self.source is not None:
+                async for chunk in self.source:
+                    if _malformed(chunk) is not None:
+                        continue
+                    crossed = self._crosses_ceiling(chunk)
+                    if crossed is not None:
+                        self.stop, self.detail = BUDGET_EXHAUSTED, crossed
+                        break
+                    self.delivered.add(chunk)
+                    yield event(chunk)
+            self.finished = self.stop is None
+        finally:
+            await self.aclose()
+        completion = self.completion
+        assert completion is not None  # noqa: S101 — `aclose` sets it on every path
+        if self.stop is not None:
+            yield named_event(
+                self.stop,
+                stop_chunk(completion.response, self.backend.model, self.stop, self.detail or ""),
+            )
+        yield event(report_chunk(completion.response, self.backend.model, completion.routing()))
+        yield done()
+
+    async def aclose(self) -> None:
+        """Close the upstream and settle the ledger — once, whoever gets here first.
+
+        Two callers race for this and both must be safe: the ``finally`` in :meth:`events`,
+        and the background task the response carries
+        (:func:`~agora_provider_router.app._stream`). The second exists because an abandoned
+        async generator is finalised whenever the event loop gets around to it, and "whenever"
+        is not a guarantee that an upstream provider stopped generating — a leaked stream is a
+        call that keeps billing for a response nobody will read. The ASGI server tells us the
+        client disconnected; this is the hook that acts on it.
+        """
+        if self.closed:
+            return
+        self.closed = True
+        if self.source is not None:
+            await close_stream(self.source)
+        if self.stop is None and not self.finished:
+            # Neither the upstream's own end nor a ceiling: the reader went away.
+            self.stop, self.detail = CLIENT_GONE, "the client disconnected before the end"
+        self.completion = self._settle()
+
+    def _crosses_ceiling(self, chunk: Mapping[str, Any]) -> str | None:
+        """The refusal sentence for a chunk that would put this stream over its ceiling.
+
+        ``None`` when it fits, or when no ceiling was declared. ``walk.ceiling`` is the same
+        number :meth:`Router._rungs` refused rungs against — the tightest of what this request
+        declared and what is left of the budget it named — so the rule that bounds the ladder
+        is the rule that bounds the stream, applied to what has actually been delivered.
+        """
+        if self.walk.ceiling is None:
+            return None
+        chars, usage = self.delivered.with_(chunk)
+        spent = self._meter(chars, usage)
+        if within(spent, self.walk.ceiling):
+            return None
+        return refusal(
+            spent, self.walk.ceiling, self.walk.modality, self.backend.provider, self.walk.budget
+        )
+
+    def _meter(self, chars: float, usage: dict[str, Any] | None) -> Cost:
+        return meter(
+            self.walk.modality,
+            self.backend.provider,
+            self.walk.payload,
+            chars,
+            usage,
+            self.router.config.env,
+            model=self.backend.model,
+        )
+
+    def _settle(self) -> Completion:
+        """Charge the ledger for the chunks that actually arrived, and build the report.
+
+        Priced by :func:`~agora_provider_router.cost.meter` rather than by
+        :func:`~agora_provider_router.cost.settle`: the projection a whole-body call falls back
+        to is the size the *request* asked for, which is not what a stream that was cut short —
+        by a ceiling or by a client hanging up — actually delivered. Where the provider reported
+        its own ``usage`` the two agree, because both read it.
+        """
+        outcome = StreamOutcome(
+            mode=self.mode,
+            reason=self.reason or None,
+            chunks=len(self.delivered.chunks),
+            stop=self.stop,
+        )
+        return self.router._completed(
+            self.walk,
+            self.backend,
+            self.delivered.body(self.backend.model),
+            self.projected,
+            self.reserved,
+            outcome,
+            actual=self._meter(self.delivered.chars, self.delivered.usage),
         )
 
 

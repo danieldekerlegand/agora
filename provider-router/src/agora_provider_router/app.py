@@ -8,6 +8,13 @@ and actual cost. An OpenAI client ignores the extra key; the conformance console
 reads it to show which tier served a request and what it cost, without having to trust a
 header surviving CORS.
 
+``/v1/chat/completions`` also answers **SSE** when a caller sets OpenAI's ``"stream": true``
+(:mod:`agora_provider_router.streaming`). Only that route, and only on a literal ``true`` — every
+other request is the whole-body answer it has always been, byte for byte. A streamed response
+carries the same routing report, as a trailing ``chat.completion.chunk`` before ``[DONE]`` rather
+than as a body key, because the cost is not known until the last chunk lands; see
+``docs/reference/router-streaming.md``.
+
 A request's spend ceiling (KCB §5) rides in the body as ``budget_units`` or in the
 ``X-Agora-Budget-Units`` header — the header exists because a stock OpenAI SDK will not let
 a caller add an unknown body key. The body wins when both are present. A ``budget_id`` (body
@@ -43,7 +50,8 @@ from functools import lru_cache
 from typing import Annotated, Any
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, Response
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
+from starlette.background import BackgroundTask
 
 from . import KCB_VERSION, ROUTER_IDENTITY, __version__
 from . import a2a as a2a_surface
@@ -59,6 +67,7 @@ from .ladder import MODALITIES, resolve_all
 from .manifest import LEGACY_MANIFEST_PATH, MANIFEST_PATH, capability_manifest
 from .mcp import MCP_PATH
 from .router import Router
+from .streaming import SSE_MEDIA_TYPE, wants_stream
 
 app = FastAPI(title="agora provider-router", version=__version__)
 
@@ -260,6 +269,55 @@ async def _generate(
     )
 
 
+async def _stream(
+    router: Router,
+    modality: str,
+    payload: dict[str, Any],
+    budget_units: float | None,
+    budget_id: str | None = None,
+) -> Response:
+    """The same ladder, delivered as OpenAI SSE.
+
+    The ladder is walked to completion *before* the response begins — :meth:`Router.open_stream`
+    returns only once a rung has produced something — because status and headers go out ahead
+    of the first byte of body, and a 200 already sent cannot fall through to a cheaper rung.
+
+    The tier, provider and model therefore ride headers as they always have. The **cost** does
+    not: it is not known until the last chunk lands. So the whole routing report is delivered
+    on the stream, as a trailing ``chat.completion.chunk`` carrying the same ``agora`` key the
+    whole-body shape carries, emitted immediately before ``data: [DONE]``. A streamed call is
+    as auditable as a whole-body one — see ``docs/reference/router-streaming.md``.
+
+    The background task is the disconnect hook. When a client hangs up mid-stream the ASGI
+    server stops the response; the body generator is then abandoned, and an abandoned async
+    generator runs its ``finally`` whenever the loop next finalises it — which is not a
+    guarantee that the *upstream* provider stopped generating. Starlette runs the background
+    task on that path, so :meth:`~agora_provider_router.router.StreamSession.aclose` closes the
+    upstream and settles the ledger for what was actually delivered at the moment the reader
+    left. It is idempotent, so the generator's own ``finally`` racing it is harmless.
+    """
+    try:
+        session = await router.open_stream(
+            modality, payload, budget_units=budget_units, budget_id=budget_id
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return StreamingResponse(
+        session.events(),
+        media_type=SSE_MEDIA_TYPE,
+        background=BackgroundTask(session.aclose),
+        headers={
+            "X-Agora-Tier": session.backend.tier,
+            "X-Agora-Provider": session.backend.provider,
+            "X-Agora-Model": session.backend.model,
+            # How the chunks are being produced: relayed from the rung, re-emitted from a
+            # whole body it would not stream, or the placeholder floor's stand-in text.
+            "X-Agora-Stream": session.mode,
+            "cache-control": "no-cache",
+        },
+    )
+
+
 @app.post("/v1/chat/completions")
 async def chat_completions(
     payload: Payload,
@@ -267,7 +325,13 @@ async def chat_completions(
     budget_units: BudgetHeader = None,
     budget_id: BudgetIdHeader = None,
 ) -> Response:
-    """OpenAI chat completions, served by the first text rung that answers within budget."""
+    """OpenAI chat completions, served by the first text rung that answers within budget.
+
+    ``"stream": true`` opts into SSE; anything else — ``false``, or no key at all — is the
+    whole-body answer this route has always given, relayed unchanged.
+    """
+    if wants_stream(payload):
+        return await _stream(router, "text", payload, budget_units, budget_id)
     return await _generate(router, "text", payload, budget_units, budget_id)
 
 

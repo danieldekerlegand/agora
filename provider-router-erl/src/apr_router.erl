@@ -33,14 +33,16 @@
 
 -export([resolutions/2, resolve/2, candidates/2, doctor/0, doctor/1,
          dispatch_state/0, dispatch_state/1,
-         complete/2, complete/3, completion_tier/1, routing/1, response/1]).
+         complete/2, complete/3, completion_tier/1, routing/1, response/1,
+         take_stream/1]).
 
 -type modality() :: atom().
 -type completion() :: #{modality := modality(), backend := apr_backends:backend(),
                        response := term(), attempts := [map()],
                        projected := apr_cost:cost(), actual := apr_cost:cost(),
                        budget_units := float() | undefined,
-                       budget => apr_budget:outcome()}.
+                       budget => apr_budget:outcome(),
+                       stream_requested => boolean()}.
 
 -type dispatch_state() :: #{sender := {module(), atom(), arity()} | inert,
                            can_dial := boolean(),
@@ -52,6 +54,10 @@
 %% A rung gets this long to answer before it counts as unavailable; overridable per request
 %% (`call_timeout' in the options) so a test can force a timeout without a real slow backend.
 -define(DEFAULT_CALL_TIMEOUT, 30000).
+
+%% OpenAI's own spelling of the streaming opt-in — the key {@link take_stream/1} takes off the
+%% body. Deliberately the same literal `streaming.py::STREAM_KEY' names.
+-define(STREAM_KEY, <<"stream">>).
 
 %% @doc Every configured rung for `Modality' in order, plus any ladder-config error.
 %% The placeholder is appended unconditionally, so the list is never empty and ends `ready'.
@@ -94,7 +100,11 @@ modality_doctor(Modality, Config) ->
     Ladder = [atom_to_binary(maps:get(tier, R), utf8) || R <- Resolutions],
     Tiers = [apr_backends:resolution_describe(R) || R <- Resolutions],
     ResolvesTo = apr_backends:backend_describe(resolve(Modality, Config)),
-    Base = [{<<"ladder">>, Ladder}, {<<"tiers">>, Tiers}, {<<"resolves_to">>, ResolvesTo}],
+    %% The host-specific half of the manifest's declaration. `router.py' answers it per ready
+    %% tier; this router answers it once, the same way for every modality, because it serves
+    %% no SSE at all ({@link apr_streaming}).
+    Base = [{<<"ladder">>, Ladder}, {<<"tiers">>, Tiers}, {<<"resolves_to">>, ResolvesTo},
+            {<<"streaming">>, apr_streaming:report()}],
     Entry = case Error of
                 undefined -> Base;
                 _ -> Base ++ [{<<"error">>, Error}]
@@ -174,7 +184,13 @@ complete(Modality, Payload0, Options) ->
     %% extension an upstream provider would reject, and the placeholder's digest must be
     %% taken over the request as forwarded, not as received.
     {Payload1, BodyCeiling} = apr_cost:take_ceiling(Payload0),
-    {Payload, BodyBudgetId} = apr_budget:take_budget_id(Payload1),
+    {Payload2, BodyBudgetId} = apr_budget:take_budget_id(Payload1),
+    %% And the streaming opt-in, for the reason {@link apr_routes:divergences/0} declares:
+    %% this router answers whole bodies, so forwarding a `"stream": true' it cannot honour
+    %% would fetch an SSE body the ladder reads as no answer at all and fall through to the
+    %% floor — a silent downshift. Stripped, the rung answers the request it can answer, and
+    %% the report says the opt-in went unserved.
+    {Payload, Streamed} = take_stream(Payload2),
     Declared = case BodyCeiling of
                    undefined -> maps:get(budget_units, Options, undefined);
                    _ -> BodyCeiling
@@ -198,7 +214,24 @@ complete(Modality, Payload0, Options) ->
                 transport => maps:get(transport, Options, default_transport()),
                 timeout => maps:get(call_timeout, Options, ?DEFAULT_CALL_TIMEOUT)},
     Walked = walk(Modality, Tiers ++ [placeholder], Payload, Context, []),
-    settled(Walked, Payload, Declared, BudgetId, Env).
+    Completion = settled(Walked, Payload, Declared, BudgetId, Env),
+    case Streamed of
+        false -> Completion;
+        true -> Completion#{stream_requested => true}
+    end.
+
+%% @doc Split the streaming opt-in off the request body, OpenAI's `"stream"' key.
+%%
+%% Only a literal `true' opts in, which is exactly `streaming.py::wants_stream': `false' is a
+%% key a stock OpenAI client sets explicitly and an upstream understands, so it stays on the
+%% body and is relayed as it always was — and the placeholder's digest, taken over the request
+%% as forwarded, is unmoved for every request that did not ask for a stream.
+-spec take_stream(term()) -> {term(), boolean()}.
+take_stream(Payload) ->
+    case apr_json:get(?STREAM_KEY, Payload) of
+        true -> {apr_json:remove(?STREAM_KEY, Payload), true};
+        _Other -> {Payload, false}
+    end.
 
 %% Price what was actually served: projected (what the winning rung was expected to cost) and
 %% actual (what the response says it did). Both are pure functions of the winning provider, so
@@ -274,10 +307,27 @@ routing(#{modality := Modality, backend := Backend, attempts := Attempts} = Comp
             {<<"model">>, maps:get(model, Backend)},
             {<<"attempts">>, [attempt_describe(A) || A <- Attempts]},
             {<<"cost">>, cost_report(Completion)}],
-    case maps:get(budget, Completion, undefined) of
-        undefined -> {obj, Base};
-        Outcome -> {obj, Base ++ [{<<"budget">>, apr_budget:describe(Outcome)}]}
+    Budgeted = case maps:get(budget, Completion, undefined) of
+                   undefined -> Base;
+                   Outcome -> Base ++ [{<<"budget">>, apr_budget:describe(Outcome)}]
+               end,
+    case maps:get(stream_requested, Completion, false) of
+        false -> {obj, Budgeted};
+        true -> {obj, Budgeted ++ [{<<"stream">>, unserved_stream()}]}
     end.
+
+%% The report a request that asked for SSE gets from this router: it asked, and it did not get
+%% one. Said rather than dropped — `apr_routes:divergences/0' declares the gap, and a caller
+%% holding a whole body it did not ask for should be able to read why from the answer itself
+%% rather than from a changelog. The Python router's own `stream' block
+%% (`streaming.py::StreamOutcome') carries `requested', `mode' and `chunks'; this is that shape
+%% with the only mode this router has.
+unserved_stream() ->
+    {obj, [{<<"requested">>, true},
+           {<<"mode">>, <<"unsupported">>},
+           {<<"chunks">>, 0},
+           {<<"reason">>, <<"this router answers whole bodies; see "
+                            "apr_routes:divergences/0">>}]}.
 
 %% Projected vs actual spend, in KCB budget units (KCB §3: surface it to the caller).
 cost_report(#{projected := Projected, actual := Actual, budget_units := Ceiling}) ->

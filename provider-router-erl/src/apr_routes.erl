@@ -19,6 +19,14 @@
 %%% landed with the conformance suite (US-6) that pins their bodies against the Python
 %%% router's, and the stub handler went with them.
 %%%
+%%% A route can also carry a **declared divergence** ({@link divergences/0}) — behaviour on a
+%%% mirrored path that this router knowingly does not match. A path set is not the whole
+%%% contract: `/v1/chat/completions' is one address that answers two ways in `app.py' now, and
+%%% a mirror that matched the address while silently doing the other thing is exactly the
+%%% failure the byte-pinning exists to prevent. Since the corpus cannot pin an answer this
+%%% router does not produce, the gap is written down instead, and the route test holds the
+%%% declaration to the behaviour.
+%%%
 %%% Routes carry a **kind**. `contract' routes are the ones mirrored from `app.py' — that set
 %%% is the external contract and is pinned, byte-for-byte, by the route test and by US-6's
 %%% conformance fixture. `bus' routes are KCB verbs the spec defines for every provider
@@ -27,7 +35,18 @@
 %%% byte on a path a caller already depends on.
 -module(apr_routes).
 
--export([paths/0, contract_paths/0, bus_paths/0, dispatch/0, handlers/0]).
+-export([paths/0, contract_paths/0, bus_paths/0, dispatch/0, handlers/0,
+         divergences/0, substitutions/1, substitute/2]).
+
+%% A declared difference on a mirrored path. `substitute' is present only where the corpus
+%% *can* reach the difference: it names the JSON member whose value this router knowingly
+%% answers differently, and the bytes it answers with, so the replay can rewrite that member
+%% in the pinned Python body and go on comparing every other byte exactly.
+-type divergence() :: #{path := binary(), trigger := binary(), python := binary(),
+                        erlang := binary(), ends := binary(),
+                        substitute => substitution()}.
+-type substitution() :: #{key := binary(), value := binary()}.
+-export_type([divergence/0, substitution/0]).
 
 %% @doc The `{Path, Handler, Opts, Kind}' route list, `app.py' declaration order first.
 -spec handlers() -> [{binary(), module(), map(), contract | bus}].
@@ -51,6 +70,126 @@ handlers() ->
      %% KCB §4 verbs — the subscribe stream and the CAS fetch behind its dangling references.
      {<<"/v1/subscribe">>,                 apr_subscribe_handler, #{}, bus},
      {<<"/v1/assets/:id">>,                apr_fetch_handler,     #{}, bus}].
+
+%% @doc Where the mirrored contract knowingly differs from `app.py' — declared, not discovered.
+%%
+%% The rule is the one `schemas/src/versions.ts' states for a held koine pin: a gap that cannot
+%% honestly be closed yet is written down, in a form something checks, rather than left for a
+%% caller to find. Each entry names the path, what triggers the difference, what the Python
+%% router does, what this one does instead, and what ends it. `apr_divergence_tests' asserts
+%% the behaviour half of every entry, so a declaration cannot rot into a description of code
+%% that changed underneath it, and deleting an entry while the difference stands fails the
+%% test that pins the count.
+-spec divergences() -> [divergence()].
+divergences() ->
+    [#{path => <<"/v1/chat/completions">>,
+       trigger => <<"a request body carrying \"stream\": true">>,
+       python =>
+           <<"answers text/event-stream: OpenAI chat.completion.chunk events, a named stop "
+             "event where a ceiling is crossed mid-stream, the routing report on a trailing "
+             "choice-less chunk, then data: [DONE] (agora_provider_router/streaming.py, "
+             "docs/reference/router-streaming.md)">>,
+       erlang =>
+           <<"takes the opt-in off the body (apr_router:take_stream/1) and answers the whole "
+             "JSON body this route has always answered, reporting the ask as "
+             "agora.stream.mode = unsupported. Forwarding the flag instead would fetch an "
+             "SSE body the ladder cannot read and downshift to the placeholder without "
+             "saying so, which is the failure this entry exists to prevent.">>,
+       ends =>
+           <<"agora:86 US-2 declared it. It closes when SSE lands here — or, if the Python "
+             "router ever withdraws the surface, when this entry and that one go together. "
+             "Until then the corpus cannot pin the streamed answer: there is none to pin.">>},
+     %% The two surfaces that *declare* the one above (agora:86 US-3). Unlike the stream
+     %% itself these are bytes both routers emit on every request, so the corpus reaches
+     %% them — and a mirror that copied the Python declaration would be advertising SSE this
+     %% build does not serve, on the exact field a peer reads to decide whether to ask for it.
+     %% So the value diverges, the shape does not, and `substitute' is how the replay knows.
+     #{path => apr_manifest:manifest_path(),
+       trigger => <<"every fetch of the AgentCard — the declaration is unconditional">>,
+       python =>
+           <<"declares streaming on the generate.text capability: supported, the request key, "
+             "the media type, the chunk envelope, the terminator and where the routing report "
+             "rides (manifest.py, streaming.py::declaration)">>,
+       erlang =>
+           <<"declares the same member on the same one capability with this build's answer: "
+             "not supported, and why (apr_streaming). Copying the Python value would break "
+             "manifest.py's own rule that no surface is advertised that is not served.">>,
+       ends => <<"the same close as the entry above: when SSE lands here, both values agree "
+                 "and both entries go.">>,
+       substitute => #{key => <<"streaming">>, value => apr_streaming:encoded()}},
+     #{path => <<"/doctor">>,
+       trigger => <<"every poll — the report is unconditional">>,
+       python =>
+           <<"reports, per modality, whether streaming is supported and — for text — how each "
+             "ready tier would produce it: native, fallback or synthetic "
+             "(router.py::doctor, streaming.py::availability)">>,
+       erlang =>
+           <<"reports the same member on every modality entry with this build's answer: not "
+             "supported, and why (apr_streaming). A per-tier map here would be a lie about "
+             "rungs none of which would stream.">>,
+       ends => <<"the same close as the entries above: when SSE lands here this router "
+                 "answers per tier too, and the substitution is deleted with them.">>,
+       substitute => #{key => <<"streaming">>, value => apr_streaming:encoded()}}].
+
+%% @doc The substitutions declared for `Path' — empty for a path that matches byte for byte.
+-spec substitutions(binary()) -> [substitution()].
+substitutions(Path) ->
+    [Substitution || #{path := P, substitute := Substitution} <- divergences(), P =:= Path].
+
+%% @doc Rewrite every declared member of `Body', returning the new bytes and how many were
+%% replaced.
+%%
+%% `Body' is the *Python* router's pinned answer; what comes back is that answer with the
+%% knowingly-different members carrying this router's bytes, so a caller can compare the rest
+%% exactly. The count is the other half of the check: a declaration whose member no longer
+%% appears has rotted into a description of a body nobody emits, and a caller that gets zero
+%% back must fail rather than quietly compare an unrewritten body.
+-spec substitute(binary(), binary()) -> {binary(), non_neg_integer()}.
+substitute(Path, Body) ->
+    lists:foldl(fun(#{key := Key, value := Value}, {Acc, Count}) ->
+                        replace_member(Key, Value, Acc, Count)
+                end, {Body, 0}, substitutions(Path)).
+
+%% Replace the object value of every `"Key":' member. Textual rather than decode-and-re-encode
+%% on purpose: the thing being protected here is the byte comparison, and a body that made a
+%% round trip through a decoder would be testing the decoder.
+replace_member(Key, Value, Body, Count) ->
+    Needle = <<"\"", Key/binary, "\":">>,
+    case binary:match(Body, Needle) of
+        nomatch ->
+            {Body, Count};
+        {Start, Len} ->
+            Head = binary:part(Body, 0, Start),
+            Rest = binary:part(Body, Start + Len, byte_size(Body) - Start - Len),
+            {_Replaced, Tail} = split_object(Rest),
+            {NewTail, NewCount} = replace_member(Key, Value, Tail, Count + 1),
+            {<<Head/binary, Needle/binary, Value/binary, NewTail/binary>>, NewCount}
+    end.
+
+%% Split a binary that starts with a JSON object into {TheObject, WhatFollows}. Braces inside
+%% strings and escaped quotes are respected — a scanner that counted braces alone would cut a
+%% body in the wrong place the first time a reason phrase contained one.
+split_object(Bin) -> scan(Bin, 0, 0, false, false).
+
+scan(Bin, Offset, Depth, InString, Escaped) ->
+    {NewDepth, NewInString, NewEscaped} =
+        step(binary:at(Bin, Offset), Depth, InString, Escaped),
+    case NewDepth =:= 0 andalso Depth =/= 0 of
+        true ->
+            {binary:part(Bin, 0, Offset + 1),
+             binary:part(Bin, Offset + 1, byte_size(Bin) - Offset - 1)};
+        false ->
+            scan(Bin, Offset + 1, NewDepth, NewInString, NewEscaped)
+    end.
+
+step($\\, Depth, true, false) -> {Depth, true, true};
+step(_Char, Depth, true, true) -> {Depth, true, false};
+step($", Depth, true, false) -> {Depth, false, false};
+step(_Char, Depth, true, false) -> {Depth, true, false};
+step($", Depth, false, _Escaped) -> {Depth, true, false};
+step(${, Depth, false, _Escaped) -> {Depth + 1, false, false};
+step($}, Depth, false, _Escaped) -> {Depth - 1, false, false};
+step(_Char, Depth, false, _Escaped) -> {Depth, false, false}.
 
 %% @doc Every registered path.
 -spec paths() -> [binary()].
