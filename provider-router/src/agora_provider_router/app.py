@@ -15,6 +15,14 @@ carries the same routing report, as a trailing ``chat.completion.chunk`` before 
 than as a body key, because the cost is not known until the last chunk lands; see
 ``docs/reference/router-streaming.md``.
 
+A request may also declare which tiers it will be served from: ``accept_tiers`` in the body
+or the ``X-Agora-Accept-Tiers`` header, a comma-separated set (``local-only`` names the
+on-host tiers). It narrows the ladder rather than reordering it, composes with the ceiling by
+intersection, and when this host has no rung inside the declared set the request is refused
+with a ``503`` naming the set and every tier's configured status — never downgraded to a
+hosted rung, and never answered by the placeholder, which is a deterministic stand-in and not
+a privacy control.
+
 A request's spend ceiling (KCB §5) rides in the body as ``budget_units`` or in the
 ``X-Agora-Budget-Units`` header — the header exists because a stock OpenAI SDK will not let
 a caller add an unknown body key. The body wins when both are present. A ``budget_id`` (body
@@ -63,10 +71,10 @@ from .config import RouterConfig
 from .cost import BUDGET_HEADER
 from .invoke import INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR
 from .invoke import error as jsonrpc_error
-from .ladder import MODALITIES, resolve_all
+from .ladder import ACCEPT_TIERS_HEADER, MODALITIES, resolve_all
 from .manifest import LEGACY_MANIFEST_PATH, MANIFEST_PATH, capability_manifest
 from .mcp import MCP_PATH
-from .router import Router
+from .router import Router, TierRefusal
 from .streaming import SSE_MEDIA_TYPE, wants_stream
 
 app = FastAPI(title="agora provider-router", version=__version__)
@@ -90,6 +98,17 @@ BudgetHeader = Annotated[float | None, Header(alias=BUDGET_HEADER)]
 #: (:mod:`agora_provider_router.budget`). Same reason it is a header as well as a body key:
 #: a stock OpenAI SDK will not let a caller add an unknown body key.
 BudgetIdHeader = Annotated[str | None, Header(alias=BUDGET_ID_HEADER)]
+#: The header form of the tier set a request will accept
+#: (:func:`~agora_provider_router.ladder.parse_accept_tiers`) — a comma-separated list. Left
+#: a raw string rather than parsed by the framework so the refusal a bad one earns is the
+#: router's own sentence, naming the valid tokens, rather than a validation shape.
+AcceptTiersHeader = Annotated[str | None, Header(alias=ACCEPT_TIERS_HEADER)]
+
+#: What a request gets when it declared a tier set this host has no rung in. A 503 rather
+#: than a 4xx: the request is well formed and would be served by a host that configured one
+#: of the tiers it named, so what is wrong is this deployment's configuration — which
+#: ``/doctor`` reports and an operator can change.
+TIER_REFUSED_STATUS = 503
 
 
 @app.get("/health")
@@ -175,9 +194,12 @@ async def mcp_endpoint(
     router: RouterDep,
     budget_units: BudgetHeader = None,
     budget_id: BudgetIdHeader = None,
+    accept_tiers: AcceptTiersHeader = None,
 ) -> Response:
     """One MCP JSON-RPC exchange (KCB §4 ``invoke``, as a tool call)."""
-    return await _jsonrpc(mcp_surface.handle, request, router, budget_units, budget_id)
+    return await _jsonrpc(
+        mcp_surface.handle, request, router, budget_units, budget_id, accept_tiers
+    )
 
 
 @app.get(MCP_PATH)
@@ -197,17 +219,23 @@ async def a2a_endpoint(
     router: RouterDep,
     budget_units: BudgetHeader = None,
     budget_id: BudgetIdHeader = None,
+    accept_tiers: AcceptTiersHeader = None,
 ) -> Response:
     """One A2A JSON-RPC exchange (KCB §4 ``invoke``, as a task)."""
-    return await _jsonrpc(a2a_surface.handle, request, router, budget_units, budget_id)
+    return await _jsonrpc(
+        a2a_surface.handle, request, router, budget_units, budget_id, accept_tiers
+    )
 
 
 async def _jsonrpc(
-    handler: Callable[[Router, Any, float | None, str | None], Awaitable[dict[str, Any] | None]],
+    handler: Callable[
+        [Router, Any, float | None, str | None, str | None], Awaitable[dict[str, Any] | None]
+    ],
     request: Request,
     router: Router,
     budget_units: float | None,
     budget_id: str | None,
+    accept_tiers: str | None,
 ) -> Response:
     """The shape both transports share: parse, hand to the surface, answer.
 
@@ -223,7 +251,7 @@ async def _jsonrpc(
         return JSONResponse(
             status_code=400, content=jsonrpc_error(None, PARSE_ERROR, f"invalid JSON: {exc}")
         )
-    answer = await handler(router, call, budget_units, budget_id)
+    answer = await handler(router, call, budget_units, budget_id, accept_tiers)
     if answer is None:
         return Response(status_code=202)
     status = 400 if _is_malformed(answer) else 200
@@ -246,18 +274,30 @@ async def _generate(
     payload: dict[str, Any],
     budget_units: float | None,
     budget_id: str | None = None,
+    accept_tiers: str | None = None,
 ) -> Response:
     """One response shape for every modality: the upstream body plus the routing report.
 
     A malformed ``budget_units`` is a 422, not a silently-unbudgeted request — the whole
     point of the ceiling is that a caller who states one is not billed as if they had not.
+    A malformed ``accept_tiers`` is a 422 for the same reason, one operand over.
+
+    A *well-formed* tier set this host cannot serve is the other answer: a
+    :data:`TIER_REFUSED_STATUS`, carrying the set that was declared and every tier's
+    configured status, so the caller learns why without a second call to ``/doctor``.
     """
     try:
         completion = await router.complete(
-            modality, payload, budget_units=budget_units, budget_id=budget_id
+            modality,
+            payload,
+            budget_units=budget_units,
+            budget_id=budget_id,
+            accept_tiers=accept_tiers,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except TierRefusal as refused:
+        raise HTTPException(status_code=TIER_REFUSED_STATUS, detail=refused.describe()) from refused
     return JSONResponse(
         content={**completion.response, "agora": completion.routing()},
         headers={
@@ -275,6 +315,7 @@ async def _stream(
     payload: dict[str, Any],
     budget_units: float | None,
     budget_id: str | None = None,
+    accept_tiers: str | None = None,
 ) -> Response:
     """The same ladder, delivered as OpenAI SSE.
 
@@ -298,10 +339,18 @@ async def _stream(
     """
     try:
         session = await router.open_stream(
-            modality, payload, budget_units=budget_units, budget_id=budget_id
+            modality,
+            payload,
+            budget_units=budget_units,
+            budget_id=budget_id,
+            accept_tiers=accept_tiers,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except TierRefusal as refused:
+        # Refusable because nothing has been sent yet — ``open_stream`` settles the ladder
+        # before the first byte, which is the whole reason it hands back an opened session.
+        raise HTTPException(status_code=TIER_REFUSED_STATUS, detail=refused.describe()) from refused
     return StreamingResponse(
         session.events(),
         media_type=SSE_MEDIA_TYPE,
@@ -324,6 +373,7 @@ async def chat_completions(
     router: RouterDep,
     budget_units: BudgetHeader = None,
     budget_id: BudgetIdHeader = None,
+    accept_tiers: AcceptTiersHeader = None,
 ) -> Response:
     """OpenAI chat completions, served by the first text rung that answers within budget.
 
@@ -331,8 +381,8 @@ async def chat_completions(
     whole-body answer this route has always given, relayed unchanged.
     """
     if wants_stream(payload):
-        return await _stream(router, "text", payload, budget_units, budget_id)
-    return await _generate(router, "text", payload, budget_units, budget_id)
+        return await _stream(router, "text", payload, budget_units, budget_id, accept_tiers)
+    return await _generate(router, "text", payload, budget_units, budget_id, accept_tiers)
 
 
 @app.post("/v1/images/generations")
@@ -341,8 +391,9 @@ async def image_generations(
     router: RouterDep,
     budget_units: BudgetHeader = None,
     budget_id: BudgetIdHeader = None,
+    accept_tiers: AcceptTiersHeader = None,
 ) -> Response:
-    return await _generate(router, "image", payload, budget_units, budget_id)
+    return await _generate(router, "image", payload, budget_units, budget_id, accept_tiers)
 
 
 @app.post("/v1/audio/speech")
@@ -351,8 +402,9 @@ async def audio_speech(
     router: RouterDep,
     budget_units: BudgetHeader = None,
     budget_id: BudgetIdHeader = None,
+    accept_tiers: AcceptTiersHeader = None,
 ) -> Response:
-    return await _generate(router, "speech", payload, budget_units, budget_id)
+    return await _generate(router, "speech", payload, budget_units, budget_id, accept_tiers)
 
 
 @app.post("/v1/audio/music-generations")
@@ -361,8 +413,9 @@ async def audio_music(
     router: RouterDep,
     budget_units: BudgetHeader = None,
     budget_id: BudgetIdHeader = None,
+    accept_tiers: AcceptTiersHeader = None,
 ) -> Response:
-    return await _generate(router, "music", payload, budget_units, budget_id)
+    return await _generate(router, "music", payload, budget_units, budget_id, accept_tiers)
 
 
 @app.post("/v1/video/generations")
@@ -371,5 +424,6 @@ async def video_generations(
     router: RouterDep,
     budget_units: BudgetHeader = None,
     budget_id: BudgetIdHeader = None,
+    accept_tiers: AcceptTiersHeader = None,
 ) -> Response:
-    return await _generate(router, "video", payload, budget_units, budget_id)
+    return await _generate(router, "video", payload, budget_units, budget_id, accept_tiers)

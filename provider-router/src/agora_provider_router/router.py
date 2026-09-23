@@ -23,6 +23,17 @@ what is *left*, and once nothing is left the paid rungs are refused undialed and
 completes on the free tier. Exhaustion is reported, not raised: the routing report carries
 a ``budget`` block naming what was spent and how many dispatches completed under it.
 
+**The tier set.** The budget bounds what a request may *spend*; it says nothing about where
+the computation happens. A request may therefore also declare ``accept_tiers`` — the tiers it
+will be served from — and the ladder selects only within it
+(:func:`~agora_provider_router.ladder.parse_accept_tiers`). This is the per-request half of a
+setting that was otherwise process-wide: ``AGORA_PREFER_LOCAL`` and ``AGORA_<MODALITY>_LADDER``
+configure a deployment, and a caller holding restricted data needs to say "not this one call".
+It composes with the ceiling by intersection — both are honoured, the tighter wins — and when
+the intersection is empty the request is REFUSED (:class:`TierRefusal`) rather than quietly
+downgraded to a hosted rung or answered by the placeholder. That refusal is the single
+exception to the invariant above, and it is deliberate: see :class:`TierRefusal`.
+
 **Streaming.** :meth:`Router.open_stream` is the same walk with a different delivery shape:
 one ``_begin``/``_rungs`` pair resolves the ladder and applies the ceiling for both, so a
 streamed request is routed by exactly the ladder a whole-body one is. What it adds is that a
@@ -43,7 +54,15 @@ placeholder, because none of those live below the transport boundary.
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Iterator, Mapping
+from collections.abc import (
+    AsyncGenerator,
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -61,7 +80,14 @@ from .backends import (
 from .budget import BudgetOutcome, Ledger, take_budget_id
 from .config import RouterConfig
 from .cost import Cost, meter, project, refusal, settle, take_ceiling, within
-from .ladder import MODALITIES, PLACEHOLDER, safe_resolve
+from .ladder import (
+    MODALITIES,
+    PLACEHOLDER,
+    honoured_tiers,
+    parse_accept_tiers,
+    safe_resolve,
+    take_accept_tiers,
+)
 from .litellm_dispatch import enabled as litellm_enabled
 from .litellm_dispatch import transport as litellm_transport
 from .placeholder import complete as placeholder_complete
@@ -146,6 +172,9 @@ class Completion:
     #: How the response was delivered, when it was streamed. ``None`` for a whole-body
     #: request — which is every request that predates SSE, so their report is unchanged.
     stream: StreamOutcome | None = None
+    #: The tier set the request declared it would accept, when it declared one. ``None``
+    #: for a request that named none — which is every request that predates the operand.
+    accept_tiers: tuple[str, ...] | None = None
 
     @property
     def tier(self) -> str:
@@ -161,6 +190,10 @@ class Completion:
             "attempts": [a.describe() for a in self.attempts],
             "cost": self.cost(),
         }
+        if self.accept_tiers is not None:
+            # Beside ``tier``, because the pair is the audit: an auditor reading "this
+            # answered on mlx" needs "and the caller would have taken nothing else".
+            report["accept_tiers"] = list(self.accept_tiers)
         if self.budget is not None:
             report["budget"] = self.budget.describe()
         if self.stream is not None:
@@ -176,6 +209,71 @@ class Completion:
             "actual_units": self.actual.units,
             "projected": self.projected.describe(),
             "actual": self.actual.describe(),
+        }
+
+
+class TierRefusal(RuntimeError):
+    """A request declared a tier set this host cannot serve it from.
+
+    **The one exception to the always-completes invariant, and it is the point.** Every
+    other ladder outcome falls through to the placeholder, because a caller that asked for
+    an answer would rather have a deterministic stand-in than an error. A caller that
+    declared ``accept_tiers`` asked for something else: an answer from a *named* set of
+    rungs. Handing it the placeholder would be answering a question it did not ask, and
+    handing it a hosted rung would be the boundary crossing it declared against — so the
+    honest outcome is a refusal that names the set it declared and what this host has.
+
+    Raised rather than reported, for the same reason ``ValueError`` is: there is no
+    completion to hang a report off. The caller gets the numbers anyway —
+    :meth:`describe` carries the declared set, every tier's configured status, and the
+    attempt log, so "why not" is answerable without a second request to ``/doctor``.
+    """
+
+    def __init__(
+        self,
+        modality: str,
+        declared: tuple[str, ...],
+        resolutions: Sequence[TierResolution],
+        attempts: Sequence[Attempt],
+    ) -> None:
+        self.modality = modality
+        self.declared = tuple(declared)
+        #: Every tier of this modality's ladder and how this host resolved it — the "what is
+        #: configured" half. Taken from the walk's own resolutions rather than re-resolved,
+        #: so the refusal describes the ladder the request actually walked.
+        self.resolutions = list(resolutions)
+        self.attempts = list(attempts)
+        super().__init__(self.message())
+
+    @property
+    def configured(self) -> tuple[str, ...]:
+        """The tiers this host could have served the modality from, in ladder order."""
+        return tuple(r.tier for r in self.resolutions if r.status == "ready")
+
+    def message(self) -> str:
+        """The refusal in one sentence, with both sets in it.
+
+        Same rule as :meth:`~agora_provider_router.budget.BudgetOutcome.message`: a refusal
+        that does not name the figures it refused on sends an operator nowhere.
+        """
+        declared = ", ".join(self.declared)
+        have = ", ".join(f"{r.tier} ({r.status})" for r in self.resolutions) or "no tiers at all"
+        return (
+            f"no {self.modality} rung is available within the tier set this request declared "
+            f"({declared}): this host has {have}. Refused rather than served by a tier the "
+            f"request did not accept — a zero budget would have landed on the placeholder, "
+            f"which is a stand-in and not a privacy control."
+        )
+
+    def describe(self) -> dict[str, object]:
+        return {
+            "refusal": "accept_tiers",
+            "modality": self.modality,
+            "accept_tiers": list(self.declared),
+            "configured": [r.describe() for r in self.resolutions],
+            "ready": list(self.configured),
+            "attempts": [a.describe() for a in self.attempts],
+            "message": self.message(),
         }
 
 
@@ -242,6 +340,9 @@ class _Walk:
     budget: str | None
     ceiling: float | None
     resolutions: list[TierResolution]
+    #: The tiers this request will accept, or ``None`` for "any". A constraint, not an
+    #: order: ``resolutions`` still decides which acceptable rung is tried first.
+    accept: tuple[str, ...] | None = None
     attempts: list[Attempt] = field(default_factory=list)
 
 
@@ -298,9 +399,10 @@ class Router:
         report: dict[str, Any] = {}
         for modality in MODALITIES:
             resolutions, error = self.resolutions(modality)
+            described = [r.describe() for r in resolutions]
             entry: dict[str, Any] = {
                 "ladder": [r.tier for r in resolutions],
-                "tiers": [r.describe() for r in resolutions],
+                "tiers": described,
                 "resolves_to": self.resolve(modality).describe(),
                 # Per *ready* tier, how a stream on it would be produced — the host-specific
                 # half of the manifest's declaration. The card says the capability may
@@ -309,6 +411,12 @@ class Router:
                 "streaming": availability(
                     modality, [r.backend for r in resolutions if r.backend is not None]
                 ),
+                # …and the other host-specific half: which tier sets a request may declare
+                # and be served from here (:class:`TierRefusal` is what a declaration
+                # outside this gets). The card says the operand exists; this says whether
+                # *this* deployment can honour a given declaration, which is the question
+                # a caller holding restricted data has to answer before it dials.
+                "accept_tiers": honoured_tiers(described),
             }
             if error:
                 entry["error"] = error
@@ -324,6 +432,7 @@ class Router:
         *,
         budget_units: float | None = None,
         budget_id: str | None = None,
+        accept_tiers: str | Sequence[str] | None = None,
     ) -> Completion:
         """Dispatch ``payload`` down ``modality``'s ladder, under an optional spend ceiling.
 
@@ -342,11 +451,19 @@ class Router:
         the best one the caller can afford. Where the ladder expresses no preference — two
         usable paid vendors — the cheaper is chosen (KCB §3).
 
-        Does not raise on runtime state; ``ValueError`` means the *request* was malformed —
-        and an exhausted budget is emphatically not one. It is an outcome: the walk lands
-        on the free tier, answers 200, and reports what was spent.
+        ``accept_tiers`` narrows the set of tiers the request will be served from — the body's
+        ``accept_tiers`` key or the ``X-Agora-Accept-Tiers`` header, read by
+        :func:`~agora_provider_router.ladder.parse_accept_tiers`. It composes with the ceiling
+        by intersection: a rung must be *both* acceptable and affordable, so the tighter of the
+        two decides and neither replaces the other. Where that intersection is empty the walk
+        has nowhere to land and :class:`TierRefusal` is raised — see that class for why this is
+        the one runtime state the ladder refuses rather than falls through.
+
+        Otherwise does not raise on runtime state; ``ValueError`` means the *request* was
+        malformed — and an exhausted budget is emphatically not one. It is an outcome: the walk
+        lands on the free tier, answers 200, and reports what was spent.
         """
-        walk = self._begin(modality, payload, budget_units, budget_id)
+        walk = self._begin(modality, payload, budget_units, budget_id, accept_tiers)
         for backend, projected in self._rungs(walk):
             if backend.tier == PLACEHOLDER:
                 response = placeholder_complete(walk.modality, walk.payload, backend.model)
@@ -405,9 +522,7 @@ class Router:
                 Attempt(tier=backend.tier, provider=backend.provider, ok=True, projected=projected)
             )
             return self._completed(walk, backend, response, projected, reserved)
-        # Unreachable: resolutions always ends with the ready placeholder, which is free and
-        # therefore survives every ceiling (a negative one having clamped to zero).
-        raise AssertionError("the placeholder tier is missing from the ladder")
+        raise self._unserved(walk)
 
     # --- the shared walk --------------------------------------------------------
 
@@ -417,19 +532,26 @@ class Router:
         payload: dict[str, Any],
         budget_units: float | None,
         budget_id: str | None,
+        accept_tiers: str | Sequence[str] | None = None,
     ) -> _Walk:
-        """Read the request's ceiling and budget, then resolve the ladder it will walk.
+        """Read the request's ceiling, budget and tier set, then resolve the ladder it walks.
 
         Everything in here is policy both delivery shapes share, which is why it is one
         function: the ceiling a streamed request declares binds exactly as it would on a
-        whole-body one, and the ladder is ranked by the same cost function.
+        whole-body one, the tier set it declares narrows the same ladder, and the ladder is
+        ranked by the same cost function.
+
+        All three operands travel the same two ways and are read by the same rule — a body
+        key beats the header form, because a client that could set the key meant to.
         """
         if modality not in MODALITIES:
             raise ValueError(f"unknown modality {modality!r}")
         payload, body_ceiling = take_ceiling(payload)
         payload, body_budget_id = take_budget_id(payload)
+        payload, body_accept = take_accept_tiers(payload)
         declared = body_ceiling if body_ceiling is not None else budget_units
         budget = body_budget_id if body_budget_id is not None else budget_id
+        accept = body_accept if body_accept is not None else parse_accept_tiers(accept_tiers)
         if budget is None:
             ceiling = declared
         else:
@@ -451,6 +573,7 @@ class Router:
             budget=budget,
             ceiling=ceiling,
             resolutions=resolutions,
+            accept=accept,
         )
 
     def _rungs(self, walk: _Walk) -> Iterator[tuple[Backend, Cost]]:
@@ -461,8 +584,28 @@ class Router:
         projection that refused them, since a budget audit has to tell "never contacted"
         from "contacted and failed". A rung yielded from here has been priced and may be
         dialed; how it is dialed is the caller's business.
+
+        A declared tier set is applied *first*, ahead of configuration and ahead of price:
+        a rung the request will not accept is not this host's to price, and pricing it would
+        put a projection for a boundary the caller ruled out into the report. It is still
+        recorded, because "passed over, undialed, because you declared local-only" is
+        precisely what makes the refusal at the end of the walk legible.
         """
         for resolution in walk.resolutions:
+            if walk.accept is not None and resolution.tier not in walk.accept:
+                walk.attempts.append(
+                    Attempt(
+                        tier=resolution.tier,
+                        provider=resolution.backend.provider if resolution.backend else "-",
+                        ok=False,
+                        reason=(
+                            f"tier {resolution.tier!r} is outside the tier set this request "
+                            f"declared ({', '.join(walk.accept)})"
+                        ),
+                        dialed=False,
+                    )
+                )
+                continue
             backend = resolution.backend
             if backend is None:
                 walk.attempts.append(
@@ -516,6 +659,7 @@ class Router:
         *,
         budget_units: float | None = None,
         budget_id: str | None = None,
+        accept_tiers: str | Sequence[str] | None = None,
     ) -> StreamSession:
         """Walk the ladder for an opted-in request and hand back the stream, already opened.
 
@@ -529,8 +673,13 @@ class Router:
         will not stream is answered whole-body on that same rung and re-emitted as one chunk
         (``mode: "fallback"``); a rung that answers neither way is the next rung; the
         placeholder floor emits its deterministic text as one chunk and is terminal.
+
+        The one exception is the one :meth:`complete` has: a declared ``accept_tiers`` this
+        host cannot serve is a :class:`TierRefusal`, raised here — before a byte of
+        ``200 text/event-stream`` has gone out, which is the only moment at which a stream can
+        still be refused honestly.
         """
-        walk = self._begin(modality, without_stream(payload), budget_units, budget_id)
+        walk = self._begin(modality, without_stream(payload), budget_units, budget_id, accept_tiers)
         for backend, projected in self._rungs(walk):
             if backend.tier == PLACEHOLDER:
                 body = placeholder_complete(walk.modality, walk.payload, backend.model)
@@ -605,8 +754,7 @@ class Router:
                     projected=projected,
                 )
             )
-        # Unreachable, for the reason `complete` states: the placeholder ends every ladder.
-        raise AssertionError("the placeholder tier is missing from the ladder")
+        raise self._unserved(walk)
 
     async def _open(
         self, backend: Backend, walk: _Walk
@@ -654,6 +802,18 @@ class Router:
             return None, malformed
         return response, ""
 
+    def _unserved(self, walk: _Walk) -> Exception:
+        """The end of a walk that yielded no rung at all — which only a declaration can cause.
+
+        Without one this is unreachable: ``resolutions`` always ends with the ready
+        placeholder, which is free and therefore survives every ceiling (a negative one having
+        clamped to zero). With one, the placeholder may be outside the declared set or the
+        acceptable rungs may all be unconfigured, and the refusal is the answer.
+        """
+        if walk.accept is None:
+            return AssertionError("the placeholder tier is missing from the ladder")
+        return TierRefusal(walk.modality, walk.accept, walk.resolutions, walk.attempts)
+
     def _completed(
         self,
         walk: _Walk,
@@ -700,6 +860,7 @@ class Router:
             attempts=walk.attempts,
             budget=outcome,
             stream=stream,
+            accept_tiers=walk.accept,
         )
 
 

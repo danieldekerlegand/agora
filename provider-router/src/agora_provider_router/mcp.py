@@ -20,8 +20,10 @@ nothing routes through a middle). An unknown tool is refused by name rather than
 
 **Always completes.** ``tools/call`` inherits the ladder's guarantee: an unconfigured,
 unreachable or over-budget rung falls through to the deterministic placeholder, so a tool
-call answers rather than failing. ``isError`` is reserved for a malformed *request* — the
-only thing :meth:`~agora_provider_router.router.Router.complete` refuses.
+call answers rather than failing. ``isError`` is reserved for the two things
+:meth:`~agora_provider_router.router.Router.complete` refuses: a malformed *request*, and an
+``accept_tiers`` declaration this host has no rung inside — where the placeholder would be a
+tier the caller explicitly said it would not take.
 """
 
 from __future__ import annotations
@@ -46,7 +48,7 @@ from .invoke import (
     text_of,
 )
 from .ladder import MODALITIES
-from .router import Router
+from .router import Router, TierRefusal
 
 #: Where the MCP surface is served — the address the manifest advertises as ``endpoints.mcp``.
 MCP_PATH = "/mcp"
@@ -86,13 +88,15 @@ async def handle(
     request: Any,
     budget_units: float | None = None,
     budget_id: str | None = None,
+    accept_tiers: str | None = None,
 ) -> dict[str, Any] | None:
     """Answer one JSON-RPC request. ``None`` means it was a notification — say nothing back.
 
     ``budget_units`` is the ceiling the transport carried (the ``X-Agora-Budget-Units``
-    header) and ``budget_id`` the running total it accumulates against
-    (``X-Agora-Budget-Id``); an argument of either name overrides it, exactly as a body key
-    beats the header on the ``/v1`` routes.
+    header), ``budget_id`` the running total it accumulates against (``X-Agora-Budget-Id``)
+    and ``accept_tiers`` the tier set the request will be served from
+    (``X-Agora-Accept-Tiers``); an argument of any of those names overrides it, exactly as a
+    body key beats the header on the ``/v1`` routes.
     """
     if not isinstance(request, Mapping):
         return error(None, INVALID_REQUEST, "a JSON-RPC request must be an object")
@@ -114,7 +118,7 @@ async def handle(
     if method == "tools/list":
         return result(call_id, {"tools": tools()})
     if method == "tools/call":
-        return await _call(router, call_id, params, budget_units, budget_id)
+        return await _call(router, call_id, params, budget_units, budget_id, accept_tiers)
     return error(call_id, METHOD_NOT_FOUND, f"this router serves no MCP method {method!r}")
 
 
@@ -135,6 +139,7 @@ async def _call(
     params: Mapping[str, Any],
     budget_units: float | None,
     budget_id: str | None = None,
+    accept_tiers: str | None = None,
 ) -> dict[str, Any]:
     name = params.get("name")
     if not isinstance(name, str):
@@ -149,10 +154,19 @@ async def _call(
     payload = payload_for(modality, arguments)
     try:
         completion = await router.complete(
-            modality, payload, budget_units=budget_units, budget_id=budget_id
+            modality,
+            payload,
+            budget_units=budget_units,
+            budget_id=budget_id,
+            accept_tiers=accept_tiers,
         )
     except ValueError as exc:
         return result(call_id, _tool_error(str(exc)))
+    except TierRefusal as refused:
+        # A tool error, not a protocol one: the tool exists and the call was well formed.
+        # It is the *host* that has no rung the caller would accept, so the refusal is the
+        # tool's result — carrying the same report the ``/v1`` 503 body carries.
+        return result(call_id, _tool_error(refused.message(), refused.describe()))
     return result(call_id, _tool_result(modality, completion.response, completion.routing()))
 
 
@@ -182,8 +196,14 @@ def _resource(artifact: Artifact) -> dict[str, Any]:
     }
 
 
-def _tool_error(reason: str) -> dict[str, Any]:
-    return {"content": [{"type": "text", "text": reason}], "isError": True}
+def _tool_error(reason: str, meta: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    error_result: dict[str, Any] = {
+        "content": [{"type": "text", "text": reason}],
+        "isError": True,
+    }
+    if meta is not None:
+        error_result["_meta"] = {META_ROUTING_KEY: dict(meta)}
+    return error_result
 
 
 def _tool(modality: str) -> dict[str, Any]:

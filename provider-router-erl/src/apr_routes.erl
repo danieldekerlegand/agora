@@ -129,7 +129,43 @@ divergences() ->
              "rungs none of which would stream.">>,
        ends => <<"the same close as the entries above: when SSE lands here this router "
                  "answers per tier too, and the substitution is deleted with them.">>,
-       substitute => #{key => <<"streaming">>, value => apr_streaming:encoded()}}].
+       substitute => #{key => <<"streaming">>, value => apr_streaming:encoded()}},
+     %% The per-request tier set (agora:87). A second operand this build does not read, and
+     %% the same two declaring surfaces — with one difference from the streaming pair that is
+     %% worth stating: a caller who believes a mirrored `"supported": true' here sends
+     %% material it holds under a not-this-host rule, so of every field in this tree it is the
+     %% last to mirror optimistically. `apr_accept_tiers' carries the words.
+     #{path => apr_manifest:manifest_path(),
+       trigger => <<"every fetch of the AgentCard — the declaration is unconditional">>,
+       python =>
+           <<"declares the accept_tiers operand at body level: supported, the request key, "
+             "the header, every tier token, the group aliases, and that a declaration this "
+             "host cannot serve is refused rather than downgraded (manifest.py, "
+             "ladder.py::accept_declaration)">>,
+       erlang =>
+           <<"declares the same member in the same place with this build's answer: not "
+             "supported, and what happens to a request that declares one anyway "
+             "(apr_accept_tiers). Copying the Python value would tell a caller holding "
+             "local-only material that a declaration will be honoured here, and honour "
+             "nothing.">>,
+       ends => <<"agora:87 US-2 declared it. It closes when the operand lands here — the "
+                 "parser, the ladder filter and the refusal — at which point both values "
+                 "agree and this entry and the /doctor one below go together.">>,
+       substitute => #{key => <<"accept_tiers">>, value => apr_accept_tiers:encoded()}},
+     #{path => <<"/doctor">>,
+       trigger => <<"every poll — the report is unconditional">>,
+       python =>
+           <<"reports, per modality, which tier tokens this host can honour and which are "
+             "unconfigured, whether each group alias is honourable, and the caveat where a "
+             "local rung is bound off-box (router.py::doctor, ladder.py::honoured_tiers)">>,
+       erlang =>
+           <<"reports the same member on every modality entry with this build's answer: not "
+             "supported, and why (apr_accept_tiers). An honourable-token list here would be "
+             "a lie about declarations none of which are read.">>,
+       ends => <<"the same close as the entry above: when the operand lands here this router "
+                 "answers from the tiers that resolved, and the substitution is deleted with "
+                 "it.">>,
+       substitute => #{key => <<"accept_tiers">>, value => apr_accept_tiers:encoded()}}].
 
 %% @doc The substitutions declared for `Path' — empty for a path that matches byte for byte.
 -spec substitutions(binary()) -> [substitution()].

@@ -103,8 +103,13 @@ modality_doctor(Modality, Config) ->
     %% The host-specific half of the manifest's declaration. `router.py' answers it per ready
     %% tier; this router answers it once, the same way for every modality, because it serves
     %% no SSE at all ({@link apr_streaming}).
+    %% …and the other host-specific half. `router.py' answers it from the tiers that
+    %% resolved — which declarations this deployment could honour; this router answers it
+    %% once, the same way for every modality, because it honours none ({@link
+    %% apr_accept_tiers}).
     Base = [{<<"ladder">>, Ladder}, {<<"tiers">>, Tiers}, {<<"resolves_to">>, ResolvesTo},
-            {<<"streaming">>, apr_streaming:report()}],
+            {<<"streaming">>, apr_streaming:report()},
+            {<<"accept_tiers">>, apr_accept_tiers:report()}],
     Entry = case Error of
                 undefined -> Base;
                 _ -> Base ++ [{<<"error">>, Error}]

@@ -36,6 +36,7 @@ entry is in the first class today.
 | 4 | How a spend ceiling travels, and how spend is reported back | `clients/sdk/src/openai.ts:40`, `schemas/src/manifest.ts:97`, `provider-router/src/agora_provider_router/router.py:110` | Exported on the one publishable SDK surface; no known external consumer |
 | 5 | The minted-grant wire document | `grants/src/grant.ts:219` | No — the three relying parties are all agora's |
 | 6 | Which key identifies a **provenance** record in a KGP §2 pack | `schemas/src/axes.ts` (`PACK_ID_KEYS.provenance`), `knowledge/src/pack.ts` (`PackAgent.id`) | No known external reader — but any peer's pack is read through it |
+| 7 | How a request says **where it may be computed** — the `accept_tiers` operand | `provider-router/src/agora_provider_router/ladder.py` (`parse_accept_tiers`), `router.py` (`TierRefusal`) | No — request-side only, on the router's own surfaces |
 
 ### 1.1 The span vocabulary — argued explicitly
 
@@ -257,6 +258,47 @@ section where agora cannot say what a report should call a record.
 Either answer closes it. What cannot hold is agora shipping a key koine never named, on the path
 that decides whether knowledge may leave a tier. Argued in full, with the sweep that found it, in
 [the pack-record identifier sweep](pack-record-identifier-sweep.md) §4.
+
+### 1.7 How a request says where it may be computed (agora:87)
+
+KGP §7.2 classes a fact `exportable` or `local-only`, and a `local-only` fact MUST NOT cross a
+boundary. A consumer that classifies its content before building a prompt — which is the right
+place to classify — then has to **say so on the call**, and koine gives it no operand to say it
+with. KCB §5's `budget_units` is the nearest thing on the wire, and it is the wrong thing: a
+ceiling of `0` lands on this router's free placeholder rung, which is a deterministic stand-in
+rather than a model running on this host. Answering "may not leave the host" with "may not spend"
+is a coincidence of one gateway's ladder, not a contract.
+
+So agora added one: `accept_tiers` / `X-Agora-Accept-Tiers`, a set of tiers a request will be
+served from, honoured per request, composed with the ceiling by intersection, and **refused**
+(`TierRefusal`, HTTP 503) when this host has no rung inside the declared set — rather than
+downgraded to a hosted rung or answered by the placeholder.
+
+Two things make this a finding rather than a detail:
+
+- **The question is koine's and the vocabulary is agora's.** The tokens are the tier ladder, and
+  §2 of this register already says the ladder is correctly agora-local — a conformant peer may
+  have one backend or none. A caller therefore has to know *this gateway's rung names* to express
+  a KGP §7.2 constraint, and two peers that spell "compute this here" differently do not have the
+  constraint. KCB §4.3b is the precedent and the warning at once: koine made autonomy posture a
+  set of admitted **effect classes** with no rung names and no total order, precisely so a boundary
+  declaration would not be a vendor's topology. A boundary-of-computation declaration wants the
+  same treatment and does not have it yet.
+- **It names a tier, not a network.** `local-only` means "the mlx-serve and Ollama rungs", and a
+  local rung an operator pointed at a non-loopback address is still reached over a network
+  (`Backend.bind`, [local-backend-posture.md](local-backend-posture.md)). That is reported and not
+  judged, here as everywhere — but it is the gap between what the operand is called and what a
+  KGP §7.2 caller wants, and it exists because the operand can only speak the vocabulary agora has.
+
+The operand is declared where a caller can read it before dialing — the manifest body carries its
+shape (`supported`, both spellings, the tokens, the aliases, and `unserved: "refused"`) and
+`/doctor` carries what this host can honour, per modality. Those declarations inherit this
+finding: they are agora's vocabulary in a KCB document a peer indexes, and the shape a *contracted*
+version would take is koine's to choose. The full surface, both declarations and the refusal, is
+in [the tier-declaration reference](router-tier-declarations.md).
+
+**Verdict: BELONGS IN KOINE.** The refusal is the part that must be agreed: a peer that answers a
+`local-only` request from a hosted model has not failed a preference, it has crossed a boundary.
 
 ---
 

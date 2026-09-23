@@ -407,7 +407,7 @@ every repo in this ecosystem is currently measured NOT to do. The stream belongs
 
 | Status | Milestone | Tasklist |
 |---|---|---|
-| ⬜ | **The router streams a completion** — OpenAI-shaped SSE on `/v1/chat/completions`, opt-in per request, with the routing report, the budget ledger and the tier ladder all surviving it; a non-streaming backend re-emitted as one chunk rather than failing · `feature` | `86-the-router-streams-a-completion` |
+| ✅ | **The router streams a completion** — OpenAI-shaped SSE on `/v1/chat/completions`, opt-in per request, with the routing report, the budget ledger and the tier ladder all surviving it; a non-streaming backend re-emitted as one chunk rather than failing · `feature` | `86-the-router-streams-a-completion` *(merged `8c8bf7b`)* |
 | ⬜ | **A request can demand a local tier** — per-request tier declaration, so a caller holding `local-only` content can require a rung on this host instead of expressing privacy as a budget of zero; refused honestly when no such rung is configured · `feature` | `87-a-request-can-demand-a-local-tier` *(after `86`)* |
 
 ### Ongoing — steady-state, not a phase — 🚧 continuous
