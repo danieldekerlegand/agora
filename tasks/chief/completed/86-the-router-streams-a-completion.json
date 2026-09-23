@@ -1,0 +1,100 @@
+{
+  "project": "agora",
+  "category": "feature",
+  "branchName": "chief/86-the-router-streams-a-completion",
+  "dependsOn": [],
+  "crossRepo": [],
+  "touches": [
+    "provider-router",
+    "docs"
+  ],
+  "iters": 14,
+  "warmup": [
+    "sed -n '170,260p' provider-router/src/agora_provider_router/app.py",
+    "grep -n 'stream' provider-router/src/agora_provider_router/*.py | head -20",
+    "sed -n '30,60p' provider-router-erl/src/apr_routes.erl"
+  ],
+  "description": "EVERY CONSUMER OF THIS ROUTER FAKES A STREAM, BECAUSE THE ROUTER HAS NONE.\n\nMEASURED 2026-09-23. The router answers whole JSON bodies on all five generation routes — `app.py:241` is explicit that the shape is \"the upstream body plus the routing report\" — and the MCP GET stream is refused `405` by design (`app.py:175-181`), with A2A serving only `message/send`. Downstream, insimul's seam implements a streaming provider interface and yields ONE chunk with a comment saying why (`insimul/pipelines/server/config/llm-router.ts:80-82`), and its `completeText` collapses it again.\n\nWHY NOW. Insimul is building a chat surface in its editor and its engine plugins: a chat is tokens arriving, and a turn that appears all at once after thirty seconds reads as a hang. The alternative to streaming here is a second model client downstream holding vendor keys — which every repo in this ecosystem is currently measured NOT to do, and which would be the expensive mistake. The stream belongs at the router, once.\n\nWHAT MUST SURVIVE IT. The ladder's tier selection, the budget ledger's tightest-ceiling rule, and the routing report. A streamed response still has to say which tier answered and what it cost — that report is what makes the ladder auditable, and it must not become optional when streaming is on.",
+  "userStories": [
+    {
+      "id": "US-1",
+      "title": "`/v1/chat/completions` streams when asked, and answers as before when not",
+      "description": "OpenAI-compatible SSE, opt-in per request.",
+      "acceptanceCriteria": [
+        "With `\"stream\": true` the route answers `text/event-stream` with OpenAI-shaped chunk events and a terminal `[DONE]`; without it the response is byte-identical to today's, proven by a test that compares a non-streaming body before and after this change.",
+        "The routing report survives: the tier that answered, the model, and the cost are delivered on the stream (a final event, or a documented header) — a streamed call is as auditable as a whole-body one. The doc states where the report rides.",
+        "An upstream that cannot stream is not a failure: the router falls back to a whole-body upstream call and re-emits it as a single chunk plus the terminal event, reporting that it did so. A test covers a non-streaming backend.",
+        "The local rungs (mlx-serve, ollama) stream natively where they can, and the placeholder floor emits its deterministic text as one chunk — the floor stays the floor."
+      ],
+      "passes": true,
+      "notes": "make check-provider-router green: ruff + ruff format + mypy --strict clean, pytest 452 passed / 20 skipped (9 of them the new tests/test_streaming.py). Byte-identity proven by replaying a capture taken from the pre-change commit (tests/data/pre-streaming-chat-completions.json) and comparing response.content byte for byte — both spellings of not-opting-in (no `stream` key, and `\"stream\": false`, which keeps its own distinct placeholder digest). The routing report rides a trailing choice-less chat.completion.chunk before `data: [DONE]` (X-Agora-Tier/Provider/Model on headers; cost cannot, it is unknown until the last chunk) — stated in docs/reference/router-streaming.md. Non-streaming backend covered by test_an_upstream_that_cannot_stream_is_re_emitted_as_one_chunk: mode `fallback`, the rung re-dialed WITHOUT the opt-in, one chunk, reason carried. Local rungs stream natively (test_a_local_rung_streams_natively..., 3 relayed chunks, settled on the reported usage, estimate=false); the placeholder floor emits one chunk whose text equals the whole-body answer's. chief verify exit 0 RECORDED for tree 6a51fe0c — full suite including the Erlang gate, which RAN (OTP 27 via mise): 107 ct tests passed, so apr_conformance_SUITE's byte-pin is intact.",
+      "diffSize": {
+        "files": 7,
+        "lines": 1363,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": true
+      }
+    },
+    {
+      "id": "US-2",
+      "title": "Cancellation and the budget hold behave under a stream",
+      "description": "The two things a stream changes about accounting.",
+      "acceptanceCriteria": [
+        "A client disconnecting mid-stream stops the upstream call rather than leaking it; a test asserts the upstream was actually cancelled, not merely ignored.",
+        "The budget ledger is charged for what was actually delivered, and a request that exceeds its declared ceiling mid-stream is ended with a named event rather than truncated silently. The tightest-ceiling rule is unchanged.",
+        "The Erlang mirror's route table is updated in the same commit or its drift gate is made to state the difference — the two surfaces are byte-pinned to each other, and a silent divergence here is the failure this pinning exists to prevent."
+      ],
+      "passes": true,
+      "notes": "make check-provider-router green: ruff + ruff format + mypy --strict clean, pytest 460 passed / 20 skipped (8 of them the new tests/test_stream_accounting.py). make check-router-erl RAN, not skipped (OTP 27 via mise): dialyzer clean, 140 eunit, 107 ct including apr_conformance_SUITE, so the Python<->Erlang byte-pin is intact. chief verify exit 0 RECORDED for tree c47ee48f (full suite). Cancellation: StreamSession.aclose() closes the upstream and settles once; a disconnect lands in two places so both are driven and both are tested over a real ASGI receive/send (TestClient buffers a response whole and cannot hang up mid-one) — cancellation is asserted in the FAKE UPSTREAM's own finally, sampled the moment the server finished with the response, because asyncio.run finalises abandoned generators on its way out. Mutation-checked: deleting the BackgroundTask turns test_a_reader_that_leaves_while_the_router_is_writing_still_closes_the_upstream red. Budget: cost.meter() prices delivered text (provider usage where reported, else arrived characters), so the ledger is charged for 10 delivered chars rather than the declared max_tokens=64, and a chunk that would cross the ceiling is never delivered — the stream ends with `event: budget_exhausted` + finish_reason budget_exhausted + the refusal sentence, then the report (stream.stop) then [DONE]. Tightest-ceiling rule untouched (still _begin, shared with complete) and asserted: a budget declared at 0 by a whole-body call still binds a stream asking for 1000. Erlang: the path set did not move, so the drift gate states the difference — apr_routes:divergences/0 declares it, apr_divergence_tests (7 tests) holds the declaration to the behaviour, and apr_router now strips the opt-in and reports agora.stream.mode = unsupported instead of forwarding a flag that would have downshifted to the placeholder silently.",
+      "diffSize": {
+        "files": 9,
+        "lines": 1013,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": true
+      }
+    },
+    {
+      "id": "US-3",
+      "title": "The contract and the doctor say so",
+      "description": "A capability nobody can discover is a capability nobody uses.",
+      "acceptanceCriteria": [
+        "The agent card / capability manifest declares that chat completions may stream, and `/doctor` reports per-tier whether streaming is available on this host.",
+        "The reference doc for the router states the request flag, the event shapes, where the routing report rides, the cancellation behaviour and the non-streaming fallback."
+      ],
+      "passes": true,
+      "notes": "chief verify exit 0 RECORDED for tree 28bbd132 — the full suite, with the Erlang gate RUN not skipped (OTP 27.3.4.16 via mise): dialyzer clean, 148 eunit, 107 ct incl. apr_conformance_SUITE. make check-provider-router green: ruff + ruff format + mypy --strict clean, pytest 469 passed / 20 skipped (9 of them the new tests/test_stream_discovery.py). make check-registry 144 passed, make check-console 528 passed. The card declares streaming on generate.text alone — supported/request_key/media_type/event_object/terminator/report — and deliberately NOT as A2A's capabilities.streaming, which means message/stream and is refused -32601. /doctor reports per READY tier in the report's own three words (paid native, mlx native, placeholder synthetic; a native-wire vendor fallback); an unconfigured rung is unnamed. The prediction is held to the behaviour: test_the_mode_doctor_predicts_is_the_mode_the_stream_reports dials the mlx rung and the floor and compares. Erlang answers both surfaces differently ON PURPOSE (apr_streaming: supported false + why) rather than advertising SSE it does not serve; since the corpus reaches these bytes the two new apr_routes:divergences/0 entries carry a `substitute` naming the one JSON member and its bytes, apr_conformance_SUITE rewrites that member in the pinned Python body and compares every other byte exactly, and a substitution that rewrote nothing FAILS the replay. Mutation-checked: making Erlang emit the Python value turns 2 of 8 conformance tests red. 8 new apr_divergence_tests (15 total). Fixed on the way: an em dash in a plain Erlang binary literal truncates to one byte — needs /utf8. Docs: router-streaming.md 'Finding out before you ask' + the declared-divergence section; uncontracted-surfaces.md gained a §2 row for the SSE surface and its manifest declaration.",
+      "diffSize": {
+        "files": 15,
+        "lines": 641,
+        "renames": 0,
+        "budget": {
+          "lines": 400,
+          "files": 20
+        },
+        "overBudget": true
+      }
+    }
+  ],
+  "mergedToMain": "8c8bf7b",
+  "gates": {
+    "local": {
+      "state": "passed",
+      "detail": "the project verify hook (verify.sh) ran and exited 0"
+    },
+    "ci": [
+      {
+        "workflow": "check",
+        "state": "unknown",
+        "detail": "a push of main can start it; whether it RAN for 8c8bf7b is not recorded here — chief makes no network call on the merge path. `chief cigate` is what asks GitHub."
+      }
+    ]
+  }
+}
