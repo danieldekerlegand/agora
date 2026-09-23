@@ -43,7 +43,7 @@ placeholder, because none of those live below the transport boundary.
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -60,23 +60,27 @@ from .backends import (
 )
 from .budget import BudgetOutcome, Ledger, take_budget_id
 from .config import RouterConfig
-from .cost import Cost, project, refusal, settle, take_ceiling, within
+from .cost import Cost, meter, project, refusal, settle, take_ceiling, within
 from .ladder import MODALITIES, PLACEHOLDER, safe_resolve
 from .litellm_dispatch import enabled as litellm_enabled
 from .litellm_dispatch import transport as litellm_transport
 from .placeholder import complete as placeholder_complete
 from .streaming import (
+    BUDGET_EXHAUSTED,
+    CLIENT_GONE,
     STREAM_KEY,
+    Delivered,
     StreamMode,
     StreamOutcome,
     StreamTransport,
-    aggregate,
     close_stream,
     done,
     event,
     http_stream_transport,
+    named_event,
     report_chunk,
     single_chunk,
+    stop_chunk,
     without_stream,
 )
 
@@ -650,6 +654,7 @@ class Router:
         projected: Cost,
         reserved: float = 0.0,
         stream: StreamOutcome | None = None,
+        actual: Cost | None = None,
     ) -> Completion:
         """Settle the actual cost against the response and assemble the result.
 
@@ -658,15 +663,21 @@ class Router:
         what is left of it ride in the ``budget`` block instead. ``stream`` is set only for a
         streamed delivery, and on one the ``response`` settled against is the body the
         delivered chunks add up to — the ledger is charged for what actually arrived.
+
+        ``actual`` is the already-priced cost, which only a stream passes: it is metered from
+        what was delivered (:meth:`StreamSession._settle`) rather than settled from the
+        request, because a stream that was cut short delivered less than the request asked
+        for. Every whole-body call leaves it ``None`` and settles here exactly as before.
         """
-        actual = settle(
-            walk.modality,
-            backend.provider,
-            walk.payload,
-            response,
-            self.config.env,
-            model=backend.model,
-        )
+        if actual is None:
+            actual = settle(
+                walk.modality,
+                backend.provider,
+                walk.payload,
+                response,
+                self.config.env,
+                model=backend.model,
+            )
         outcome: BudgetOutcome | None = None
         if walk.budget:
             self.ledger.settle(walk.budget, reserved, actual.units)
@@ -709,41 +720,137 @@ class StreamSession:
     reserved: float = 0.0
     #: Set when the stream ends, by the same settlement a whole-body response goes through.
     completion: Completion | None = None
+    #: What actually went out, accumulated chunk by chunk — what the ledger is charged for
+    #: and what the running ceiling check is measured against.
+    delivered: Delivered = field(default_factory=Delivered)
+    #: Why the stream ended early, when it did: :data:`~agora_provider_router.streaming.
+    #: BUDGET_EXHAUSTED` or :data:`~agora_provider_router.streaming.CLIENT_GONE`. ``None``
+    #: means it ran to the upstream's own end.
+    stop: str | None = None
+    #: The sentence behind :attr:`stop` — for a ceiling, the same refusal a whole-body request
+    #: would have been given.
+    detail: str | None = None
+    #: The upstream ran out of chunks of its own accord. Distinguishes "the answer ended" from
+    #: "the reader left", which the ledger settles identically but the report must not.
+    finished: bool = False
+    #: :meth:`aclose` has run. Two callers race for it — see there.
+    closed: bool = False
 
-    async def events(self) -> AsyncIterator[bytes]:
-        """The SSE body: every chunk, then the routing report, then ``[DONE]``.
+    async def events(self) -> AsyncGenerator[bytes, None]:
+        """The SSE body: every chunk, the stop if there was one, the routing report, ``[DONE]``.
 
-        Settlement happens in a ``finally`` and the report is emitted after it, which is the
+        Settlement happens in a ``finally`` and the trailers are emitted after it, which is the
         only ordering that survives a client hanging up: a disconnect closes this generator
         mid-loop, so the ledger must be charged where no further ``yield`` is possible. The
-        upstream is closed on the same path rather than left for a collector.
+        upstream is closed on the same path rather than left for a collector — see
+        :meth:`aclose`, which both this and the response's background task go through.
+
+        The ceiling is checked **before each chunk goes out**, against the cost of delivering
+        it (:func:`~agora_provider_router.cost.meter`). A stream that would cross it stops
+        there and says so by name rather than simply ceasing to produce text
+        (:func:`~agora_provider_router.streaming.stop_chunk`) — silence is indistinguishable
+        from a finished answer, which is the failure that shape exists to prevent.
         """
-        delivered: list[dict[str, Any]] = []
         try:
             for chunk in self.opening:
-                delivered.append(chunk)
+                self.delivered.add(chunk)
                 yield event(chunk)
             if self.source is not None:
                 async for chunk in self.source:
                     if _malformed(chunk) is not None:
                         continue
-                    delivered.append(dict(chunk))
+                    crossed = self._crosses_ceiling(chunk)
+                    if crossed is not None:
+                        self.stop, self.detail = BUDGET_EXHAUSTED, crossed
+                        break
+                    self.delivered.add(chunk)
                     yield event(chunk)
+            self.finished = self.stop is None
         finally:
-            if self.source is not None:
-                await close_stream(self.source)
-            self.completion = self._settle(delivered)
-        yield event(
-            report_chunk(self.completion.response, self.backend.model, self.completion.routing())
-        )
+            await self.aclose()
+        completion = self.completion
+        assert completion is not None  # noqa: S101 — `aclose` sets it on every path
+        if self.stop is not None:
+            yield named_event(
+                self.stop,
+                stop_chunk(completion.response, self.backend.model, self.stop, self.detail or ""),
+            )
+        yield event(report_chunk(completion.response, self.backend.model, completion.routing()))
         yield done()
 
-    def _settle(self, delivered: list[dict[str, Any]]) -> Completion:
-        """Charge the ledger for the chunks that actually arrived, and build the report."""
-        body = aggregate(delivered, self.backend.model)
-        outcome = StreamOutcome(mode=self.mode, reason=self.reason or None, chunks=len(delivered))
+    async def aclose(self) -> None:
+        """Close the upstream and settle the ledger — once, whoever gets here first.
+
+        Two callers race for this and both must be safe: the ``finally`` in :meth:`events`,
+        and the background task the response carries
+        (:func:`~agora_provider_router.app._stream`). The second exists because an abandoned
+        async generator is finalised whenever the event loop gets around to it, and "whenever"
+        is not a guarantee that an upstream provider stopped generating — a leaked stream is a
+        call that keeps billing for a response nobody will read. The ASGI server tells us the
+        client disconnected; this is the hook that acts on it.
+        """
+        if self.closed:
+            return
+        self.closed = True
+        if self.source is not None:
+            await close_stream(self.source)
+        if self.stop is None and not self.finished:
+            # Neither the upstream's own end nor a ceiling: the reader went away.
+            self.stop, self.detail = CLIENT_GONE, "the client disconnected before the end"
+        self.completion = self._settle()
+
+    def _crosses_ceiling(self, chunk: Mapping[str, Any]) -> str | None:
+        """The refusal sentence for a chunk that would put this stream over its ceiling.
+
+        ``None`` when it fits, or when no ceiling was declared. ``walk.ceiling`` is the same
+        number :meth:`Router._rungs` refused rungs against — the tightest of what this request
+        declared and what is left of the budget it named — so the rule that bounds the ladder
+        is the rule that bounds the stream, applied to what has actually been delivered.
+        """
+        if self.walk.ceiling is None:
+            return None
+        chars, usage = self.delivered.with_(chunk)
+        spent = self._meter(chars, usage)
+        if within(spent, self.walk.ceiling):
+            return None
+        return refusal(
+            spent, self.walk.ceiling, self.walk.modality, self.backend.provider, self.walk.budget
+        )
+
+    def _meter(self, chars: float, usage: dict[str, Any] | None) -> Cost:
+        return meter(
+            self.walk.modality,
+            self.backend.provider,
+            self.walk.payload,
+            chars,
+            usage,
+            self.router.config.env,
+            model=self.backend.model,
+        )
+
+    def _settle(self) -> Completion:
+        """Charge the ledger for the chunks that actually arrived, and build the report.
+
+        Priced by :func:`~agora_provider_router.cost.meter` rather than by
+        :func:`~agora_provider_router.cost.settle`: the projection a whole-body call falls back
+        to is the size the *request* asked for, which is not what a stream that was cut short —
+        by a ceiling or by a client hanging up — actually delivered. Where the provider reported
+        its own ``usage`` the two agree, because both read it.
+        """
+        outcome = StreamOutcome(
+            mode=self.mode,
+            reason=self.reason or None,
+            chunks=len(self.delivered.chunks),
+            stop=self.stop,
+        )
         return self.router._completed(
-            self.walk, self.backend, body, self.projected, self.reserved, outcome
+            self.walk,
+            self.backend,
+            self.delivered.body(self.backend.model),
+            self.projected,
+            self.reserved,
+            outcome,
+            actual=self._meter(self.delivered.chars, self.delivered.usage),
         )
 
 

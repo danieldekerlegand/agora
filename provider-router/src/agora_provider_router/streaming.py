@@ -31,13 +31,22 @@ when streaming is on. See ``docs/reference/router-streaming.md``.
   not a fallthrough: the rung still answered, and the report names why it could not stream.
 * ``synthetic`` — the placeholder floor, which is offline and deterministic, emitting its
   stand-in text as one chunk. The floor stays the floor.
+
+**How a stream ends early**, since the two ways it can are the two things streaming changes
+about accounting. A client that hangs up has its upstream *closed* rather than left running —
+a rung still generating is a rung still billing — and the ledger is settled for what had
+actually been delivered at that moment (:class:`Delivered`,
+:func:`~agora_provider_router.cost.meter`). A stream that would cross its ceiling mid-answer
+is ended with a **named** event (:func:`stop_chunk`) rather than simply ceasing to produce
+text, because silence is indistinguishable from a finished answer. Both name themselves in the
+report's ``stream.stop``; neither skips the report or ``[DONE]``.
 """
 
 from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 import httpx
@@ -61,6 +70,17 @@ DONE = "[DONE]"
 SSE_MEDIA_TYPE = "text/event-stream"
 
 _DATA_PREFIX = "data:"
+
+#: The name a stream that ran out of budget ends under — on the SSE ``event:`` field and as the
+#: terminal chunk's ``finish_reason``. The same word the KCB bus closes an over-ceiling
+#: subscription with (``apr_subscriber.erl``), because it is the same event: a grant bounds the
+#: whole stream, and crossing it ends the stream rather than quietly stopping the text.
+BUDGET_EXHAUSTED = "budget_exhausted"
+
+#: The name a stream ends under when the reader went away. Never reaches a client — there is
+#: nobody left to send it to — but it is what the routing report and the log line say, so an
+#: operator reading the ledger can tell a stream that was abandoned from one that finished.
+CLIENT_GONE = "client_disconnected"
 
 #: Seconds one *read* on an open stream gets. Unlike the whole-body transport's timeout this
 #: does not bound the request: a long generation is many short reads, and a stream that stops
@@ -96,11 +116,17 @@ class StreamOutcome:
     mode: StreamMode
     reason: str | None = None
     chunks: int = 0
+    #: Why the stream ended early, when it did — :data:`BUDGET_EXHAUSTED`, or the client
+    #: hanging up. ``None`` for a stream that ran to its own end, which is every stream that
+    #: was not cut short, so their reports are unchanged.
+    stop: str | None = None
 
     def describe(self) -> dict[str, object]:
         entry: dict[str, object] = {"requested": True, "mode": self.mode, "chunks": self.chunks}
         if self.reason:
             entry["reason"] = self.reason
+        if self.stop:
+            entry["stop"] = self.stop
         return entry
 
 
@@ -153,6 +179,88 @@ def event(chunk: Mapping[str, Any]) -> bytes:
 def done() -> bytes:
     """The terminal frame."""
     return frame(DONE)
+
+
+def named_event(name: str, chunk: Mapping[str, Any]) -> bytes:
+    """One JSON chunk as an SSE frame carrying an ``event:`` name.
+
+    Used only for the events that are not ordinary content — today, the stop
+    (:func:`stop_chunk`). The name is SSE's own field, so a client that dispatches on event
+    names hears it, and a stock OpenAI client, which reads ``data:`` and ignores every other
+    field, still reads the chunk underneath. Neither is left guessing why the text stopped.
+    """
+    return f"event: {name}\n".encode() + event(chunk)
+
+
+def delta_text(chunk: Mapping[str, Any]) -> str:
+    """The assistant text this chunk delivers — what a running meter counts."""
+    choices = chunk.get("choices")
+    if not isinstance(choices, list):
+        return ""
+    pieces: list[str] = []
+    for entry in choices:
+        if not isinstance(entry, Mapping):
+            continue
+        delta = entry.get("delta")
+        if isinstance(delta, Mapping) and isinstance(delta.get("content"), str):
+            pieces.append(delta["content"])
+    return "".join(pieces)
+
+
+def chunk_usage(chunk: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The provider's own token count, where this chunk carried one.
+
+    Most providers send it once, on the last chunk; some never do. A cost metered from it is
+    measured rather than estimated, which is the same rule the whole-body settlement follows.
+    """
+    usage = chunk.get("usage")
+    return dict(usage) if isinstance(usage, Mapping) else None
+
+
+def finish_reason(chunk: Mapping[str, Any]) -> str | None:
+    """The finish reason this chunk declared, if any."""
+    choices = chunk.get("choices")
+    if not isinstance(choices, list):
+        return None
+    for entry in choices:
+        if isinstance(entry, Mapping) and isinstance(entry.get("finish_reason"), str):
+            reason: str = entry["finish_reason"]
+            return reason
+    return None
+
+
+@dataclass
+class Delivered:
+    """What a stream has actually put on the wire — the thing the ledger is charged for.
+
+    Accumulated as each chunk goes out rather than reassembled once at the end, because a
+    stream that is abandoned mid-flight never reaches an end: a client that hangs up leaves
+    this holding exactly what it received, and that is what is settled. It is also what the
+    running ceiling check is measured against, one chunk at a time.
+    """
+
+    chunks: list[dict[str, Any]] = field(default_factory=list)
+    #: Characters of assistant text delivered. The quantity a text stream is metered by where
+    #: the provider has not reported its own token count.
+    chars: float = 0.0
+    usage: dict[str, Any] | None = None
+
+    def add(self, chunk: Mapping[str, Any]) -> None:
+        self.chunks.append(dict(chunk))
+        self.chars, self.usage = self.with_(chunk)
+
+    def with_(self, chunk: Mapping[str, Any]) -> tuple[float, dict[str, Any] | None]:
+        """What :attr:`chars` and :attr:`usage` *would* be if ``chunk`` were delivered.
+
+        Asked before a chunk goes out, so a ceiling is checked against the cost of delivering
+        it rather than against the cost of having delivered it.
+        """
+        reported = chunk_usage(chunk)
+        return self.chars + len(delta_text(chunk)), reported if reported is not None else self.usage
+
+    def body(self, model: str) -> dict[str, Any]:
+        """The whole body these chunks add up to."""
+        return aggregate(self.chunks, model)
 
 
 def single_chunk(body: Mapping[str, Any], model: str) -> dict[str, Any]:
@@ -208,21 +316,13 @@ def aggregate(chunks: Sequence[Mapping[str, Any]], model: str) -> dict[str, Any]
             created = chunk["created"]
         if isinstance(chunk.get("model"), str):
             served = chunk["model"]
-        reported = chunk.get("usage")
-        if isinstance(reported, Mapping):
-            usage = dict(reported)
-        choices = chunk.get("choices")
-        if not isinstance(choices, list):
-            continue
-        for entry in choices:
-            if not isinstance(entry, Mapping):
-                continue
-            delta = entry.get("delta")
-            if isinstance(delta, Mapping) and isinstance(delta.get("content"), str):
-                text.append(delta["content"])
-            reason = entry.get("finish_reason")
-            if isinstance(reason, str):
-                finish = reason
+        reported = chunk_usage(chunk)
+        if reported is not None:
+            usage = reported
+        text.append(delta_text(chunk))
+        reason = finish_reason(chunk)
+        if reason is not None:
+            finish = reason
     body: dict[str, Any] = {
         "id": identifier,
         "object": "chat.completion",
@@ -256,6 +356,26 @@ def report_chunk(
         "model": body.get("model", model),
         "choices": [],
         "agora": dict(routing),
+    }
+
+
+def stop_chunk(body: Mapping[str, Any], model: str, stop: str, detail: str) -> dict[str, Any]:
+    """The named terminal event: a chunk whose ``finish_reason`` is *why* the stream ended.
+
+    A stream cut short is the one case where silence and success look identical on the wire —
+    the text simply stops. So it is never silent: the last content event a cut-short stream
+    sends is this one, naming the stop both in OpenAI's own vocabulary (a ``finish_reason`` a
+    stock client already branches on) and in the ``agora`` block, which carries the sentence
+    the ladder would have refused a whole-body request with. The routing report still follows,
+    and so does ``[DONE]`` — the stream ends properly, it is not truncated.
+    """
+    return {
+        "id": body.get("id", ""),
+        "object": CHUNK_OBJECT,
+        "created": body.get("created", 0),
+        "model": body.get("model", model),
+        "choices": [{"index": 0, "delta": {}, "finish_reason": stop}],
+        "agora": {"stop": stop, "detail": detail},
     }
 
 

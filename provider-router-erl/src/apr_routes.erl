@@ -19,6 +19,14 @@
 %%% landed with the conformance suite (US-6) that pins their bodies against the Python
 %%% router's, and the stub handler went with them.
 %%%
+%%% A route can also carry a **declared divergence** ({@link divergences/0}) — behaviour on a
+%%% mirrored path that this router knowingly does not match. A path set is not the whole
+%%% contract: `/v1/chat/completions' is one address that answers two ways in `app.py' now, and
+%%% a mirror that matched the address while silently doing the other thing is exactly the
+%%% failure the byte-pinning exists to prevent. Since the corpus cannot pin an answer this
+%%% router does not produce, the gap is written down instead, and the route test holds the
+%%% declaration to the behaviour.
+%%%
 %%% Routes carry a **kind**. `contract' routes are the ones mirrored from `app.py' — that set
 %%% is the external contract and is pinned, byte-for-byte, by the route test and by US-6's
 %%% conformance fixture. `bus' routes are KCB verbs the spec defines for every provider
@@ -27,7 +35,12 @@
 %%% byte on a path a caller already depends on.
 -module(apr_routes).
 
--export([paths/0, contract_paths/0, bus_paths/0, dispatch/0, handlers/0]).
+-export([paths/0, contract_paths/0, bus_paths/0, dispatch/0, handlers/0,
+         divergences/0]).
+
+-type divergence() :: #{path := binary(), trigger := binary(), python := binary(),
+                        erlang := binary(), ends := binary()}.
+-export_type([divergence/0]).
 
 %% @doc The `{Path, Handler, Opts, Kind}' route list, `app.py' declaration order first.
 -spec handlers() -> [{binary(), module(), map(), contract | bus}].
@@ -51,6 +64,35 @@ handlers() ->
      %% KCB §4 verbs — the subscribe stream and the CAS fetch behind its dangling references.
      {<<"/v1/subscribe">>,                 apr_subscribe_handler, #{}, bus},
      {<<"/v1/assets/:id">>,                apr_fetch_handler,     #{}, bus}].
+
+%% @doc Where the mirrored contract knowingly differs from `app.py' — declared, not discovered.
+%%
+%% The rule is the one `schemas/src/versions.ts' states for a held koine pin: a gap that cannot
+%% honestly be closed yet is written down, in a form something checks, rather than left for a
+%% caller to find. Each entry names the path, what triggers the difference, what the Python
+%% router does, what this one does instead, and what ends it. `apr_divergence_tests' asserts
+%% the behaviour half of every entry, so a declaration cannot rot into a description of code
+%% that changed underneath it, and deleting an entry while the difference stands fails the
+%% test that pins the count.
+-spec divergences() -> [divergence()].
+divergences() ->
+    [#{path => <<"/v1/chat/completions">>,
+       trigger => <<"a request body carrying \"stream\": true">>,
+       python =>
+           <<"answers text/event-stream: OpenAI chat.completion.chunk events, a named stop "
+             "event where a ceiling is crossed mid-stream, the routing report on a trailing "
+             "choice-less chunk, then data: [DONE] (agora_provider_router/streaming.py, "
+             "docs/reference/router-streaming.md)">>,
+       erlang =>
+           <<"takes the opt-in off the body (apr_router:take_stream/1) and answers the whole "
+             "JSON body this route has always answered, reporting the ask as "
+             "agora.stream.mode = unsupported. Forwarding the flag instead would fetch an "
+             "SSE body the ladder cannot read and downshift to the placeholder without "
+             "saying so, which is the failure this entry exists to prevent.">>,
+       ends =>
+           <<"agora:86 US-2 declared it. It closes when SSE lands here — or, if the Python "
+             "router ever withdraws the surface, when this entry and that one go together. "
+             "Until then the corpus cannot pin the streamed answer: there is none to pin.">>}].
 
 %% @doc Every registered path.
 -spec paths() -> [binary()].

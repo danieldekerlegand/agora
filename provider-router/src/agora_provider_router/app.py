@@ -51,6 +51,7 @@ from typing import Annotated, Any
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
+from starlette.background import BackgroundTask
 
 from . import KCB_VERSION, ROUTER_IDENTITY, __version__
 from . import a2a as a2a_surface
@@ -286,6 +287,14 @@ async def _stream(
     on the stream, as a trailing ``chat.completion.chunk`` carrying the same ``agora`` key the
     whole-body shape carries, emitted immediately before ``data: [DONE]``. A streamed call is
     as auditable as a whole-body one — see ``docs/reference/router-streaming.md``.
+
+    The background task is the disconnect hook. When a client hangs up mid-stream the ASGI
+    server stops the response; the body generator is then abandoned, and an abandoned async
+    generator runs its ``finally`` whenever the loop next finalises it — which is not a
+    guarantee that the *upstream* provider stopped generating. Starlette runs the background
+    task on that path, so :meth:`~agora_provider_router.router.StreamSession.aclose` closes the
+    upstream and settles the ledger for what was actually delivered at the moment the reader
+    left. It is idempotent, so the generator's own ``finally`` racing it is harmless.
     """
     try:
         session = await router.open_stream(
@@ -296,6 +305,7 @@ async def _stream(
     return StreamingResponse(
         session.events(),
         media_type=SSE_MEDIA_TYPE,
+        background=BackgroundTask(session.aclose),
         headers={
             "X-Agora-Tier": session.backend.tier,
             "X-Agora-Provider": session.backend.provider,

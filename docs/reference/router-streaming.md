@@ -90,9 +90,9 @@ The report gains one block a whole-body response does not have:
 | `synthetic` | the placeholder floor emitted its deterministic stand-in text as one chunk |
 
 `chunks` counts what was actually delivered to the client, and it is what the cost is settled
-against: where the upstream sent a `usage` trailer the settlement is measured, and where it did
-not it falls back to the projection and marks itself `"estimate": true` rather than fabricating
-a token count.
+against — see [what a stream is charged for](#what-a-stream-is-charged-for). The block gains a
+`stop` field when the stream ended before the upstream did: `budget_exhausted`, or
+`client_disconnected`.
 
 ## An upstream that cannot stream is not a failure
 
@@ -139,3 +139,73 @@ the ceiling are one piece of code shared by both delivery shapes rather than two
 
 A zero ceiling therefore cannot spend on a stream either: the paid rungs are refused undialed
 and the floor answers, which is the zero-spend guarantee holding in a new shape.
+
+What a stream adds is that the ceiling is also checked **while the answer is arriving**. A
+whole-body call is priced once, before it is dialed, and the request's own size is the bound; a
+stream can run past that size, because a rung keeps generating until it stops. So each chunk is
+priced before it goes out, against what has already been delivered, and a chunk that would cross
+the ceiling is not delivered.
+
+### A crossed ceiling ends the stream by name
+
+Never silently. A stream that simply stopped producing text is indistinguishable from a finished
+answer, so the last content event a cut-short stream sends is a named one:
+
+```
+event: budget_exhausted
+data: {"id":"…","object":"chat.completion.chunk","created":0,"model":"…","choices":[{"index":0,"delta":{},"finish_reason":"budget_exhausted"}],"agora":{"stop":"budget_exhausted","detail":"projected … exceeds the …-unit ceiling"}}
+
+data: {…,"choices":[],"agora":{…,"stream":{"requested":true,"mode":"native","chunks":2,"stop":"budget_exhausted"}}}
+
+data: [DONE]
+```
+
+The name is on the SSE `event:` field *and* on the chunk's `finish_reason`, because the two
+kinds of client read different things: a stock OpenAI client reads `data:` frames and branches
+on `finish_reason`, and an SSE-aware one dispatches on the event name. `agora.stop.detail`
+carries the same refusal sentence a whole-body request would have been given. The routing report
+and `[DONE]` still follow — the stream **ends**, it is not truncated.
+
+The first chunk is exempt: it is what made the rung an answer at all, it was already produced
+when the ladder chose that rung, and on the whole-body fallback and the placeholder floor it
+*is* the entire answer — which the ceiling admitted before the rung was dialed.
+
+## Cancellation: a client that hangs up stops the upstream
+
+A reader that goes away mid-stream does not leave a call running. When the server reports the
+disconnect, the router closes the upstream stream — the HTTP connection to the rung is torn
+down, not merely stopped being read — and settles the ledger for what had been delivered at that
+moment, recording `"stop": "client_disconnected"` in its own report.
+
+Two things drive that close, because a disconnect can land in two places: inside the router
+while it waits for the next chunk (where the cancellation reaches the body generator directly),
+and while the router is *writing* to a slow reader (where the generator is abandoned mid-yield
+and the response's background task does it). It is idempotent, so whichever gets there first
+settles, and the other is a no-op. `tests/test_stream_accounting.py` drives a real ASGI
+disconnect for both and asserts the **upstream's own** teardown ran — a test that only checked
+the router had stopped reading would pass against a leak.
+
+## What a stream is charged for
+
+What was delivered, not what was asked for.
+
+Where the upstream reported its own `usage`, that number is the settlement, exactly as on a
+whole-body response. Where it did not — which on a stream is every chunk before the last, and on
+some providers every chunk at all — the quantity is measured off the assistant text that
+actually arrived, rather than falling back to the request's declared `max_tokens`. A stream cut
+short by a ceiling or by a disconnect therefore costs less than the completion it would have
+been, which is both the honest figure and the one that makes the mid-stream ceiling check
+possible at all: a stream metered by the request's own size could never cross a ceiling it was
+admitted under.
+
+## The Erlang router does not stream — and says so
+
+`provider-router-erl/` is the canonical router (ADR-0004) and is byte-pinned to the Python one
+by `apr_conformance_SUITE`. It does **not** serve SSE. A corpus cannot pin bytes nobody emits,
+so the gap is declared instead, in `apr_routes:divergences/0` and checked by
+`apr_divergence_tests`: that router takes the opt-in off the body and answers the whole JSON
+body this route has always answered, reporting the ask as `agora.stream.mode = "unsupported"`.
+
+Forwarding the flag instead would fetch an SSE body its ladder reads as no answer, and the
+request would downshift to the placeholder with nothing saying why. The declaration closes when
+SSE lands there, or when this surface is withdrawn — not by being deleted.

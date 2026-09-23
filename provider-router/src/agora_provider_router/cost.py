@@ -302,6 +302,50 @@ def settle(
     )
 
 
+def meter(
+    modality: str,
+    provider: str,
+    payload: Mapping[str, Any],
+    delivered: float,
+    usage: Mapping[str, Any] | None = None,
+    env: Mapping[str, str] | None = None,
+    *,
+    model: str | None = None,
+) -> Cost:
+    """What a stream has *delivered so far*, priced — the running cost of an open response.
+
+    Same rule as :func:`settle` wherever the provider reported its own ``usage``: that number
+    wins and the cost stops being an estimate. Where it has not — which on a stream is every
+    chunk before the last, and on many providers every chunk at all — the quantity is measured
+    off the text that has actually **arrived** (``delivered`` characters of assistant content)
+    rather than off the size the request asked for.
+
+    That difference is the whole reason this exists beside :func:`measure`. A request's measure
+    is fixed at its ``max_tokens`` and cannot grow chunk by chunk, so a stream metered by it
+    could never cross a ceiling it was admitted under: a mid-stream breach would be
+    undetectable rather than absent. Metered by what arrived, a rung that keeps generating past
+    the size the request declared is caught while it is still generating — and the ledger is
+    charged for what the caller actually received, which on an abandoned stream is less than
+    the whole completion the projection assumed.
+    """
+    rate, unpriced = rate_for(modality, provider, env, model=model)
+    reported = _reported_quantity(modality, {"usage": usage}) if usage is not None else None
+    if reported is not None:
+        quantity = reported
+    elif modality == "text":
+        quantity = round((_prompt_chars(payload) + delivered) / CHARS_PER_TOKEN, 6)
+    else:
+        quantity = measure(modality, payload)
+    return Cost(
+        units=round(rate * quantity, 6),
+        unit=UNIT_OF.get(modality, "unit"),
+        quantity=quantity,
+        rate=rate,
+        unpriced=unpriced,
+        estimate=reported is None,
+    )
+
+
 def within(cost: Cost, ceiling: float | None) -> bool:
     """Whether ``cost`` may be spent under ``ceiling``. No ceiling means no constraint."""
     if ceiling is None:
