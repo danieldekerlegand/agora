@@ -73,6 +73,7 @@ from .streaming import (
     StreamMode,
     StreamOutcome,
     StreamTransport,
+    availability,
     close_stream,
     done,
     event,
@@ -301,6 +302,13 @@ class Router:
                 "ladder": [r.tier for r in resolutions],
                 "tiers": [r.describe() for r in resolutions],
                 "resolves_to": self.resolve(modality).describe(),
+                # Per *ready* tier, how a stream on it would be produced — the host-specific
+                # half of the manifest's declaration. The card says the capability may
+                # stream; this says which of this deployment's rungs would relay chunks,
+                # which would be re-emitted from a whole body, and which is the floor.
+                "streaming": availability(
+                    modality, [r.backend for r in resolutions if r.backend is not None]
+                ),
             }
             if error:
                 entry["error"] = error

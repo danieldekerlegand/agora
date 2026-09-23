@@ -14,7 +14,9 @@
 %%% permanent redirect ({@link legacy_manifest_path/0}) so a 0.2.0 crawler is pointed at the
 %%% authoritative card rather than a dead address.
 %%%
-%%% Two deliberate choices, carried over verbatim:
+%%% Two deliberate choices, carried over verbatim (the third — that a capability which may
+%%% stream says so — is carried over in *shape* only, because this router does not stream;
+%%% see {@link apr_streaming} and `apr_routes:divergences/0'):
 %%%
 %%% * **Cost is advertised for the tier that is actually resolved right now.** A keyless
 %%%   router advertises `{"tier": "placeholder", "est_units": 0.0}'; the same binary with an
@@ -197,7 +199,15 @@ capability(Modality, Base, Config) ->
            {<<"endpoint">>,
             <<Base/binary, "/v1", (apr_backends:endpoints(Modality))/binary>>},
            {<<"provider">>, Provider},
-           {<<"model">>, maps:get(model, Backend)}]}.
+           {<<"model">>, maps:get(model, Backend)}
+           | streaming(Modality)]}.
+
+%% The third deliberate choice in `manifest.py', and the one place this mirror answers
+%% differently on purpose: there `generate.text' declares the SSE opt-in it serves, here it
+%% declares that this build does not ({@link apr_streaming}). Declared on the same one
+%% capability, so the two cards differ in a value and never in a shape.
+streaming(text) -> [{<<"streaming">>, apr_streaming:report()}];
+streaming(_Modality) -> [].
 
 %% Dedupe ports by value, keeping first-seen order (modalities share knowledge ports, and
 %% speech and music share one media type).

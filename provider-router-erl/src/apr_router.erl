@@ -100,7 +100,11 @@ modality_doctor(Modality, Config) ->
     Ladder = [atom_to_binary(maps:get(tier, R), utf8) || R <- Resolutions],
     Tiers = [apr_backends:resolution_describe(R) || R <- Resolutions],
     ResolvesTo = apr_backends:backend_describe(resolve(Modality, Config)),
-    Base = [{<<"ladder">>, Ladder}, {<<"tiers">>, Tiers}, {<<"resolves_to">>, ResolvesTo}],
+    %% The host-specific half of the manifest's declaration. `router.py' answers it per ready
+    %% tier; this router answers it once, the same way for every modality, because it serves
+    %% no SSE at all ({@link apr_streaming}).
+    Base = [{<<"ladder">>, Ladder}, {<<"tiers">>, Tiers}, {<<"resolves_to">>, ResolvesTo},
+            {<<"streaming">>, apr_streaming:report()}],
     Entry = case Error of
                 undefined -> Base;
                 _ -> Base ++ [{<<"error">>, Error}]

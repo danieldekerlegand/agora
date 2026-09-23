@@ -52,10 +52,19 @@ from typing import Any, Literal
 import httpx
 
 from .backends import PAID_VENDORS, Backend, dispatch_headers, dispatch_url
+from .ladder import PLACEHOLDER
 
 #: The request key that opts a call into SSE. OpenAI's spelling, deliberately: a stock client
 #: already sets it, and a caller should not have to learn an agora-specific one.
 STREAM_KEY = "stream"
+
+#: The modalities an opt-in can be honoured on. Only chat completions stream: the other four
+#: routes answer a whole artifact — an image, a wav — and half of one is not a delivery.
+STREAMING_MODALITIES: tuple[str, ...] = ("text",)
+
+#: What ``/doctor`` says about the four that do not, rather than leaving a reader to infer it
+#: from an absent key.
+UNSTREAMED_MODALITY = "only chat completions stream"
 
 #: The envelope every streamed event wears — including the routing-report trailer, which is a
 #: chunk with no choices rather than an object an OpenAI SDK would fail to construct.
@@ -164,6 +173,55 @@ def streamable(backend: Backend) -> bool:
     """
     vendor = PAID_VENDORS.get(backend.provider)
     return vendor is None or vendor.wire == "openai"
+
+
+def tier_mode(backend: Backend) -> StreamMode:
+    """How a stream on this rung *would* be produced, answered before one is opened.
+
+    The same three names :class:`StreamOutcome` reports after the fact, decided by the same two
+    questions: the placeholder floor is offline and deterministic (``synthetic``), a rung whose
+    wire is OpenAI's has its chunks relayed (``native``), and a native-wire vendor — dialable
+    only through a borrowed adapter, which :func:`streamable` refuses before a socket opens —
+    answers through the whole-body fallback. This is what ``/doctor`` reports per tier, so an
+    operator can see which rung on *this* host streams without dialing one.
+    """
+    if backend.tier == PLACEHOLDER:
+        return "synthetic"
+    return "native" if streamable(backend) else "fallback"
+
+
+def availability(modality: str, backends: Sequence[Backend]) -> dict[str, object]:
+    """The ``/doctor`` streaming report for one modality: per ready tier, how it would stream.
+
+    Only the tiers that actually resolved are named — a rung with no backend is unconfigured,
+    and "would it stream" is not a question a router can answer about a rung that is not there.
+    """
+    if modality not in STREAMING_MODALITIES:
+        return {"supported": False, "reason": UNSTREAMED_MODALITY}
+    return {"supported": True, "tiers": {b.tier: tier_mode(b) for b in backends}}
+
+
+def declaration() -> dict[str, object]:
+    """What the capability manifest declares about the streamed surface (KCB §2).
+
+    A capability nobody can discover is a capability nobody uses, and the alternative to
+    discovering it here is a caller trying ``"stream": true`` to find out. Every key is a fact
+    a client needs *before* it dials: the flag, the media type it will be answered in, the
+    envelope each event wears, the literal the stream ends on, and where the routing report
+    rides — which is the one thing an OpenAI-shaped stream would not otherwise tell it.
+
+    Declared on ``generate.text`` alone, because that is the one capability that streams
+    (:data:`STREAMING_MODALITIES`), and manifest.py's rule is that nothing is advertised that
+    is not served.
+    """
+    return {
+        "supported": True,
+        "request_key": STREAM_KEY,
+        "media_type": SSE_MEDIA_TYPE,
+        "event_object": CHUNK_OBJECT,
+        "terminator": DONE,
+        "report": "trailing-chunk",
+    }
 
 
 def frame(data: str) -> bytes:

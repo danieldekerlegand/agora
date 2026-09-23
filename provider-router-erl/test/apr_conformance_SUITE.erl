@@ -94,12 +94,13 @@ replay(Name, Config) ->
                   apr_json:get(<<"exchanges">>, Environment)),
     ok.
 
-%% One exchange: same status, same contract headers, same body bytes.
+%% One exchange: same status, same contract headers, same body bytes — with the declared
+%% difference, where there is one, substituted into the expected body first.
 assert_exchange(Port, Exchange) ->
     Method = apr_json:get(<<"method">>, Exchange),
     Path = apr_json:get(<<"path">>, Exchange),
     {Status, Headers, Body} = request(Port, Exchange),
-    Expected = apr_json:get(<<"body">>, Exchange),
+    Expected = expected_body(Path, Exchange),
     ExpectedStatus = apr_json:get(<<"status">>, Exchange),
     case {Status, Body} of
         {ExpectedStatus, Expected} -> ok;
@@ -118,6 +119,21 @@ assert_exchange(Port, Exchange) ->
       end, apr_json:kvs(apr_json:get(<<"response_headers">>, Exchange))),
     ok.
 
+%% The pinned Python body, with every member `apr_routes:divergences/0' declares for this path
+%% rewritten to the bytes this router answers with. Everything else is still compared exactly,
+%% which is the whole point: a declaration buys one named member and not one byte more.
+%%
+%% A declaration that rewrote nothing is a failure, not a pass. It would mean the Python body
+%% no longer carries the member the entry describes — so the entry has rotted, and comparing
+%% the unrewritten body would be comparing two routers against a description of neither.
+expected_body(Path, Exchange) ->
+    Pinned = apr_json:get(<<"body">>, Exchange),
+    case {apr_routes:substitutions(Path), apr_routes:substitute(Path, Pinned)} of
+        {[], {Body, 0}} -> Body;
+        {[_ | _], {_Body, 0}} -> ct:fail({declared_divergence_absent_from_corpus, Path});
+        {[_ | _], {Body, _Count}} -> Body
+    end.
+
 %% --- the console's captured session -----------------------------------------
 
 the_console_captured_session_is_still_a_capture_of_this_router(Config) ->
@@ -130,8 +146,13 @@ the_console_captured_session_is_still_a_capture_of_this_router(Config) ->
             Session = read_json(Path),
             %% The console replays the crawled manifest *body* — the AgentCard's one
             %% extension's params — and the one exchange it dials.
+            %% Same declared-divergence rule as the corpus replay: the capture is of the
+            %% Python router, whose card declares a stream this build does not serve.
             Manifest = apr_json:encode(apr_manifest:body(apr_config:from_env())),
-            Manifest = apr_json:encode(apr_json:get(<<"manifest">>, Session)),
+            {Manifest, Substituted} =
+                apr_routes:substitute(apr_manifest:manifest_path(),
+                                      apr_json:encode(apr_json:get(<<"manifest">>, Session))),
+            true = Substituted > 0,
             Captured = apr_json:get(<<"exchange">>, Session),
             {Status, _Headers, Body} = request(?config(port, Config), Captured),
             Status = apr_json:get(<<"status">>, Captured),

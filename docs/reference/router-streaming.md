@@ -40,6 +40,53 @@ The flag never travels verbatim. It is stripped from the body the ladder carries
 only on a rung being dialed *as a stream*; a rung dialed for the whole-body fallback below is
 sent the request without it.
 
+## Finding out before you ask
+
+A capability nobody can discover is a capability nobody uses, so the flag above is declared on
+the two surfaces a caller already reads. They answer different questions and are deliberately
+not the same document.
+
+**The card** — `GET /.well-known/agent-card.json`, the KCB manifest extension's `params` — says
+the capability may stream, and how. It is on `generate.text` alone, because that is the one
+capability that serves it:
+
+```jsonc
+{ "name": "generate.text", …,
+  "streaming": {
+    "supported": true,
+    "request_key": "stream",
+    "media_type": "text/event-stream",
+    "event_object": "chat.completion.chunk",
+    "terminator": "[DONE]",
+    "report": "trailing-chunk"          // where the routing report rides — see below
+  } }
+```
+
+Every key is a fact a client needs *before* it dials, and the block is the same wherever this
+router runs: it describes the surface, not the deployment.
+
+It is **not** spelled as A2A's own `capabilities.streaming` on the surrounding card. That flag
+means `message/stream`, which this router refuses (`-32601`) — setting it because the OpenAI
+route streams would be advertising an absent surface in the one field a peer reads without
+unpacking the KCB extension. Streaming is on the OpenAI route, not on the KCB §4 transports.
+
+**`/doctor`** answers the other half: what *this host's* ladder would do with the ask, per
+**ready** tier.
+
+```jsonc
+"text":  { …, "streaming": { "supported": true,
+                             "tiers": { "paid": "native", "placeholder": "synthetic" } } },
+"image": { …, "streaming": { "supported": false, "reason": "only chat completions stream" } }
+```
+
+The three values are the three modes the report itself uses — `native` (chunks relayed),
+`fallback` (a whole body re-emitted as one chunk) and `synthetic` (the floor's stand-in text) —
+so the prediction and the answer are in one vocabulary. A tier with no backend is
+**unconfigured and therefore unnamed**: "would it stream" has no answer about a rung that is not
+there. `tests/test_stream_discovery.py` dials both a local rung and the floor and asserts the
+mode `/doctor` predicted is the mode the stream then reported, because a prediction nothing
+checks is a comment.
+
 ## The events
 
 `text/event-stream`, one `data:` frame per OpenAI `chat.completion.chunk`, terminated by
@@ -205,6 +252,18 @@ by `apr_conformance_SUITE`. It does **not** serve SSE. A corpus cannot pin bytes
 so the gap is declared instead, in `apr_routes:divergences/0` and checked by
 `apr_divergence_tests`: that router takes the opt-in off the body and answers the whole JSON
 body this route has always answered, reporting the ask as `agora.stream.mode = "unsupported"`.
+
+**The two declaration surfaces above are the part a corpus *can* reach**, and there the mirror
+answers differently on purpose. `apr_streaming` publishes the same member in the same place on
+both the card and `/doctor`, carrying this build's answer — `"supported": false` and why —
+because copying the Python value would break `manifest.py`'s own rule that nothing is
+advertised that is not served, on the exact field a peer reads to decide whether to ask.
+
+So those two entries in `apr_routes:divergences/0` carry a `substitute`: the JSON member that
+knowingly differs, and the bytes the Erlang router answers with. `apr_conformance_SUITE` rewrites
+that one member in the pinned Python body and goes on comparing every other byte exactly — and
+a substitution that rewrote **nothing** fails the replay, because a declaration whose member has
+left the corpus has rotted into a description of a body nobody emits.
 
 Forwarding the flag instead would fetch an SSE body its ladder reads as no answer, and the
 request would downshift to the placeholder with nothing saying why. The declaration closes when

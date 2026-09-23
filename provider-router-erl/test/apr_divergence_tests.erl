@@ -14,6 +14,7 @@
 -include_lib("eunit/include/eunit.hrl").
 
 -define(STREAM, <<"/v1/chat/completions">>).
+-define(DOCTOR, <<"/doctor">>).
 
 %% --- the declaration --------------------------------------------------------
 
@@ -76,6 +77,68 @@ a_request_that_did_not_ask_for_a_stream_has_no_stream_block_test() ->
     %% Which is every request the corpus replays, so the pinned bytes are untouched.
     ?assertEqual(undefined,
                  apr_json:get(<<"stream">>, apr_router:routing(completion(#{})))).
+
+%% --- the declaration of the declaration --------------------------------------
+%%
+%% agora:86 US-3 put the stream on two surfaces a peer reads before dialing — the card and
+%% `/doctor'. The corpus reaches both, so unlike the stream itself these *can* be pinned, and
+%% the entries above carry a `substitute' saying which member diverges and what this router
+%% answers there. These tests hold that half: the declared bytes are the bytes, and the
+%% rewriting itself does what the replay trusts it to do.
+
+both_declaration_surfaces_are_declared_test() ->
+    Declared = [Path || #{path := Path, substitute := _} <- apr_routes:divergences()],
+    ?assertEqual(lists:sort([apr_manifest:manifest_path(), ?DOCTOR]), lists:sort(Declared)).
+
+the_declared_bytes_are_the_bytes_the_card_serves_test() ->
+    %% A declaration quoting bytes nobody emits would rewrite the Python body into an answer
+    %% this router never gives, and the replay would then be green for the wrong reason.
+    Card = apr_json:encode(apr_manifest:agent_card(apr_config:from_env())),
+    [#{value := Value}] = apr_routes:substitutions(apr_manifest:manifest_path()),
+    ?assertMatch({_, _}, binary:match(Card, Value)).
+
+the_declared_bytes_are_the_bytes_doctor_serves_test() ->
+    Doctor = apr_json:encode(apr_router:doctor(apr_config:from_env())),
+    [#{value := Value}] = apr_routes:substitutions(?DOCTOR),
+    ?assertMatch({_, _}, binary:match(Doctor, Value)).
+
+only_generate_text_carries_the_declaration_test() ->
+    %% `manifest.py' declares it on the one capability that serves it; a mirror that spread it
+    %% over all five would differ from the Python card in shape, which no substitution covers.
+    Capabilities = apr_json:get(<<"capabilities">>, apr_manifest:body(apr_config:from_env())),
+    WithBlock = [apr_json:get(<<"name">>, C) || C <- Capabilities,
+                                               apr_json:get(<<"streaming">>, C) =/= undefined],
+    ?assertEqual([<<"generate.text">>], WithBlock).
+
+the_card_does_not_claim_the_a2a_streaming_capability_test() ->
+    %% A2A's own `capabilities.streaming' means `message/stream', which this router refuses —
+    %% the same restraint `manifest.py' keeps, and the reason the KCB block is the right home.
+    Capabilities = apr_json:get(<<"capabilities">>,
+                                apr_manifest:agent_card(apr_config:from_env())),
+    ?assertEqual(undefined, apr_json:get(<<"streaming">>, Capabilities)).
+
+substitution_rewrites_every_occurrence_test() ->
+    %% `/doctor' carries the member once per modality, so a rewriter that stopped at the first
+    %% would leave four Python answers in a body compared byte for byte.
+    Body = <<"{\"a\":{\"streaming\":{\"supported\":true}},"
+             "\"b\":{\"streaming\":{\"supported\":true,\"tiers\":{\"paid\":\"native\"}}}}">>,
+    {Rewritten, Count} = apr_routes:substitute(?DOCTOR, Body),
+    ?assertEqual(2, Count),
+    [#{value := Value}] = apr_routes:substitutions(?DOCTOR),
+    ?assertEqual(<<"{\"a\":{\"streaming\":", Value/binary, "},",
+                   "\"b\":{\"streaming\":", Value/binary, "}}">>, Rewritten).
+
+substitution_is_not_fooled_by_a_brace_inside_a_string_test() ->
+    %% The declared value itself names a function, and a reason phrase is free text — a
+    %% scanner that counted braces without tracking quotes would cut the body mid-object.
+    Body = <<"{\"streaming\":{\"reason\":\"a } and a \\\" quote\"},\"after\":1}">>,
+    {Rewritten, 1} = apr_routes:substitute(?DOCTOR, Body),
+    ?assertMatch({_, _}, binary:match(Rewritten, <<",\"after\":1}">>)).
+
+a_path_with_no_declaration_is_returned_untouched_test() ->
+    ?assertEqual([], apr_routes:substitutions(<<"/health">>)),
+    ?assertEqual({<<"{\"streaming\":1}">>, 0},
+                 apr_routes:substitute(<<"/health">>, <<"{\"streaming\":1}">>)).
 
 %% --- helpers ----------------------------------------------------------------
 

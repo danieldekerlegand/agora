@@ -12,7 +12,7 @@ named **extension** of the provider's A2A AgentCard (§2/§6), served at
 extension whose ``uri`` is :data:`KCB_MANIFEST_EXTENSION_URI` (mirrored from
 ``schemas/src/agent-card.ts``); the card is the document a peer or the registry fetches.
 
-Two deliberate choices:
+Three deliberate choices:
 
 * **Cost is advertised for the tier that is actually resolved right now.** A keyless router
   advertises ``{"tier": "placeholder", "est_units": 0}``; the same binary with an OpenAI key
@@ -28,6 +28,16 @@ Two deliberate choices:
   own path constants rather than re-typed: the advertisement cannot drift off the surface it
   describes without the import failing. The card's ``url`` — A2A's own field for the service
   endpoint — is that same served address.
+* **A capability that may stream says so.** ``generate.text`` carries a ``streaming`` block
+  (:func:`~agora_provider_router.streaming.declaration`) naming the opt-in, the media type,
+  the event envelope, the terminator and where the routing report rides. It is on that one
+  capability because it is served on that one capability, which is the rule above held a
+  second time; *whether a given rung of this host's ladder streams natively* is the other
+  half, and that is ``/doctor``'s to answer, not the card's.
+
+  Note it is **not** spelled as A2A's own ``capabilities.streaming`` on the surrounding card.
+  That flag means ``message/stream``, which :mod:`~agora_provider_router.a2a` does not serve —
+  setting it would be advertising an absent surface in the very field a peer trusts.
 """
 
 from __future__ import annotations
@@ -44,6 +54,7 @@ from .ladder import MODALITIES
 from .mcp import MCP_PATH
 from .placeholder import MEDIA_TYPES
 from .router import Router
+from .streaming import STREAMING_MODALITIES, declaration
 
 #: The stable URI of the KCB capability-manifest extension on an AgentCard (capability-bus.md
 #: §2, 0.3.0; namespace root moved to a ``w3id.org`` permanent identifier at 0.4.1, §2.3).
@@ -192,7 +203,7 @@ def _capability(router: Router, modality: str, base: str) -> dict[str, Any]:
     cost = project(
         modality, backend.provider, NOMINAL[modality], router.config.env, model=backend.model
     )
-    return {
+    entry: dict[str, Any] = {
         "name": capability_name(modality),
         "inputs": [consumed_port(modality)],
         "outputs": [produced_port(modality)],
@@ -208,6 +219,10 @@ def _capability(router: Router, modality: str, base: str) -> dict[str, Any]:
         "provider": backend.provider,
         "model": backend.model,
     }
+    # The third deliberate choice above: on the one capability that serves it.
+    if modality in STREAMING_MODALITIES:
+        entry["streaming"] = declaration()
+    return entry
 
 
 def _unique(ports: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
