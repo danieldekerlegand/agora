@@ -1,0 +1,141 @@
+# The router streams a completion — the flag, the events, and where the report rides
+
+> **Status:** Current · **Updated:** 2026-09-23 · **Owner:** agora
+
+**Status:** the contract for `POST /v1/chat/completions` when a caller opts into SSE.
+**Applies to:** `provider-router/src/agora_provider_router/streaming.py` and the ladder walk in
+`router.py` that shares its tier selection with the whole-body path.
+
+**Reads with:** [the local backend posture](local-backend-posture.md), which governs how the
+local rungs this streams from are addressed and authenticated.
+
+Every consumer of this router used to fake a stream, because the router had none. It answered
+whole JSON bodies on all five generation routes; the MCP `GET` stream is refused `405` by
+design, and A2A serves only `message/send`. A chat surface is tokens arriving, so a turn that
+lands all at once after thirty seconds reads as a hang — and downstream seams implemented a
+streaming interface that yielded exactly one chunk and said so in a comment.
+
+The alternative to streaming *here* is a second model client downstream holding vendor keys,
+which is the expensive mistake ADR-0001 exists to prevent. So the stream belongs at the router,
+once. What must survive it — and does — is the ladder's tier selection, the budget ledger's
+tightest-ceiling rule, and the routing report.
+
+## The flag
+
+OpenAI's own, on the request body:
+
+```jsonc
+{ "model": "…", "messages": [ … ], "stream": true }
+```
+
+Only a literal `true` opts in. `"stream": false` and no `stream` key at all are the same request
+this route has always taken, relayed byte for byte as before — pinned by
+`tests/test_streaming.py`, which replays a capture taken from the commit before streaming
+existed (`tests/data/pre-streaming-chat-completions.json`) and compares the exact bytes.
+
+Streaming is a **text-ladder** capability. The four media routes ignore the flag and answer
+whole bodies, because an image or a video is an artifact, not a sequence of tokens.
+
+The flag never travels verbatim. It is stripped from the body the ladder carries and re-added
+only on a rung being dialed *as a stream*; a rung dialed for the whole-body fallback below is
+sent the request without it.
+
+## The events
+
+`text/event-stream`, one `data:` frame per OpenAI `chat.completion.chunk`, terminated by
+`data: [DONE]`:
+
+```
+data: {"id":"…","object":"chat.completion.chunk","created":0,"model":"…","choices":[{"index":0,"delta":{"content":"he"}}]}
+
+data: {"id":"…","object":"chat.completion.chunk","created":0,"model":"…","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: {"id":"…","object":"chat.completion.chunk","created":0,"model":"…","choices":[],"agora":{…}}
+
+data: [DONE]
+```
+
+SSE comments (`:` keepalives) and `event:`/`id:` fields from an upstream are framing, not
+content, and are not relayed. Neither is a data frame that is not a JSON object — a rung that
+answers with something the ladder cannot read has not answered.
+
+## Where the routing report rides
+
+**On the stream, as the last chunk before `[DONE]`.** It is a well-formed
+`chat.completion.chunk` with an empty `choices` array — the shape OpenAI itself uses for a
+usage-only trailer, so a stock client constructs it and ignores the unknown key — carrying the
+same `agora` object a whole-body response carries: the modality, the tier that answered, the
+provider, the model, every rung attempted, and the cost.
+
+The report is **not optional when streaming is on**; that is what makes the ladder auditable.
+
+Three of its fields also ride response headers, because they are known before the first byte of
+body goes out: `X-Agora-Tier`, `X-Agora-Provider`, `X-Agora-Model`. The **cost** does not. It is
+not known until the last chunk has landed, which is exactly why the whole report is delivered on
+the stream rather than being split across headers a caller would have to reassemble. A streamed
+response therefore carries **no** `X-Agora-Cost-Units` header, unlike a whole-body one.
+
+The report gains one block a whole-body response does not have:
+
+```jsonc
+"stream": { "requested": true, "mode": "native", "chunks": 12 }
+```
+
+`mode` is also mirrored into `X-Agora-Stream`, and is one of:
+
+| `mode` | what happened |
+|---|---|
+| `native` | the rung spoke SSE and its chunks were relayed |
+| `fallback` | the rung would not stream, so the whole body was fetched and re-emitted as one chunk; `reason` names why |
+| `synthetic` | the placeholder floor emitted its deterministic stand-in text as one chunk |
+
+`chunks` counts what was actually delivered to the client, and it is what the cost is settled
+against: where the upstream sent a `usage` trailer the settlement is measured, and where it did
+not it falls back to the projection and marks itself `"estimate": true` rather than fabricating
+a token count.
+
+## An upstream that cannot stream is not a failure
+
+The ladder is walked to completion **before** the response begins — the winning rung has been
+chosen *and* has produced a first chunk by the time a `200 text/event-stream` goes out, because
+a status already sent cannot fall through to a cheaper rung.
+
+Within that walk, a rung gets two chances:
+
+1. **The stream.** Dialed with the opt-in. An upstream that answers anything but a
+   `text/event-stream` content type is a whole body wearing a stream's request, and believing it
+   would strand the caller waiting for frames that never come.
+2. **The whole body.** On the *same* rung, dialed without the opt-in — byte for byte the call a
+   non-streaming request would have made — and re-emitted as a single chunk plus the trailing
+   report and `[DONE]`.
+
+Only a rung that answers neither way is a rung that did not answer, and the ladder continues to
+the next one. The attempt log names both halves of such a refusal: why it would not stream, and
+why it would not answer.
+
+This is the path the **native-wire** paid vendors take. Anthropic, Gemini, Replicate and the
+rest are dialable only through a borrowed adapter, and an adapter's streaming surface is not
+this router's to assume — so they are refused *before a socket is opened* and answer whole-body.
+
+## The local rungs stream natively; the floor stays the floor
+
+mlx-serve and Ollama both serve OpenAI SSE at `/v1/chat/completions`, so they are relayed
+chunk for chunk (`mode: "native"`) at the same address and with the same credential — or absence
+of one — the whole-body transport uses. Nothing about the local posture changes for a stream.
+
+The placeholder floor is offline, free and a pure function of the request. It emits its
+stand-in text as one chunk (`mode: "synthetic"`). Because the opt-in is stripped before the
+ladder sees the request, a streamed placeholder answer is the *same deterministic text* the
+whole-body call produces for the same request — a property `tests/test_streaming.py` asserts by
+posting both and comparing.
+
+## The ceiling is unchanged
+
+A streamed request declares its `budget_units` and `budget_id` the same three ways a whole-body
+one does (body key, `X-Agora-Budget-Units`, `X-Agora-Budget-Id`), and they bind identically: the
+tightest ceiling ever declared for a budget id binds, rungs are priced before they are dialed,
+and one projected over the ceiling is refused **without being contacted**. Tier selection and
+the ceiling are one piece of code shared by both delivery shapes rather than two that drift.
+
+A zero ceiling therefore cannot spend on a stream either: the paid rungs are refused undialed
+and the floor answers, which is the zero-spend guarantee holding in a new shape.

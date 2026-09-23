@@ -1,0 +1,29 @@
+{
+  "_README": "A capture of POST /v1/chat/completions taken on 2026-09-23, from the commit BEFORE the router learned to stream (agora:86 US-1). The acceptance criterion is that a request which does not opt in is byte-identical after the change, and 'before' is not something a test can re-run — so it is recorded here instead. The placeholder floor is a pure function of the request, so these bytes are reproducible on any host. Replayed by tests/test_streaming.py::test_a_request_that_did_not_opt_in_is_byte_identical_to_the_pre_streaming_capture. If a later change moves the whole-body surface on purpose, that change regenerates this file and says so; nothing regenerates it in passing.",
+  "_env": {"AGORA_ENV_FILE": "/nonexistent/agora-conformance/.env"},
+  "cases": [
+    {
+      "name": "no-stream-key",
+      "request": {
+        "model": "placeholder-text",
+        "messages": [{"role": "user", "content": "In one sentence, what is the agora commons?"}],
+        "max_tokens": 64
+      },
+      "status": 200,
+      "content_type": "application/json",
+      "body": "{\"id\":\"chatcmpl-placeholder-306e8897ee53a2ac\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"placeholder-text\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"[agora placeholder] no paid, mlx-serve or local backend was available; this is a deterministic stand-in for request 306e8897ee53.\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0,\"total_tokens\":0},\"agora\":{\"modality\":\"text\",\"tier\":\"placeholder\",\"provider\":\"placeholder\",\"model\":\"placeholder-text\",\"attempts\":[{\"tier\":\"paid\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"no API key for any text vendor (openai, anthropic, groq, gemini, replicate)\"},{\"tier\":\"mlx\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"mlx-serve base URL not set\"},{\"tier\":\"local\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"ollama base URL not set\"},{\"tier\":\"placeholder\",\"provider\":\"placeholder\",\"ok\":true,\"dialed\":true}],\"cost\":{\"currency\":\"budget_units\",\"budget_units\":null,\"projected_units\":0.0,\"actual_units\":0.0,\"projected\":{\"units\":0.0,\"unit\":\"token\",\"quantity\":76.285714,\"rate\":0.0,\"unpriced\":false,\"estimate\":true},\"actual\":{\"units\":0.0,\"unit\":\"token\",\"quantity\":0.0,\"rate\":0.0,\"unpriced\":false,\"estimate\":false}}}}"
+    },
+    {
+      "name": "stream-false",
+      "request": {
+        "model": "placeholder-text",
+        "messages": [{"role": "user", "content": "In one sentence, what is the agora commons?"}],
+        "max_tokens": 64,
+        "stream": false
+      },
+      "status": 200,
+      "content_type": "application/json",
+      "body": "{\"id\":\"chatcmpl-placeholder-38a3f60933f796db\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"placeholder-text\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"[agora placeholder] no paid, mlx-serve or local backend was available; this is a deterministic stand-in for request 38a3f60933f7.\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0,\"total_tokens\":0},\"agora\":{\"modality\":\"text\",\"tier\":\"placeholder\",\"provider\":\"placeholder\",\"model\":\"placeholder-text\",\"attempts\":[{\"tier\":\"paid\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"no API key for any text vendor (openai, anthropic, groq, gemini, replicate)\"},{\"tier\":\"mlx\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"mlx-serve base URL not set\"},{\"tier\":\"local\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"ollama base URL not set\"},{\"tier\":\"placeholder\",\"provider\":\"placeholder\",\"ok\":true,\"dialed\":true}],\"cost\":{\"currency\":\"budget_units\",\"budget_units\":null,\"projected_units\":0.0,\"actual_units\":0.0,\"projected\":{\"units\":0.0,\"unit\":\"token\",\"quantity\":76.285714,\"rate\":0.0,\"unpriced\":false,\"estimate\":true},\"actual\":{\"units\":0.0,\"unit\":\"token\",\"quantity\":0.0,\"rate\":0.0,\"unpriced\":false,\"estimate\":false}}}}"
+    }
+  ]
+}
