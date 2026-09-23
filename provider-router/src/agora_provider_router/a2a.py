@@ -23,7 +23,10 @@ topology forbids.
 **Always completes.** The task state is ``completed`` whenever the ladder answered, which
 is always — the placeholder is terminal, offline and free. A JSON-RPC error means the
 *request* was malformed, which is the only thing
-:meth:`~agora_provider_router.router.Router.complete` refuses.
+:meth:`~agora_provider_router.router.Router.complete` refuses as a caller bug. The one
+runtime state it also refuses — an ``accept_tiers`` set no rung on this host is inside — is
+a task in the ``rejected`` state rather than an error, because the message was fine and the
+agent simply would not take the work (:func:`_rejected_task`).
 """
 
 from __future__ import annotations
@@ -50,7 +53,8 @@ from .invoke import (
     result,
     text_of,
 )
-from .router import Router
+from .ladder import ACCEPT_TIERS_HEADER, ACCEPT_TIERS_KEY, parse_accept_tiers
+from .router import Router, TierRefusal
 
 #: Where the A2A surface is served — the AgentCard's own ``url``, and the manifest's
 #: ``endpoints.a2a``.
@@ -77,6 +81,7 @@ async def handle(
     request: Any,
     budget_units: float | None = None,
     budget_id: str | None = None,
+    accept_tiers: str | None = None,
 ) -> dict[str, Any] | None:
     """Answer one JSON-RPC request. ``None`` means a notification — say nothing back."""
     if not isinstance(request, Mapping):
@@ -96,7 +101,7 @@ async def handle(
         )
     params = request.get("params")
     params = params if isinstance(params, Mapping) else {}
-    return await _send(router, call_id, params, budget_units, budget_id)
+    return await _send(router, call_id, params, budget_units, budget_id, accept_tiers)
 
 
 async def _send(
@@ -105,6 +110,7 @@ async def _send(
     params: Mapping[str, Any],
     budget_units: float | None,
     budget_id: str | None = None,
+    accept_tiers: str | None = None,
 ) -> dict[str, Any]:
     raw_message = params.get("message")
     if not isinstance(raw_message, Mapping):
@@ -125,15 +131,21 @@ async def _send(
         modality = _take_modality(metadata, arguments)
         ceiling = _ceiling(metadata, budget_units)
         budget = _budget_id(metadata, budget_id)
+        accept = _accept_tiers(metadata, accept_tiers)
     except ValueError as exc:
         return error(call_id, INVALID_PARAMS, str(exc))
     payload = payload_for(modality, arguments, prompt)
     try:
         completion = await router.complete(
-            modality, payload, budget_units=ceiling, budget_id=budget
+            modality, payload, budget_units=ceiling, budget_id=budget, accept_tiers=accept
         )
     except ValueError as exc:
         return error(call_id, INVALID_PARAMS, str(exc))
+    except TierRefusal as refused:
+        # A2A has a state for exactly this: the agent understood the task and would not
+        # take it. A JSON-RPC error would say the *message* was wrong, and it was not —
+        # this host is the one that has no rung the caller declared it would accept.
+        return result(call_id, _rejected_task(modality, payload, refused, raw_message))
     return result(
         call_id,
         _task(modality, payload, completion.response, completion.routing(), raw_message),
@@ -178,6 +190,39 @@ def _task(
     if artifacts:
         task["artifacts"] = [_artifact(modality, a) for a in artifacts]
     return task
+
+
+def _rejected_task(
+    modality: str,
+    payload: Mapping[str, Any],
+    refused: TierRefusal,
+    request: Mapping[str, Any],
+) -> dict[str, Any]:
+    """A declared tier set this host cannot serve, as a **rejected** A2A Task.
+
+    Not ``failed``: nothing went wrong and nothing was dialed. The agent read the task and
+    declined it, which is what ``rejected`` means — and the same ids a completed task would
+    have carried, so a caller correlating on them is not left guessing.
+    """
+    context = request.get("contextId")
+    return {
+        "id": identifier("task", modality, payload),
+        "contextId": context
+        if isinstance(context, str) and context
+        else identifier("ctx", modality, payload),
+        "kind": "task",
+        "status": {
+            "state": "rejected",
+            "message": {
+                "role": "agent",
+                "parts": [{"kind": "text", "text": refused.message()}],
+                "messageId": identifier("msg", modality, payload),
+                "kind": "message",
+                "fromAgent": ROUTER_IDENTITY,
+            },
+        },
+        "metadata": {"agora": refused.describe(), "protocolVersion": A2A_PROTOCOL_VERSION},
+    }
 
 
 def _artifact(modality: str, artifact: Artifact) -> dict[str, Any]:
@@ -259,6 +304,19 @@ def _ceiling(metadata: Mapping[str, Any], budget_units: float | None) -> float |
         if key in lowered:
             return parse_ceiling(lowered[key])
     return budget_units
+
+
+def _accept_tiers(metadata: Mapping[str, Any], accept_tiers: str | None) -> tuple[str, ...] | None:
+    """The tier set this message will be served from, read the two ways :func:`_ceiling` is.
+
+    A boundary declaration is worth no less than a spend one, so it is read from the same
+    place by the same rules — header spelling or plain, case-insensitively.
+    """
+    lowered = {str(k).lower(): v for k, v in metadata.items()}
+    for key in (ACCEPT_TIERS_HEADER.lower(), ACCEPT_TIERS_KEY):
+        if key in lowered:
+            return parse_accept_tiers(lowered[key])
+    return parse_accept_tiers(accept_tiers)
 
 
 def _budget_id(metadata: Mapping[str, Any], budget_id: str | None) -> str | None:
