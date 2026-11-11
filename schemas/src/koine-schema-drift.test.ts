@@ -66,7 +66,7 @@ describe('vendored koine schemas do not fork between ecosystems', () => {
         readFileSync(join(TRAINER_SCHEMAS_DIR, file), 'utf8'),
         `${file} has forked: the trainer's vendored copy differs from schemas/src/koine-schemas/. ` +
           `Both are snapshots of koine — refresh BOTH from koine, never hand-edit ` +
-          `(npm run -w @agora/schemas regen:koine-schemas; cp ../koine/schemas/${file} ${TRAINER_SCHEMAS_DIR}/${file})`,
+          `(npm run -w @agora/schemas regen:koine-schemas rewrites both copies)`,
       ).toBe(readFileSync(snapshotPath, 'utf8'));
     },
   );

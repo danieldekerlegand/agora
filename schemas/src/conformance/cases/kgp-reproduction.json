@@ -1,0 +1,78 @@
+{
+  "about": "KGP 0.6.1 §7.1.1 — provenance.reproduction ($defs/reproduction in koine's provenance.schema.json), as the vendored snapshot validates it. Each case takes the golden fixture named by `base` (schemas/src/conformance/fixtures/<base>.json), sets the value at the RFC 6901 pointer `at`, and expects the artifact validator's verdict `expect` (valid | invalid). Replayed by schemas/src/conformance/kgp-reproduction.test.ts (ajv) and provider-router/tests/test_artifact_conformance.py (jsonschema); any JSON Schema 2020-12 validator can replay it the same way.",
+  "koine": { "spec": "specs/grounding-pack.md", "version": "0.6.1", "section": "7.1.1" },
+  "cases": [
+    {
+      "name": "a reproduction stating all three members is valid",
+      "base": "grounding-pack",
+      "at": "/entities/0/provenance/reproduction",
+      "value": {
+        "underlyingWork": "public-domain-by-age",
+        "reproductionRight": { "jurisdiction": "US", "status": "none" },
+        "holderTerms": { "class": "open", "url": "https://example.org/terms", "retrieved_at": "2026-10-31" }
+      },
+      "expect": "valid"
+    },
+    {
+      "name": "unknown and none-stated are values, and verbatim holder text is admitted",
+      "base": "grounding-pack",
+      "at": "/assertions/0/provenance/reproduction",
+      "value": {
+        "underlyingWork": "unknown",
+        "reproductionRight": { "jurisdiction": "EU", "status": "unknown" },
+        "holderTerms": { "class": "none-stated", "url": "https://example.org/collection", "retrieved_at": "2026-10-31T00:00:00Z", "text": "No terms are stated for this image." }
+      },
+      "expect": "valid"
+    },
+    {
+      "name": "a missing member is refused — unknown is a value, not an omission",
+      "base": "grounding-pack",
+      "at": "/entities/0/provenance/reproduction",
+      "value": {
+        "underlyingWork": "public-domain-by-age",
+        "reproductionRight": { "jurisdiction": "US", "status": "none" }
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "an underlying-work status outside the closed set is refused",
+      "base": "grounding-pack",
+      "at": "/entities/0/provenance/reproduction",
+      "value": {
+        "underlyingWork": "public-domain",
+        "reproductionRight": { "jurisdiction": "US", "status": "none" },
+        "holderTerms": { "class": "open", "url": "https://example.org/terms", "retrieved_at": "2026-10-31" }
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a reproduction right with no jurisdiction is refused",
+      "base": "grounding-pack",
+      "at": "/assertions/0/provenance/reproduction",
+      "value": {
+        "underlyingWork": "in-copyright",
+        "reproductionRight": { "status": "exists" },
+        "holderTerms": { "class": "attribution", "url": "https://example.org/terms", "retrieved_at": "2026-10-31" }
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "holder terms with no url are refused",
+      "base": "grounding-pack",
+      "at": "/entities/0/provenance/reproduction",
+      "value": {
+        "underlyingWork": "public-domain-by-age",
+        "reproductionRight": { "jurisdiction": "US", "status": "none" },
+        "holderTerms": { "class": "non-commercial", "retrieved_at": "2026-10-31" }
+      },
+      "expect": "invalid"
+    },
+    {
+      "name": "a reproduction that is not an object is refused",
+      "base": "grounding-pack",
+      "at": "/assertions/0/provenance/reproduction",
+      "value": "public-domain-by-age",
+      "expect": "invalid"
+    }
+  ]
+}

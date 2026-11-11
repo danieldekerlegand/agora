@@ -75,6 +75,42 @@ def test_argos_export_rejects_bad_node_id() -> None:
     assert validate("canonical-graph-export", export)
 
 
+#: KGP 0.6.1 §7.1.1's data cases — the same file ``conformance/kgp-reproduction.test.ts`` replays
+#: through ajv, so the two validators cannot disagree about ``provenance.reproduction`` silently.
+REPRODUCTION_CASES = FIXTURES.parent / "cases" / "kgp-reproduction.json"
+
+
+def _reproduction_cases() -> list[dict[str, Any]]:
+    corpus: dict[str, Any] = json.loads(REPRODUCTION_CASES.read_text(encoding="utf-8"))
+    cases: list[dict[str, Any]] = corpus["cases"]
+    return cases
+
+
+def _set_at(target: Any, pointer: str, value: Any) -> None:
+    """Set ``value`` at an RFC 6901 pointer whose parent already exists."""
+    tokens = [token.replace("~1", "/").replace("~0", "~") for token in pointer.split("/")[1:]]
+    *parents, last = tokens
+    node = target
+    for token in parents:
+        node = node[int(token)] if isinstance(node, list) else node[token]
+    node[last] = value
+
+
+@pytest.mark.parametrize(
+    "case",
+    _reproduction_cases() if REPRODUCTION_CASES.exists() else [],
+    ids=lambda case: str(case["name"]),
+)
+def test_kgp_reproduction_case(case: dict[str, Any]) -> None:
+    instance = copy.deepcopy(load(case["base"]))
+    _set_at(instance, case["at"], case["value"])
+    errors = validate(case["base"], instance)
+    if case["expect"] == "valid":
+        assert errors == [], f"{case['name']}: {errors}"
+    else:
+        assert errors, f"{case['name']}: the validator accepted it"
+
+
 def test_unknown_schema_name_raises_listing_the_valid_names() -> None:
     with pytest.raises(KeyError) as excinfo:
         validate("not-a-schema", {})

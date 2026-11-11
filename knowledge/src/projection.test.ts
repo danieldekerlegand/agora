@@ -305,6 +305,46 @@ describe.each(ENCODINGS)('reading a $name projection back (§4.1 rule 1)', ({ vi
   });
 });
 
+/**
+ * KGP 0.6.1 §7.1.1: `provenance.reproduction` mints no `kgp:` term, so §4.1's rule for an
+ * annotation outside the vocabulary governs it — carried through the round trip or reported,
+ * never silently dropped. It rides the `prov` record as structured content and comes back intact.
+ */
+const reproduced: GroundingPack = {
+  ...pack,
+  assertions: pack.assertions.map((record, index) =>
+    index === 1
+      ? {
+          ...record,
+          provenance: {
+            ...record.provenance,
+            reproduction: {
+              underlyingWork: 'public-domain-by-age',
+              reproductionRight: { jurisdiction: 'EU', status: 'none' },
+              holderTerms: {
+                class: 'attribution',
+                url: 'https://example.org/terms',
+                retrieved_at: '2026-10-31',
+                text: 'Credit the holding library.',
+              },
+            },
+          },
+        }
+      : record,
+  ),
+};
+
+describe.each(ENCODINGS)('a $name projection carries provenance.reproduction (KGP 0.6.1 §7.1.1)', ({ view }) => {
+  it('round-trips the three statuses byte-identically, reporting nothing', () => {
+    const reading = readProjection(view(reproduced), { relations });
+    expect(JSON.stringify(reading.pack)).toBe(JSON.stringify(reproduced));
+    expect(reading.pack.assertions[1]?.provenance.reproduction).toEqual(
+      reproduced.assertions[1]?.provenance.reproduction,
+    );
+    expect(reading.report.unrecognised).toEqual([]);
+  });
+});
+
 describe('an annotation the reader does not recognise (§4.1, complete-or-reported)', () => {
   const STRANGER = 'https://example.invalid/ns#vibes';
 
