@@ -85,6 +85,22 @@ describe('the scenario library', () => {
     expect(within(report).getByTestId('verdict').textContent).toBe('green');
   });
 
+  it('marks the console’s own predicates, and only those', async () => {
+    render(<App run={replay} />);
+    await screen.findByTestId('verdict');
+    fireEvent.click(runButtonFor('kcs:multi-authority'));
+    await waitFor(() => {
+      expect(screen.getByTestId('report-scenario').textContent).toContain('kcs:multi-authority');
+    });
+    const markOf = (predicate: string): string | undefined => {
+      const list = screen.getByRole('list', { name: 'assertions' });
+      const item = within(list).getAllByText(predicate, { selector: 'code' })[0]?.closest('li');
+      return item?.querySelector('.extension')?.textContent ?? undefined;
+    };
+    expect(markOf('claims_converge')).toBeUndefined();
+    expect(markOf('replicated_bytes_verified')).toMatch(/^console extensionNot KCS §5\. KMI/);
+  });
+
   it('re-runs the selected scenario when asked again', async () => {
     render(<App run={replay} />);
     const first = (await screen.findByTestId('report-id')).textContent;

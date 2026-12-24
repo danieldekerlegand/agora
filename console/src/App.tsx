@@ -413,7 +413,8 @@ function Report({ run, manual }: { run: ConformanceRun; manual?: ManualRequest |
         {report.assertions.map((assertion) => (
           <li key={assertion.id} className={assertion.ok ? 'pass' : 'fail'}>
             <strong>{assertion.ok ? 'pass' : assertion.pending ? 'pending' : 'fail'}</strong>{' '}
-            <code>{assertion.predicate}</code> — {assertion.detail}
+            <code>{assertion.predicate}</code>
+            <Extension assertion={assertion} /> — {assertion.detail}
             <Support assertion={assertion} />
           </li>
         ))}
@@ -503,6 +504,20 @@ function Exchange({ report, manual }: { report: ConformanceReport; manual: Manua
       <h4>Raw response</h4>
       <pre data-testid="manual-response">{JSON.stringify(answer, null, 2)}</pre>
     </section>
+  );
+}
+
+/**
+ * Marks a predicate KCS §5 does not define, with the clause it covers one click away. Another
+ * conformance console has no reason to know the name, so a reader comparing reports needs to.
+ */
+function Extension({ assertion }: { assertion: AssertionOutcome }) {
+  if (assertion.extension === undefined) return null;
+  return (
+    <details className="extension" data-testid={`extension-${assertion.id}`}>
+      <summary>console extension</summary>
+      Not KCS §5. {assertion.extension}
+    </details>
   );
 }
 

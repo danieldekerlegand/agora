@@ -33,6 +33,8 @@ export interface StepOutcome {
 export interface AssertionOutcome {
   id: string;
   predicate: string;
+  /** Set when the predicate is a console extension and not KCS §5: the clause it covers. */
+  extension?: string | undefined;
   args: Json[];
   ok: boolean;
   pending: boolean;

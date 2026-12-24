@@ -101,6 +101,17 @@ td {
   margin: 0.15rem 0 0;
 }
 
+.extension {
+  display: inline-block;
+  font-size: 0.85rem;
+  margin-left: 0.4rem;
+  opacity: 0.75;
+}
+
+.extension summary {
+  cursor: pointer;
+}
+
 li.fail,
 li.failed {
   color: #b02a37;

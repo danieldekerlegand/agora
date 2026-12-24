@@ -45,6 +45,7 @@ import {
 
 import { evaluateAssertion, type AssertionContext } from './assertions.ts';
 import { bind, type Bindings } from './bindings.ts';
+import { EXTENSION_ASSERTIONS } from './extensions.ts';
 import { platformFetch, type HttpFetch } from './http.ts';
 import { openLink, RefusedError, type Link, type Peer } from './link.ts';
 import { CONSOLE_IDENTITY, detail, ObservationLog } from './log.ts';
@@ -583,6 +584,7 @@ function assert(step: AssertStep, state: RunState): StepProduct {
   state.assertions.push({
     id: step.id,
     predicate: step.predicate,
+    extension: EXTENSION_ASSERTIONS[step.predicate],
     args,
     ok: verdict.ok,
     pending: verdict.pending ?? false,

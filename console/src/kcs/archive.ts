@@ -20,6 +20,10 @@
  * the same scenario against the same fabric are the same evidence; that they took 41ms and
  * 47ms is not a difference in what was observed.
  *
+ * It also excludes which predicates are console extensions. The archived report says so, but
+ * that is a statement about KCS's vocabulary and not about the run: koine adopting a name must
+ * not change the id of a run that already asserted it.
+ *
  * That determinism is only ever as strong as the scenario's own (§7 Q2): the log's `detail`
  * summaries are covered, so a scenario that recorded generated text into one would mint a
  * fresh id per run. Assertions read the fabric's plane-typed facts rather than model output

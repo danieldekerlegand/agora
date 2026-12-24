@@ -10,9 +10,9 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**11 of 58 items done** — 28 todo · 10 review · 6 decision owed · 1 blocked · 2 parked · 11 done. *Updated 2026-12-24 21:48.*
+**11 of 59 items done** — 28 todo · 1 in-progress · 10 review · 6 decision owed · 1 blocked · 2 parked · 11 done. *Updated 2026-12-24 21:55.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="11 of 58 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="11 of 59 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `console-extension-label` | 1 | claude-code · cloud session | 2026-12-24 21:48 | The console's assertion list is done after two passing reviews; next is labelling the console's own extensions in its report |
+| Backlog waves 2–4, then the UI track | ▶ active | `console-extension-label` | 1 | claude-code · cloud session | 2026-12-24 21:55 | The report marks the console's own checks; round 1 is with a fresh reviewer. Found on the way: the console page does not load in a browser, next on the board |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -31,7 +31,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 0 | Shipped | The last tasklists merged, kept as the record | <img src=".github/roadmap/wave-0.svg" width="220" alt="5 of 5"> 5 / 5 |
 | 1 | Decisions owed | Operator calls that gate later waves | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
 | 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="4 of 13"> 4 / 13 |
-| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="2 of 15"> 2 / 15 |
+| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="2 of 16"> 2 / 16 |
 | 4 | Replace hand-rolled parts | rosetta's adopt list: Hono, zod, OTP json, axum, csv | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 3"> 0 / 3 |
@@ -79,7 +79,8 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `kcb-stream-and-fetch-outcomes` | KCB §4.2d, §4.5, §7.3g: name the adjustment answers, fetch outcomes and lifecycle frames | todo | unblock | koine KCB 0.5.0, 0.5.2, 0.5.5, 0.5.8 |
 | 3 | `kcb-0-5-pin` | Move the KCB pin and the version agora emits to 0.5.x, and delete the declared lag | todo | unblock | schemas/src/versions.ts DECLARED_LAGS; after the other kcb items |
 | 3 | `knowledge-deliver-over-mcp` | Deliver a grounding pack to a provider whose knowledge sink is an MCP tool<br>*An entry with no binding is the MCP tool of its own name at params.mcp (KCB §2.4), but the knowledge bridge posts the bare pack to that address. Done when: a sink served over MCP gets the pack through tools/call, or is refused by name, bound or not; a test drives a real MCP handshake; a sink with its own endpoint still gets the plain POST.* | todo | unblock | KCB §2.4; fifth review of kcb-0-5-reader |
-| 3 | `console-extension-label` | Show in the console report and UI which assertions are console extensions, not KCS §5 | todo | fix | found while closing DR-10: the docs say extensions are reported as such, and nothing does |
+| 3 | `console-extension-label` | Show in the console report and UI which assertions are console extensions, not KCS §5<br>*Done when: every assertion in a conformance report says whether its predicate is a console extension and which clause it covers; the console's report shows that next to the predicate, and shows nothing extra for KCS §5 predicates; an archived report carries it and existing report ids do not change.* | in-progress | fix | found while closing DR-10: the docs say extensions are reported as such, and nothing does |
+| 3 | `console-browser-build` | The console does not load in a browser: @agora/registry pulls Node modules into its bundle, and no gate builds or opens it | todo | fix | found while screenshotting console-extension-label; on main since 2026-07-23 (afdf29c) |
 | 4 | `hono-http` | Replace the three hand-rolled node:http servers with Hono | todo | replace | rosetta DECISIONS |
 | 4 | `zod-validators` | Collapse hand validators that duplicate ajv into zod | todo | replace | rosetta DECISIONS |
 | 4 | `otp-json` | Replace apr_json.erl with OTP 27 json | todo | replace | rosetta DECISIONS |

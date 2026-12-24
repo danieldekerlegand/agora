@@ -15,6 +15,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { ASSERTION_NAMES } from '../assertions.ts';
 import { KOINE_SCENARIOS } from './index.ts';
 import { failedAssertions, failedSteps, replay, verdictOf } from './replay.ts';
 
@@ -46,6 +47,13 @@ describe.each(KOINE_SCENARIOS.map((entry) => [entry.scenario.id, entry] as const
       for (const participant of report.participants) {
         expect(participant.stubbed).toBe(true);
         expect(participant.note).toMatch(/not a live connection/);
+      }
+    });
+
+    it('marks every predicate KCS §5 does not name as a console extension', async () => {
+      const report = await replay(entry.scenario);
+      for (const { predicate, extension } of report.assertions) {
+        expect(extension === undefined, predicate).toBe(ASSERTION_NAMES.includes(predicate));
       }
     });
 
