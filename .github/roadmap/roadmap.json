@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T21:26:31+00:00",
+  "updated": "2026-12-24T21:33:25+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -730,6 +730,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "The gate's parser dropped koine groups it could not read, so some additions to §5 stayed green."
+        },
+        {
+          "at": "2026-12-24T21:31:26+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No majors. The gate went red for koine prose that names no predicate, its comment promised too much, and two register lines were stale."
         }
       ]
     },
@@ -1066,9 +1073,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 2,
-      "updatedAt": "2026-12-24T21:26:31+00:00",
-      "summary": "Round 1 scored 6: the check against koine's text could miss some additions; it now refuses anything it cannot place; round 2 is with a fresh reviewer"
+      "round": 3,
+      "updatedAt": "2026-12-24T21:33:25+00:00",
+      "summary": "Round 2 scored 8 with no majors; the check no longer trips on koine's prose; round 3 is with a fresh reviewer"
     }
   ]
 }

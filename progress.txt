@@ -71,8 +71,8 @@
   are "examples of what a registration looks like, not a reserved set". They are role names published
   in a contracts repo, so — unlike a deployment's own cast — they may ship in a public runtime.
 - **KCS §5's assertion list is a CITATION of a ratified spec, not a place to add to.**
-  `console/src/kcs/assertions.ts` stays closed at 17 names; a predicate §5 provably cannot express
-  goes in `kcs/versioning.ts` as a declared **console extension**, mapped to the koine finding it
+  `console/src/kcs/assertions.ts` is koine's list, compared by `vocabulary.test.ts`; a predicate §5
+  provably cannot express goes in a chapter merged by `kcs/extensions.ts` as a declared **console extension**, mapped to the koine finding it
   discharges (KCS §7 open question 1's escape hatch). A name in both lists is a failing gate.
 - **`readFacts` only descends the CONTAINERS list in `console/src/kcs/facts.ts`.** A plane-typed
   record nested under any other key is invisible to every assertion, silently — so a new koine field

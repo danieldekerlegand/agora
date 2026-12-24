@@ -8,43 +8,39 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { STEP_KINDS } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import { ASSERTION_PLANES } from './assertions.ts';
 import { findKoineScenariosDir, skippedBanner } from './scenarios/koine-prose.ts';
 
-/** `name(args)`, however the name is spelled. */
-const CALL = /`([\w-]+)\(/g;
-/** The same, or a bare word that is not a §3 step. */
-const CALL_OR_NAME = new RegExp(`${CALL.source}|\`(?!(?:${STEP_KINDS.join('|')})\`)([\\w-]+)\``, 'g');
+/** `name(args)`: how §5 writes a predicate, anywhere. */
+const CALL = /`([\w.-]+)\s*\(/g;
+/** The same, or a bare `name` standing as an item of a group's list rather than in its prose. */
+const LISTED = /`([\w.-]+)\s*\(|(?<=^\s*|,\s+)`([\w.-]+)`/g;
 
 function namesIn(text: string, pattern: RegExp): string[] {
   return [...text.matchAll(pattern)].map(([, called, bare]) => called ?? bare ?? '');
 }
 
 /**
- * §5's groups in order, from its bullets (`- **Media (KMI):** `name(args)`, …`), each under the
- * first word of its label. Anything in §5 or its subsections that this cannot place is an error:
- * a predicate it skipped would be a difference nobody is told about. The subsections' prose also
- * discusses names §5 does not have, so there only a call counts.
+ * §5's groups, from its bullets (`- **Media (KMI):** `name(args)`, …`), each under the first word
+ * of its label, with its names sorted. A bullet of any other shape is an error, and so is a call
+ * in §5 or its subsections to a name no group lists: skipping either would hide a difference.
+ * A name §5 does not write as code is not seen.
  */
 function vocabularyOf(spec: string): [group: string, names: string[]][] {
   const section = spec.split(/^(?=## )/m).find((part) => part.startsWith('## 5. ')) ?? '';
-  const [list = '', ...subsections] = section.split(/^(?=### )/m);
+  const [list = ''] = section.split(/^(?=### )/m);
   const groups = list
     .split(/^(?=[-*+] )/m)
     .slice(1)
     .map((bullet): [string, string[]] => {
       const [, label, body] = /^- \*\*(\w+)[^\n*]*:\*\*(.*?)(?:\n\n|$)/s.exec(bullet) ?? [];
       if (label === undefined || body === undefined) throw new Error(`unreadable group: ${bullet}`);
-      return [label.toLowerCase(), namesIn(body, CALL_OR_NAME)];
+      return [label.toLowerCase(), namesIn(body, LISTED).sort()];
     });
   const placed = groups.flatMap(([, names]) => names);
-  const stray = [
-    ...namesIn(list, CALL_OR_NAME),
-    ...namesIn(subsections.join(''), CALL),
-  ].filter((name) => !placed.includes(name));
+  const stray = namesIn(section, CALL).filter((name) => !placed.includes(name));
   if (stray.length > 0) throw new Error(`named in §5 but in no group: ${stray.join(', ')}`);
   return groups;
 }
@@ -55,10 +51,10 @@ const SPEC = [
   '## 5. Vocabulary',
   '',
   '- **Media (KMI):** `one(a, b)`,',
-  '  `two(a)` (with `expect: reject` on a `fetch`).',
+  '  `two(a)` (on `a_field`, or with `expect: reject`, on a `fetch`).',
   '- **Liveness/timing:** `three(step)`.',
   '',
-  'Prose after the list naming `one(a)` again.',
+  'A `scenario` sets `kcs_version`; prose may name `one(a)` again.',
   '',
   '### 5.1 Precedence',
   '- a clause about `three(step)`, and `not_ours`, which §5 does not name',
@@ -85,6 +81,8 @@ describe('the §5 vocabulary, against koine', () => {
     ['prose after the list', '\nAlso `extra(a)`.\n'],
     ['a subsection', '\n### 5.0 More\n- **Fresh:** `extra(a)`.\n'],
     ['a name with no arguments', '- **Fresh:** `extra`.\n'],
+    ['a bare name late in a list', '- **Fresh:** `one(a)`, `extra`.\n'],
+    ['a spaced call', '- **Fresh:** `extra (a)`.\n'],
     ['a hyphenated name', '- **Fresh:** `extra-name(a)`.\n'],
   ])('never overlooks a predicate added as %s', (_how, added) => {
     const read = (): unknown => vocabularyOf(SPEC.replace('- **Liveness', `${added}- **Liveness`));
@@ -110,6 +108,8 @@ describe('the §5 vocabulary, against koine', () => {
       return;
     }
     const spec = readFileSync(join(scenarios, '..', 'specs', 'conformance-scenario.md'), 'utf8');
-    expect(Object.entries(ASSERTION_PLANES)).toEqual(vocabularyOf(spec));
+    expect(
+      Object.entries(ASSERTION_PLANES).map(([group, names]) => [group, [...names].sort()]),
+    ).toEqual(vocabularyOf(spec));
   });
 });

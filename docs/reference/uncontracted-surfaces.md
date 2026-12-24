@@ -378,7 +378,7 @@ It does **not** fix anything. §1.1 closed on 2026-09-12, when koine ratified
 rewritten against that text. `schemas/src/conformance/gated-ship-report.ts` (`make
 check-gated-ships`) reports when a tasklist declares a koine gate and ships without it; its
 `GATE_DECLARATIONS` register carried `55` as SHIPPED AHEAD until then and now carries it as
-**ratified**. §1.2 to §1.7 are recorded here and unowned; recording an unowned debt is the point of
+**ratified**. §1.2 and §1.4 to §1.7 are recorded here and unowned; recording an unowned debt is the point of
 a register, and the alternative is the `55` pattern again.
 
 Maintenance rule, same as `kft-findings-for-koine.md`: when koine folds one of these, the entry

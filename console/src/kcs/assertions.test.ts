@@ -481,6 +481,24 @@ describe('the media plane (KMI §2/§5)', () => {
     expect(verdict.detail).toMatch(/processor:asset:blake3-missing has no path/);
     expect(verdict.support).toHaveLength(1);
   });
+
+  it.each([
+    ['no media map', undefined, /has no media_map/],
+    ['an empty one', {}, /has no media_map/],
+    ['an empty path', { 'producer:asset:blake3-a1b2c3': '' }, /blake3-a1b2c3 has no path/],
+  ])('fails a projection that ships %s', (_what, map, reason) => {
+    const projection = {
+      id: 'processor:asset:blake3-projection',
+      ...(map === undefined ? {} : { media_map: map }),
+    };
+    const verdict = evaluateAssertion(
+      'media_map_complete',
+      [projection.id],
+      observing({ assets: [projection] }),
+    );
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toMatch(reason);
+  });
 });
 
 describe('dangling_ref_tolerated', () => {

@@ -140,7 +140,7 @@ repository path, every `file.ext:NN` citation, every `make` target, every `AGORA
 variable and every backticked identifier in every tracked `.md` file, against the tree — plus,
 over the network, whether the three distributions the docs told a reader to install actually
 exist. Behavioural prose was spot-checked only where a number or a name made it falsifiable: the
-scenario counts against `coverage.test.ts`, the §5 predicate count against `assertions.test.ts`,
+scenario counts against `coverage.test.ts`, the §5 predicate count against `assertions.test.ts` (since replaced by a comparison with koine, `vocabulary.test.ts`),
 the spec pins against `versions.ts`, the ratification claims against `make check-gated-ships`, and
 the starter's AgentCard against a running starter. **Everything else is unverified.** A document
 can be entirely well-formed, cite only real paths, and still describe the system wrongly; no gate
