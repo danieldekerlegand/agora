@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T20:04:40+00:00",
+  "updated": "2026-12-24T20:12:32+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -353,10 +353,10 @@
       "wave": 2,
       "id": "prior-art-reverify",
       "title": "90-day prior-art re-check (due 2026-11-11); triage the 11 watched gateways",
-      "status": "in-progress",
+      "status": "review",
       "category": "fix",
       "source": "ROADMAP Ongoing; rosetta COMPETITORS",
-      "note": "Done when: every dated claim in the three docs is re-dated, reworded or retired against primary sources, and the watched gateways are triaged. 12 checked, TrustGate included.",
+      "note": "Five review rounds: 5, 5, 6, 6, 6. Each found one or two wrong facts about other gateways; all are corrected, the last set not re-reviewed. Accept as is, or ask for another round?",
       "rounds": [
         {
           "at": "2026-12-24T19:31:20+00:00",
@@ -385,6 +385,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "TrustGate's key-group budget also refuses unpriced models; LiteLLM's Replicate and MiniMax reach was out of date"
+        },
+        {
+          "at": "2026-12-24T20:12:32+00:00",
+          "score": 6,
+          "blockers": 1,
+          "majors": 1,
+          "note": "LiteLLM can refuse a request whose estimate does not fit the operator's budget, contrary to the docs; corrected from its own documentation"
         }
       ]
     },
@@ -619,6 +626,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "An entry bound only by tool is not treated as MCP; the console cannot tell two entries with one name apart"
+        },
+        {
+          "at": "2026-12-24T20:10:04+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The console could not invoke an unbound version that shares its name with a bound one"
         }
       ]
     },
@@ -637,7 +651,7 @@
       "status": "todo",
       "category": "unblock",
       "source": "koine AG-2",
-      "note": "Includes §7.3d: a returned entry carries `deprecated` and `removal_version`, and a deprecated one ranks lower. Path steps too, in both engines."
+      "note": "Includes §7.3d: a returned entry carries `deprecated` and `removal_version`, and a deprecated one ranks lower. Path steps too, in both engines. Also §7.1: recompute a port's `schema_id` (`kcb1` and `kcb2`) and report one that does not match, which is §7.2's silent mutation."
     },
     {
       "wave": 3,
@@ -973,9 +987,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 3,
-      "updatedAt": "2026-12-24T20:04:40+00:00",
-      "summary": "Review found a caller could redirect the operator's vendor key through the optional LiteLLM adapter; fixed. Seven items await the operator."
+      "round": 4,
+      "updatedAt": "2026-12-24T20:12:32+00:00",
+      "summary": "The console can now pick any version of a KCB capability. The prior-art recheck used its five rounds and moved to the operator, so eight items await a decision."
     }
   ]
 }
