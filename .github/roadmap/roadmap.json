@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T18:05:50+00:00",
+  "updated": "2026-12-24T18:10:38+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -189,10 +189,10 @@
       "wave": 2,
       "id": "ci-gates-for-real",
       "title": "Hosted CI runs the real gates (24/24 runs failed; OTP missing in CI)",
-      "status": "in-progress",
+      "status": "review",
       "category": "fix",
       "source": "rosetta gauntlet-loops/agora.md",
-      "note": "Done when: a hosted run on this branch passes make check with a koine checkout beside agora, the Erlang, wasm and PyO3 gates actually run, and CI fails instead of skipping when a toolchain or koine is missing.",
+      "note": "Hosted CI is green with koine, Erlang, wasm and PyO3 all run, and fails when anything skips. Five rounds: 7, 8, 8, 8, 9; one 9 where two in a row are needed. Operator decides.",
       "rounds": [
         {
           "at": "2026-12-24T17:39:11+00:00",
@@ -221,6 +221,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Hosted run green; one eunit skip message went unrecognised, and the PyO3 step installed unpinned packages"
+        },
+        {
+          "at": "2026-12-24T18:10:37+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Critic: done-when met, every skip path in the tree caught; three optional minors logged as ci-skip-check-test"
         }
       ]
     },
@@ -534,19 +541,27 @@
       "status": "todo",
       "category": "fix",
       "source": "found by agora-main"
+    },
+    {
+      "wave": 2,
+      "id": "ci-skip-check-test",
+      "title": "Test check-no-skips.mjs against one line per skip form; add a scheduled CI run so koine moving turns main red by itself",
+      "status": "todo",
+      "category": "fix",
+      "source": "ci-gates-for-real round 5"
     }
   ],
   "loops": [
     {
       "id": "agora-main",
       "status": "active",
-      "item": "ci-gates-for-real",
+      "item": "roadmap-reconcile",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 5,
-      "updatedAt": "2026-12-24T18:05:50+00:00",
-      "summary": "Rounds: 7, 8, 8, 8. Hosted CI green since 1f6648f. Round 5, the last this session, then review. merge-koine-catchup awaits the operator."
+      "round": 1,
+      "updatedAt": "2026-12-24T18:10:38+00:00",
+      "summary": "ci-gates-for-real: 7, 8, 8, 8, 9, in review. Both it and merge-koine-catchup await the operator before the UI track opens. Now the roadmap and README truth rows."
     }
   ]
 }
