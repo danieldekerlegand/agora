@@ -98,7 +98,8 @@ def _set_at(target: Any, pointer: str, value: Any) -> None:
 
 @pytest.mark.parametrize(
     "case",
-    _reproduction_cases() if REPRODUCTION_CASES.exists() else [],
+    # Skips with the module when no schemas checkout is present; a missing corpus beside one fails.
+    _reproduction_cases() if FIXTURES.exists() else [],
     ids=lambda case: str(case["name"]),
 )
 def test_kgp_reproduction_case(case: dict[str, Any]) -> None:

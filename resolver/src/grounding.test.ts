@@ -274,6 +274,27 @@ describe('ingesting a grounding pack — per-record admission', () => {
     expect(resolver.entities.has('refkb:ent:c')).toBe(true);
   });
 
+  it('decides on license alone, whatever provenance.reproduction says (KGP 0.6.1 §7.1.1)', () => {
+    const resolver = createGroundingResolver();
+    const reproduced = (holderTerms: string) => ({
+      provenance: {
+        source: PRODUCER,
+        confidence: 1,
+        reproduction: { holderTerms: { class: holderTerms } },
+      },
+    });
+    const report = resolver.ingest(
+      pack({
+        entities: [
+          entity('refkb:ent:a', 'A', reproduced('proprietary')),
+          entity('refkb:ent:b', 'B', { ...reproduced('public-domain'), license: 'CC-BY-NC-4.0' }),
+        ],
+      }),
+    );
+    expect(report.rejected.map((entry) => entry.code)).toEqual(['license-refused']);
+    expect(resolver.entities.has('refkb:ent:a')).toBe(true);
+  });
+
   it('re-derives a link’s claim id from its hash_input and rejects a disagreeing one (§3.1/§4.1)', () => {
     const resolver = createGroundingResolver();
     const from = 'herbarium:local:ent:e-8842';

@@ -310,27 +310,24 @@ describe.each(ENCODINGS)('reading a $name projection back (§4.1 rule 1)', ({ vi
  * annotation outside the vocabulary governs it — carried through the round trip or reported,
  * never silently dropped. It rides the `prov` record as structured content and comes back intact.
  */
+const reproduction = {
+  underlyingWork: 'public-domain-by-age',
+  reproductionRight: { jurisdiction: 'EU', status: 'none' },
+  holderTerms: {
+    class: 'attribution',
+    url: 'https://example.org/terms',
+    retrieved_at: '2026-10-31',
+    text: 'Credit the holding library.',
+  },
+};
 const reproduced: GroundingPack = {
   ...pack,
+  entities: pack.entities.map((record) => ({
+    ...record,
+    provenance: { ...record.provenance, reproduction },
+  })),
   assertions: pack.assertions.map((record, index) =>
-    index === 1
-      ? {
-          ...record,
-          provenance: {
-            ...record.provenance,
-            reproduction: {
-              underlyingWork: 'public-domain-by-age',
-              reproductionRight: { jurisdiction: 'EU', status: 'none' },
-              holderTerms: {
-                class: 'attribution',
-                url: 'https://example.org/terms',
-                retrieved_at: '2026-10-31',
-                text: 'Credit the holding library.',
-              },
-            },
-          },
-        }
-      : record,
+    index === 1 ? { ...record, provenance: { ...record.provenance, reproduction } } : record,
   ),
 };
 
@@ -338,9 +335,8 @@ describe.each(ENCODINGS)('a $name projection carries provenance.reproduction (KG
   it('round-trips the three statuses byte-identically, reporting nothing', () => {
     const reading = readProjection(view(reproduced), { relations });
     expect(JSON.stringify(reading.pack)).toBe(JSON.stringify(reproduced));
-    expect(reading.pack.assertions[1]?.provenance.reproduction).toEqual(
-      reproduced.assertions[1]?.provenance.reproduction,
-    );
+    expect(reading.pack.assertions[1]?.provenance.reproduction).toEqual(reproduction);
+    expect(reading.pack.entities[0]?.provenance.reproduction).toEqual(reproduction);
     expect(reading.report.unrecognised).toEqual([]);
   });
 });

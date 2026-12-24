@@ -87,5 +87,5 @@ def test_vendored_schema_matches_the_ts_snapshot(name: str) -> None:
         f"{name} has forked between the trainer's vendored copy and the validators' snapshot:\n"
         f"  {VENDORED_DIR / name}\n"
         f"  {SNAPSHOT_DIR / name}\n"
-        "refresh both from koine (npm run -w @agora/schemas regen:koine-schemas, then recopy)"
+        "refresh both from koine in one run: npm run -w @agora/schemas regen:koine-schemas"
     )
