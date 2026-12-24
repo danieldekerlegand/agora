@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T21:20:45+00:00",
+  "updated": "2026-12-24T21:26:31+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -722,7 +722,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "koine promotability",
-      "note": "Done when: the console's KCS §5 vocabulary is exactly koine's, name for name and group for group, and a gate that reads koine's §5 fails when they differ; structure_matches is declared and reports pending, never a pass, because koine has not said what it compares (delta R); media_map_complete works as before but is declared a console extension; the docs say so."
+      "note": "Done when: the console's KCS §5 vocabulary is exactly koine's, name for name and group for group, and a gate that reads koine's §5 fails when they differ; structure_matches is declared and reports pending, never a pass, because koine has not said what it compares (delta R); media_map_complete works as before but is declared a console extension; the docs say so.",
+      "rounds": [
+        {
+          "at": "2026-12-24T21:23:33+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The gate's parser dropped koine groups it could not read, so some additions to §5 stayed green."
+        }
+      ]
     },
     {
       "wave": 3,
@@ -1057,9 +1066,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-24T21:20:45+00:00",
-      "summary": "The console's assertion list is now koine's, checked against koine's own text; round 1 is with a fresh reviewer"
+      "round": 2,
+      "updatedAt": "2026-12-24T21:26:31+00:00",
+      "summary": "Round 1 scored 6: the check against koine's text could miss some additions; it now refuses anything it cannot place; round 2 is with a fresh reviewer"
     }
   ]
 }

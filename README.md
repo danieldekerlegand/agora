@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**10 of 57 items done** — 27 todo · 1 in-progress · 10 review · 6 decision owed · 1 blocked · 2 parked · 10 done. *Updated 2026-12-24 21:20.*
+**10 of 57 items done** — 27 todo · 1 in-progress · 10 review · 6 decision owed · 1 blocked · 2 parked · 10 done. *Updated 2026-12-24 21:26.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="10 of 57 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `kcs-structure-matches` | 1 | claude-code · cloud session | 2026-12-24 21:20 | The console's assertion list is now koine's, checked against koine's own text; round 1 is with a fresh reviewer |
+| Backlog waves 2–4, then the UI track | ▶ active | `kcs-structure-matches` | 2 | claude-code · cloud session | 2026-12-24 21:26 | Round 1 scored 6: the check against koine's text could miss some additions; it now refuses anything it cannot place; round 2 is with a fresh reviewer |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -73,7 +73,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `kcb-version-schema-id` | Carry capability version, deprecation and port schema_id in the registry<br>*Includes §7.3d: a returned entry carries `deprecated` and `removal_version`, and a deprecated one ranks lower. Path steps too, in both engines. Also §7.1: recompute a port's `schema_id` (`kcb1` and `kcb2`) and report one that does not match, which is §7.2's silent mutation.* | todo | unblock | koine AG-2 |
 | 3 | `kcb-invocation-context` | KCB §4.6 invocation context carriers (a home for accept_tiers?) | todo | feature | koine KCB 0.5.9 |
 | 3 | `worlds-to-fabric-legs` | Extend kcs:worlds-to-fabric for arg_types, reproduction and multi-class legs | todo | unblock | ROADMAP |
-| 3 | `kcs-structure-matches` | Close DR-10: name the structure_matches predicate<br>*Done when: the console's KCS §5 vocabulary is exactly koine's, name for name and group for group, and a gate that reads koine's §5 fails when they differ; structure_matches is declared and reports pending, never a pass, because koine has not said what it compares (delta R); media_map_complete works as before but is declared a console extension; the docs say so.* | in-progress | fix | koine promotability |
+| 3 | `kcs-structure-matches` | Close DR-10: name the structure_matches predicate<br>*Done when: the console's KCS §5 vocabulary is exactly koine's, name for name and group for group, and a gate that reads koine's §5 fails when they differ; structure_matches is declared and reports pending, never a pass, because koine has not said what it compares (delta R); media_map_complete works as before but is declared a console extension; the docs say so.* · rounds 6 | in-progress | fix | koine promotability |
 | 3 | `kcs-live-run` | KCS live run past 27/48 and a first release (0 tags; @agora/sdk not on npm) | todo | feature | rosetta gauntlet-loops/agora.md |
 | 3 | `kcb-invoke-version` | KCB §4.4: version, quoted_cost and planned_leg at invoke, and the major a grant was issued at | todo | unblock | koine KCB 0.5.0, 0.5.7 |
 | 3 | `kcb-stream-and-fetch-outcomes` | KCB §4.2d, §4.5, §7.3g: name the adjustment answers, fetch outcomes and lifecycle frames | todo | unblock | koine KCB 0.5.0, 0.5.2, 0.5.5, 0.5.8 |

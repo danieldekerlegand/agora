@@ -29,7 +29,7 @@ export const MEDIA_EVALUATORS: Record<string, Evaluator> = {
     if (seen.length === 0) {
       return {
         ok: false,
-        detail: `no asset ${String(id)} was observed`,
+        detail: `no asset matching ${typeof id === 'string' ? id : JSON.stringify(id)} was observed`,
         support: context.log.entries().slice(),
       };
     }

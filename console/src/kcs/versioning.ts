@@ -31,9 +31,9 @@
  *
  * So these are the escape hatch, and the separation from `assertions.ts` is the whole point:
  *
- * * §5's vocabulary is a **closed list**, cited to koine (`assertions.ts` says where the two
- *   differ). Adding a predicate to it here would be agora re-specifying a
- *   contract ADR-0001 puts in koine and not in a runtime.
+ * * §5's vocabulary is a **closed list**, cited to koine and compared with it
+ *   (`vocabulary.test.ts`). Adding a predicate to it here would be agora re-specifying a contract
+ *   ADR-0001 puts in koine and not in a runtime.
  * * These names are **console extensions**, reported as such. A scenario using one is
  *   asserting something §5 cannot say, and the report should let a reader see that.
  * * An unknown predicate still **fails** (`assertions.ts`), and an extension that is
