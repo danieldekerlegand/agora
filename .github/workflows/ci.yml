@@ -10,6 +10,10 @@ on:
   push:
     branches: ['**']
   pull_request:
+  # koine moving can turn an unchanged main red, so main is asked every day. GitHub runs schedules
+  # from the default branch only.
+  schedule:
+    - cron: '23 5 * * *'
 
 permissions:
   contents: read
