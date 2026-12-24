@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T18:39:45+00:00",
+  "updated": "2026-12-24T18:45:07+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -362,6 +362,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "A link stating a non-web transport still dialed an address a GET cannot reach"
+        },
+        {
+          "at": "2026-12-24T18:42:42+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A planned hop could post an MCP handshake to a capability URL that is not MCP"
         }
       ]
     },
@@ -387,6 +394,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "Repeated outages duplicated error rows; a re-registered live peer read as down"
+        },
+        {
+          "at": "2026-12-24T18:42:42+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A dead peer behind a shared gateway still turned unknown"
         }
       ]
     },
@@ -412,6 +426,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Polish: a few comments still speak of the link"
+        },
+        {
+          "at": "2026-12-24T18:42:42+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every status names the far end; two old sentences still spoke of links working"
         }
       ]
     },
@@ -437,6 +458,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Works on every path; the status word closed reads as a claim about the peer"
+        },
+        {
+          "at": "2026-12-24T18:42:42+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Works on every path; README named a status that no longer exists"
         }
       ]
     },
@@ -677,7 +705,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "found by agora-main (resolve.py union_license, licensing.py union_class)",
-      "note": "Done when: an input with no licence counts as the most restrictive class at admission, a deployment's allowlist refuses it by name, and the model's lineage says a licence was missing instead of omitting it."
+      "note": "Done when: an input with no licence counts as the most restrictive class at admission, a deployment's allowlist refuses it by name, and the model's lineage says a licence was missing instead of omitting it.",
+      "rounds": [
+        {
+          "at": "2026-12-24T18:44:53+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The union is right, but no route on the running service could be given an allowlist"
+        }
+      ]
     },
     {
       "wave": 2,
@@ -712,9 +749,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 3,
-      "updatedAt": "2026-12-24T18:37:46+00:00",
-      "summary": "Studio round 3 is with a critic. Four items await the operator after five rounds each: merge-koine-catchup, ci-gates-for-real, roadmap-reconcile, readme-status-stale."
+      "round": 4,
+      "updatedAt": "2026-12-24T18:45:07+00:00",
+      "summary": "Studio round 4 and trainer licence round 2 are going to critics. Four items await the operator after five rounds each: merge-koine-catchup, ci-gates-for-real, roadmap-reconcile, readme-status-stale."
     }
   ]
 }

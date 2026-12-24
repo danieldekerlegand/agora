@@ -157,6 +157,9 @@ class Submission:
             body["plan"] = {
                 "effective_egress": self.plan.effective_egress,
                 "union_license": self.plan.union_license,
+                # Which inputs nobody declared a license for: why a labelled corpus can still
+                # read `proprietary`.
+                "unlicensed": list(self.plan.resolved.unlicensed),
                 "cardinality": self.plan.cardinality,
                 "estimate_units": self.plan.estimate_units,
                 "placement": {

@@ -14,10 +14,12 @@ it applies to a pack (KGP §7.1). So :data:`DEFAULT_POLICY` admits every class �
 shipped one caller's allowlist as its default would be encoding somebody else's policy — and a
 deployment that *does* have one passes it in.
 
-An input that declares **no license at all** is counted as :data:`NO_ASSERTION`, never left out.
-Leaving it out would let the inputs that *are* labelled answer for it, and §5.4 would then publish
-a model under a license nobody granted. The default admits such a job, because a resolver may simply
-not know; any allowlist refuses it unless it admits ``proprietary``.
+A base, pack or media asset with **no license at all** is counted as :data:`NO_ASSERTION`, never
+left out. Leaving it out would let the inputs that *are* labelled answer for it, and §5.4 would then
+publish a model under a license nobody granted. The default admits such a job, because a resolver
+may simply not know; an allowlist refuses it unless it admits ``proprietary``. A ``records[]`` file
+has no such excuse, since its header is where the class is declared: :func:`check_dataset
+<agora_trainer.records.check_dataset>` refuses one that omits it, whatever the policy.
 
 The classification table is a **default**, not the contract: koine names
 ``policy/license-classes.json`` as the authority, so a deployment whose licenses this table has
@@ -49,8 +51,8 @@ LICENSE_CLASSES: tuple[str, ...] = (
 MOST_RESTRICTIVE = LICENSE_CLASSES[-1]
 
 #: SPDX's own token for "nobody said": what an input with no declared license puts in the union.
-#: No policy lists it, so it classifies as :data:`MOST_RESTRICTIVE` here and at any consumer that
-#: fails closed on an unknown id, as KGP §7.1 has it do.
+#: It is always :data:`MOST_RESTRICTIVE` here, whatever a deployment's own classifier says, and
+#: koine's ``policy/license-classes.json`` lists it under no class.
 NO_ASSERTION = "NOASSERTION"
 
 #: SPDX ids and the ecosystem pseudo-ids KGP §7.1 names, keyed uppercase.
@@ -82,6 +84,8 @@ Classifier = Callable[[str], str | None]
 
 def classify(license_id: str, classifier: Classifier | None = None) -> str:
     """The §7.1 class ``license_id`` falls in. Unrecognized → ``proprietary`` (fails closed)."""
+    if license_id == NO_ASSERTION:
+        return MOST_RESTRICTIVE  # not a license, so not a deployment's to classify
     own = classifier(license_id) if classifier is not None else None
     if own is not None:
         return own
@@ -121,5 +125,5 @@ class LicensePolicy:
         return {"allowlist": list(self.allowlist) if self.allowlist is not None else "all"}
 
 
-#: The commons default: record the class, gate on nothing but its absence (KFT §4.3).
+#: The commons default: record the class and gate on nothing (KFT §4.3).
 DEFAULT_POLICY = LicensePolicy()

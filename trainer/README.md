@@ -296,7 +296,10 @@ inline, positionally (FT-O), and that is what admission reads:
 
 A base, pack or media asset whose license nobody resolved counts as `proprietary` in that union, and
 the model's lineage carries SPDX's `NOASSERTION` for it. The stock resolver cannot look one up, so
-every model it admits says so until a deployment injects a real one.
+until a deployment injects a real one every plan reads `proprietary` and lists those inputs under
+`unlicensed`. A deployment that trains only on some classes overrides `get_license_policy`, which
+both `/invoke` and `/datasets` admit under. An allowlist that includes `proprietary` also lets
+unlicensed inputs through.
 
 The trust tier stays **descriptive** — a `personal` corpus its owner is happy to publish is not
 pinned, and a `curated` corpus that must not leave is not green-lit. That is FT-N, and it is why

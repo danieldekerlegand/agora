@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import pytest
+from fastapi.testclient import TestClient
 
 from agora_trainer.admission import admit
+from agora_trainer.app import BRIDGE_PATH, app, get_license_policy
 from agora_trainer.licensing import (
     DEFAULT_POLICY,
     LicensePolicy,
@@ -12,8 +14,9 @@ from agora_trainer.licensing import (
     union_class,
 )
 from agora_trainer.lineage import union_license
+from agora_trainer.manifest import INVOKE_PATH
 from agora_trainer.resolve import RecordFacts, ResolvedInputs, static_resolver
-from conftest import exhaust_header, exhaust_job
+from conftest import exhaust_header, exhaust_job, valid_text_job
 
 
 class TestClassification:
@@ -84,18 +87,47 @@ class TestTheAdmissionPosture:
         assert "proprietary" in problem.message
         assert "§5.4" in problem.message  # names what the output would have inherited
 
-    def test_the_refusal_names_the_input_that_declared_no_license(self) -> None:
+    def test_the_refusal_names_every_input_that_declared_no_license(self) -> None:
         policy = LicensePolicy(allowlist=("public-domain", "permissive"))
         resolver = static_resolver(
             ResolvedInputs(
                 base=RecordFacts(ref="refkb:model:qwen"),
+                knowledge=(RecordFacts(ref="kgp:pack:sha256-1"),),
+                media=(RecordFacts(ref="mediastore:asset:blake3-1"),),
                 records=(RecordFacts(ref="mediastore:asset:blake3-e9d7a1", license="MIT"),),
             )
         )
         admission = admit(exhaust_job(), licenses=policy, resolver=resolver)
         problem = admission.report.problems[0]
         assert problem.code == "license-refused"
-        assert "no license is declared for refkb:model:qwen" in problem.message
+        named = "refkb:model:qwen, kgp:pack:sha256-1, mediastore:asset:blake3-1"
+        assert f"no license is declared for {named}, which" in problem.message
+
+    def test_a_deployment_classifier_cannot_license_what_nobody_declared(self) -> None:
+        policy = LicensePolicy(classifier=lambda _: "permissive")
+        assert ResolvedInputs(base=RecordFacts(ref="b")).union_license(policy) == "proprietary"
+
+    @pytest.mark.parametrize("token", ["NOASSERTION", "noassertion"])
+    def test_a_header_that_declines_to_say_is_a_header_with_no_license(self, token: str) -> None:
+        dataset = {
+            "records": ["mediastore:asset:blake3-e9d7a1"],
+            "header": [exhaust_header(license=token)],
+        }
+        admission = admit(exhaust_job(dataset=dataset))
+        assert [problem.code for problem in admission.report.problems] == ["license-missing"]
+
+    @pytest.mark.parametrize("path", [INVOKE_PATH, BRIDGE_PATH])
+    def test_both_intakes_admit_under_the_deployment_policy(self, path: str) -> None:
+        policy = LicensePolicy(allowlist=("public-domain", "permissive", "attribution"))
+        job = valid_text_job()
+        app.dependency_overrides[get_license_policy] = lambda: policy
+        try:
+            response = TestClient(app).post(path, json=job)
+        finally:
+            app.dependency_overrides.pop(get_license_policy)
+        assert response.status_code == 422
+        assert job["base_model"] in response.text
+        assert "license-refused" in response.text
 
     def test_an_admitted_corpus_under_the_same_allowlist_passes(self) -> None:
         policy = LicensePolicy(allowlist=("public-domain", "permissive", "attribution"))

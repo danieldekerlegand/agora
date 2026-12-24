@@ -37,6 +37,7 @@ from .config import TrainerConfig
 from .engine import EngineAdapter, EngineRefusal
 from .grant import Grant
 from .journal import RunJournal, RunRegistry
+from .licensing import DEFAULT_POLICY, LicensePolicy
 from .lineage import ArtifactBundle
 from .manifest import (
     AGENT_CARD_PATH,
@@ -168,6 +169,18 @@ def get_ladder() -> tuple[EngineAdapter, ...]:
 LadderDep = Annotated[tuple[EngineAdapter, ...], Depends(get_ladder)]
 
 
+def get_license_policy() -> LicensePolicy:
+    """The §4.3 posture both intakes admit under — `/invoke` and the `/datasets` bridge.
+
+    A deployment that trains only on some license classes overrides this one seam, so a job its
+    bridge refuses cannot be sent straight to `/invoke` instead. The default admits every class.
+    """
+    return DEFAULT_POLICY
+
+
+LicensesDep = Annotated[LicensePolicy, Depends(get_license_policy)]
+
+
 def get_dispatch() -> Dispatch:
     """How an admitted job reaches the selected provider — a direct `invoke` over HTTP."""
     return http_dispatch()
@@ -206,7 +219,13 @@ def kcb_manifest(config: ConfigDep, ladder: LadderDep) -> dict[str, Any]:
 
 
 @app.post(INVOKE_PATH)
-async def invoke(request: Request, config: ConfigDep, runs: RunsDep, ladder: LadderDep) -> Response:
+async def invoke(
+    request: Request,
+    config: ConfigDep,
+    runs: RunsDep,
+    ladder: LadderDep,
+    licenses: LicensesDep,
+) -> Response:
     """`invoke` the `finetune` capability (KCB §4) — admit the job, then stream §6 telemetry.
 
     Admission (KFT §3/§4.2/§7) runs first, over the full gate: an unreadable body is a usage
@@ -239,7 +258,7 @@ async def invoke(request: Request, config: ConfigDep, runs: RunsDep, ladder: Lad
     except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
         return _reject(_usage_report("request body is not valid JSON"))
     try:
-        events = run(payload, ladder=ladder, grant=_grant_from(request))
+        events = run(payload, ladder=ladder, grant=_grant_from(request), licenses=licenses)
     except RunRejected as exc:
         return _reject(exc.report)
     except EngineRefusal as exc:
@@ -460,7 +479,11 @@ def _telemetry_response(events: Iterator[bytes], job: str) -> StreamingResponse:
 
 @app.post(BRIDGE_PATH)
 async def datasets(
-    request: Request, config: ConfigDep, directory: DirectoryDep, dispatch: DispatchDep
+    request: Request,
+    config: ConfigDep,
+    directory: DirectoryDep,
+    dispatch: DispatchDep,
+    licenses: LicensesDep,
 ) -> Response:
     """The KFT dataset bridge (§4.1) — a producer offers its training exhaust *by reference*.
 
@@ -490,6 +513,7 @@ async def datasets(
     result = submit(
         payload,
         grant=_grant_from(request),
+        licenses=licenses,
         directory=directory,
         dispatch=dispatch,
         provider=request.headers.get(PROVIDER_HEADER),

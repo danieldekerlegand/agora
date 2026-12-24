@@ -51,7 +51,8 @@ class RecordFacts:
     @property
     def license_id(self) -> str:
         """The declared license, or SPDX's ``NOASSERTION`` where none was (§4.3)."""
-        return (self.license or "").strip() or NO_ASSERTION
+        declared = (self.license or "").strip()
+        return NO_ASSERTION if declared.upper() in ("", NO_ASSERTION) else declared
 
 
 @dataclass(frozen=True)
@@ -141,10 +142,10 @@ def default_resolver(job: dict[str, Any]) -> ResolvedInputs:
     """The offline stand-in: every *fetchable* input ``exportable``, nominally sized (KFT §4.1).
 
     Honest about what it can know without a live fabric: it cannot `fetch` real KMI/KGP metadata,
-    so it does not pretend to — an unrestricted, nominally-sized corpus for the pack and asset
-    refs. The ``dataset.records[]`` files are not a guess: :func:`record_facts` reads their
-    declared headers, which ride the manifest for exactly this reason. A deployment injects a
-    resolver that returns the fetched facts; a test injects :func:`static_resolver`.
+    so it does not pretend to — an exportable, nominally-sized corpus of unknown license for the
+    pack and asset refs. The ``dataset.records[]`` files are not a guess: :func:`record_facts`
+    reads their declared headers, which ride the manifest for exactly this reason. A deployment
+    injects a resolver that returns the fetched facts; a test injects :func:`static_resolver`.
     """
     dataset = job.get("dataset", {}) or {}
     base = RecordFacts(ref=str(job.get("base_model", "")))

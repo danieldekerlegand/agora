@@ -41,6 +41,7 @@ from .engine import (
 )
 from .grant import UNGATED, Grant
 from .launcher import ReferenceLauncher
+from .licensing import DEFAULT_POLICY, LicensePolicy
 from .llama_factory import LlamaFactoryAdapter
 from .preference import PreferenceAdapter, RecordsFetch, no_records
 from .resolve import Resolver, default_resolver
@@ -141,11 +142,14 @@ def run(
     ladder: Iterable[EngineAdapter] = LADDER,
     grant: Grant = UNGATED,
     resolver: Resolver = default_resolver,
+    licenses: LicensePolicy = DEFAULT_POLICY,
 ) -> Iterator[TelemetryEvent]:
     """Admit + run ``job``, returning the §6 telemetry stream as a generator.
 
-    ``grant`` is the §7 spend ceiling and ``resolver`` the §4.2/§7 input-facts resolver (both
-    default to the offline stand-ins). Raises :class:`RunRejected` (any admission failure —
+    ``grant`` is the §7 spend ceiling, ``resolver`` the §4.2/§7 input-facts resolver (both
+    default to the offline stand-ins) and ``licenses`` the deployment's §4.3 policy.
+
+    Raises :class:`RunRejected` (any admission failure —
     shape, egress, placement, or budget), :class:`~agora_trainer.engine.UnsupportedJob` (no rung
     serves the pair), :class:`~agora_trainer.engine.EngineNotConfigured` (the rung exists but
     has no engine wired — the default ``ladder``, agora ADR-0001),
@@ -157,7 +161,7 @@ def run(
     refusal reaches the caller at dispatch rather than part-way through a stream. Iterating the
     result only streams events.
     """
-    admission = admit(job, grant=grant, resolver=resolver)
+    admission = admit(job, grant=grant, resolver=resolver, licenses=licenses)
     if not admission.ok or admission.plan is None:
         raise RunRejected(admission.report)
     plan = admission.plan
