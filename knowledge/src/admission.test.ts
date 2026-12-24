@@ -117,6 +117,34 @@ describe('admitClaims — the four first-class axes', () => {
     expect(only(admitClaims([unknown], { relations }).rejected).code).toBe('license-refused');
   });
 
+  it('decides on license alone when the record carries reproduction terms (KGP 0.6.1 §7.1.1)', () => {
+    // §7.1.1: `license` stays the single admission field and `provenance.reproduction` is never an
+    // admission input — open holder terms on a public-domain-by-age work do not admit a record
+    // whose license the allowlist refuses, and non-commercial holder terms do not refuse one whose
+    // license it admits. (A consumer MAY re-check; this one does not, and states no mapping.)
+    const reproduction = (holder: string) => ({
+      underlyingWork: 'public-domain-by-age',
+      reproductionRight: { jurisdiction: 'US', status: 'none' },
+      holderTerms: { class: holder, url: 'https://example.org/terms', retrieved_at: '2026-10-31' },
+    });
+    const refused: Claim = {
+      ...HERBARIUM,
+      license: 'PROPRIETARY',
+      prov: { source: 'herbarium', confidence: 0.94, reproduction: reproduction('open') },
+    };
+    expect(only(admitClaims([refused], { relations }).rejected).code).toBe('license-refused');
+    const admitted: Claim = {
+      ...HERBARIUM,
+      license: 'CC0-1.0',
+      prov: { source: 'herbarium', confidence: 0.94, reproduction: reproduction('non-commercial') },
+    };
+    const result = admitClaims([admitted], { relations });
+    expect(result.rejected).toEqual([]);
+    expect(result.admitted[0]?.licenseClass).toBe('public-domain');
+    // And it is excluded from the claim hash (§3.1): the id is the one the bare record mints.
+    expect(result.admitted[0]?.id).toBe(claimId(HERBARIUM, ROWS.get('same_as') as RelationRow));
+  });
+
   it('requires a license at all (§7.1) and a prov.source (§7)', () => {
     const unlicensed: Claim = {
       world: HERBARIUM.world,
