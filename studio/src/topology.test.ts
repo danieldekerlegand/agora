@@ -23,6 +23,7 @@ import {
   resolveNodes,
   topologyOf,
   type Discovery,
+  type TopologyEdge,
 } from './topology.ts';
 
 const kcb_version = SPEC_VERSIONS.kcb;
@@ -64,6 +65,10 @@ const UNREACHABLE: CapabilityManifest = {
   endpoints: {},
   capabilities: [{ name: 'describe' }],
 };
+
+/** The edges as a view draws them, without the names they are logged under (tested apart). */
+const unnamed = (edges: readonly TopologyEdge[]) =>
+  edges.map((edge) => ({ ...edge, statedAs: undefined }));
 
 function indexed(...manifests: CapabilityManifest[]) {
   const registry = createRegistry();
@@ -255,7 +260,7 @@ describe('an edge is typed by which side of the discovery index it ends on', () 
   it('calls a link between two discovered participants internal, and one leaving the index external', async () => {
     const topology = await discoverTopology({ discovery: indexed(FREE, PAID), observed });
 
-    expect(topology.edges).toEqual([
+    expect(unnamed(topology.edges)).toEqual([
       // No transport was observed for this one, so it is named from the address the registry
       // handed back — the SDK's projection, not a second guess at it.
       { from: FREE.identity, to: PAID.identity, scope: 'internal', transport: 'a2a' },
@@ -333,7 +338,7 @@ describe('a participant somebody described carries what they wrote down about it
       observed: { ...described, connections: [{ from: 'example:agent:unaddressed', to: OUTSIDE }] },
     });
 
-    expect(edges).toEqual([
+    expect(unnamed(edges)).toEqual([
       { from: 'example:agent:unaddressed', to: OUTSIDE, scope: 'external', transport: 'mcp' },
     ]);
   });
@@ -360,7 +365,7 @@ describe('a cross-plane route is the registry path-finding, drawn', () => {
       routes: [route],
     });
 
-    expect(topology.edges).toEqual([
+    expect(unnamed(topology.edges)).toEqual([
       {
         from: FREE.identity,
         to: CROSSING.identity,
@@ -422,7 +427,7 @@ describe('two addresses for one entity are one node, because the resolver says s
       },
     });
 
-    expect(topology.edges).toEqual([
+    expect(unnamed(topology.edges)).toEqual([
       { from: TWIN_HERE.identity, to: FREE.identity, scope: 'internal', transport: 'mcp' },
     ]);
   });
@@ -497,5 +502,36 @@ describe('the whole picture is addresses and rulings, and nothing that could car
       edges: [],
     });
     expect(edgesOf([], [])).toEqual([]);
+  });
+});
+
+describe('a connection is named by how it was stated, not by where it resolves today', () => {
+  const link = { from: FREE.identity, to: PAID.identity };
+
+  it('leaves out a transport the far end’s address merely implied', async () => {
+    const { edges } = await discoverTopology({
+      discovery: indexed(FREE, PAID),
+      observed: { connections: [link] },
+    });
+    expect(edges[0]?.transport).toBe('a2a');
+    expect(edges[0]?.statedAs).toEqual([`${FREE.identity}→${PAID.identity}::`]);
+  });
+
+  it('keeps every name, and the operator’s mark, when two links are drawn as one', async () => {
+    const { edges } = await discoverTopology({
+      discovery: indexed(FREE, PAID),
+      observed: {
+        connections: [
+          { ...link, transport: 'a2a' },
+          { ...link, expected: 'unwatchable' },
+        ],
+      },
+    });
+    expect(edges).toHaveLength(1);
+    expect(edges[0]?.expected).toBe('unwatchable');
+    expect(edges[0]?.statedAs).toEqual([
+      `${FREE.identity}→${PAID.identity}:a2a:`,
+      `${FREE.identity}→${PAID.identity}::`,
+    ]);
   });
 });

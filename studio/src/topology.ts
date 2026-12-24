@@ -100,6 +100,25 @@ export interface TopologyEdge extends Connection {
    * crossing while planning the route; Studio never infers one from a pair of manifests.
    */
   crossPlane?: boolean;
+  /**
+   * What this connection was called by whoever stated it: one name per link that landed on the
+   * edge, first one first ({@link statedName}).
+   *
+   * The ends and the transport above are today's answer — a merge re-points an end, and a far end
+   * that changes its address changes the transport. The name does not move with them, so it is
+   * what makes a connection the same connection on the next pass.
+   */
+  statedAs?: readonly string[];
+}
+
+/**
+ * The name of a link in the words it was stated in. A transport nobody stated is left out, even
+ * where the far end's address implies one, because it changes when that address does.
+ */
+export function statedName(
+  link: Pick<TopologyEdge, 'from' | 'to' | 'transport' | 'capability'>,
+): string {
+  return `${link.from}→${link.to}:${link.transport ?? ''}:${link.capability ?? ''}`;
 }
 
 /** Nodes and the links between them: the whole picture a view draws. */
@@ -109,7 +128,8 @@ export interface Topology {
 }
 
 /** A link before it has been scoped — an observed connection, or one hop of a planned route. */
-type Link = Connection & Partial<Pick<TopologyEdge, 'capability' | 'plane' | 'crossPlane'>>;
+type Link = Connection &
+  Partial<Pick<TopologyEdge, 'capability' | 'plane' | 'crossPlane' | 'statedAs'>>;
 
 /**
  * The discovery surface Studio reads — structurally the registry's own `find` (plus `path`).
@@ -317,6 +337,9 @@ export async function resolveNodes(
  * Transport is the observation when the link carried one, and otherwise the transport the far
  * end's published address is dialed over — `transportOf` from the SDK, so the naming is the
  * one projection the whole tree shares rather than a second guess at it.
+ *
+ * Links that come out as the same edge are drawn once. The edge keeps every name it was stated
+ * under, and the first {@link Connection.expected} anybody gave it.
  */
 export function edgesOf(
   nodes: readonly TopologyNode[],
@@ -328,7 +351,7 @@ export function edgesOf(
   const byIdentity = new Map(nodes.map((node) => [node.identity, node]));
 
   const edges: TopologyEdge[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, TopologyEdge>();
   for (const link of links) {
     const from = canonical.get(link?.from?.trim() ?? '');
     const to = canonical.get(link?.to?.trim() ?? '');
@@ -337,7 +360,10 @@ export function edgesOf(
     const target = byIdentity.get(to);
     const scope: EdgeScope =
       byIdentity.get(from)?.discovered && target?.discovered ? 'internal' : 'external';
-    const edge: TopologyEdge = { from, to, scope };
+    const statedAs = link.statedAs ?? [
+      statedName({ ...link, from: link.from.trim(), to: link.to.trim() }),
+    ];
+    const edge: TopologyEdge = { from, to, scope, statedAs };
 
     const transport = link.transport?.trim() || transportAt(target);
     if (transport) edge.transport = transport;
@@ -347,8 +373,13 @@ export function edgesOf(
     if (link.crossPlane) edge.crossPlane = true;
 
     const key = `${from} ${to} ${edge.transport ?? ''} ${edge.capability ?? ''}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const drawn = seen.get(key);
+    if (drawn) {
+      drawn.statedAs = [...new Set([...(drawn.statedAs ?? []), ...statedAs])];
+      if (!drawn.expected && edge.expected) drawn.expected = edge.expected;
+      continue;
+    }
+    seen.set(key, edge);
     edges.push(edge);
   }
   return edges;
@@ -382,6 +413,8 @@ export function pathEdges(path?: CapabilityPath | null): TopologyEdge[] {
       capability: consumer.capability,
       plane: producer.output.plane,
     };
+    // Named before the transport goes on: the plan states the hop, the address implies the rest.
+    edge.statedAs = [statedName(edge)];
     const transport =
       consumer.endpoint === undefined
         ? transportOf(consumer.address)

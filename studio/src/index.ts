@@ -56,6 +56,7 @@ export {
   nodesOf,
   pathEdges,
   resolveNodes,
+  statedName,
   topologyOf,
   type Discovery,
   type EdgeScope,

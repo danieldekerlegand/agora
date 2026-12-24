@@ -9,6 +9,7 @@
  * sample data authored for this file (`.example` hostnames), known to no source in the shell.
  */
 import { createRegistry } from '@agora/registry';
+import type { ResolvedIdentity } from '@agora/resolver';
 import { SPEC_VERSIONS, type CapabilityManifest } from '@agora/schemas';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -16,14 +17,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App.tsx';
 import { Connections } from './Connections.tsx';
 import { Stage } from './Stage.tsx';
-import { EMPTY_BACKBONE } from './backbone.ts';
+import { EMPTY_BACKBONE, type Backbone } from './backbone.ts';
 import {
   monitorConnections,
   type ConnectionProbe,
   type Observation,
 } from './connection.ts';
 import { trackConnections, type ConnectionRecord } from './history.ts';
-import { topologyOf, type Topology, type TopologyNode } from './topology.ts';
+import {
+  topologyOf,
+  type IdentityResolver,
+  type Topology,
+  type TopologyNode,
+} from './topology.ts';
 
 const kcb_version = SPEC_VERSIONS.kcb;
 
@@ -150,7 +156,8 @@ describe('a far end watched some other way, or not meant to be', () => {
       observed: { connections: [{ from: CALLER.identity, to: PEER.identity }] },
     });
     const probe = () => ({ answered: true, status: 200 });
-    render(<Connections connections={trackConnections(null, await monitorConnections(graph, { probe }))} />);
+    const pass = await monitorConnections(graph, { probe });
+    render(<Connections connections={trackConnections(null, pass)} />);
     return rows()[0];
   }
 
@@ -238,5 +245,56 @@ describe('the panel follows the statuses as they change', () => {
     expect(rows()[0]).toContain('down');
     // Same element, not a fresh document: the status moved inside the tree that was mounted.
     expect(screen.getByRole('main', { name: 'studio stage' })).toBe(stage);
+  });
+
+  it('keeps an outage on screen when discovery loses the peer, merged identity and all', async () => {
+    const twin: CapabilityManifest = { ...SERVER, identity: 'sample:agent:server-twin' };
+    const resolver: IdentityResolver = {
+      resolve: ({ id }) =>
+        ({
+          id: id === twin.identity ? SERVER.identity : id,
+          sameAs: [],
+        }) as unknown as ResolvedIdentity,
+    };
+    // Described under the twin's name; discovery and the resolver make it the server.
+    const observed = {
+      participants: [{ identity: twin.identity }],
+      connections: [{ from: CLIENT.identity, to: twin.identity }],
+    };
+    const before = createRegistry();
+    for (const manifest of [CLIENT, SERVER, twin]) before.register(manifest);
+    const after = createRegistry();
+    after.register(CLIENT);
+    const monitor = { probe: answering({ answered: true, status: 200 }) };
+
+    const { rerender } = render(
+      <App discovery={{ discovery: before, resolver, observed }} monitor={monitor} />,
+    );
+    await waitFor(() => expect(rows()[0]).toContain('far end up'));
+
+    rerender(<App discovery={{ discovery: after, resolver, observed }} monitor={monitor} />);
+    await waitFor(() => expect(rows()[0]).toContain('far end down'));
+    expect(rows()[0]).toContain('no longer publishes the address it was dialed at');
+  });
+});
+
+describe('a peer the config marks unwatchable', () => {
+  const backbone: Backbone = {
+    participants: [
+      { identity: 'sample:agent:a' },
+      { identity: 'sample:agent:b', expected: 'unwatchable' },
+    ],
+    connections: [{ from: 'sample:agent:a', to: 'sample:agent:b' }],
+  };
+
+  it('reads closed on the page a config alone draws, with nothing watching anything', () => {
+    render(<App backbone={backbone} />);
+    expect(rows()[0]).toContain('closed unwatchable by design');
+  });
+
+  it('reads closed beside discovery whose host supplied no probe', async () => {
+    const registry = createRegistry();
+    render(<App backbone={backbone} discovery={{ discovery: registry }} monitor={{}} />);
+    await waitFor(() => expect(rows()[0]).toContain('closed unwatchable by design'));
   });
 });

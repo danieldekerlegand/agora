@@ -114,10 +114,10 @@ describe('a status is what came back', () => {
     expect(statusOf()).toBe('unknown');
     expect(statusOf(null)).toBe('unknown');
     expect(healthOf()).toEqual({
-        status: 'unknown',
-        detail: 'not probed',
-        unwatched: 'not-probed',
-      });
+      status: 'unknown',
+      detail: 'not probed',
+      unwatched: 'not-probed',
+    });
   });
 
   it('carries the far end’s own words and the round trip into the reading', () => {
@@ -338,6 +338,23 @@ describe('a provider that serves neither MCP nor A2A', () => {
       endpoint: 'https://plain.example',
       transport: 'http',
     });
+  });
+
+  it('never blames a peer for an address a GET could not reach', async () => {
+    const plain = 'https://plain.example';
+    const mixed = http({ events: 'wss://plain.example/events', http: plain });
+    const fetch = fetching({ [plain]: answers(200) });
+    const { edges } = await monitorConnections(mixed, { probe: httpProbe(fetch) });
+    expect(edges[0]?.health.status).toBe('up');
+
+    const graph = http({ grpc: 'grpc://plain.example' });
+    const other = await monitorConnections(
+      { ...graph, nodes: graph.nodes.map((node) => ({ ...node, reachable: true })) },
+      { probe: httpProbe(fetch) },
+    );
+    expect(other.edges[0]?.health.status).toBe('unknown');
+    expect(other.edges[0]?.health.detail).toMatch(/no address studio can dial/);
+    expect(fetch.dialed).toHaveLength(1);
   });
 });
 

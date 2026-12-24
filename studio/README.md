@@ -36,7 +36,9 @@ unrecognized one is refused rather than guessed at — and draws exactly the fab
       "expected": "watchable | unwatchable"
     }
   ],
-  "connections": [{ "from": "<identity>", "to": "<identity>", "transport": "a2a" }]
+  "connections": [
+    { "from": "<identity>", "to": "<identity>", "transport": "a2a", "expected": "watchable" }
+  ]
 }
 ```
 
@@ -50,7 +52,8 @@ Studio does not, and it validates them where it shows them rather than trusting 
 `expected` is your own word on whether a peer can be watched from where Studio runs. Mark a peer
 that is closed on purpose `unwatchable` and connections to it read `closed` (*unwatchable by
 design*) and are never dialed, so `unknown` is left for the ones worth looking into. The same field
-on a connection overrides its far end's. Studio never infers it.
+on a connection overrides its far end's. Studio never infers it. A host that hands in its own
+`discovery.observed` replaces the config's picture, so it carries these marks itself.
 
 That file **lives with you**, in the project whose fabric it describes; nothing like it ships
 here, and Studio never goes and fetches one. The host hands the contents in — the browser entry
@@ -140,7 +143,7 @@ a probe's request goes to one address and its answer comes back to the prober, w
 direct connection *beside* the one being reported on, never a tap on it (ADR-0001 decisions 3 and
 7). The `fetch` is an argument, like every other seam here — Studio opens no transport of its own.
 
-The line is drawn at **answered versus not**: a link that carried a round trip works however
+The line is drawn at **answered versus not**: a far end that answered at all is there, however
 unhappy the answer, so a refusal or a 5xx (or a JSON-RPC `error` at HTTP 200, which is how MCP
 refuses) is `degraded` and only silence is `down`. A connection nobody probed is `unknown` — a
 reading, never a default. A monitor that reported silence as health would be worse than no
@@ -151,10 +154,12 @@ Three limits of that reading are stated rather than hidden:
 - **It is about the far end.** The probe dials `to`, so the panel says *far end up*. It cannot say
   whether the near end is running.
 - **Watching is not invoking.** A provider that publishes neither `mcp` nor `a2a` is watched with a
-  GET of another address it does publish (its `manifest` first), and the row names which. Peers
-  still invoke over MCP or A2A only.
+  GET of another `http(s)` address it does publish (its `manifest` first), and the row names which.
+  There, `degraded` may only mean that nothing is served at that exact path. Peers still invoke
+  over MCP or A2A only.
 - **An address that disappears is an outage.** A far end that was dialed before and now publishes no
-  address reads `down` and keeps its history; only one that never published an address is `unknown`.
+  address reads `down` and keeps its history, because a connection is logged under the name it was
+  stated by and not under the address it currently resolves to; only one that never published an address is `unknown`.
   A host that knows why it could not read a peer passes the error as that participant's `problem`,
   and the row shows it.
 

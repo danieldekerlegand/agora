@@ -9,7 +9,7 @@
  * address and its answer comes back to the prober, which is a *second* direct connection
  * beside the one being reported on, not a tap on it (ADR-0001 decisions 3 and 7).
  *
- * Three things follow, and they are the whole file:
+ * Four things follow, and they are the whole file:
  *
  * 1. **The dial is an argument.** {@link httpProbe} is handed the fetch, the way `topology.ts`
  *    is handed the discovery surface and `config.ts` is handed text. This area still opens no
@@ -20,7 +20,7 @@
  *    GET of the peer's Agent Card, and `console/src/kcs/mcp-wire.ts` opens MCP with a JSON-RPC
  *    `initialize` carrying the official SDK's pinned {@link LATEST_PROTOCOL_VERSION}. Those
  *    first legs are what a probe replays — the same request production makes, so a green
- *    reading means the link production uses actually works. {@link ProbeFetch} is likewise the
+ *    reading means the far end answers what production would ask it. {@link ProbeFetch} is likewise the
  *    console's `HttpFetch` seam (`console/src/kcs/http.ts`) narrowed to what a probe needs:
  *    structural, so the platform `fetch` satisfies it and a test satisfies it in ten lines.
  *    It is restated rather than imported for the reason `topology.ts` restates `Discovery` —
@@ -126,14 +126,15 @@ export interface MonitorOptions {
 /** What a monitor says when it had no reading, and why it had none. */
 const UNPROBED = 'not probed';
 const NO_ADDRESS = 'the far end publishes no address to dial';
+const UNDIALABLE = 'the far end publishes no address studio can dial';
 const NO_READING = 'the probe returned no reading';
 const BY_DESIGN = 'unwatchable by design';
 
 /**
  * The status one observation implies.
  *
- * The split that matters is *answered* versus *not*: a connection that carried a round trip is
- * a working connection however unhappy the answer, so a refusal or a 5xx is `degraded` and only
+ * The split that matters is *answered* versus *not*: a far end that
+ * answered at all is there, however unhappy the answer, so a refusal or a 5xx is `degraded` and only
  * silence is `down`. A protocol-level error at HTTP 200 — a JSON-RPC `error` envelope, which is
  * how MCP refuses — counts as unhappy too, or every MCP refusal would read as health.
  */
@@ -165,10 +166,13 @@ export function healthOf(observation?: Observation | null): ConnectionHealth {
  * link the two participants actually hold. Otherwise the SDK's preference order decides, and
  * every address the KINP resolver folded into this node is tried before giving up.
  *
- * Last comes any other address the provider published. `endpointFor` rightly ignores those,
- * because it answers where to *invoke* and KCB's verbs run over MCP or A2A. Watching asks less:
- * a provider serving only `http` is one GET away from saying it is there. `manifest` is tried
- * first, being a document that a plain GET is meant to fetch. Returning `undefined` is the honest answer for a peer that is on the graph but published nothing: the
+ * Last comes any other `http(s)` address the provider published. `endpointFor` rightly ignores
+ * those, because it answers where to *invoke* and KCB's verbs run over MCP or A2A. Watching asks
+ * less: a provider serving only `http` is one GET away from saying it is there. `manifest` is
+ * tried first, being a document that a plain GET is meant to fetch. An address of any other scheme
+ * is not one a GET can reach, and a dial that could never work must not be blamed on the peer.
+ *
+ * Returning `undefined` is the honest answer for a peer that published nothing dialable: the
  * monitor reports `unknown` for it rather than inventing a URL to fail against.
  */
 export function directLink(
@@ -195,7 +199,7 @@ export function directLink(
       : { identity: node.identity, endpoint, transport };
   }
   for (const { endpoints } of addresses) {
-    const published = Object.entries(endpoints).filter(([, url]) => Boolean(url));
+    const published = Object.entries(endpoints).filter(([, url]) => /^https?:/i.test(url ?? ''));
     const [transport, endpoint] =
       published.find(([name]) => name === 'manifest') ?? published[0] ?? [];
     if (transport && endpoint) return { identity: node.identity, endpoint, transport };
@@ -209,13 +213,19 @@ function undialed(
   link: DirectLink | undefined,
   node: TopologyNode | undefined,
 ): ConnectionHealth | undefined {
-  if ((edge.expected ?? node?.expected) === 'unwatchable') {
-    return { status: 'closed', detail: BY_DESIGN, unwatched: 'by-design' };
-  }
+  const closed = closedBy(edge, node);
+  if (closed) return closed;
   if (link) return undefined;
   // Somebody did look, and what they learned is that it could not be read.
   if (node?.problem) return { status: 'down', detail: node.problem };
-  return { status: 'unknown', detail: NO_ADDRESS, unwatched: 'no-address' };
+  const detail = node?.reachable ? UNDIALABLE : NO_ADDRESS;
+  return { status: 'unknown', detail, unwatched: 'no-address' };
+}
+
+/** The reading for a connection the operator said not to watch — with or without a probe. */
+function closedBy(edge: TopologyEdge, node?: TopologyNode): ConnectionHealth | undefined {
+  if ((edge.expected ?? node?.expected) !== 'unwatchable') return undefined;
+  return { status: 'closed', detail: BY_DESIGN, unwatched: 'by-design' };
 }
 
 /**
@@ -279,7 +289,11 @@ export function unwatchedConnections(topology: Topology): MonitoredTopology {
     nodes: [...topology.nodes],
     edges: topology.edges.map((edge) => ({
       ...edge,
-      health: healthOf(),
+      health:
+        closedBy(
+          edge,
+          topology.nodes.find((node) => node.identity === edge.to),
+        ) ?? healthOf(),
     })),
   };
 }

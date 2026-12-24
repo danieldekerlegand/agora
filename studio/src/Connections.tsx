@@ -1,7 +1,7 @@
 /**
  * The connection panel — what each link in the user's setup is doing, and for how long.
  *
- * The graph says which connections exist; this says whether they work. Every row is a
+ * The graph says which connections exist; this says whether their far ends answer. Every row is a
  * {@link ConnectionRecord}: a status somebody actually observed over the real direct link
  * (`connection.ts`), how long it has held that status, and — when it is unhappy — the far
  * end's own words for why, most recent first. Nothing on the row is computed here.
@@ -28,7 +28,7 @@ export function Connections({ connections }: ConnectionsProps) {
       <h2 id="studio-connection-health">connection health</h2>
       {connections.length > 0 ? (
         <p className="studio-note">
-          each reading is the far end answering studio directly; it does not say whether the near
+          a status is the far end’s alone, as seen from studio; it does not say whether the near
           end is running
         </p>
       ) : null}

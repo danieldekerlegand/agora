@@ -232,23 +232,51 @@ describe('a far end whose address goes away', () => {
     expect(only(twice).heldMs).toBeUndefined();
   });
 
-  it('is not claimed by a connection that stated its own transport', async () => {
+  /** The peer as it is found on one pass: at these addresses, or not read for this reason. */
+  const found = (endpoints: Record<string, string>, problem?: string): TopologyNode => ({
+    ...GONE,
+    address: { identity: PEER.identity, endpoints },
+    ...(problem && { problem }),
+  });
+  const mcp = 'https://peer.example/mcp';
+  const refused = { answered: false, reason: 'refused' };
+
+  it('keeps one history while the far end’s addresses come, change and go', async () => {
+    let log = await pass(null, fabric(found({ mcp })), 1_000, refused);
+    log = await pass(log, fabric(found({ manifest: 'https://peer.example/m' })), 2_000, refused);
+    log = await pass(log, fabric(found({ a2a: 'https://peer.example/card' })), 3_000, refused);
+
+    expect(only(log).heldMs).toBe(2_000);
+    expect(only(log).errors).toEqual([{ detail: 'refused', status: 'down', at: 3_000, count: 3 }]);
+  });
+
+  it('still shows what the host could not read, once the peer is back', async () => {
+    const lost = await pass(null, fabric(found({}, 'fetch failed')), 1_000, up);
+    expect(only(lost).health.status).toBe('down');
+
+    const back = only(await pass(lost, fabric(found({ mcp })), 2_000, up));
+    expect(back.health.status).toBe('up');
+    expect(back.errors[0]?.detail).toBe('fetch failed');
+  });
+
+  it('follows two links that were one row while the far end’s address said they were', async () => {
     const graph = (node: TopologyNode): Topology =>
       topologyOf({
         nodes: [CALLER, node],
         observed: {
           connections: [
-            { from: CALLER.identity, to: PEER.identity, transport: 'a2a' },
+            { from: CALLER.identity, to: PEER.identity, transport: 'mcp' },
             { from: CALLER.identity, to: PEER.identity },
           ],
         },
       });
     const before = await pass(null, graph(PEER), 1_000, up);
-    const after = trackConnections(
+    expect(before).toHaveLength(1);
+
+    const apart = trackConnections(
       before,
       await monitorConnections(graph(GONE), { probe: () => up }),
     );
-    expect(after.map((record) => record.key)).toEqual(before.map((record) => record.key));
-    expect(after.map((record) => record.health.status)).toEqual(['down', 'down']);
+    expect(apart.map((record) => record.health.status)).toEqual(['down', 'down']);
   });
 });
