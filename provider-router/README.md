@@ -176,9 +176,10 @@ Four vendors then resolve to real rungs: Anthropic (text), Gemini (text and imag
 (text) and Runway (image and video). Each has a default model, overridable with
 `AGORA_PROVIDER_<NAME>_MODEL`. Every other pair stays `pending-adapter`: LiteLLM does not cover it
 *in the modality this router routes it for*, or answers in a shape the route cannot relay, and an
-honest refusal beats a translation nobody verified. One caution: LiteLLM submits a Runway image to
-`AGORA_PROVIDER_RUNWAY_BASE_URL` but polls for it at Runway's own address, so do not point that
-variable at a proxy for images. The gaps are listed at the top of
+honest refusal beats a translation nobody verified. LiteLLM always sends Replicate
+requests, and polls for Runway images, at the vendor's own address, so with
+`AGORA_PROVIDER_REPLICATE_BASE_URL` or `AGORA_PROVIDER_RUNWAY_BASE_URL` set that rung is refused
+rather than sent somewhere you did not choose. The gaps are listed at the top of
 [`litellm_dispatch.py`](src/agora_provider_router/litellm_dispatch.py).
 
 It is **off by default and optional** for two reasons: 86 dependencies and ~166 MB is a
@@ -297,8 +298,8 @@ listening on the box.
 
 Paid vendors whose HTTP surface is not OpenAI-shaped (Anthropic, Gemini, Replicate, ElevenLabs,
 the video houses) are recognised and ranked but resolve to `pending-adapter`: they are reported
-by `/doctor` and fall through rather than being dialed with a wire format they do not speak. Two
-of them (Anthropic, Gemini) can borrow an adapter from LiteLLM — see **Borrowed vendor adapters**;
+by `/doctor` and fall through rather than being dialed with a wire format they do not speak. Four
+of them (Anthropic, Gemini, Replicate, Runway) can borrow an adapter from LiteLLM — see **Borrowed vendor adapters**;
 the rest stay an honest refusal.
 
 ## Gate
@@ -310,7 +311,7 @@ make check-provider-router      # from the repo root
 which is:
 
 ```sh
-uv sync --extra dev
+uv sync --extra dev --extra litellm
 uv run ruff check .
 uv run mypy
 uv run pytest -q
@@ -330,8 +331,8 @@ built, installed into a clean venv, and run with no sibling area present:
 provider-router/scripts/standalone-test.sh    # builds the wheel, installs it, runs pytest
 ```
 
-It reports `144 passed, 39 skipped`: the cross-area guards above, plus the cases that need
-the optional `litellm` extra the standalone wheel is not installed with.
+It installs the `litellm` extra too, at the locked version, so the only skips are the cross-area
+guards above.
 
 ## Status
 

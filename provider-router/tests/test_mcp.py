@@ -317,7 +317,8 @@ class TestItNeverRelays:
 
 class TestSecrets:
     def test_no_key_reaches_the_mcp_surface(self) -> None:
-        client = client_for(router_for(OPENAI_API_KEY="sk-live-should-never-appear"))
+        config = config_for(OPENAI_API_KEY="sk-live-should-never-appear")
+        client = client_for(Router(config, recording_transport([])))
 
         rendered = "".join(
             str(rpc(client, method, params))

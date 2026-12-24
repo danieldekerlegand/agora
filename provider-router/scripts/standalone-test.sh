@@ -20,16 +20,20 @@ trap 'rm -rf "$work"' EXIT
 echo "==> building the wheel"
 uv build --project "$here" --wheel --out-dir "$work/dist"
 
-# A tree holding ONLY the package's tests. Two directories up from the tests is the
+# A tree holding ONLY the package's tests and its pyproject. Two directories up from the tests is the
 # temp dir, which has no schemas/ console/ registry/ — so parents[2]-relative lookups
 # resolve to absent paths and the cross-repo guards skip.
 echo "==> staging the tests with no sibling areas present"
 mkdir -p "$work/standalone"
-cp -R "$here/tests" "$work/standalone/tests"
+cp -R "$here/tests" "$here/pyproject.toml" "$work/standalone/"
 
 echo "==> installing the built wheel into a clean venv"
 uv venv "$work/venv"
-uv pip install --python "$work/venv/bin/python" "$work"/dist/*.whl pytest
+# With the extra, and at the locked versions: the suite asserts what the locked LiteLLM does.
+uv export --project "$here" --locked --all-extras --no-emit-project --no-hashes -q \
+  -o "$work/locked.txt" >/dev/null
+wheel=("$work"/dist/*.whl)
+uv pip install --python "$work/venv/bin/python" -c "$work/locked.txt" "${wheel[0]}[litellm]" pytest
 
 echo "==> running the package-local suite against the installed package"
 cd "$work/standalone"

@@ -73,6 +73,7 @@ extra (``pip install 'agora-provider-router[litellm]'``), for two reasons:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import importlib
 import os
 from collections.abc import Mapping
@@ -116,6 +117,14 @@ NATIVE_ADAPTERS: dict[str, Adapter] = {
     # library's business and the vendor name is the router's, so they meet only here.
     "runway": Adapter("runwayml", ("image", "video")),
 }
+
+#: The pairs LiteLLM sends to the vendor's own address whatever it is told: Replicate always, a
+#: Runway image when polling for the result. A configured address is refused for these rather than
+#: ignored, because the prompt and the key would go to a host the operator chose to replace.
+FIXED_ADDRESS: frozenset[tuple[str, str]] = frozenset({("replicate", "text"), ("runway", "image")})
+
+#: Where LiteLLM keeps the clock it polls a Runway image on.
+RUNWAY_IMAGES = "litellm.llms.runwayml.image_generation.transformation"
 
 #: agora modality → the LiteLLM coroutine that serves it. ``speech`` is absent because
 #: ``litellm.aspeech`` answers with a binary stream rather than the JSON body this router
@@ -187,7 +196,14 @@ async def _via_litellm(
     call = CALLS.get(backend.modality)
     if call is None:  # pragma: no cover — `dialable` keeps such a rung out of the ladder
         raise ValueError(f"no litellm surface for {backend.modality}")
-    litellm = _load(timeout)
+    if backend.base_url and (backend.provider, backend.modality) in FIXED_ADDRESS:
+        raise RuntimeError(
+            f"{backend.provider} is configured at {backend.base_url}, but its borrowed "
+            f"{backend.modality} adapter only dials the vendor's own address"
+        )
+    litellm = _load()
+    if (backend.provider, backend.modality) == ("runway", "image"):
+        _bound_runway_polling(timeout)
     # The model is taken from the *backend*, never from the body: the ladder chose this rung,
     # and LiteLLM routes on a provider-qualified id a caller's `model` field cannot spell.
     request: dict[str, Any] = {
@@ -209,7 +225,18 @@ async def _via_litellm(
     return _as_dict(await asyncio.wait_for(getattr(litellm, call)(**request), timeout))
 
 
-def _load(timeout: float) -> Any:
+def _bound_runway_polling(timeout: float) -> None:
+    """Stop LiteLLM polling for a Runway image when agora stops waiting for one.
+
+    It polls in a thread, which cancelling the call does not stop, for ten minutes by default. The
+    environment variable for that is read once at import, and the price source may have imported
+    the library already, so the value is set where it is used.
+    """
+    with contextlib.suppress(ImportError):
+        importlib.import_module(RUNWAY_IMAGES).RUNWAYML_POLLING_TIMEOUT = timeout  # type: ignore[attr-defined]
+
+
+def _load() -> Any:
     """Import litellm lazily, with an actionable message when the extra is not installed.
 
     Lazy on purpose: the import costs seconds and ~166 MB of dependency, and a router that
@@ -220,8 +247,6 @@ def _load(timeout: float) -> Any:
     Replicate answer's tokens. Both have an offline default, which is what it is told to use.
     """
     os.environ.setdefault(LOCAL_MAP_ENV, "True")
-    # Runway images are polled in a thread, which cancelling the call does not stop.
-    os.environ.setdefault("RUNWAYML_POLLING_TIMEOUT", str(max(1, int(timeout))))
     try:
         litellm: Any = importlib.import_module("litellm")
     except ImportError as exc:

@@ -270,5 +270,6 @@ class TestRefusals:
 
 class TestSecrets:
     def test_no_key_reaches_the_a2a_surface(self) -> None:
-        client = client_for(router_for(OPENAI_API_KEY="sk-live-should-never-appear"))
+        config = config_for(OPENAI_API_KEY="sk-live-should-never-appear")
+        client = client_for(Router(config, recording_transport([])))
         assert "sk-live" not in str(send(client, message()))

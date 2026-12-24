@@ -30,6 +30,7 @@ import importlib
 import os
 import socket
 import sys
+import time
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
@@ -63,8 +64,10 @@ from agora_provider_router.ladder import MODALITIES, PLACEHOLDER, resolve_all
 from agora_provider_router.litellm_dispatch import (
     CALLS,
     ENABLE_ENV,
+    FIXED_ADDRESS,
     MISSING_MESSAGE,
     NATIVE_ADAPTERS,
+    RUNWAY_IMAGES,
     Adapter,
 )
 from agora_provider_router.litellm_prices import COST_KEYS, LOCAL_MAP_ENV
@@ -418,7 +421,18 @@ class TestBorrowedAdapters:
         )
         completion = run(router.complete("image", REQUESTS["image"]))
         assert completion.tier == PLACEHOLDER
-        assert os.environ["RUNWAYML_POLLING_TIMEOUT"]
+
+    @pytest.mark.parametrize(("vendor", "modality"), sorted(FIXED_ADDRESS))
+    def test_a_configured_address_the_library_would_ignore_is_refused(
+        self, fake_litellm: FakeLiteLLM, vendor: str, modality: str
+    ) -> None:
+        """The operator replaced the host, so the prompt and key must not reach the old one."""
+        override = {f"AGORA_PROVIDER_{vendor.upper()}_BASE_URL": "https://proxy.test/v1"}
+        router = Router(config_for(**borrowed(vendor), **override))
+        completion = run(router.complete(modality, REQUESTS[modality]))
+        assert completion.tier == PLACEHOLDER
+        assert "https://proxy.test/v1" in str(completion.attempts)
+        assert fake_litellm.calls == []
 
     def test_a_configured_model_overrides_the_default(self) -> None:
         resolution = paid("text", AGORA_PROVIDER_ANTHROPIC_MODEL="claude-haiku-4-5", **BORROWED)
@@ -1016,7 +1030,7 @@ class TestAgainstTheRealLibrary:
     ) -> None:
         """LiteLLM dials GitHub at import unless told to use the map it ships with."""
         monkeypatch.delenv(LOCAL_MAP_ENV)
-        litellm_dispatch._load(30.0)
+        litellm_dispatch._load()
         assert os.environ[LOCAL_MAP_ENV] == "True"
 
     @pytest.mark.parametrize("name", sorted(NATIVE_ADAPTERS))
@@ -1138,15 +1152,76 @@ class TestAgainstTheRealLibrary:
             prediction,
         ]
 
-    @pytest.mark.parametrize("vendor", ["gemini", "runway"])
-    def test_a_real_borrowed_image_comes_back_decoded(self, vendor: str) -> None:
+    def test_a_real_borrowed_image_comes_back_decoded(self) -> None:
         """The image surface, offline: the model id and the decoded ``ImageResponse`` are real."""
-        key = {"gemini": "GEMINI_API_KEY", "runway": "RUNWAY_API_KEY"}[vendor]
-        router = Router(config_for(**{key: "k", ENABLE_ENV: "1"}))
+        router = Router(config_for(**borrowed("gemini")))
         mock = "https://images.test/cat.png"
         completion = run(router.complete("image", {**REQUESTS["image"], "mock_response": mock}))
-        assert completion.backend.provider == vendor
+        assert completion.backend.provider == "gemini"
         assert completion.response["data"][0]["url"] == mock
+
+    @staticmethod
+    def _fake_runway(monkeypatch: pytest.MonkeyPatch, *statuses: str) -> list[str]:
+        """Runway's submit and poll over a faked client; the last status repeats."""
+        handler = importlib.import_module("litellm.llms.custom_httpx.http_handler")
+        # The library waits two seconds between polls.
+        monkeypatch.setattr(
+            importlib.import_module(RUNWAY_IMAGES),
+            "time",
+            SimpleNamespace(time=time.time, sleep=_nap),
+        )
+        dialed: list[str] = []
+        left = list(statuses)
+
+        def answer(url: str, body: dict[str, Any]) -> httpx.Response:
+            dialed.append(url)
+            return httpx.Response(200, json=body, request=httpx.Request("GET", url))
+
+        def polled(url: str) -> httpx.Response:
+            status = left.pop(0) if len(left) > 1 else left[0]
+            return answer(url, {"id": "t1", "status": status, "output": ["https://img.test/a.png"]})
+
+        async def post(_self: Any, url: str, **_: Any) -> httpx.Response:
+            return answer(url, {"id": "t1"})
+
+        async def aget(_self: Any, url: str, **_: Any) -> httpx.Response:
+            return polled(url)
+
+        monkeypatch.setattr(handler.AsyncHTTPHandler, "post", post)
+        monkeypatch.setattr(handler.AsyncHTTPHandler, "get", aget)
+        monkeypatch.setattr(
+            handler.HTTPHandler, "post", lambda _s, url, **_: answer(url, {"id": "t1"})
+        )
+        monkeypatch.setattr(handler.HTTPHandler, "get", lambda _s, url, **_: polled(url))
+        return dialed
+
+    def test_a_runway_image_is_submitted_polled_and_decoded(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        dialed = self._fake_runway(monkeypatch, "RUNNING", "SUCCEEDED")
+        completion = run(
+            Router(config_for(**borrowed("runway"))).complete("image", REQUESTS["image"])
+        )
+        assert completion.backend.provider == "runway"
+        assert completion.response["data"][0]["url"] == "https://img.test/a.png"
+        task = "https://api.dev.runwayml.com/v1/tasks/t1"
+        assert dialed == ["https://api.dev.runwayml.com/v1/text_to_image", task, task]
+
+    def test_polling_a_runway_image_stops_when_the_request_does(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The library is already imported here, as it is once the price source has read it."""
+        dialed = self._fake_runway(monkeypatch, "RUNNING")
+        router = Router(
+            config_for(**borrowed("runway")),
+            transport=litellm_dispatch.transport(http_transport, timeout=0.3),
+        )
+        assert run(router.complete("image", REQUESTS["image"])).tier == PLACEHOLDER
+        time.sleep(0.3)
+        settled = len(dialed)
+        assert settled > 2
+        time.sleep(0.3)
+        assert len(dialed) == settled
 
     def test_a_real_borrowed_video_generation_comes_back_decoded(self) -> None:
         """The same offline proof for the video surface — a ``VideoObject``, not a dict.
@@ -1169,6 +1244,10 @@ class TestAgainstTheRealLibrary:
         assert completion.backend.provider == "runway"
         assert completion.response["id"] == "video_borrowed"
         assert completion.response["object"] == "video"
+
+
+def _nap(_: float) -> None:
+    time.sleep(0.02)
 
 
 #: The two LiteLLM releases backdoored on PyPI in March 2026. An optional dependency that sits
