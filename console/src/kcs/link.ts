@@ -184,8 +184,12 @@ export class Link implements Peer {
    * that exist to serve it.
    */
   get wire(): Wire | undefined {
+    return this.wireOf();
+  }
+
+  private wireOf(entry?: Capability): Wire | undefined {
     try {
-      return wireFor(this.registration.manifest);
+      return wireFor(this.registration.manifest, entry);
     } catch {
       return undefined;
     }
@@ -193,12 +197,12 @@ export class Link implements Peer {
 
   get note(): string {
     const { manifest } = this.registration;
-    if (this.wire === undefined) {
-      return `dialed directly at ${Object.keys(this.address.endpoints).join(', ')}`;
-    }
     // Per capability, because one provider can serve some over MCP and others over OpenAI.
     const entries = manifest.capabilities?.length ? manifest.capabilities : [undefined];
-    const names = new Set(entries.map((entry) => wireFor(manifest, entry).name));
+    const names = new Set(entries.flatMap((entry) => this.wireOf(entry)?.name ?? []));
+    if (names.size === 0) {
+      return `dialed directly at ${Object.keys(this.address.endpoints).join(', ')}`;
+    }
     return `dialed directly over the ${[...names].join(' and ')} wire`;
   }
 
@@ -213,7 +217,10 @@ export class Link implements Peer {
     const { capability_version: version, tool } = options;
     const declared = this.registration.manifest.capabilities ?? [];
     const named = declared.filter((entry) => entry.name === name);
-    const versioned = named.filter((entry) => version === undefined || entry.version === version);
+    const versioned = named.filter(
+      // An entry with no version reads as 0.0.0 (§7.1).
+      (entry) => version === undefined || (entry.version ?? '0.0.0') === version,
+    );
     const matching = versioned.filter((entry) => (boundTool(entry) ?? entry.name) === tool);
     // A tool no entry names is an override of the tool to call, not a choice between entries.
     const candidates = matching.length > 0 ? matching : versioned;

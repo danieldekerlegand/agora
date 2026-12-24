@@ -39,7 +39,7 @@ interface PortExtras {
    * means no cross-check is available, never that the manifest is invalid.
    */
   schema_id?: string;
-  /** The delivery envelope a subscriber can expect (§4.2a). Absent reads unknown, never low. */
+  /** The delivery envelope a subscriber can expect (§4.2a). Not validated. Absent reads unknown, never low. */
   volume?: Record<string, unknown>;
   /** This port's own effect class (§4.3a). Not validated: a reader that cannot use it reads unknown. */
   effect?: EffectClass;
@@ -455,6 +455,7 @@ function capabilities(value: unknown): void {
         `${at}.deprecated must be a boolean, got ${show(capability.deprecated)}`,
       );
     }
+    optionalString(capability.endpoint, `${at}.endpoint`);
     if (capability.binding !== undefined) {
       const binding = object(capability.binding, `${at}.binding`);
       optionalString(binding.tool, `${at}.binding.tool`);
@@ -466,6 +467,9 @@ function capabilities(value: unknown): void {
       const cost = object(capability.cost, `${at}.cost`);
       if (typeof cost.est_units !== 'number' || !Number.isFinite(cost.est_units)) {
         throw new ManifestError(`${at}.cost.est_units must be a finite number`);
+      }
+      if (cost.unpriced !== undefined && typeof cost.unpriced !== 'boolean') {
+        throw new ManifestError(`${at}.cost.unpriced must be a boolean, got ${show(cost.unpriced)}`);
       }
     }
   });

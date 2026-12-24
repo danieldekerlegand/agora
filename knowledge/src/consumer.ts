@@ -11,7 +11,7 @@
  * The interface is deliberately one method wide. A consumer that also wanted to be asked
  * questions would be a *port*, not a delivery target, and belongs behind its own capability.
  */
-import { addressOf, endpointFor, type Capability, type CapabilityManifest } from '@agora/sdk';
+import { addressOf, boundTool, endpointFor, type Capability, type CapabilityManifest } from '@agora/sdk';
 
 import type { GroundingPack } from './pack.ts';
 
@@ -133,6 +133,13 @@ export function consumerFromManifest(
     );
   }
   const address = addressOf(manifest);
+  const tool = boundTool(capability);
+  if (tool !== undefined) {
+    throw new ConsumerError(
+      `${manifest.identity} serves ${capability.name} as the MCP tool ${tool} (KCB §2.4), and ` +
+        `this bridge delivers a pack as a plain HTTP POST`,
+    );
+  }
   const endpoint = endpointFor(address, capability);
   if (endpoint === undefined) {
     throw new ConsumerError(

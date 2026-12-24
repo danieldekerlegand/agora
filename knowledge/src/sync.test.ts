@@ -299,6 +299,18 @@ describe('consumerFromManifest', () => {
     expect(() => consumerFromManifest(manifest)).toThrow(ConsumerError);
   });
 
+  it('refuses a sink that is an MCP tool, rather than posting a bare pack at it', () => {
+    const manifest: CapabilityManifest = {
+      kcb_version: SPEC_VERSIONS.kcb,
+      identity: 'someone:agent:authority',
+      endpoints: { mcp: 'http://127.0.0.1:9/mcp' },
+      capabilities: [
+        { name: 'ingest', inputs: [{ plane: 'knowledge' }], binding: { tool: 'ingest_2' } },
+      ],
+    };
+    expect(() => consumerFromManifest(manifest)).toThrow(/MCP tool ingest_2/);
+  });
+
   it('falls back to the provider\'s own endpoint when the capability names none', () => {
     const manifest: CapabilityManifest = {
       kcb_version: SPEC_VERSIONS.kcb,

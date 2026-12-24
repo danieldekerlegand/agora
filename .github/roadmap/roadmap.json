@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T20:19:23+00:00",
+  "updated": "2026-12-24T20:22:57+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -633,6 +633,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "The console could not invoke an unbound version that shares its name with a bound one"
+        },
+        {
+          "at": "2026-12-24T20:20:29+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The console could not pick an unversioned entry beside a version served at its own address"
         }
       ]
     },
@@ -990,13 +997,13 @@
     {
       "id": "agora-main",
       "status": "active",
-      "item": "litellm-extra-in-ci",
+      "item": "kcb-0-5-reader",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
       "round": 5,
-      "updatedAt": "2026-12-24T20:19:23+00:00",
-      "summary": "The borrowed LiteLLM rungs now ask for no more than the ceiling counted, and no longer fetch from GitHub. Last review round before it goes to the operator."
+      "updatedAt": "2026-12-24T20:22:57+00:00",
+      "summary": "The KCB reader and the LiteLLM adapter are each in their fifth and last review round. Eight items await the operator."
     }
   ]
 }

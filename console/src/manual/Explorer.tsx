@@ -258,7 +258,8 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
 function selectorFor(entry: CataloguedCapability): JsonObject {
   return {
     tool: entry.tool ?? entry.name,
-    ...(entry.version === undefined ? {} : { capability_version: entry.version }),
+    // An entry with no version reads as 0.0.0 (KCB §7.1).
+    capability_version: entry.version ?? '0.0.0',
   };
 }
 

@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**9 of 56 items done** — 28 todo · 2 in-progress · 8 review · 6 decision owed · 1 blocked · 2 parked · 9 done. *Updated 2026-12-24 20:19.*
+**9 of 56 items done** — 28 todo · 2 in-progress · 8 review · 6 decision owed · 1 blocked · 2 parked · 9 done. *Updated 2026-12-24 20:22.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="9 of 56 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `litellm-extra-in-ci` | 5 | claude-code · cloud session | 2026-12-24 20:19 | The borrowed LiteLLM rungs now ask for no more than the ceiling counted, and no longer fetch from GitHub. Last review round before it goes to the operator. |
+| Backlog waves 2–4, then the UI track | ▶ active | `kcb-0-5-reader` | 5 | claude-code · cloud session | 2026-12-24 20:22 | The KCB reader and the LiteLLM adapter are each in their fifth and last review round. Eight items await the operator. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -68,7 +68,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `kgp-0-7-licence-classes` | KGP 0.7: multi-class licence classifier and kgp:holdsLicenseClass (TS + Python) | todo | unblock | koine INT-8 |
 | 3 | `kinp-0-5-activity-kind` | KINP 0.5: add the activity kind; stop minting run/ spellings | todo | unblock | schemas/src/versions.ts DECLARED_LAGS |
 | 3 | `kmi-0-3-8` | KMI 0.3.6–0.3.8: activity spelling, §7.1(f) carrier, most-restrictive pair | todo | unblock | ROADMAP koine-pins row |
-| 3 | `kcb-0-5-reader` | Read KCB 0.5 cards as koine writes them<br>*Done when: a card written to koine's own KCB §2 example at 0.5.9 is read and indexed, 0.3 and 0.4 cards still are, and the new entry and port fields are typed and checked. Fixtures need no move, because koine says readers and cards across these minors interoperate. The emitted version and the pin move last, in kcb-0-5-pin.* · rounds 6 → 6 → 6 | in-progress | unblock | ROADMAP; koine AG-1/AG-2 |
+| 3 | `kcb-0-5-reader` | Read KCB 0.5 cards as koine writes them<br>*Done when: a card written to koine's own KCB §2 example at 0.5.9 is read and indexed, 0.3 and 0.4 cards still are, and the new entry and port fields are typed and checked. Fixtures need no move, because koine says readers and cards across these minors interoperate. The emitted version and the pin move last, in kcb-0-5-pin.* · rounds 6 → 6 → 6 → 7 | in-progress | unblock | ROADMAP; koine AG-1/AG-2 |
 | 3 | `kcb-agentcard-crawl` | Registry crawls the AgentCard extension, not the removed standalone manifest | todo | replace | koine AG-1 |
 | 3 | `kcb-version-schema-id` | Carry capability version, deprecation and port schema_id in the registry<br>*Includes §7.3d: a returned entry carries `deprecated` and `removal_version`, and a deprecated one ranks lower. Path steps too, in both engines. Also §7.1: recompute a port's `schema_id` (`kcb1` and `kcb2`) and report one that does not match, which is §7.2's silent mutation.* | todo | unblock | koine AG-2 |
 | 3 | `kcb-invocation-context` | KCB §4.6 invocation context carriers (a home for accept_tiers?) | todo | feature | koine KCB 0.5.9 |

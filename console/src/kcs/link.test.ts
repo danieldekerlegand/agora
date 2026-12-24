@@ -272,6 +272,7 @@ describe('invoke — opening the mcp/a2a wires a peer advertises (US-4)', () => 
   it.each([
     [{ tool: 'compose' }, 'https://c.example/mcp', 'compose'],
     [{ capability_version: '1.2.0' }, 'https://c.example/mcp', 'compose'],
+    [{ capability_version: '0.0.0', tool: 'compose' }, 'https://c.example/mcp', 'compose'],
     [{ capability_version: '2.0.0' }, 'https://c.example/mcp/v2', 'compose'],
     [{ capability_version: '3.0.0' }, 'https://c.example/mcp/v3', 'compose_n'],
     [{ capability_version: '4.0.0', tool: 'compose_n' }, 'https://c.example/mcp/v4', 'compose_n'],
@@ -283,7 +284,7 @@ describe('invoke — opening the mcp/a2a wires a peer advertises (US-4)', () => 
       endpoints: { mcp: at('') },
       capabilities: [
         // As first published, before there was a second major to bind (KCB §2.4).
-        { name: 'compose', version: '1.2.0' },
+        { name: 'compose', ...('capability_version' in options && options.capability_version === '0.0.0' ? {} : { version: '1.2.0' }) },
         ...('capability_version' in options
           ? [{ name: 'compose', version: '2.0.0', binding: { endpoint: at('/v2') } }]
           : []),
@@ -301,6 +302,35 @@ describe('invoke — opening the mcp/a2a wires a peer advertises (US-4)', () => 
     expect(new Set(calls.map((call) => call.url))).toEqual(new Set([url]));
     const sent = JSON.parse((calls.at(-1)?.init?.body ?? '{}') as string) as { params: unknown };
     expect(sent.params).toEqual({ name: tool, arguments: {} });
+  });
+
+  it('keeps what picked the entry out of a request that has no tool to name', async () => {
+    const provider = {
+      kcb_version: SPEC_VERSIONS.kcb,
+      identity: 'orchestrator:agent:composer',
+      endpoints: { openai: 'https://c.example/v1' },
+      capabilities: [
+        { name: 'compose', version: '1.2.0', endpoint: 'https://c.example/v1/chat/completions' },
+      ],
+    };
+    const { fetch, calls } = scripted(() => ({ body: { choices: [] } }));
+    const options = { tool: 'compose', capability_version: '1.2.0', seed: 7 };
+    await dialed(provider, fetch).peer.invoke({ step: 's', capability: 'compose', inputs: [], options });
+    const sent = JSON.parse((calls[0]?.init?.body ?? '{}') as string) as object;
+    expect(sent).toHaveProperty('seed', 7);
+    expect(sent).not.toHaveProperty('tool');
+    expect(sent).not.toHaveProperty('capability_version');
+  });
+
+  it('names the wire of a provider whose only addresses are on its entries', () => {
+    const provider = {
+      kcb_version: SPEC_VERSIONS.kcb,
+      identity: 'orchestrator:agent:composer',
+      endpoints: {},
+      capabilities: [{ name: 'compose', binding: { endpoint: 'https://c.example/mcp' } }],
+    };
+    const { fetch } = scripted(() => ({ body: {} }));
+    expect(dialed(provider, fetch).peer.note).toMatch(/over the mcp wire/);
   });
 
   it('opens the a2a wire for an a2a-only provider and records every leg', async () => {

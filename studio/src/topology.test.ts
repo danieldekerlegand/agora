@@ -117,6 +117,13 @@ describe('nodes are whoever discovery answered with', () => {
     expect(node?.reachable).toBe(false);
   });
 
+  it('counts an address published on an entry alone', async () => {
+    const capabilities = [{ name: 'describe', binding: { endpoint: 'https://silent.example/mcp' } }];
+    const [node] = await discoverNodes(indexed({ ...UNREACHABLE, capabilities }));
+
+    expect(node?.reachable).toBe(true);
+  });
+
   it('names a node with its identity, because discovery publishes no display name', async () => {
     const [node] = await discoverNodes(indexed(FREE));
 
@@ -443,6 +450,22 @@ describe('two addresses for one entity are one node, because the resolver says s
     ]);
     // The half that was kept published nothing dialable; the entity is still reachable.
     expect(twin?.reachable).toBe(true);
+  });
+
+  it('stays reachable when the only address was on an entry', async () => {
+    
+    const there = {
+      ...TWIN_THERE,
+      endpoints: {},
+      capabilities: [{ name: 'describe', endpoint: 'https://there.example/mcp' }],
+    };
+    const topology = await discoverTopology({
+      discovery: indexed(TWIN_HERE, there),
+      resolver: authorityStating(TWINS),
+    });
+
+    expect(topology.nodes).toHaveLength(1);
+    expect(topology.nodes[0]?.reachable).toBe(true);
   });
 
   it('re-points the edges at whoever the node turned out to be, and draws one line, not two', async () => {

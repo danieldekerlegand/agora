@@ -462,6 +462,8 @@ describe('a card written to KCB §2', () => {
     [{ version: 2 }, 'version'],
     [{ removal_version: 3 }, 'removal_version'],
     [{ deprecated: 'false' }, 'deprecated'],
+    [{ endpoint: 5 }, 'endpoint'],
+    [{ cost: { est_units: 1, unpriced: 'x' } }, 'cost.unpriced'],
     [{ binding: 'compose_2' }, 'binding'],
     [{ binding: { tool: 7 } }, 'binding.tool'],
     [{ binding: { endpoint: '' } }, 'binding.endpoint'],

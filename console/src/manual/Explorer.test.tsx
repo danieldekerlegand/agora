@@ -46,3 +46,42 @@ it('offers two versions of one capability, and sends the one that was picked', (
     expect.objectContaining({ capability: 'compose', options: { tool: 'compose_2', capability_version: '2.0.0' } }),
   );
 });
+
+it('can send to an entry with no version or binding beside one served elsewhere', () => {
+  const registry = createRegistry();
+  const composer = {
+    kcb_version: '0.5.9',
+    identity: 'orchestrator:agent:composer',
+    endpoints: { mcp: 'https://c.example/mcp' },
+    capabilities: [
+      { name: 'compose', version: '2.0.0', binding: { endpoint: 'https://c.example/mcp/v2' } },
+      { name: 'compose' },
+    ],
+  };
+  registry.register(composer);
+  registry.register({
+    ...composer,
+    identity: 'orchestrator:agent:mixer',
+    capabilities: [{ name: 'mix' }, { name: 'master' }],
+  });
+  const onSend = vi.fn();
+  render(<Explorer providers={catalogue({ registry })} busy={false} onSend={onSend} />);
+  const provider = screen.getByRole('combobox', { name: /provider/ });
+  const capability = () => screen.getByRole('combobox', { name: /capability/ });
+
+  fireEvent.change(provider, { target: { value: 'orchestrator:agent:composer' } });
+  fireEvent.change(capability(), { target: { value: '1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'send' }));
+  expect(onSend).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      capability: 'compose',
+      options: { tool: 'compose', capability_version: '0.0.0' },
+    }),
+  );
+
+  // Another provider starts at its own first entry, and a name it uses once needs no options.
+  fireEvent.change(provider, { target: { value: 'orchestrator:agent:mixer' } });
+  fireEvent.click(screen.getByRole('button', { name: 'send' }));
+  expect(onSend).toHaveBeenLastCalledWith(expect.objectContaining({ capability: 'mix' }));
+  expect(onSend.mock.lastCall?.[0]).not.toHaveProperty('options');
+});
