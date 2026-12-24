@@ -15,7 +15,7 @@ from agora_trainer.licensing import (
 )
 from agora_trainer.lineage import union_license
 from agora_trainer.manifest import INVOKE_PATH
-from agora_trainer.resolve import RecordFacts, ResolvedInputs, static_resolver
+from agora_trainer.resolve import RecordFacts, ResolvedInputs, default_resolver, static_resolver
 from conftest import exhaust_header, exhaust_job, valid_text_job
 
 
@@ -97,11 +97,36 @@ class TestTheAdmissionPosture:
             )
         )
         admission = admit(exhaust_job(), licenses=policy, resolver=resolver)
-        problem = admission.report.problems[0]
-        assert problem.code == "license-refused"
-        for ref in ("refkb:model:qwen", "kgp:pack:sha256-1", "mediastore:asset:blake3-1"):
-            assert f"{ref} (NOASSERTION, proprietary)" in problem.message
-        assert "blake3-e9d7a1" not in problem.message  # the one that is allowed
+        problems = admission.report.problems
+        assert {problem.code for problem in problems} == {"license-refused"}
+        # The record is MIT and allowed, so it is not among them.
+        assert [problem.path for problem in problems] == [
+            "/base_model",
+            "/dataset/knowledge/0",
+            "/dataset/media/0",
+        ]
+        for problem, ref in zip(
+            problems,
+            ("refkb:model:qwen", "kgp:pack:sha256-1", "mediastore:asset:blake3-1"),
+            strict=True,
+        ):
+            assert f"{ref} declares no license" in problem.message
+
+    def test_a_resumed_leg_is_judged_on_its_checkpoint_too(self) -> None:
+        """§4.3: the earlier leg's corpus is in the weights, whatever this leg lists."""
+        checkpoint = "mediastore:asset:blake3-ck"
+        job = valid_text_job()
+        job["resume"] = {"checkpoint": checkpoint, "of_job": "acme:activity:leg-1", "at_step": 5}
+        resolved = default_resolver(job)
+        assert resolved.checkpoint is not None
+        assert resolved.cardinality == default_resolver(valid_text_job()).cardinality
+
+        base = RecordFacts(ref="b", license="MIT")
+        known = ResolvedInputs(base=base, checkpoint=resolved.checkpoint)
+        assert union_license(known) == ("MIT", "NOASSERTION")
+        policy = LicensePolicy(allowlist=("permissive",))
+        admission = admit(job, licenses=policy, resolver=static_resolver(known))
+        assert [problem.path for problem in admission.report.problems] == ["/resume/checkpoint"]
 
     @pytest.mark.parametrize("license_id", ["CC-BY-NC-4.0", "CC-BY-SA-4.0"])
     def test_an_allowed_proprietary_input_does_not_hide_a_refused_one(
@@ -114,8 +139,9 @@ class TestTheAdmissionPosture:
         }
         # The stock resolver, so the base is unlicensed and counts as proprietary, which is allowed.
         admission = admit(exhaust_job(dataset=dataset), licenses=policy)
-        assert [problem.code for problem in admission.report.problems] == ["license-refused"]
-        assert license_id in admission.report.problems[0].message
+        (problem,) = admission.report.problems
+        assert problem.code == "license-refused"
+        assert f"is licensed {license_id}" in problem.message
 
     def test_a_deployment_classifier_cannot_license_what_nobody_declared(self) -> None:
         policy = LicensePolicy(classifier=lambda _: "permissive")
@@ -155,7 +181,7 @@ class TestTheAdmissionPosture:
             app.dependency_overrides.pop(get_license_policy)
             app.dependency_overrides.pop(get_resolver)
         assert response.status_code == 422
-        assert "refkb:model:known-nc (CC-BY-NC-4.0, non-commercial)" in response.text
+        assert "refkb:model:known-nc is licensed CC-BY-NC-4.0" in response.text
 
     def test_an_admitted_corpus_under_the_same_allowlist_passes(self) -> None:
         policy = LicensePolicy(allowlist=("public-domain", "permissive", "attribution"))

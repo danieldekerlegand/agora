@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**5 of 53 items done** — 30 todo · 5 in-progress · 4 review · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-24 18:52.*
+**5 of 53 items done** — 30 todo · 5 in-progress · 4 review · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-24 18:54.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="5 of 53 items done">
 
@@ -62,7 +62,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 2 | `studio-outage-reclassified` | Studio: a peer that goes down becomes 'unknown' after re-discovery and leaves no trace<br>*Done when: a peer that was dialed and then loses its address reads down, with its duration and error history intact, whichever way the host re-reads it.* · rounds 5 → 5 → 6 → 6 | in-progress | fix | issue #2 |
 | 2 | `studio-link-vs-callee` | Studio: a connection reads 'up' when only the callee answers<br>*Done when: no row's status can be read as a claim about the dialer or the link.* · rounds 8 → 8 → 8 → 9 | in-progress | fix | issue #3 |
 | 2 | `studio-visibility-vocab` | Studio: tell a deliberately closed peer from one that is down<br>*Done when: config can mark a participant or connection unwatchable, and its row says so instead of unknown.* · rounds 6 → 8 → 8 → 8 | in-progress | feature | issue #4 |
-| 2 | `trainer-unlabelled-input` | Trainer: an unlabelled base, pack or media input is skipped by the licence union, and all-unlabelled reads as public-domain<br>*Done when: an input with no licence counts as the most restrictive class at admission, a deployment's allowlist refuses it by name, and the model's lineage says a licence was missing instead of omitting it.* · rounds 7 → 6 | in-progress | fix | found by agora-main (resolve.py union_license, licensing.py union_class) |
+| 2 | `trainer-unlabelled-input` | Trainer: an unlabelled base, pack or media input is skipped by the licence union, and all-unlabelled reads as public-domain<br>*Done when: an input with no licence counts as the most restrictive class at admission, a deployment's allowlist refuses it by name, and the model's lineage says a licence was missing instead of omitting it.* · rounds 7 → 6 → 8 | in-progress | fix | found by agora-main (resolve.py union_license, licensing.py union_class) |
 | 2 | `litellm-extra-in-ci` | Run the Python router's 20 [litellm] tests somewhere: no gate installs the extra, so they always skip | todo | fix | found by agora-main |
 | 2 | `ci-skip-check-test` | Test check-no-skips.mjs against one line per skip form; add a scheduled CI run so koine moving turns main red by itself | todo | fix | ci-gates-for-real round 5 |
 | 3 | `kgp-0-7-licence-classes` | KGP 0.7: multi-class licence classifier and kgp:holdsLicenseClass (TS + Python) | todo | unblock | koine INT-8 |

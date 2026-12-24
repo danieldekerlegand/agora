@@ -297,7 +297,8 @@ inline, positionally (FT-O), and that is what admission reads:
 A base, pack or media asset whose license nobody resolved counts as `proprietary`, and the model's
 lineage carries SPDX's `NOASSERTION` for it. The service has one seam for each half of this, and
 `/invoke` and `/datasets` share both: `get_resolver` looks licenses up, and `get_license_policy`
-says which classes to train on. Every input has to be on that allowlist, the base included. The
+says which classes to train on. Every input has to be on that allowlist, the
+base and a resumed leg's checkpoint included. The
 stock resolver knows no base's license, so until a deployment overrides it an allowlist without
 `proprietary` refuses every job, and one with it lets unlicensed inputs through.
 

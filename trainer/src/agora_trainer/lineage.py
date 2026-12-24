@@ -261,9 +261,9 @@ def union_license(resolved: ResolvedInputs) -> tuple[str, ...]:
 
 
 def _used_refs(resolved: ResolvedInputs) -> tuple[str, ...]:
-    """The §5.2 ``used`` set — the base entity plus every training-data ref, order-stable."""
+    """The §5.2 ``used`` set — every input of the run, a resumed leg's checkpoint included."""
     refs: list[str] = []
-    for facts in (resolved.base, *resolved.data):
+    for facts in resolved.all_inputs:
         if facts.ref and facts.ref not in refs:
             refs.append(facts.ref)
     return tuple(refs)

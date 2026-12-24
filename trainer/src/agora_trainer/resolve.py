@@ -1,14 +1,14 @@
 """Admission-time resolution of a job's data-plane inputs (KFT §4.2/§7, FT-B/FT-E).
 
-A finetune job references its training data and base model by id, never inline (KFT §4.1). To
-apply the egress gate (§4.2) and the spend estimate (§7) the trainer must first learn, for each
-referenced input, its **egress class** and its sample **cardinality** — the base-model entity's
-egress included (FT-B). In a live deployment that is a `fetch:asset` metadata call (KMI §7) per
-media asset and a KGP pack lookup per knowledge ref; this build ships neither, so the DEFAULT
-resolver is an honest **offline stand-in** — it treats every input as ``exportable`` with a
-nominal cardinality, exactly as the LLaMA-Factory adapter replays a recorded run rather than
-fabricating a GPU. A test (or a real deployment) injects a resolver returning real per-input
-facts; the seam is the same injection pattern the engine adapter uses for its run source.
+A finetune job references its training data and base model by id, never inline (KFT §4.1). To apply
+the egress gate (§4.2) and the spend estimate (§7) the trainer must first learn, for each
+referenced input, its **egress class**, its **license** (§4.3) and its sample **cardinality** — the
+base-model entity's egress and license included (FT-B). In a live deployment that is a
+`fetch:asset` metadata call (KMI §7) per media asset and a KGP pack lookup per knowledge ref; this
+build ships neither, so the DEFAULT resolver is an honest **offline stand-in** — it treats every
+input as ``exportable``, of unknown license, with a nominal cardinality. A test (or a real
+deployment) injects a resolver returning real per-input facts. An input whose license it cannot
+learn is returned with ``license=None``, never dropped: absence is a fact.
 
 **A record file is the exception, and deliberately so** (KFT §4.1, FT-N/FT-P). Its
 ``dataset-jsonl-header`` rides the job manifest precisely so its egress class, license and row
@@ -68,6 +68,9 @@ class ResolvedInputs:
     #: The resolved ``dataset.records[]`` training-record files — a producer's exhaust (FT-M),
     #: each fact read off its positional ``dataset-jsonl-header`` (FT-N/FT-P).
     records: tuple[RecordFacts, ...] = ()
+    #: The checkpoint a KFT §3.4 continuation leg picks up. It gates (§4.2/§4.3) like any input,
+    #: because the earlier leg's corpus is in its weights, and is never counted as samples.
+    checkpoint: RecordFacts | None = None
 
     @property
     def data(self) -> tuple[RecordFacts, ...]:
@@ -76,8 +79,22 @@ class ResolvedInputs:
 
     @property
     def all_inputs(self) -> tuple[RecordFacts, ...]:
-        """Every input the egress gate aggregates over: ``{data ∪ base}`` (KFT §4.2, FT-B)."""
-        return (self.base, *self.data)
+        """Every input the gates aggregate over (KFT §4.2/§4.3).
+
+        ``{data ∪ base}`` (FT-B), and the checkpoint a resumed leg starts from (§3.4).
+        """
+        return tuple(facts for _, facts in self.located)
+
+    @property
+    def located(self) -> tuple[tuple[str, RecordFacts], ...]:
+        """Every input with where the job manifest names it — what a refusal points at."""
+        slots = {"knowledge": self.knowledge, "media": self.media, "records": self.records}
+        found = [("/base_model", self.base)]
+        for slot, inputs in slots.items():
+            found += [(f"/dataset/{slot}/{index}", facts) for index, facts in enumerate(inputs)]
+        if self.checkpoint is not None:
+            found.append(("/resume/checkpoint", self.checkpoint))
+        return tuple(found)
 
     @property
     def effective_egress(self) -> str:
@@ -150,7 +167,15 @@ def default_resolver(job: dict[str, Any]) -> ResolvedInputs:
     media = tuple(
         RecordFacts(ref=str(ref), samples=DEFAULT_CARDINALITY) for ref in dataset.get("media", ())
     )
-    return ResolvedInputs(base=base, knowledge=knowledge, media=media, records=record_facts(job))
+    resume = job.get("resume")
+    checkpoint = RecordFacts(ref=str(resume["checkpoint"])) if resume else None
+    return ResolvedInputs(
+        base=base,
+        knowledge=knowledge,
+        media=media,
+        records=record_facts(job),
+        checkpoint=checkpoint,
+    )
 
 
 def static_resolver(inputs: ResolvedInputs) -> Resolver:

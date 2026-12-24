@@ -35,7 +35,7 @@ from .grant import UNGATED, Grant
 from .licensing import DEFAULT_POLICY, NO_ASSERTION, LicensePolicy
 from .placement import Placement, PlacementRejected, select_placement
 from .records import check_dataset
-from .resolve import ResolvedInputs, Resolver, default_resolver
+from .resolve import RecordFacts, ResolvedInputs, Resolver, default_resolver
 from .validate import Problem, Report, Status, validate_job
 
 
@@ -104,6 +104,24 @@ def _effective_egress(job: dict[str, Any], resolved: ResolvedInputs) -> tuple[st
     return computed, None  # "derived": take the computed class as-is.
 
 
+def _license_refusal(path: str, facts: RecordFacts, licenses: LicensePolicy) -> Problem:
+    """Why this deployment's allowlist turns one input away (KFT §4.3/§5.4)."""
+    declared = (
+        "declares no license, which counts as"
+        if facts.license_id == NO_ASSERTION
+        else f"is licensed {facts.license_id}, class"
+    )
+    return Problem(
+        code="license-refused",
+        path=path,
+        message=(
+            f"{facts.ref} {declared} {licenses.classify(facts.license_id)!r}, outside this "
+            f"deployment's allowlist {licenses.describe()['allowlist']}; the finetuned model would "
+            "inherit it (KFT §4.3/§5.4, FT-B); refused before any compute is committed"
+        ),
+    )
+
+
 def admit(
     job: dict[str, Any],
     *,
@@ -129,25 +147,13 @@ def admit(
 
     # Each input is judged on its own class, never on the union's: the most restrictive class would
     # answer for the rest, and an allowed `proprietary` input would wave a refused one through.
-    classes = [(facts, licenses.classify(facts.license_id)) for facts in resolved.all_inputs]
     refused = [
-        f"{facts.ref} ({facts.license_id}, {name})"
-        for facts, name in classes
-        if not licenses.admits(name)
+        _license_refusal(path, facts, licenses)
+        for path, facts in resolved.located
+        if not licenses.admits(licenses.classify(facts.license_id))
     ]
     if refused:
-        return _reject(
-            Problem(
-                code="license-refused",
-                path="/dataset",
-                message=(
-                    f"outside this deployment's allowlist {licenses.describe()['allowlist']}: "
-                    f"{', '.join(refused)}; the finetuned model would inherit the union over "
-                    "{data ∪ base} (KFT §4.3/§5.4, FT-B), so the job is refused before any compute "
-                    f"is committed. {NO_ASSERTION} is an input nobody declared a license for"
-                ),
-            )
-        )
+        return Admission(report=Report(status=Status.INVALID, problems=tuple(refused)))
 
     compute = job.get("compute", {}) or {}
     try:
