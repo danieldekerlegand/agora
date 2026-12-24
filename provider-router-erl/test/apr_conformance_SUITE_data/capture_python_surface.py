@@ -182,6 +182,7 @@ BROWSER = [
     ("GET", "/.well-known/agent-card.json", None, {"Origin": PAGE}),
     ("GET", "/.well-known/agent-card.json", None, {"Origin": "http://localhost:5174"}),
     ("GET", "/health", None, {}),
+    ("GET", "/health", None, {"Origin": "http://localhost"}),
     ("OPTIONS", "/a2a", None, PREFLIGHT),
     ("OPTIONS", "/a2a", None, {**PREFLIGHT, "Origin": "null"}),
     # Neither of these is a preflight: one does not ask, and one is not OPTIONS.

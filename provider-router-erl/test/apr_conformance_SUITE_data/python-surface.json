@@ -1230,6 +1230,19 @@
           "body": "{\"status\":\"ok\",\"identity\":\"agora:agent:provider-router\",\"version\":\"0.1.0\",\"kcb_version\":\"0.4.9\"}"
         },
         {
+          "method": "GET",
+          "path": "/health",
+          "headers": {
+            "Origin": "http://localhost"
+          },
+          "request": null,
+          "status": 200,
+          "response_headers": {
+            "vary": "Origin"
+          },
+          "body": "{\"status\":\"ok\",\"identity\":\"agora:agent:provider-router\",\"version\":\"0.1.0\",\"kcb_version\":\"0.4.9\"}"
+        },
+        {
           "method": "OPTIONS",
           "path": "/a2a",
           "headers": {

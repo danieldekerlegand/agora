@@ -23,7 +23,7 @@ execute(Req, Env) ->
         [] ->
             {ok, Req, Env};
         Origins ->
-            %% Every answer varies, so a cache never gives a listed page one that lacks permission.
+            %% Even a refusal varies, so a cache never gives a listed page one that lacks permission.
             Varied = cowboy_req:set_resp_header(<<"vary">>, <<"Origin">>, Req),
             Origin = cowboy_req:header(<<"origin">>, Req),
             case lists:member(Origin, Origins) of

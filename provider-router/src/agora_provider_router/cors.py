@@ -44,7 +44,7 @@ class CorsMiddleware:
 
         request = Headers(scope=scope)
         origin = _header(request, "origin")
-        # Every answer varies, so a cache never gives a listed page one that lacks permission.
+        # Even a refusal varies, so a cache never gives a listed page one that lacks permission.
         extra = {"vary": "Origin"}
         if origin in origins:
             # The second one covers the X-Agora-* headers.
