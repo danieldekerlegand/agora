@@ -1,32 +1,81 @@
 name: check
 
-# agora is the ecosystem's runtime/validation home (ADR-0001; koine's ADR-0003 retires
-# legacy as the interchange contract). It absorbs legacy's self-gating conformance
-# (legacy/.github/workflows/conformance.yml): both language ecosystems run here because
-# both ship a validator, and a schema/validator/fixture change lands green only when BOTH
-# agree. The whole suite — the TS conformance vitest, the Python conformance pytest, and a
-# validator-CLI smoke looping every artifact type through both validators — is gated by
-# `make check`, so this gate can never ship drift agora does not catch in itself.
+# The same gate `.chief/verify.sh` runs before a merge: roadmap truth, doc links, `make check`.
+#
+# Several area gates skip when a toolchain is missing, so that a laptop without Erlang can still
+# run the rest. A hosted run that skipped them would be green over things it never checked, so
+# this job installs everything and the "Nothing may skip" step fails when anything is absent.
 on:
   push:
     branches: ['**']
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: agora
     steps:
+      # koine is checked out BESIDE agora, where every drift gate looks for it (ADR-0001), and at
+      # its default branch on purpose: agora tracks koine's current text (schemas/src/versions.ts),
+      # so koine moving past a pin is meant to turn this red.
       - uses: actions/checkout@v4
+        with:
+          path: agora
+          fetch-depth: 0 # the roadmap and doc-link gates read history and the base branch
+      - uses: actions/checkout@v4
+        with:
+          repository: danieldekerlegand/koine
+          path: koine
 
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
+          cache-dependency-path: agora/package-lock.json
 
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
 
-      # One gate for the whole commons — the same `make check` a developer runs locally,
-      # which now includes the absorbed conformance suite + dual-ecosystem CLI smoke.
-      - run: make check
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '27'
+          rebar3-version: '3.24.0'
+
+      # The CLI must match the crate exactly, so its version is read from the lockfile.
+      - name: Read the wasm-bindgen version
+        id: wasm-bindgen
+        run: |
+          version="$(grep -A1 '^name = "wasm-bindgen"$' translation/Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: wasm-bindgen-cache
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-${{ runner.os }}-${{ steps.wasm-bindgen.outputs.version }}
+      - name: Install wasm-bindgen
+        if: steps.wasm-bindgen-cache.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version '${{ steps.wasm-bindgen.outputs.version }}' --locked
+
+      - name: Nothing may skip
+        run: |
+          for tool in node uv cargo escript rebar3 wasm-bindgen jq; do
+            command -v "$tool" >/dev/null || { echo "::error::$tool is missing, so its gate would skip"; exit 1; }
+          done
+          test -f ../koine/registry/relations.tsv || { echo "::error::koine is not checked out beside agora"; exit 1; }
+
+      - name: Roadmap truth
+        run: bash scripts/check-roadmap-truth.sh
+      - name: Doc links
+        run: node scripts/check-doc-links.mjs --ratchet --base origin/main
+
+      # Areas run in parallel, and -k lets them all finish, so one run reports every red area.
+      - name: make check
+        run: make -k -j"$(nproc)" -O check

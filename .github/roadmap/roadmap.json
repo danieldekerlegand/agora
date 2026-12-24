@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T09:49:15+00:00",
+  "updated": "2026-12-24T17:26:58+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -182,9 +182,10 @@
       "wave": 2,
       "id": "ci-gates-for-real",
       "title": "Hosted CI runs the real gates (24/24 runs failed; OTP missing in CI)",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "rosetta gauntlet-loops/agora.md"
+      "source": "rosetta gauntlet-loops/agora.md",
+      "note": "Done when: a hosted run on this branch passes make check with a koine checkout beside agora, the Erlang, wasm and PyO3 gates actually run, and CI fails instead of skipping when a toolchain or koine is missing."
     },
     {
       "wave": 2,
@@ -493,14 +494,14 @@
   "loops": [
     {
       "id": "agora-main",
-      "status": "paused",
-      "item": "merge-koine-catchup",
+      "status": "active",
+      "item": "ci-gates-for-real",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 5,
-      "updatedAt": "2026-12-24T09:49:15+00:00",
-      "summary": "Paused by the operator. merge-koine-catchup is merged with a green gate; rounds 7, 8, 8, 8. Next: run the round 5 critic, set the item to review, then ci-gates-for-real (CI lacks a koine checkout, OTP and wasm-bindgen)."
+      "round": 1,
+      "updatedAt": "2026-12-24T17:26:58+00:00",
+      "summary": "Resumed. merge-koine-catchup round 5 critic running; building ci-gates-for-real."
     }
   ]
 }

@@ -29,7 +29,7 @@
  * ## Modes
  *
  * - **ENFORCED** — a koine sibling checkout was found; every pin is compared to its header.
- * - **SKIPPED** — no koine checkout is reachable (CI, a fresh clone, a container). The gate says so
+ * - **SKIPPED** — no koine checkout is reachable (a fresh clone, a container). The gate says so
  *   loudly and exits 0: a build with no way to satisfy the check must not be failed by it, and must
  *   not be told it passed either. Which mode ran is always the first line of output.
  *
