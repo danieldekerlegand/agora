@@ -1,6 +1,6 @@
 # What agora ships that koine does not specify — the sorted register
 
-> **Status:** Current · **Updated:** 2026-09-23 · **Owner:** agora
+> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** agora
 
 `koine specifies, agora implements` is the rule (ADR-0001,
 `../../../koine/decisions/ADR-0001-control-plane-topology.md`). Where agora ships a behaviour no
@@ -32,7 +32,7 @@ entry is in the first class today.
 |---|---|---|---|
 | 1 | ~~The emitted-exchange (span) vocabulary~~ — **CLOSED 2026-09-12**: koine folded it as KCS 0.4.0 §9 + §5.1, and the surface was rewritten against the ratified text | was `console/src/kcs/spans.ts`; now `console/src/kcs/exchange.ts` + `console/src/kcs/evidence.ts` | No — and there is nothing left to read that koine does not specify |
 | 2 | The KCS run-evidence document and its content address | `console/evidence/kcs-live-run.json`, `console/src/live/evidence.ts`, `console/src/kcs/archive.ts` | **YES — koine's ratification gate cites the path and quotes the `sha256-…`** |
-| 3 | The §5 vocabulary drift: `media_map_complete` in, `structure_matches` out | `console/src/kcs/assertions.ts:58` | **YES — koine wrote it down as finding DR-10 and named the fix as downstream work** |
+| 3 | The §5 vocabulary drift: `media_map_complete` in, `structure_matches` out | `console/src/kcs/assertions.ts:63` | **YES — koine wrote it down as finding DR-10 and named the fix as downstream work** |
 | 4 | How a spend ceiling travels, and how spend is reported back | `clients/sdk/src/openai.ts:40`, `schemas/src/manifest.ts:97`, `provider-router/src/agora_provider_router/router.py:110` | Exported on the one publishable SDK surface; no known external consumer |
 | 5 | The minted-grant wire document | `grants/src/grant.ts:219` | No — the three relying parties are all agora's |
 | 6 | Which key identifies a **provenance** record in a KGP §2 pack | `schemas/src/axes.ts` (`PACK_ID_KEYS.provenance`), `knowledge/src/pack.ts` (`PackAgent.id`) | No known external reader — but any peer's pack is read through it |
@@ -160,8 +160,8 @@ payload-retention one"*) — so koine has the slot open.
 
 ### 1.3 The §5 vocabulary drift
 
-`ASSERTION_PLANES` (`assertions.ts:58`) declares `media_map_complete`, which KCS §5 names nowhere,
-and omits `structure_matches`, which is what KCS 0.3.0's determinism fold *is*. `assertions.test.ts:90`
+`ASSERTION_PLANES` (`assertions.ts:63`) declares `media_map_complete`, which KCS §5 names nowhere,
+and omits `structure_matches`, which is what KCS 0.3.0's determinism fold *is*. `assertions.test.ts:91`
 guards the list with `toHaveLength(18)` — and eighteen is coincidentally the size of both lists, so
 the guard passes on a vocabulary that has drifted in two directions at once, while every encoded
 document declares `kcs_version: 0.3.0`.
@@ -342,7 +342,7 @@ pending.
 | `flow.ts` | KCB §4.2 subscription flow | `kcb-subscription-firehose.md` **BP-6** |
 | `posture.ts` | KCB §4.3 autonomy posture | `kcb-cross-owner-posture.md` **AP-1 / AP-7** |
 
-This is the governed shape, and it is what §1.1 is missing. koine's own §7 open question 1 records
+This is the governed shape, and it is what §1.1 was missing. koine's own §7 open question 1 records
 the mechanism working: *"both sets were built as declared console extensions and reported as such
 rather than smuggled into §5 … that is the leaning working, produced by construction rather than by
 argument."*
@@ -370,17 +370,15 @@ Named so a reader does not have to wonder whether they were missed:
 ## What this register does and does not commit to
 
 It commits to a verdict per surface, and to the urgency ordering: **§1.2 first** (koine already
-depends on it), then §1.3, §1.4,
-§1.5, §1.6 at leisure.
+depends on it), then §1.3 to §1.7 at leisure.
 
 It does **not** fix anything. §1.1 closed on 2026-09-12, when koine ratified
 [agora's proposal](koine-adr-kcs-emitted-telemetry.md) as KCS 0.4.0 §9 and §5.1 and the surface was
 rewritten against that text. `schemas/src/conformance/gated-ship-report.ts` (`make
 check-gated-ships`) reports when a tasklist declares a koine gate and ships without it; its
 `GATE_DECLARATIONS` register carried `55` as SHIPPED AHEAD until then and now carries it as
-**ratified**. §1.2, §1.3, §1.4 and §1.5 are recorded
-here and unowned; recording an unowned debt is the point of a register, and the alternative is the
-`55` pattern again.
+**ratified**. §1.2 to §1.7 are recorded here and unowned; recording an unowned debt is the point of
+a register, and the alternative is the `55` pattern again.
 
 Maintenance rule, same as `kft-findings-for-koine.md`: when koine folds one of these, the entry
 stays and gains its resolution and the clause that closed it. An entry is deleted only when the

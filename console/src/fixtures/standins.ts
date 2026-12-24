@@ -61,8 +61,8 @@ export const SAMPLE_PROVIDER = 'fixtures/sample-provider.json';
  * not routes anybody may dial.
  *
  * `monitor/processor.json` emits exchange telemetry (`kcs/exchange.ts`); `monitor/producer.json`
- * emits none, which is the documented control-plane limitation on screen: an invoke served by
- * a provider that publishes no telemetry is simply absent from the feed.
+ * emits none, which is the documented control-plane limitation on screen: an exchange that
+ * neither side records is simply absent from the feed.
  */
 export const MONITOR_PROCESSOR = 'fixtures/monitor/processor.json';
 export const MONITOR_PRODUCER = 'fixtures/monitor/producer.json';

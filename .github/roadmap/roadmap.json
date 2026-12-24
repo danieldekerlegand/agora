@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T18:22:03+00:00",
+  "updated": "2026-12-24T18:28:00+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -253,6 +253,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Every count and SHA checks out; the page misdated its own origins, calling the July Chief run pre-Chief"
+        },
+        {
+          "at": "2026-12-24T18:27:51+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "All counts, SHAs, tallies and pins verified; Phase B2 rows still read as open defects"
         }
       ]
     },
@@ -278,6 +285,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done-when met; DESIGN.md, a code header and the uncontracted-surfaces register still told the old story"
+        },
+        {
+          "at": "2026-12-24T18:27:51+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done-when met; the observer limit was worded two ways and one code comment overclaimed its test"
         }
       ]
     },
@@ -305,7 +319,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "issue #1",
-      "note": "Done when: a provider publishing only other addresses is watched at one of them, and the row says which."
+      "note": "Done when: a provider publishing only other addresses is watched at one of them, and the row says which.",
+      "rounds": [
+        {
+          "at": "2026-12-24T18:26:25+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The fallback could GET a wss or grpc address and call a live peer down"
+        }
+      ]
     },
     {
       "wave": 2,
@@ -314,7 +337,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "issue #2",
-      "note": "Done when: a peer that was dialed and then loses its address reads down, with its duration and error history intact, whichever way the host re-reads it."
+      "note": "Done when: a peer that was dialed and then loses its address reads down, with its duration and error history intact, whichever way the host re-reads it.",
+      "rounds": [
+        {
+          "at": "2026-12-24T18:26:25+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 2,
+          "note": "History still lost under a merged identity, or when only some addresses vanish"
+        }
+      ]
     },
     {
       "wave": 2,
@@ -323,7 +355,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "issue #3",
-      "note": "Done when: no row's status can be read as a claim about the dialer or the link."
+      "note": "Done when: no row's status can be read as a claim about the dialer or the link.",
+      "rounds": [
+        {
+          "at": "2026-12-24T18:26:25+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every row speaks of the far end; some comments still spoke of the link"
+        }
+      ]
     },
     {
       "wave": 2,
@@ -332,7 +373,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "issue #4",
-      "note": "Done when: config can mark a participant or connection unwatchable, and its row says so instead of unknown."
+      "note": "Done when: config can mark a participant or connection unwatchable, and its row says so instead of unknown.",
+      "rounds": [
+        {
+          "at": "2026-12-24T18:26:25+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The mark had no effect without a probe, which is how the shipped page runs"
+        }
+      ]
     },
     {
       "wave": 3,
@@ -593,13 +643,13 @@
     {
       "id": "agora-main",
       "status": "active",
-      "item": "roadmap-reconcile",
+      "item": "studio-outage-reclassified",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 3,
-      "updatedAt": "2026-12-24T18:22:03+00:00",
-      "summary": "Studio issues 1-4 built and gated, round 1 critic running. Truth rows at 7 and 8 after round 2, no majors; minors fixed. merge-koine-catchup and ci-gates-for-real await the operator."
+      "round": 2,
+      "updatedAt": "2026-12-24T18:28:00+00:00",
+      "summary": "Studio issues round 1: 6, 5, 8, 6; every major fixed by naming connections as stated. Truth rows at 8 and 8 after round 3. merge-koine-catchup and ci-gates-for-real await the operator."
     }
   ]
 }

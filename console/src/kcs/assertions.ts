@@ -56,9 +56,9 @@ export interface AssertionVerdict {
 export type Evaluator = (args: Json[], context: AssertionContext) => AssertionVerdict;
 
 /**
- * The §5 vocabulary, by plane. The test suite asserts this list still matches the spec's,
- * so a KCS revision that adds a predicate shows up as a failing gate rather than as a
- * silently-ignored assertion.
+ * The §5 vocabulary, by plane — less `structure_matches`, plus `media_map_complete` (DR-10, above).
+ * The test suite pins its length and spot-checks names; it does not read koine's §5, so a
+ * predicate koine adds has to be noticed by whoever moves the KCS pin.
  */
 export const ASSERTION_PLANES: Record<string, readonly string[]> = {
   identity: ['no_sameas_across_worlds', 'based_on_exists', 'resolves_to', 'firewall_holds'],
@@ -79,7 +79,7 @@ export const ASSERTION_PLANES: Record<string, readonly string[]> = {
   liveness: ['completes', 'always_completes'],
 };
 
-/** Every predicate §5 names, in declaration order. */
+/** Every name declared above, in declaration order. */
 export const ASSERTION_NAMES: readonly string[] = Object.values(ASSERTION_PLANES).flat();
 
 const EVALUATORS: Record<string, Evaluator> = {
@@ -603,7 +603,7 @@ const EVALUATORS: Record<string, Evaluator> = {
  *
  * Three tiers, in this order and no other:
  *
- * 1. **KCS §5 vocabulary** — the closed seventeen above, cited to the ratified spec.
+ * 1. **KCS §5 vocabulary** — the closed eighteen above (see DR-10 for where they differ from the spec).
  * 2. **Console extensions** (`./extensions.ts`) — the escape hatch KCS §7 open question 1
  *    leans toward, holding only what §5 provably cannot say (finding V-8 of
  *    `koine/scenarios/e2e-live-schema-mutation.md`). §5 is consulted first so an extension

@@ -16,11 +16,11 @@
  *   (KGP §6) and media events as they occur. The monitor subscribes as one consumer among
  *   many, and every delta another platform publishes shows up whether the console asked for
  *   the work or not. {@link FabricMonitor.sweep} is that registration.
- * * **Control plane — only what a provider emits.** There is no way to observe an `invoke`
+ * * **Control plane — only what a participant emits.** There is no way to observe an `invoke`
  *   between two other peers without tapping their wire, which is the proxy this topology
- *   forbids. The monitor therefore renders exchange telemetry when a provider *emits* it on
- *   its own stream (`kcs/exchange.ts`), and **a provider that emits nothing is simply absent at
- *   the invoke level**. That is the documented limitation of an observer-only view: no event is
+ *   forbids. The monitor therefore renders an exchange record when either side *emits* one on
+ *   a stream it watches (`kcs/exchange.ts`), and **an exchange neither side records is simply
+ *   absent at the invoke level**. That is the documented limitation of an observer-only view: no event is
  *   inferred from another plane or from a wire the console cannot read.
  *
  * {@link describeMonitor} states both, and `monitor.test.ts` asserts the class has no verb

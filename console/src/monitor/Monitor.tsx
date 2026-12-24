@@ -77,7 +77,7 @@ export function Monitor({ sources, events, problems = [], busy, onRefresh }: Mon
             {source.worlds.length === 0 ? ' · whole stream' : ` · ${source.worlds.join(', ')}`}
             {source.emitsTelemetry
               ? ' · emits exchange telemetry'
-              : ' · no exchange telemetry — invisible at the invoke level'}
+              : ' · emits no exchange telemetry'}
           </li>
         ))}
       </ul>

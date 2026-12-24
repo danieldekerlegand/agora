@@ -234,7 +234,7 @@ describe('the live fabric monitor (passive mode)', () => {
     expect(within(feed).getByText('ok')).toBeTruthy();
     expect(within(feed).getByText(/consumer:agent:composer → processor:agent:ingest/)).toBeTruthy();
     expect(screen.getByTestId('source-producer:agent:publisher').textContent).toContain(
-      'no exchange telemetry — invisible at the invoke level',
+      'emits no exchange telemetry',
     );
   });
 
@@ -243,7 +243,7 @@ describe('the live fabric monitor (passive mode)', () => {
     await sweptFeed();
     const limitation = await screen.findByTestId('monitor-limitation');
     expect(limitation.textContent).toMatch(/absent at the invoke level/);
-    // Which peers are invisible at the invoke level is on screen per source, not just in prose.
+    // Which peers emit no record of their exchanges is on screen per source, not just in prose.
     expect(
       screen.getByTestId('source-producer:agent:publisher').textContent,
     ).toContain('no exchange telemetry');

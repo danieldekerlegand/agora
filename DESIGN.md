@@ -191,7 +191,7 @@ so a re-run over the same fabric dedups and an id that *moved* is itself the fin
 3. **Fabric monitor** — a *passive* watch that subscribes (KCB §4) to provider streams and renders
    a live feed. Decision 7 bounds it: an observer may register as a consumer but may not read the
    wire between two other peers. So the **data plane is covered today** while the **control plane
-   is visible only where a provider emits exchange telemetry** — the monitor says so per source.
+   is visible only where one side emits an exchange record** — the monitor says so per source.
    `console/src/kcs/exchange.ts` is the strict reader for the emitted exchange record, and
    `console/src/kcs/evidence.ts` decides what one is *worth* against an outcome the runner saw
    itself. Both read **ratified koine text** — KCS **0.4.0** §9 and §5.1 — rather than a shape

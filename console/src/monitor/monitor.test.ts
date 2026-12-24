@@ -190,7 +190,7 @@ describe('a sweep over the peers that have not adopted the bus', () => {
     expect(span?.world).toBe('producer:world:sample');
   });
 
-  it('marks which peers emit telemetry and which are therefore invisible at the invoke level', async () => {
+  it('marks which peers emit telemetry and which do not', async () => {
     const monitor = watching();
     await monitor.sweep();
     const emitting = Object.fromEntries(

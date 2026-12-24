@@ -1,4 +1,4 @@
-# The emitted-exchange record — a draft ADR proposed to koine
+# The emitted-exchange record — agora's proposal to koine (ratified as KCS 0.4.0)
 
 > **Status:** **Ratified by koine 2026-09-12** as KCS 0.4.0 §9 (the exchange record) and §5.1
 > (evidence precedence). Below is the proposal as written on 2026-08-26, kept as the record; agora
