@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T22:08:39+00:00",
+  "updated": "2026-12-24T22:14:34+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1090,10 +1090,10 @@
       "wave": 3,
       "id": "console-extension-label",
       "title": "Show in the console report and UI which assertions are console extensions, not KCS §5",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "found while closing DR-10: the docs say extensions are reported as such, and nothing does",
-      "note": "Done when: every assertion in a conformance report says whether its predicate is a console extension and which clause it covers; the console's report shows that next to the predicate, and shows nothing extra for KCS §5 predicates; an archived report carries it and existing report ids do not change.",
+      "note": "Each assertion in a report names the clause its console extension covers; the page marks it beside the predicate and KCS §5 rows show nothing extra. Archives carry it and report ids are unchanged.",
       "rounds": [
         {
           "at": "2026-12-24T21:58:59+00:00",
@@ -1115,29 +1115,38 @@
           "blockers": 0,
           "majors": 0,
           "note": "Pass 1 of 2. Two comments said every unknown predicate is marked; only declared extensions are."
+        },
+        {
+          "at": "2026-12-24T22:14:34+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Pass 2 of 2. One comment line was too long; rewrapped."
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T22:14:34+00:00"
     },
     {
       "wave": 3,
       "id": "console-browser-build",
       "title": "The console does not load in a browser: @agora/registry pulls Node modules into its bundle, and no gate builds or opens it",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "found while screenshotting console-extension-label; on main since 2026-07-23 (afdf29c)"
+      "source": "found while screenshotting console-extension-label; on main since 2026-07-23 (afdf29c)",
+      "note": "Done when: the console opens in a real browser with nothing stubbed, from both the dev server and a production build, and runs a scenario to a verdict; no Node module or Node global is reached from the page; the registry still uses its Rust index under Node; and a gate step builds the page and opens it, so this cannot come back unnoticed."
     }
   ],
   "loops": [
     {
       "id": "agora-main",
       "status": "active",
-      "item": "console-extension-label",
+      "item": "console-browser-build",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 4,
-      "updatedAt": "2026-12-24T22:08:39+00:00",
-      "summary": "Round 3 scored 9 with no majors, the first pass; round 4 is the confirming review"
+      "round": 1,
+      "updatedAt": "2026-12-24T22:14:34+00:00",
+      "summary": "The extension mark is done after two passing reviews; next is making the console page load in a browser again"
     }
   ]
 }

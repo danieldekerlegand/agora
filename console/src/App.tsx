@@ -504,7 +504,8 @@ function Exchange({ report, manual }: { report: ConformanceReport; manual: Manua
 
 /**
  * One verdict. A console extension is marked, with the clause it covers one click away: another
- * conformance console has no reason to know the name, so a reader comparing reports needs to. The clause opens below the sentence, so the mark stays where it was clicked.
+ * conformance console has no reason to know the name, so a reader comparing reports needs to. The
+ * clause opens below the sentence, so the mark stays where it was clicked.
  */
 function Assertion({ assertion }: { assertion: AssertionOutcome }) {
   const [open, setOpen] = useState(false);
