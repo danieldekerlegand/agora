@@ -80,10 +80,10 @@ reason — a report id that will not settle is a scenario asserting something no
 
 ```
 npm run dev -w @agora/console     # against a live provider-router on 127.0.0.1:8000
-make check-console                # lint + typecheck + tests
+make check-console                # lint + typecheck + tests, then opens the page in Chrome
 ```
 
-The gate opens no sockets. It replays `src/fixtures/provider-router.session.json` — a
+The tests open no sockets. They replay `src/fixtures/provider-router.session.json` — a
 **capture** of the real zero-spend router, which `provider-router/tests/test_conformance_fixture.py`
 asserts is still current. The replay refuses any request the capture does not cover, so the
 console has to build the request the router was actually asked; regenerate the capture with

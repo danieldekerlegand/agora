@@ -30,7 +30,8 @@ pure-TypeScript search whose output is pinned byte-for-byte against the native c
 
 ## Public API
 
-Re-exported from `src/index.ts`.
+Re-exported from `src/index.ts`. A browser page imports `@agora/registry/core`, which leaves out
+what needs Node: the service, its launcher and the file store.
 
 **The registry itself** — `createRegistry(): CapabilityRegistry` (in-memory) /
 `createDurableRegistry(store): CapabilityRegistry` (backed by a `ManifestStore` —

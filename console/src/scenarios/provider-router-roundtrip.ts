@@ -10,7 +10,7 @@
  * identity (the registry supplies the address), the capability name and its wire come from
  * the provider's manifest, and the ceiling rides in the header that manifest advertises.
  */
-import { PROVIDER_ROUTER_IDENTITY } from '@agora/registry';
+import { PROVIDER_ROUTER_IDENTITY } from '@agora/registry/core';
 import { SPEC_VERSIONS, type ScenarioDocument } from '@agora/schemas';
 
 /** The zero-spend tier, as the router names it on its own ladder. */

@@ -65,7 +65,7 @@ install-trainer:  ## Install the trainer's Python deps
 install-ts:  ## Install the TypeScript workspace deps
 	$(NPM) install
 
-check: check-tasklist-categories check-koine-pins check-gated-ships check-provider-router check-router-erl check-trainer check-ts check-path-index check-conformance check-translation  ## Run every area's gate (what CI runs)
+check: check-tasklist-categories check-koine-pins check-gated-ships check-provider-router check-router-erl check-trainer check-ts check-pages check-path-index check-conformance check-translation  ## Run every area's gate (what CI runs)
 
 # --- provider-router (Python / uv) ---
 # Superseded by provider-router-erl (see below), and kept green: it is the executable
@@ -119,6 +119,13 @@ check-ts: install-ts  ## Gate: lint + typecheck + test every TypeScript area
 	$(NPM) run lint
 	$(NPM) run typecheck
 	$(NPM) run test
+
+# The UI tests run in jsdom under Node, so they pass for a page that no browser can load. This opens
+# the console and Studio in Chrome, from the dev server and from a production build. With no Chrome
+# it says so and only builds them.
+.PHONY: check-pages
+check-pages: install-ts  ## Gate: the console and Studio build and open in a real browser
+	@$(NODE) scripts/check-pages.mjs
 
 # --- conformance CLI smoke (both ecosystems) ---
 # legacy/.github/workflows/conformance.yml L25-30 & L44-49 looped every artifact name
@@ -214,7 +221,7 @@ check-knowledge:  ## Gate: the KGP knowledge-sync bridge only
 # publishes verification material, and stands in nobody's path.
 check-grants:  ## Gate: the KCB §5 capability-grant issuer only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/grants
-check-console:  ## Gate: the console only
+check-console: check-pages  ## Gate: the console only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/console
 
 # The KCS-over-live-links evidence (agora:76) — the committed artifact koine's ratification
@@ -242,7 +249,7 @@ check-kgp-roundtrip-evidence:  ## Gate: the committed §4.1 round-trip evidence 
 # Agora Studio — the topology/observability UI. Its own area, not a second console: the console
 # runs authored scenarios, Studio observes a fabric that is already running (ADR-0001 decision 7
 # binds both — observer, never hub).
-check-studio:  ## Gate: Agora Studio only
+check-studio: check-pages  ## Gate: Agora Studio only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/studio
 
 # --- translation (Rust — cargo workspace) ---
@@ -268,9 +275,8 @@ build: install  ## Produce the distributable artifacts (SDK + schemas dists, con
 # out-of-tree consumer cannot compile our TypeScript, so publishing means emitting `dist/` (JS +
 # declarations) and letting `publishConfig.exports` repoint the published tarball at it.
 #
-# Its own target rather than only `make build`, because `build` also runs the console's vite
-# bundle, which is red independently of the SDK (browser build, Node-only modules on the
-# @agora/registry index — see progress.txt). The SDK's publish path must not wait on that.
+# Its own target rather than only `make build`, which also bundles the console and builds the
+# Python wheels. The SDK's publish path must not wait on those.
 .PHONY: build-sdk publish-dry-run
 build-sdk: install-ts  ## Emit + stage the publishable @agora/sdk and @agora/schemas packages
 	$(NPM) run build -w @agora/schemas -w @agora/sdk

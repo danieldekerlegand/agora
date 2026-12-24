@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+/**
+ * Opens each UI in a real browser, from the dev server and from a production build.
+ *
+ * The UI tests run in jsdom under Node, where a page that imports `node:fs` works. In a browser it
+ * is blank. So this fails when a Node module reaches a page, when a page throws, or when it does
+ * not get as far as `works` below.
+ *
+ * Needs Chrome or Chromium: the one `CHROME_PATH` names, or an installed one. Without it the
+ * builds still run and the browser half is skipped out loud.
+ */
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { isBuiltin } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { chromium } from 'playwright-core';
+import { build, createServer, preview } from 'vite';
+
+const PAGES = [
+  {
+    name: 'console',
+    /** A recorded scenario runs to a verdict, which needs no participant to be listening. */
+    works: async (page) => {
+      await page.getByRole('listitem').filter({ hasText: 'kcs:multi-authority' }).getByRole('button').first().click();
+      const rows = page.getByRole('list', { name: 'assertions' }).getByRole('listitem');
+      await rows.first().waitFor();
+      const verdicts = await rows.evaluateAll((all) => all.map((row) => row.className));
+      const failed = verdicts.filter((verdict) => verdict !== 'pass').length;
+      if (failed > 0) throw new Error(`${failed} of ${verdicts.length} assertions did not pass`);
+    },
+  },
+  {
+    name: 'studio',
+    works: (page) => page.getByRole('heading', { level: 1 }).waitFor(),
+  },
+];
+
+const CHROME = [
+  process.env.CHROME_PATH,
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].find((path) => path && existsSync(path));
+
+/** Vite swaps a Node module for an empty stand-in; name who imported it instead. */
+const noNodeModules = {
+  name: 'no-node-modules',
+  enforce: 'pre',
+  resolveId(source, importer) {
+    if (isBuiltin(source)) throw new Error(`${importer} imports ${source}, which no browser has`);
+  },
+};
+
+async function open(browser, { name, works }, server, url) {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(20_000);
+  const thrown = [];
+  page.on('pageerror', (error) => thrown.push(error.message));
+  try {
+    await page.goto(url);
+    await works(page);
+  } catch (error) {
+    thrown.push(error.message);
+  } finally {
+    await page.close();
+  }
+  if (thrown.length > 0) throw new Error(`${name} (${server}): ${thrown.join('\n')}`);
+  console.log(`pages: ${name} works from the ${server}`);
+}
+
+async function check(browser, entry) {
+  const root = fileURLToPath(new URL(`../${entry.name}`, import.meta.url));
+  const outDir = mkdtempSync(join(tmpdir(), `agora-${entry.name}-`));
+  const shared = { root, logLevel: 'error', build: { outDir, emptyOutDir: true } };
+  try {
+    await build({ ...shared, plugins: [noNodeModules] });
+    console.log(`pages: ${entry.name} builds with no Node module in it`);
+    if (!browser) return;
+
+    const built = await preview({ ...shared, preview: { port: 0, host: '127.0.0.1' } });
+    try {
+      await open(browser, entry, 'production build', built.resolvedUrls.local[0]);
+    } finally {
+      await built.close();
+    }
+    // Its own cache, so a dev server somebody has running keeps its one.
+    const cacheDir = join(outDir, '.vite');
+    const dev = await createServer({ ...shared, cacheDir, server: { port: 0, host: '127.0.0.1' } });
+    try {
+      await dev.listen();
+      await open(browser, entry, 'dev server', dev.resolvedUrls.local[0]);
+    } finally {
+      await dev.close();
+    }
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+}
+
+const browser = CHROME ? await chromium.launch({ executablePath: CHROME }) : undefined;
+if (!browser) console.log('pages: SKIPPED — no Chrome found, so no page was opened (set CHROME_PATH)');
+const results = await Promise.allSettled(PAGES.map((entry) => check(browser, entry)));
+await browser?.close();
+for (const { reason } of results) if (reason) console.error(`pages: FAILED — ${reason.message}`);
+process.exitCode = results.some(({ status }) => status === 'rejected') ? 1 : 0;

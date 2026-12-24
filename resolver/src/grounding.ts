@@ -59,7 +59,7 @@ import {
 } from '@agora/knowledge';
 
 import { closureOver, union } from './authority.ts';
-import { createLocalResolver } from './index.ts';
+import { createLocalResolver } from './core.ts';
 import type { LinkStore } from './persistence.ts';
 import { decideLink, mergePolicy, thresholdFor, worldFor, type MergePolicy } from './policy.ts';
 import {

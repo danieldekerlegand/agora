@@ -6,7 +6,8 @@
   "type": "module",
   "description": "Thin KCB discovery registry — indexes manifests, answers with addresses, never proxies.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./core": "./src/core.ts"
   },
   "dependencies": {
     "@agora/sdk": "*",

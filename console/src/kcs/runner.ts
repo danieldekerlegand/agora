@@ -21,9 +21,9 @@
  *   is executable here, so a red step means the fabric said no — not that the console
  *   shrugged.
  */
-import { createRegistry, type CapabilityRegistry, type Registration } from '@agora/registry';
+import { createRegistry, type CapabilityRegistry, type Registration } from '@agora/registry/core';
 import type { Resolver } from '@agora/resolver';
-import { createLocalResolver } from '@agora/resolver';
+import { createLocalResolver } from '@agora/resolver/core';
 import {
   isJsonObject,
   parseManifestBody,

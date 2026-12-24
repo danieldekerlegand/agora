@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**12 of 59 items done** — 27 todo · 1 in-progress · 10 review · 6 decision owed · 1 blocked · 2 parked · 12 done. *Updated 2026-12-24 22:14.*
+**12 of 59 items done** — 27 todo · 1 in-progress · 10 review · 6 decision owed · 1 blocked · 2 parked · 12 done. *Updated 2026-12-24 22:18.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="12 of 59 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `console-browser-build` | 1 | claude-code · cloud session | 2026-12-24 22:14 | The extension mark is done after two passing reviews; next is making the console page load in a browser again |
+| Backlog waves 2–4, then the UI track | ▶ active | `console-browser-build` | 1 | claude-code · cloud session | 2026-12-24 22:18 | The console opens in a real browser again, and the gate now opens both pages; round 1 is with a fresh reviewer |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 

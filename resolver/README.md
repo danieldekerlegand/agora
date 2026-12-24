@@ -59,7 +59,8 @@ npm run start                  # node src/main.ts — boot the HTTP service
 
 ## Public API
 
-Everything is re-exported from `src/index.ts`.
+Everything is re-exported from `src/index.ts`. A browser page imports `@agora/resolver/core`, which leaves out
+what needs Node: the service, its launcher, the file stores and grounding-pack ingest.
 
 **Constructors** (each returns a `Resolver` — `{ resolve, reconcile }`):
 

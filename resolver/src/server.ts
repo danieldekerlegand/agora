@@ -28,7 +28,7 @@ import type { KinpKind } from '@agora/schemas';
 import { HttpError, readJson, requireObject, sendJson } from '@agora/service-http';
 
 import { createMemoryCache, type ResolverCache } from './cache.ts';
-import { createLocalResolver, describeResolver } from './index.ts';
+import { createLocalResolver, describeResolver } from './core.ts';
 import {
   createGroundingResolver,
   GroundingPackError,

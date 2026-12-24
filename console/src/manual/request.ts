@@ -14,7 +14,7 @@
  * any property. A green manual report means "the peer answered"; asserting more than that
  * is what the scenario library is for.
  */
-import { RESOLVER_IDENTITY } from '@agora/resolver';
+import { RESOLVER_IDENTITY } from '@agora/resolver/core';
 import {
   parseScenario,
   SPEC_VERSIONS,

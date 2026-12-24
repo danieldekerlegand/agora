@@ -17,7 +17,7 @@ import {
   PROVIDER_ROUTER_BASE_URL,
   registerProviderRouter,
   type CapabilityRegistry,
-} from '@agora/registry';
+} from '@agora/registry/core';
 import type { ScenarioDocument } from '@agora/schemas';
 
 import { archiveReport, type ReportArchive } from './kcs/archive.ts';

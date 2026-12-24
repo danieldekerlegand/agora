@@ -12,11 +12,6 @@
  * registrations and returns a plan of addresses + capability names. Nothing crosses a network hop
  * and nothing is proxied — ADR-0001 decision 3 holds on the Rust side exactly as it does here.
  */
-import { createRequire } from 'node:module';
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { findCapabilityPath, type CapabilityPath, type PathQuery } from './path.ts';
 import type { Registration } from './registry.ts';
 
@@ -25,29 +20,27 @@ interface NativeIndex {
   searchPath(registrationsJson: string, queryJson: string): string | null;
 }
 
-/** The artifact `npm run build:native -w @agora/registry` produces next to the crate. */
-const ARTIFACT = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  'path-index',
-  'agora_path_index.node',
-);
+/** The artifact `npm run build:native -w @agora/registry` produces, relative to this file. */
+const ARTIFACT = '../path-index/agora_path_index.node';
 
 // `undefined` = not yet probed, `null` = probed and absent/unusable, else the loaded addon.
 let native: NativeIndex | null | undefined;
 
-/** Load the addon once, memoizing both success and absence. Any load failure is a clean fallback. */
+/**
+ * Load the addon once, memoizing both success and absence. Any load failure is a clean fallback.
+ *
+ * Node is reached through `process` rather than an import, because a browser page imports this
+ * module too: there, no `process` is one more way for the addon to be absent.
+ */
 function loadNative(): NativeIndex | null {
   if (native !== undefined) return native;
   native = null;
-  if (existsSync(ARTIFACT)) {
-    try {
-      const nodeRequire = createRequire(import.meta.url);
-      const loaded = nodeRequire(ARTIFACT) as Partial<NativeIndex>;
-      if (typeof loaded.searchPath === 'function') native = loaded as NativeIndex;
-    } catch {
-      native = null;
-    }
+  try {
+    const { createRequire } = process.getBuiltinModule('node:module');
+    const loaded = createRequire(import.meta.url)(ARTIFACT) as Partial<NativeIndex>;
+    if (typeof loaded.searchPath === 'function') native = loaded as NativeIndex;
+  } catch {
+    // Not built, not loadable here, or not Node: the pure-TS search answers.
   }
   return native;
 }

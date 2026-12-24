@@ -216,8 +216,9 @@ stage. That is what the standalone bundle does: it has no registry to ask.
 
 ## Gate
 
-`make check-studio` — the root eslint config, `tsc -p tsconfig.json` (`--noEmit`), and
-`vitest run`. Covered by `make check` through `check-ts`.
+`make check-studio` — the root eslint config, `tsc -p tsconfig.json` (`--noEmit`), and `vitest
+run`. Covered by `make check` through `check-ts`. It also builds the page and opens it in Chrome
+(`scripts/check-pages.mjs`), because the tests run in jsdom.
 
 ## The two views that read telemetry
 

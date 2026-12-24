@@ -21,8 +21,8 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 
-import { describeRegistry } from '@agora/registry';
-import { describeResolver } from '@agora/resolver';
+import { describeRegistry } from '@agora/registry/core';
+import { describeResolver } from '@agora/resolver/core';
 import { SPEC_VERSIONS, type ScenarioDocument } from '@agora/schemas';
 
 import './App.css';

@@ -21,7 +21,7 @@ import { ManifestError, type Plane } from '@agora/schemas';
 import { HttpError, readJson, requireObject, sendJson } from '@agora/service-http';
 
 import { registerFromWellKnown, CrawlError, type ManifestFetch } from './crawl.ts';
-import { describeRegistry } from './index.ts';
+import { describeRegistry } from './core.ts';
 import {
   createDurableRegistry,
   createRegistry,

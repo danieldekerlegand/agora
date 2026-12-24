@@ -6,7 +6,8 @@
   "type": "module",
   "description": "KINP resolver reference implementation — resolve / reconcile against the authoritative store.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./core": "./src/core.ts"
   },
   "dependencies": {
     "@agora/knowledge": "*",
