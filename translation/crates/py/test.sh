@@ -33,9 +33,10 @@ export PATH="$VENV/bin:$PATH"
 # distributions). They are optional for a caller — nothing else in the extension needs
 # them — but the gate installs them so the OTIO round trip runs for real rather than
 # skipping.
+# Pinned, so that a release of one of them cannot turn an unchanged tree red.
 echo "  -> uv pip install maturin pytest opentimelineio (+ NLE adapters)"
-"$UV" pip install --quiet maturin pytest \
-  opentimelineio otio-cmx3600-adapter otio-fcp-adapter
+"$UV" pip install --quiet maturin==1.17.0 pytest==9.2.0 \
+  opentimelineio==0.18.1 otio-cmx3600-adapter==1.0.0 otio-fcp-adapter==1.0.0
 
 echo "  -> maturin develop -p translation-py"
 maturin develop --manifest-path "$HERE/Cargo.toml"

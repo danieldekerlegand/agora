@@ -53,8 +53,8 @@ for (const [runner, found] of Object.entries({ pytest, vitest, cargo, eunit, 'co
   if (found.length === 0) problems.push(`no ${runner} results in the log`);
 }
 
-// Skips that state a reason: whole gates, pytest -rs, common test.
-const gates = matching(/SKIPPED — |— skipping|: SKIP \(/);
+// Skips that state a reason: whole gates (and one eunit test, which prints), pytest, common test.
+const gates = matching(/SKIPPED — |SKIPPED: |— skipping|: SKIP \(/);
 const pytestReasons = matching(/^SKIPPED \[\d+\]/);
 const ctReasons = matching(/\{tc_(user|auto)_skip,/);
 const stated = [...gates, ...pytestReasons, ...ctReasons];
