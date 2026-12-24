@@ -83,7 +83,7 @@ describe('what the monitor is', () => {
 
   it('states the control-plane limitation it operates under', () => {
     expect(describeMonitor().limitation).toMatch(/emits none is absent at the invoke level/);
-    expect(describeMonitor().limitation).toMatch(/koine emitted-telemetry contract/);
+    expect(describeMonitor().limitation).toMatch(/still conformant \(KCS §9a\)/);
   });
 });
 

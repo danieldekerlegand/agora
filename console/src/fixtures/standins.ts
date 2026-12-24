@@ -60,7 +60,7 @@ export const SAMPLE_PROVIDER = 'fixtures/sample-provider.json';
  * that recorded it. These carry no `manifest` on purpose — they describe streams to observe,
  * not routes anybody may dial.
  *
- * `monitor/processor.json` emits exchange telemetry (`kcs/spans.ts`); `monitor/producer.json`
+ * `monitor/processor.json` emits exchange telemetry (`kcs/exchange.ts`); `monitor/producer.json`
  * emits none, which is the documented control-plane limitation on screen: an invoke served by
  * a provider that publishes no telemetry is simply absent from the feed.
  */

@@ -7,14 +7,15 @@
 > *koine specifies, agora implements* — a thin shared commons where peers discover by capability
 > and dial each other directly.
 
-**Status:** Core surfaces implemented & gated (Chief bands `10`–`40` merged, 4/4); the mined "second act" (Phases A–H below) has **run** — B2, C, F, G and H complete; A 3/4 (the large-scale trainer tier needs a funded GPU); B 5/6 (the `req_llm` breadth evaluation was never authored); D 1/2 (`55` shipped its span vocabulary ahead of a koine clause); E a trigger-watch with 1 of 4 preconditions met · **Last updated:** 2026-09-11
+**Status:** Core surfaces implemented & gated (Chief bands `10`–`40` merged, 4/4); the mined "second act" (Phases A–H below) has **run** — B2, C, D, F, G and H complete; A 3/4 (the large-scale trainer tier needs a funded GPU); B 5/6 (the `req_llm` breadth evaluation was never authored); E a trigger-watch with 1 of 4 preconditions met · **Last updated:** 2026-12-24
 
-> **Reconciled against the tree 2026-09-11.** `tasks/chief/completed/` holds **42** records — **41** merged (every `mergedToMain` an ancestor of `HEAD`), **1** retired by decision (`57-python-router-retirement`, 2026-09-10, no `mergedToMain` — superseded by `docs/archive/router-hand-built-behaviours.md` §5, the Phase E trigger-watch and `86`). `tasks/chief/` holds **0** active, **0** parked. *(Was 32 / 32 and 2 active, 1 parked on 2026-08-25.)*
+> **Counted against the tree 2026-12-24.** `tasks/chief/completed/` holds **45** records — **44** merged (every `mergedToMain` an ancestor of `main`), **1** retired by decision (`57-python-router-retirement`, 2026-09-10, no `mergedToMain` — superseded by `docs/archive/router-hand-built-behaviours.md` §5, the Phase E trigger-watch and `86`). `tasks/chief/` holds **0** active, **0** parked. *(Was 42 records, 41 merged, on 2026-09-11.)* Work in flight since then is tracked in [`.github/roadmap/`](.github/roadmap/LOOP.md), not as tasklists.
 >
 > The phase rows below were re-marked against those records on **2026-09-11** (previous revision 2026-08-18). A portfolio-wide
 > audit on 2026-08-25 found every roadmap here **understating** what shipped and none overstating it,
-> so treat an unticked row as unverified rather than as open work. Nothing gates this file — that
-> absence is the measured cause, and the drift rate is about a fortnight.
+> so treat an unticked row as unverified rather than as open work. `scripts/check-roadmap-truth.sh`
+> now fails when a merged tasklist is unnamed here or shown as open; the counts and prose above are
+> still checked by hand.
 
 This is the single canonical roadmap for agora. It is the first consolidated roadmap for the
 repo, synthesized from the README, `DESIGN.md`, `CLAUDE.md`, the `docs/` decision records, and the
@@ -76,7 +77,7 @@ into `make check` (what CI runs):
 - **schemas** (`schemas/`, TS) — `@agora/schemas`, shared manifest schemas / protocol types; the
   koine spec versions are pinned once here and asserted across every language gate.
 
-**Chief program:** 42 records — **41 merged**, **1 retired** (`57`), **0 active** (measured 2026-09-11). The US-AG1–4 bootstrap and bands `10`–`40` built the core; `41`–`86` are the second act below; `900`/`901` are the dead-code and docs sweeps. ~~4/4 built-program tasklists merged (`10`, `20`, `30`, `40`); 19 proposed forward tasklists authored (`tasks/chief/*.json`, `passes:false`, unrun) — pending a run, not merged, of which 1 parked.~~ *(stale since 2026-08-25 — every one of them ran.)*
+**Chief program:** 45 records — **44 merged**, **1 retired** (`57`), **0 active** (measured 2026-12-24). The US-AG1–4 bootstrap and bands `10`–`40` built the core; `41`–`87` are the second act below; `900`/`901` are the dead-code and docs sweeps, and `910` closed the September koine pins. ~~4/4 built-program tasklists merged (`10`, `20`, `30`, `40`); 19 proposed forward tasklists authored (`tasks/chief/*.json`, `passes:false`, unrun) — pending a run, not merged, of which 1 parked.~~ *(stale since 2026-08-25 — every one of them ran.)*
 
 ---
 
@@ -108,7 +109,7 @@ is the Chief tasklist that delivered a row (✅ merged), the pre-Chief bootstrap
 | ✅ | Translation on OpenTimelineIO — OTIO adapters, additive koine layer preserved (US-1/2), after `koine:10-kmi-adopt-otio` | `30-translation-otio` |
 | ✅ | Fabric data-plane bridges — KGP knowledge sync, KFT dataset bridge (by-reference → trainer/lugh), KINP resolution + grounding-pack ingest, KCB producer surfaces (US-1/2/3/4), after `koine:40-fabric-producer-contracts` | `40-fabric-data-plane-bridges` |
 
-### Contract-coverage surfaces — a runtime per koine spec — ✅ (telemetry + finetune + cutover tails 🚧; the DR-7/DR-8 encodings ✅ as of 2026-09-12; KCB 0.5.0 ⬜)
+### Contract-coverage surfaces — a runtime per koine spec — ✅ (finetune + cutover tails 🚧; four koine pins held ⬜)
 
 | Status | Milestone | Tasklist |
 |---|---|---|
@@ -396,11 +397,11 @@ the always-completes ladder's correctness, so it re-proves the §2.3 guards on e
 
 *Depends on:* none in-repo (`67` is consumed by, not dependent on, pinakes; `68` re-proves existing guards). Sources: `koine/specs/capability-bus.md` §5, `docs/explanation/spike-litellm-leaf.md` N2/N3, `docs/archive/router-hand-built-behaviours.md` §2.3.
 
-### The router streams — ⬜ authored 2026-09-23
+### The router streams — ✅ 2/2
 
 Insimul is building a chat surface in its editor and its engine plugins, and a chat is tokens
-arriving. Measured 2026-09-23: every generation route here answers a whole JSON body, the MCP GET
-stream is refused `405` by design, and downstream `insimul/pipelines/server/config/llm-router.ts`
+arriving. Measured 2026-09-23, before these rows ran: every generation route here answered a whole
+JSON body, the MCP GET stream is refused `405` by design, and downstream `insimul/pipelines/server/config/llm-router.ts`
 implements a streaming provider interface that yields exactly one chunk with a comment saying why.
 The alternative to streaming here is a second model client downstream holding vendor keys — which
 every repo in this ecosystem is currently measured NOT to do. The stream belongs here, once.
@@ -432,7 +433,7 @@ Smaller open threads noted across the docs, each with a known site, none big eno
 
 ## Chief Tasklist Status
 
-- **Measured 2026-09-11, not carried forward.** [`tasks/chief/completed/`](tasks/chief/completed/) holds **42** records: **41 merged**, every `mergedToMain` an ancestor of `HEAD` — bands `10`–`40` (4), `41`, `50`–`56`, `60`–`86`, `900`, `901` — and **1 retired**, `57-python-router-retirement` (2026-09-10, no `mergedToMain`, superseded by §5 of the preconditions doc, the Phase E trigger-watch and `86`). `tasks/chief/` holds **0** active, **0** parked. Named nowhere else on this page: `900-dead-code-paydown` (`d3e17c7`) and `901-docs-tell-the-truth` (`673d6f8`). The one row this page had ticked without a tasklist behind it is Phase B's `req_llm` evaluation — the stem `75` it cited belongs to `75-encode-scenarios-as-kcs`.
+- **Measured 2026-12-24, not carried forward.** [`tasks/chief/completed/`](tasks/chief/completed/) holds **45** records: **44 merged**, every `mergedToMain` an ancestor of `main` — bands `10`–`40` (4), `41`, `50`–`56`, `60`–`87` (29; two are numbered `86`), `900`, `901`, `910` — and **1 retired**, `57-python-router-retirement` (2026-09-10, no `mergedToMain`, superseded by §5 of the preconditions doc, the Phase E trigger-watch and `86`). `tasks/chief/` holds **0** active, **0** parked. Named nowhere else on this page: `900-dead-code-paydown` (`d3e17c7`) and `901-docs-tell-the-truth` (`673d6f8`). The one row this page had ticked without a tasklist behind it is Phase B's `req_llm` evaluation — the stem `75` it cited belongs to `75-encode-scenarios-as-kcs`.
 - ~~**4/4 built-program tasklists merged**; 22 proposed forward tasklists authored (`tasks/chief/*.json`, `passes:false`, unrun) — pending a run, not merged, of which **0 are now parked**~~ *(stale — superseded by the line above)* — this line claimed 2 and both halves had gone stale. `72-kcb-extension-uri-migration` MERGED at `9d3d07e`, and `57-python-router-retirement` was **retired 2026-09-10** as a duplicate of the Phase-E preconditions doc, its one answerable story split out as `86-the-proxy-question` (runnable). Re-measured with `chief status`, not carried forward; `58-kgp-version-pin-advance` was **retired as subsumed** by `70` and its file removed. Records live in **[CORRECTED 2026-08-25 — these merged; see the reconciliation block at the top of this file.]**
   [`tasks/chief/completed/`](tasks/chief/completed/): `10-litellm-leaf-gateway`,
   `20-client-sdk-and-starter`, `30-translation-otio`, `40-fabric-data-plane-bridges` — each with a

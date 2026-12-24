@@ -19,7 +19,7 @@
  * * **Control plane — only what a provider emits.** There is no way to observe an `invoke`
  *   between two other peers without tapping their wire, which is the proxy this topology
  *   forbids. The monitor therefore renders exchange telemetry when a provider *emits* it on
- *   its own stream (`kcs/spans.ts`), and **a provider that emits nothing is simply absent at
+ *   its own stream (`kcs/exchange.ts`), and **a provider that emits nothing is simply absent at
  *   the invoke level**. That is the documented limitation of an observer-only view: no event is
  *   inferred from another plane or from a wire the console cannot read.
  *
@@ -108,8 +108,8 @@ export function describeMonitor(): MonitorDescription {
       'invocations between two other peers are visible only when the serving provider emits ' +
       'exchange telemetry on its own stream; a provider that emits none is absent at the ' +
       'invoke level. Tapping the wire between two peers would make this console a proxy ' +
-      '(ADR-0001 decision 7). Full control-plane visibility needs the koine emitted-telemetry ' +
-      'contract (a KCB observability extension).',
+      '(ADR-0001 decision 7). Emitting a record is optional: a provider that emits none is ' +
+      'still conformant (KCS §9a).',
   };
 }
 

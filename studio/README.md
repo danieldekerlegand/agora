@@ -190,11 +190,9 @@ stage. That is what the standalone bundle does: it has no registry to ask.
 
 ## The two views that read telemetry
 
-The animated on-the-wire message viewer and the analytics dashboards both read `chief/55`'s
-telemetry shape, which is **agora's and un-ratified** — koine has no emitted-telemetry extension,
-and the shape is
-[proposed to koine as a draft ADR](../docs/reference/koine-adr-kcs-emitted-telemetry.md) rather than
-extended here. Studio takes `spans` as a **prop supplied by its host**, so it demands nothing of a
+The animated on-the-wire message viewer and the analytics dashboards both read the exchange record
+koine ratified as KCS 0.4.0 §9, through the console's reader (`console/src/kcs/exchange.ts`).
+Studio takes its records, `spans`, as a **prop supplied by its host**, so it demands nothing of a
 participant that emits nothing: with no records the panels are empty rather than wrong. Each
 mounts into the stage this shell provides, and the example setups above populate them the same way
 they populate everything else here — they describe a fabric, and every view reads that description.
@@ -202,9 +200,9 @@ they populate everything else here — they describe a fabric, and every view re
 > **Correction (2026-09-03) — this section was headed "What lands here next" and described both
 > views as future work.** They shipped as `chief/63` and `chief/64` (`tasks/chief/completed/`);
 > the files are `src/messages.ts` + `src/MessageViewer.tsx` and `src/analytics.ts` +
-> `src/Analytics.tsx`, and all four were also missing from the module table above. The
-> un-ratified-telemetry caveat was the part of this section that was still true, so it is what
-> the section now says. `README.md` carried the same stale "planned" reading of Studio as a whole
+> `src/Analytics.tsx`, and all four were also missing from the module table above. (The
+> section then said the telemetry shape was un-ratified, which stopped being true on 2026-09-12.)
+> `README.md` carried the same stale "planned" reading of Studio as a whole
 > and is corrected in the same change.
 
 ## What a participant says it is

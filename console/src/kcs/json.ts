@@ -4,7 +4,7 @@
  * Every one of them answers "what if it isn't?" with a value rather than a throw, because they
  * run while the console is *summarising* traffic for the log: a malformed frame is an
  * observation to record, not a reason the run cannot continue. Four modules had grown private
- * copies of these three between them (`facts.ts`/`spans.ts`, `a2a-wire.ts`/`mcp-wire.ts`), and
+ * copies of these three between them (`facts.ts`/`spans.ts`, now `exchange.ts`, `a2a-wire.ts`/`mcp-wire.ts`), and
  * two implementations of one reader is how a summary starts disagreeing with itself.
  */
 import type { Json } from '@agora/schemas';

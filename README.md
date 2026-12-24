@@ -281,17 +281,25 @@ there is no public file to link). The engineering reasoning is in [`DESIGN.md`](
 
 Every component above is implemented and gated — `make check` runs each area's quality gate. CI
 runs it too, after the roadmap and doc-link checks, with every toolchain and a koine checkout in
-place, and fails where a laptop missing one would skip — but a few edges are honestly still in
-progress: the conformance console's control-plane telemetry reader is provisional, so a
-conformance predicate that needs emitted telemetry currently reports `pending` rather than passing; the trainer implements everything KFT
-asks of a `finetune` provider and now **trains the small end** — one `modality × method` pair
-(`text-generation` × `dpo`) runs on a bound engine out of process, inside an envelope the manifest
-publishes, while every job outside that pair or past that bound is still refused honestly with a
-graded, re-routable KFT §8.1 code (`engine-not-configured` where no engine is wired, `out-of-scale`
-where one is and the job outruns it); the **large-scale** tier is what still needs a funded GPU
-deployment, not the capability. And the Erlang-router cutover keeps the
-Python router in the tree as the executable specification until its preconditions land. The full
-picture — what is done, what is in flight, and the phased plan — is [`ROADMAP.md`](ROADMAP.md).
+place, and fails where a laptop missing one would skip. A few edges are still in progress:
+
+- **Conformance console.** It reads the exchange record koine ratified (KCS 0.4.0 §9) and
+  evaluates every KCS §5 predicate. A call between two other peers is still visible only when the
+  serving provider emits a record of it.
+- **Trainer.** It implements everything KFT asks of a `finetune` provider and **trains the small
+  end**: one `modality × method` pair (`text-generation` × `dpo`) runs on a bound engine out of
+  process, inside an envelope the manifest publishes. Every job outside that pair or past that
+  bound is refused with a graded, re-routable KFT §8.1 code (`engine-not-configured` where no
+  engine is wired, `out-of-scale` where one is and the job outruns it). The **large-scale** tier
+  still needs a funded GPU deployment.
+- **Erlang-router cutover.** The Python router stays in the tree as the executable specification
+  until the cutover's preconditions land.
+- **koine pins.** Four of the six contracts are held behind koine's latest, each declared in
+  [`schemas/src/versions.ts`](schemas/src/versions.ts) with what is missing.
+
+The full picture — what is done, what is in flight, and the phased plan — is
+[`ROADMAP.md`](ROADMAP.md).
+
 **Agora Studio** — the topology/observability UI listed in the table above — is **built**: a live
 graph of participants and their MCP/A2A connections, a per-connection health panel, a spec viewer,
 an animated on-the-wire message viewer and the analytics dashboards, all over the registry and
