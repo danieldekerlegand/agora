@@ -631,7 +631,7 @@ export function evaluateAssertion(
   }
   return {
     ok: false,
-    detail: `${predicate} is neither a KCS §5 predicate nor a console extension`,
+    detail: `${predicate} is neither a §5 predicate this build declares nor a console extension`,
     support: [],
   };
 }

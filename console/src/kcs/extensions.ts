@@ -24,8 +24,8 @@
  * core + an escape hatch"*), never as a demand on a ratified spec — and both are held to the
  * same three rules, which is the whole reason they are extensions and not additions:
  *
- * 1. §5's vocabulary stays a **closed list of seventeen**, cited to koine and asserted against
- *    it by `assertions.test.ts`. Extending it here would be agora re-specifying a ratified
+ * 1. §5's vocabulary stays a **closed list**, cited to koine (`assertions.ts` says where the two
+ *    differ). Extending it here would be agora re-specifying a ratified
  *    contract, which ADR-0001 puts in koine and not in a runtime.
  * 2. These names are reported **as extensions**, so a reader of a report can see that a
  *    scenario asserted something KCS 0.3.0 cannot say.

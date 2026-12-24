@@ -83,7 +83,7 @@ function completion(overrides: Partial<StepOutcome> = {}): StepOutcome {
 }
 
 describe('the KCS §5 vocabulary', () => {
-  it('declares every predicate the spec names, grouped by plane', () => {
+  it('pins the declared vocabulary, grouped by plane (DR-10: it is not quite the spec’s)', () => {
     expect(ASSERTION_PLANES.identity).toContain('firewall_holds');
     expect(ASSERTION_PLANES.knowledge).toContain('claims_converge');
     expect(ASSERTION_PLANES.media).toContain('source_world_is');
@@ -93,7 +93,7 @@ describe('the KCS §5 vocabulary', () => {
   });
 
   it('keeps the console extensions out of it', () => {
-    // KCS 0.2.0 is Ratified and ADR-0001 puts the contract in koine: the §5 list above is a
+    // ADR-0001 puts the contract in koine: the §5 list above is a
     // citation, not a place to add to. The escape hatch KCS §7 open question 1 leans toward
     // lives in `extensions.ts` under its own names, and a name appearing in both would make
     // the report's "this is §5" claim false for one of them.
@@ -148,7 +148,7 @@ describe('the KCS §5 vocabulary', () => {
       const unknown = evaluate('no_such_predicate', [], context());
       expect(unknown.ok).toBe(false);
       expect(unknown.pending).toBeFalsy();
-      expect(unknown.detail).toMatch(/neither a KCS §5 predicate nor a console extension/);
+      expect(unknown.detail).toMatch(/neither a §5 predicate this build declares nor a console extension/);
     } finally {
       vi.doUnmock('./extensions.ts');
       vi.resetModules();
@@ -520,7 +520,7 @@ describe('dangling_ref_tolerated', () => {
     const verdict = evaluateAssertion('looks_fine_to_me', [], context());
     expect(verdict.ok).toBe(false);
     expect(verdict.pending).toBeUndefined();
-    expect(verdict.detail).toMatch(/neither a KCS §5 predicate nor a console extension/);
+    expect(verdict.detail).toMatch(/neither a §5 predicate this build declares nor a console extension/);
   });
 });
 

@@ -17,7 +17,7 @@ neither does anything else, because the console only ever dials on its own behal
 | `src/kcs/standin.ts` | a fixture in place of a peer that has not adopted the bus (delta N) |
 | `src/kcs/wire.ts` | how a plane-typed `invoke` becomes a request on a peer's own protocol |
 | `src/kcs/facts.ts` | reading KGP claims / KMI assets / KINP links off a response |
-| `src/kcs/exchange.ts` | strict reader for the exchange record a provider emits, as koine ratified it (KCS 0.4.0 §9) |
+| `src/kcs/exchange.ts` | strict reader for the exchange record a participant emits, as koine ratified it (KCS 0.4.0 §9) |
 | `src/kcs/evidence.ts` | what a record is worth against an outcome the runner saw itself (KCS §5.1) |
 | `src/kcs/assertions.ts` | the §5 cross-plane vocabulary, all but `structure_matches` (koine's DR-10), which is refused as unknown; nothing unimplemented is ever a pass |
 | `src/kcs/log.ts` | the observation log — ids, summaries and plane-typed facts, never bytes |
@@ -226,7 +226,7 @@ exists to avoid. So coverage splits:
 
 - **Data plane — complete today, no new contract needed.** Every delta or media event a producer
   publishes to its subscribers reaches the feed, no matter which platform triggered the work.
-- **Control plane — only what a provider *emits*.** An `invoke` between two other peers is visible
+- **Control plane — only what a participant *emits*.** An `invoke` between two other peers is visible
   only if one of the two publishes a record of it on a stream the console watches (`kcs/exchange.ts` reads
   those as `control`-plane rows). **An exchange neither side records is simply absent at the
   invoke level** — the monitor says so per source rather than showing an empty view that reads

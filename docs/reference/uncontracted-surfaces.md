@@ -21,8 +21,8 @@ difference between a surface that was examined and one that was missed.
 A second axis matters as much as the verdict, and is carried in its own column below:
 
 **Does anything outside agora already read it?** A shape koine's own gate cites is a live contract
-change; a shape nothing external reads is a proposal that can be argued at leisure. Exactly one
-entry is in the first class today.
+change; a shape nothing external reads is a proposal that can be argued at leisure. Two
+entries are in the first class today, §1.2 and §1.3.
 
 ---
 
@@ -147,7 +147,8 @@ split over a whole suite run), and koine now depends on the result in five place
 - `koine/CLAUDE.md:468` and `koine/ROADMAP.md:247` — cite the artifact by path;
 - `koine/specs/README.md:162` — the ratification gate's evidence;
 - `koine/scenarios/README.md:218` and `koine/scenarios/e2e-worlds-to-fabric.md:388` — quote the
-  address, `sha256-2d9e6c43…c17bb3`, as the citable identity of the run;
+  address as the citable identity of the run (`sha256-2d9e6c43…c17bb3` then; koine has since
+  superseded it with a later run's, which is the point: every re-run mints another);
 - `koine/docs/reference/kcs-encoding-gate-verification.md:66` — records that it is regenerable by
   one committed command.
 
@@ -164,7 +165,7 @@ payload-retention one"*) — so koine has the slot open.
 and omits `structure_matches`, which is what KCS 0.3.0's determinism fold *is*. `assertions.test.ts:91`
 guards the list with `toHaveLength(18)` — and eighteen is coincidentally the size of both lists, so
 the guard passes on a vocabulary that has drifted in two directions at once, while every encoded
-document declares `kcs_version: 0.3.0`.
+document declares the pinned `kcs_version` (0.3.0 when this was found, 0.4.0 now).
 
 This is not a discovery. koine already recorded it as **DR-10**
 (`koine/scenarios/kcs-format-stress.md:190`, restated in `conformance-scenario.md:165`), graded it

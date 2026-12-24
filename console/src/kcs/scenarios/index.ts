@@ -22,8 +22,8 @@
  *    prose document it replays; the encoding cites it and does not replace it.
  * 2. **KCS 0.2.0 by reference, not by local re-definition.** The document shape comes from
  *    `@agora/schemas`'s `parseScenario`, the observation model from `../runner.ts`, and the
- *    assertion vocabulary from `../assertions.ts` — which is a citation of §5, closed at
- *    seventeen names.
+ *    assertion vocabulary from `../assertions.ts` — which is a citation of §5 and a
+ *    closed list.
  * 3. **Extension where a scenario needs what §5 cannot say, never replacement.** Two
  *    scenarios needed it — `kcs:live-schema-mutation`, whose own finding V-8 is the record
  *    that KCS §5's control-plane group predates KCB §7, and `kcs:multi-authority`, whose
