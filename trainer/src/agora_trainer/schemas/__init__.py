@@ -5,8 +5,8 @@ copy it ships rather than reaching into the sibling koine checkout at runtime (a
 service has no ``../koine`` beside it, ADR-0001). The snapshot is pinned byte-for-byte to
 koine by ``tests/test_schema_drift.py`` (the same discipline the TS side keeps for the koine
 registry fixture); a ``koine:*`` bump that advanced the schema is red there until the copy is
-refreshed. **Never hand-edit these files**: ``npm run -w @agora/schemas regen:koine-schemas`` rewrites them
-and the validators' snapshot from the same koine bytes.
+refreshed. **Never hand-edit these files**: ``npm run -w @agora/schemas regen:koine-schemas``
+rewrites them and the validators' snapshot from the same koine bytes.
 
 ``finetune-job.schema.json`` cross-refs ``provenance.schema.json`` (``kft_version`` +
 ``dataset.header`` fields) and ``dataset-jsonl-header.schema.json`` (the per-record header),
