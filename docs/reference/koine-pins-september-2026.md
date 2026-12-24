@@ -35,6 +35,10 @@ version, naming what is missing **in this tree** by file and symbol (`KINP_KINDS
 change that deletes it — so three pins that would otherwise claim shapes this build does not have
 are three dated debts instead. **All three are unowned and need a tasklist each.**
 
+> **Update 2026-12-24.** The reader half of the KCB row is built: this build reads 0.3 through 0.5
+> cards, so moving the pin no longer makes a peer unreadable. What still holds the row is in its
+> `DECLARED_LAGS` entry. The paragraph below is the September account.
+
 The oldest is the KCB one: 0.5.0 is a pre-1.0 minor, breaking under `isCompatibleKcbVersion`, and
 advancing without §7.2's new reader obligation would make every 0.4.x fixture and peer unreadable.
 koine records the downstream consequences as AG-1/AG-2

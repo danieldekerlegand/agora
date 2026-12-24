@@ -1,5 +1,5 @@
 import { createRegistry } from '@agora/registry';
-import type { Json } from '@agora/schemas';
+import type { Json, Port } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import routerSession from '../fixtures/provider-router.session.json';
@@ -110,5 +110,6 @@ describe('the form a port schema generates', () => {
       'entity · person, work',
     );
     expect(describePort({ plane: 'knowledge' })).toBe('knowledge');
+    expect(describePort({ plane: 'haptic', channels: 2 } as unknown as Port)).toBe('haptic');
   });
 });

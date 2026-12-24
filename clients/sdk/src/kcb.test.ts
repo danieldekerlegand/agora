@@ -76,6 +76,18 @@ describe('@agora/sdk — KCB addressing', () => {
     expect(transportOf(both, { endpoint: 'http://y/card/tasks' })).toBe('a2a');
   });
 
+  it('dials the address a KCB §2.4 binding names, over MCP', () => {
+    const address = { identity: 'x:agent:y', endpoints: { mcp: 'http://y/mcp' } };
+    const successor = {
+      endpoint: 'http://y/v1/compose',
+      binding: { tool: 'compose_2', endpoint: 'http://y/mcp/v2' },
+    };
+    expect(endpointFor(address, successor)).toBe('http://y/mcp/v2');
+    expect(transportOf(address, successor)).toBe('mcp');
+    // A binding that names only a tool leaves the address where it was.
+    expect(endpointFor(address, { binding: { tool: 'compose_2' } })).toBe('http://y/mcp');
+  });
+
   it('invents no transport when nothing dialable — or nothing hosts the endpoint', () => {
     expect(transportOf({ identity: 'x:agent:y', endpoints: {} })).toBeUndefined();
     // A capability endpoint no published transport hosts is honestly unknown, not guessed.

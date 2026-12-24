@@ -25,8 +25,6 @@ import {
   type AgentExtension,
 } from './agent-card.ts';
 import { parseKinpId } from './identity.ts';
-import { isPlane } from './planes.ts';
-import { SPEC_VERSIONS } from './versions.ts';
 
 /**
  * A port: a typed connection point, used by `produces`/`consumes` and by every
@@ -34,16 +32,30 @@ import { SPEC_VERSIONS } from './versions.ts';
  */
 export type Port = KnowledgePort | MediaPort | EntityPort;
 
+/** What any port may carry beside its type vocabulary. */
+interface PortExtras {
+  /**
+   * `sha256-<hex>` or `sha256/<rule>-<hex>` over the port's canonicalized shape (§7.1). Absent
+   * means no cross-check is available, never that the manifest is invalid.
+   */
+  schema_id?: string;
+}
+
 /** Typed by KGP dialect + an optional payload `shape` and world scoping. */
-export interface KnowledgePort {
+export interface KnowledgePort extends PortExtras {
   plane: 'knowledge';
   shape?: string;
   dialect?: string;
   worlds?: string[];
+  /**
+   * A digest of the provider's own declaration of the payload (§2.1, V-2). `shape` is only a name,
+   * so a port without this gives a reader no way to tell whether the payload behind it changed.
+   */
+  payload_schema_id?: string;
 }
 
 /** Typed by KMI media types, optionally scoped to worlds by pattern (delta J). */
-export interface MediaPort {
+export interface MediaPort extends PortExtras {
   plane: 'media';
   media_types: string[];
   world_pattern?: string;
@@ -51,7 +63,7 @@ export interface MediaPort {
 }
 
 /** Typed by KINP entity types. */
-export interface EntityPort {
+export interface EntityPort extends PortExtras {
   plane: 'entity';
   types: string[];
 }
@@ -118,6 +130,20 @@ export interface EffectClass {
 export interface Capability {
   name: string;
   /**
+   * Semver, and never part of `name`: `(name, version)` is what is discovered, granted and pinned
+   * (§7.1). Absent reads as `0.0.0`-unknown.
+   */
+  version?: string;
+  /**
+   * Where this entry's major is invocable, when that is not `name` at the provider's MCP address
+   * (§2.4). A consumer reads it and never derives one.
+   */
+  binding?: CapabilityBinding;
+  /** Marked for retirement (§7.3a). Absent means not deprecated. */
+  deprecated?: boolean;
+  /** The version at which the obligation to serve this major ends (§7.3a). */
+  removal_version?: string;
+  /**
    * KCB §4.3a — this capability's declared {@link EffectClass}. Absent reads `unknown`, which is
    * a class like any other and is admitted only where a posture names it explicitly; it is never
    * read as harmless. Declared by the participant that *implements* the capability, on its own
@@ -139,6 +165,14 @@ export interface Capability {
   /** KFT §3.1 methods this capability serves (`sft`, `lora`, `qlora`, …). Pass-through; FT-K
    * selection reads it to filter candidates by the job's `method`. */
   methods?: string[];
+}
+
+/** A capability entry's transport address (§2.4). */
+export interface CapabilityBinding {
+  /** The MCP tool id this entry is invocable at. */
+  tool?: string;
+  /** The MCP endpoint serving it. */
+  endpoint?: string;
 }
 
 export interface ManifestAuth {
@@ -190,17 +224,33 @@ export class ManifestError extends Error {
 }
 
 /**
- * True when a manifest's KCB version can be read by this build.
+ * The KCB minors this build can read, inclusive.
  *
- * Same major (and, below 1.0, same minor — pre-1.0 minors are breaking by convention),
- * so a provider that has moved on to an incompatible spec is rejected loudly at the index
- * rather than silently mis-indexed.
+ * The extension URI names the payload's shape family and has not moved since 0.3.0, and §2 says
+ * readers and cards across these minors interoperate in both directions. This is what agora
+ * *reads*; `SPEC_VERSIONS.kcb` is what it implements and emits, and may be older than the newest
+ * minor here. Raise `newest` once that minor's text has been read, not before.
+ */
+export const KCB_READABLE_MINORS = { oldest: '0.3', newest: '0.5' } as const;
+
+/**
+ * True when a manifest's KCB version can be read by this build. A minor outside
+ * {@link KCB_READABLE_MINORS} is refused loudly at the index rather than silently mis-indexed.
  */
 export function isCompatibleKcbVersion(version: string): boolean {
-  const theirs = version.split('.');
-  const ours = SPEC_VERSIONS.kcb.split('.');
-  if (theirs[0] !== ours[0]) return false;
-  return ours[0] !== '0' || theirs[1] === ours[1];
+  const theirs = /^0\.(\d+)(?:\.\d+)?$/.exec(version);
+  if (theirs === null) return false;
+  const minor = Number(theirs[1]);
+  const [oldest, newest] = [KCB_READABLE_MINORS.oldest, KCB_READABLE_MINORS.newest].map((bound) =>
+    Number(bound.split('.')[1]),
+  ) as [number, number];
+  return minor >= oldest && minor <= newest;
+}
+
+/** Why a version was refused, in the words every surface that refuses one uses. */
+export function unreadableKcbVersion(version: string): string {
+  const { oldest, newest } = KCB_READABLE_MINORS;
+  return `${version} is not readable by this build, which reads KCB ${oldest} through ${newest}`;
 }
 
 /**
@@ -216,9 +266,49 @@ export function isCompatibleKcbVersion(version: string): boolean {
  * Where a card carries **both** roots the current-root entry is authoritative and the legacy
  * mirror is not a second, distinct manifest (§2.3c) — so a producer serving the compatibility
  * mirror parses as the one manifest it is, not as a duplicate.
+ *
+ * §2 puts the provider's identity and A2A address on the card and its MCP address in `params.mcp`,
+ * so `params` need carry neither `identity` nor `endpoints`. Where it carries both it is returned
+ * as it is; where it does not, they are read off the card onto a copy.
  */
 export function parseManifest(value: unknown): CapabilityManifest {
-  return parseManifestBody(kcbExtensionParams(value));
+  const params = kcbExtensionParams(value);
+  return parseManifestBody(withCardFacts(value as AgentCard, params));
+}
+
+/** `params` completed with the identity and addresses §2 leaves on the surrounding card. */
+function withCardFacts(card: AgentCard, params: Record<string, unknown>): Record<string, unknown> {
+  if (params.identity !== undefined && params.identity !== card.name) {
+    // Two KINP ids on one card is two providers. A `name` that is not one is only a label.
+    if (parseKinpId(card.name) !== undefined) {
+      throw new ManifestError(
+        `agent_card.name ${show(card.name)} and manifest.identity ${show(params.identity)} ` +
+          'name different providers',
+      );
+    }
+  }
+  if (params.identity !== undefined && params.endpoints !== undefined) return params;
+  const endpoints: Record<string, unknown> = {};
+  const a2a = a2aAddress(card);
+  if (a2a !== undefined) endpoints.a2a = a2a;
+  if (params.mcp !== undefined) endpoints.mcp = params.mcp;
+  return { identity: card.name, endpoints, ...params };
+}
+
+/**
+ * The card's JSON-RPC address, the one A2A binding agora speaks: A2A v1.0's interface list, in
+ * either JSON spelling, else the v0.x top-level `url`. A card offering only other bindings has no
+ * address agora could dial, so it gets none.
+ */
+function a2aAddress(card: AgentCard): unknown {
+  const interfaces = card.supported_interfaces ?? card.supportedInterfaces;
+  if (!Array.isArray(interfaces)) return card.url;
+  for (const entry of interfaces as unknown[]) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const { url, protocol_binding, protocolBinding } = entry as Record<string, unknown>;
+    if ((protocol_binding ?? protocolBinding) === 'JSONRPC') return url;
+  }
+  return undefined;
 }
 
 /** Narrow the KCB extension's `params` out of an AgentCard, or throw naming the path. */
@@ -271,9 +361,7 @@ export function parseManifestBody(value: unknown): CapabilityManifest {
   const manifest = object(value, 'manifest');
   const version = string(manifest.kcb_version, 'manifest.kcb_version');
   if (!isCompatibleKcbVersion(version)) {
-    throw new ManifestError(
-      `manifest.kcb_version ${version} is not readable by KCB ${SPEC_VERSIONS.kcb}`,
-    );
+    throw new ManifestError(`manifest.kcb_version ${unreadableKcbVersion(version)}`);
   }
   if (parseKinpId(manifest.identity) === undefined) {
     throw new ManifestError(`manifest.identity must be a KINP id, got ${show(manifest.identity)}`);
@@ -350,6 +438,18 @@ function capabilities(value: unknown): void {
     const at = `manifest.capabilities[${index}]`;
     const capability = object(entry, at);
     string(capability.name, `${at}.name`);
+    semver(capability.version, `${at}.version`);
+    semver(capability.removal_version, `${at}.removal_version`);
+    if (capability.deprecated !== undefined && typeof capability.deprecated !== 'boolean') {
+      throw new ManifestError(
+        `${at}.deprecated must be a boolean, got ${show(capability.deprecated)}`,
+      );
+    }
+    if (capability.binding !== undefined) {
+      const binding = object(capability.binding, `${at}.binding`);
+      optionalString(binding.tool, `${at}.binding.tool`);
+      optionalString(binding.endpoint, `${at}.binding.endpoint`);
+    }
     ports(capability.inputs, `${at}.inputs`);
     ports(capability.outputs, `${at}.outputs`);
     if (capability.cost !== undefined) {
@@ -365,9 +465,11 @@ function ports(value: unknown, at: string): void {
   if (value === undefined) return;
   array(value, at).forEach((entry, index) => {
     const port = object(entry, `${at}[${index}]`);
-    if (!isPlane(port.plane)) {
-      throw new ManifestError(`${at}[${index}].plane must be a KCB plane, got ${show(port.plane)}`);
-    }
+    // §7.2: a manifest is not refused for a port on a plane this build does not know. The port
+    // stays on the record and answers no query about its type.
+    string(port.plane, `${at}[${index}].plane`);
+    optionalString(port.schema_id, `${at}[${index}].schema_id`);
+    optionalString(port.payload_schema_id, `${at}[${index}].payload_schema_id`);
     if (port.plane === 'media') {
       array(port.media_types, `${at}[${index}].media_types`).forEach((type, i) =>
         string(type, `${at}[${index}].media_types[${i}]`),
@@ -398,6 +500,19 @@ function string(value: unknown, at: string): string {
     throw new ManifestError(`${at} must be a non-empty string, got ${show(value)}`);
   }
   return value;
+}
+
+function optionalString(value: unknown, at: string): void {
+  if (value !== undefined) string(value, at);
+}
+
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[\w.-]+)?(?:\+[\w.-]+)?$/;
+
+function semver(value: unknown, at: string): void {
+  if (value === undefined) return;
+  if (!SEMVER.test(string(value, at))) {
+    throw new ManifestError(`${at} must be a semver, got ${show(value)}`);
+  }
 }
 
 function show(value: unknown): string {

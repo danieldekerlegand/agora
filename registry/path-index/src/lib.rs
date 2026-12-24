@@ -45,6 +45,9 @@ pub enum Port {
         dialect: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         worlds: Option<Vec<String>>,
+        /// Everything else the port declares (`schema_id`, `volume`, …), handed back unread.
+        #[serde(flatten)]
+        rest: Rest,
     },
     Media {
         media_types: Vec<String>,
@@ -52,18 +55,30 @@ pub enum Port {
         world_pattern: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         shape: Option<String>,
+        #[serde(flatten)]
+        rest: Rest,
     },
     Entity {
         types: Vec<String>,
+        #[serde(flatten)]
+        rest: Rest,
     },
+    /// A plane this build does not know. KCB §7.2 forbids refusing the manifest for it, so it is
+    /// carried and feeds nothing.
+    #[serde(untagged)]
+    Unknown(Rest),
 }
 
+/// Port fields this engine does not read but must not lose.
+type Rest = serde_json::Map<String, serde_json::Value>;
+
 impl Port {
-    fn plane_name(&self) -> &'static str {
+    fn plane_name(&self) -> &str {
         match self {
             Port::Knowledge { .. } => "knowledge",
             Port::Media { .. } => "media",
             Port::Entity { .. } => "entity",
+            Port::Unknown(rest) => rest.get("plane").and_then(|p| p.as_str()).unwrap_or(""),
         }
     }
 
@@ -72,6 +87,7 @@ impl Port {
         match self {
             Port::Knowledge { shape, .. } | Port::Media { shape, .. } => shape.as_deref(),
             Port::Entity { .. } => None,
+            Port::Unknown(rest) => rest.get("shape").and_then(|s| s.as_str()),
         }
     }
 }
@@ -95,6 +111,15 @@ struct Capability {
     outputs: Vec<Port>,
     #[serde(default)]
     cost: Option<Cost>,
+    #[serde(default)]
+    endpoint: Option<String>,
+    #[serde(default)]
+    binding: Option<Binding>,
+}
+
+/// The transport address of one entry (KCB §2.4). Only the endpoint decides where to dial.
+#[derive(Debug, Clone, Deserialize)]
+struct Binding {
     #[serde(default)]
     endpoint: Option<String>,
 }
@@ -227,7 +252,7 @@ fn matches_port(port: &Port, query: &PortQuery) -> bool {
     }
     if let Some(entity_type) = &query.entity_type {
         match port {
-            Port::Entity { types } if types.iter().any(|t| t == entity_type) => {}
+            Port::Entity { types, .. } if types.iter().any(|t| t == entity_type) => {}
             _ => return false,
         }
     }
@@ -242,7 +267,7 @@ fn serves_world(port: &Port, world: &str) -> bool {
         Port::Knowledge { worlds, .. } => {
             worlds.as_ref().is_some_and(|w| w.iter().any(|x| x == world))
         }
-        Port::Entity { .. } => false,
+        Port::Entity { .. } | Port::Unknown(_) => false,
     }
 }
 
@@ -279,7 +304,7 @@ fn satisfies(produced: &Port, consumed: &Port) -> bool {
             });
             overlap && worlds_overlap(produced, consumed)
         }
-        (Port::Entity { types: produced_types }, Port::Entity { types: wanted_types }) => {
+        (Port::Entity { types: produced_types, .. }, Port::Entity { types: wanted_types, .. }) => {
             wanted_types.iter().any(|t| produced_types.contains(t))
         }
         _ => false,
@@ -389,7 +414,7 @@ impl EdgeIndex {
         let mut media: Vec<usize> = Vec::new();
         for (i, edge) in edges.iter().enumerate() {
             match &edge.input {
-                Port::Entity { types } => {
+                Port::Entity { types, .. } => {
                     for t in types {
                         entity_by_type.entry(t.clone()).or_default().push(i);
                     }
@@ -401,6 +426,7 @@ impl EdgeIndex {
                         .push(i);
                 }
                 Port::Media { .. } => media.push(i),
+                Port::Unknown(_) => {}
             }
         }
         Self { edges, entity_by_type, knowledge_by_shape_dialect, media }
@@ -410,7 +436,7 @@ impl EdgeIndex {
     /// filter for media (the caller still applies `satisfies`); exact for knowledge and entity.
     fn candidates(&self, produced: &Port) -> Vec<usize> {
         match produced {
-            Port::Entity { types } => {
+            Port::Entity { types, .. } => {
                 // satisfies: some consumer-wanted type is in `types` ⟺ the edge sits in a bucket
                 // keyed by one of `types`. An edge can list several, so dedupe after gathering.
                 let mut out: Vec<usize> = types
@@ -446,6 +472,7 @@ impl EdgeIndex {
                 out
             }
             Port::Media { .. } => self.media.clone(),
+            Port::Unknown(_) => Vec::new(),
         }
     }
 }
@@ -514,7 +541,10 @@ fn edges_of(registrations: &[Registration]) -> Vec<PathStep> {
     for registration in registrations {
         for capability in &registration.manifest.capabilities {
             let (units, unpriced) = cost_of(capability);
-            let endpoint = endpoint_for(&registration.address, capability.endpoint.as_deref());
+            // §2.4: an entry's own binding is where it is dialed (`kcb.ts` endpointFor).
+            let bound = capability.binding.as_ref().and_then(|b| b.endpoint.as_deref());
+            let endpoint =
+                endpoint_for(&registration.address, bound.or(capability.endpoint.as_deref()));
             for input in &capability.inputs {
                 for output in &capability.outputs {
                     edges.push(PathStep {

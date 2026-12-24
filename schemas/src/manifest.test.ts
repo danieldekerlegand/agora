@@ -4,6 +4,7 @@ import {
   embedManifest,
   isCapabilityManifest,
   isCompatibleKcbVersion,
+  KCB_READABLE_MINORS,
   KCB_MANIFEST_EXTENSION_URI,
   KCB_MANIFEST_EXTENSION_URI_LEGACY,
   ManifestError,
@@ -85,9 +86,15 @@ describe('parseManifest', () => {
     expect(() => parseManifest(manifest({ identity: 'composer' }))).toThrow(/manifest.identity/);
   });
 
-  it('rejects a port on an unknown plane', () => {
-    const bad = manifest({ produces: [{ plane: 'control' }] });
-    expect(() => parseManifest(bad)).toThrow(/manifest.produces\[0\].plane/);
+  it('keeps a port on a plane it does not know, as §7.2 requires', () => {
+    const haptic = { plane: 'haptic', channels: 2 };
+    expect(parseManifest(manifest({ produces: [haptic] })).produces).toEqual([haptic]);
+  });
+
+  it('rejects a port that names no plane at all', () => {
+    expect(() => parseManifest(manifest({ produces: [{}] }))).toThrow(
+      /manifest.produces\[0\].plane/,
+    );
   });
 
   it('rejects a media port with no media types', () => {
@@ -247,7 +254,7 @@ describe('emitting the KCB extension', () => {
 
   it('embedManifest replaces an existing KCB extension and preserves the rest of the card', () => {
     const first = parseManifestBody(manifestBody());
-    const second = parseManifestBody(manifestBody({ identity: 'orchestrator:agent:remix' }));
+    const second = parseManifestBody(manifestBody({ version: '2' }));
     const card = embedManifest(
       {
         name: 'orchestrator:agent:composer',
@@ -258,7 +265,7 @@ describe('emitting the KCB extension', () => {
     );
     const replaced = embedManifest(card, second);
     // Exactly one KCB extension survives (parseManifest would throw on two), now the second body.
-    expect(parseManifest(replaced).identity).toBe('orchestrator:agent:remix');
+    expect(parseManifest(replaced).version).toBe('2');
     const kcb = replaced.capabilities?.extensions?.filter(
       (e) => e.uri === KCB_MANIFEST_EXTENSION_URI,
     );
@@ -272,18 +279,153 @@ describe('emitting the KCB extension', () => {
 });
 
 describe('isCompatibleKcbVersion', () => {
-  it('reads its own version and later patches of it', () => {
+  it.each([SPEC_VERSIONS.kcb, '0.3.0', '0.4.7', '0.5.0', '0.5.9', '0.5.12'])('reads %s', (version) => {
+    expect(isCompatibleKcbVersion(version)).toBe(true);
+    expect(parseManifest(manifest({ kcb_version: version })).kcb_version).toBe(version);
+  });
+
+  it.each(['1.0.0', '1.4.0', '0.2.0', '0.6.0', '0.50.0', '0.5.x', 'v0.5.0', ''])(
+    'refuses %j',
+    (version) => {
+      expect(isCompatibleKcbVersion(version)).toBe(false);
+    },
+  );
+
+  it('can read whatever this build itself emits, and says what it reads when it refuses', () => {
     expect(isCompatibleKcbVersion(SPEC_VERSIONS.kcb)).toBe(true);
-    expect(isCompatibleKcbVersion('0.4.7')).toBe(true);
+    const { oldest, newest } = KCB_READABLE_MINORS;
+    expect(() => parseManifest(manifest({ kcb_version: '0.6.0' }))).toThrow(
+      `manifest.kcb_version 0.6.0 is not readable by this build, which reads KCB ${oldest} through ${newest}`,
+    );
+  });
+});
+
+/**
+ * The card koine prints in KCB §2, with its `…` placeholders filled in. It carries no `identity`
+ * and no `endpoints` in `params`, which is what a participant writing to the spec publishes.
+ */
+function koineExample(): AgentCard {
+  return {
+    name: 'orchestrator:agent:composer',
+    supported_interfaces: [
+      { url: 'https://composer.example/grpc', protocol_binding: 'GRPC' },
+      { url: 'https://composer.example/a2a', protocol_binding: 'JSONRPC' },
+    ],
+    capabilities: {
+      extensions: [
+        {
+          uri: KCB_MANIFEST_EXTENSION_URI,
+          description: 'Koine capability-bus manifest',
+          required: false,
+          params: {
+            kcb_version: '0.5.9',
+            mcp: 'https://composer.example/mcp',
+            produces: [
+              {
+                plane: 'media',
+                media_types: ['audio/wav'],
+                world_pattern: '*',
+                schema_id: 'sha256-aa',
+                volume: { unit: 'event', rate: { typical: 2, peak: 30 } },
+              },
+            ],
+            consumes: [
+              { plane: 'knowledge', dialect: 'grounding-only', schema_id: 'sha256-bb' },
+              { plane: 'entity', types: ['mood', 'scene'], schema_id: 'sha256-cc' },
+            ],
+            capabilities: [
+              {
+                name: 'compose',
+                version: '1.2.0',
+                binding: { tool: 'compose' },
+                inputs: [
+                  {
+                    plane: 'knowledge',
+                    shape: 'mood-descriptor',
+                    payload_schema_id: 'sha256-dd',
+                    schema_id: 'sha256/kcb2-ee',
+                  },
+                ],
+                outputs: [{ plane: 'media', media_types: ['audio/midi'], schema_id: 'sha256-ff' }],
+                cost: { tier: 'paid', est_units: 1200 },
+                deprecated: true,
+                removal_version: '3.0.0',
+              },
+              { name: 'compose', version: '2.0.0', binding: { tool: 'compose_2' } },
+            ],
+            auth: {
+              scheme: 'capability-token',
+              grants_required: ['invoke:compose'],
+              accepted_issuers: ['orchestrator:agent:governance'],
+            },
+            signing: { key_id: 'k1', alg: 'ed25519' },
+          },
+        },
+      ],
+    },
+  };
+}
+
+describe('a card written to KCB §2', () => {
+  it('reads identity and addresses off the card, and keeps the rest as published', () => {
+    const card = koineExample();
+    const before = JSON.stringify(card);
+    const parsed = parseManifest(card);
+    expect(parsed).toEqual({
+      ...card.capabilities?.extensions?.[0]?.params,
+      identity: 'orchestrator:agent:composer',
+      endpoints: { a2a: 'https://composer.example/a2a', mcp: 'https://composer.example/mcp' },
+    });
+    expect(parsed.capabilities?.map((c) => [c.version, c.deprecated, c.binding?.tool])).toEqual([
+      ['1.2.0', true, 'compose'],
+      ['2.0.0', undefined, 'compose_2'],
+    ]);
+    expect(JSON.stringify(card)).toBe(before);
   });
 
-  it('refuses a different major, and pre-1.0 a different minor', () => {
-    expect(isCompatibleKcbVersion('1.0.0')).toBe(false);
-    expect(isCompatibleKcbVersion('0.2.0')).toBe(false);
+  it('reads the interface list in A2A’s camelCase JSON, and the v0.x url without one', () => {
+    const bare = koineExample();
+    delete bare.supported_interfaces;
+    const url = 'https://composer.example/a2a';
+    const supportedInterfaces = [{ url, protocolBinding: 'JSONRPC' }];
+    expect(parseManifest({ ...bare, supportedInterfaces }).endpoints.a2a).toBe(url);
+    expect(parseManifest({ ...bare, url }).endpoints.a2a).toBe(url);
   });
 
-  it('refuses a manifest on an unreadable spec version', () => {
-    expect(() => parseManifest(manifest({ kcb_version: '0.2.0' }))).toThrow(/not readable/);
+  it('gives no A2A address for a binding agora cannot dial', () => {
+    const grpc = [{ url: 'https://composer.example/grpc', protocol_binding: 'GRPC' }];
+    expect(parseManifest({ ...koineExample(), supported_interfaces: grpc }).endpoints).toEqual({
+      mcp: 'https://composer.example/mcp',
+    });
+  });
+
+  it('refuses a card and a manifest that name different providers', () => {
+    const card = manifest({}, { name: 'someone:agent:else' });
+    expect(() => parseManifest(card)).toThrow(/name different providers/);
+    // A display name is not an identity, so it disagrees with nothing.
+    expect(parseManifest(manifest({}, { name: 'Composer' })).identity).toBe(
+      'orchestrator:agent:composer',
+    );
+  });
+
+  it('refuses a card with no KINP identity anywhere', () => {
+    expect(() => parseManifest({ ...koineExample(), name: 'Composer' })).toThrow(
+      /manifest.identity/,
+    );
+  });
+
+  it.each([
+    [{ version: '1.2' }, 'version'],
+    [{ version: 2 }, 'version'],
+    [{ removal_version: 'next' }, 'removal_version'],
+    [{ deprecated: 'false' }, 'deprecated'],
+    [{ binding: 'compose_2' }, 'binding'],
+    [{ binding: { tool: 7 } }, 'binding.tool'],
+    [{ inputs: [{ plane: 'knowledge', schema_id: 1 }] }, 'inputs[0].schema_id'],
+    [{ inputs: [{ plane: 'knowledge', payload_schema_id: '' }] }, 'inputs[0].payload_schema_id'],
+  ])('refuses the malformed entry %j, naming the path', (fields, path) => {
+    const bad = manifest({ capabilities: [{ name: 'compose', ...fields }] });
+    expect(() => parseManifest(bad)).toThrow(`manifest.capabilities[0].${path} must be`);
   });
 });
 
@@ -350,10 +492,10 @@ describe("reading a card through KCB §2.3's dual-accept window", () => {
 
   it('embedManifest MIGRATES a legacy card rather than leaving a stale mirror beside it', () => {
     const legacyCard = cardWithUri(KCB_MANIFEST_EXTENSION_URI_LEGACY);
-    const moved = parseManifestBody(manifestBody({ identity: 'orchestrator:agent:remix' }));
+    const moved = parseManifestBody(manifestBody({ version: '2' }));
     const migrated = embedManifest(legacyCard, moved);
     const uris = migrated.capabilities?.extensions?.map((e) => e.uri);
     expect(uris).toEqual([KCB_MANIFEST_EXTENSION_URI]);
-    expect(parseManifest(migrated).identity).toBe('orchestrator:agent:remix');
+    expect(parseManifest(migrated).version).toBe('2');
   });
 });

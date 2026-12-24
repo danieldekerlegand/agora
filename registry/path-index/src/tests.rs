@@ -210,9 +210,9 @@ fn media_glob_overlaps_in_both_directions() {
 #[test]
 fn unscoped_producer_feeds_a_scoped_consumer() {
     // world_pattern undefined on either side counts as unscoped, not wrong-world (ports.ts).
-    let unscoped = Port::Media { media_types: vec!["audio/wav".into()], world_pattern: None, shape: None };
+    let unscoped = Port::Media { media_types: vec!["audio/wav".into()], world_pattern: None, shape: None, rest: Default::default() };
     let scoped =
-        Port::Media { media_types: vec!["audio/wav".into()], world_pattern: Some("alderforest".into()), shape: None };
+        Port::Media { media_types: vec!["audio/wav".into()], world_pattern: Some("alderforest".into()), shape: None, rest: Default::default() };
     assert!(satisfies(&unscoped, &scoped));
     assert!(satisfies(&scoped, &unscoped));
 }
@@ -423,4 +423,22 @@ fn golden_parity_byte_for_byte() {
         let got = search(&case.registrations, &case.query);
         assert_eq!(got, case.expected, "golden case: {}", case.name);
     }
+}
+
+#[test]
+fn a_port_keeps_every_field_it_was_published_with() {
+    for declared in [
+        json!({ "plane": "knowledge", "shape": "mood", "payload_schema_id": "sha256-aa", "schema_id": "sha256/kcb2-bb" }),
+        json!({ "plane": "media", "media_types": ["audio/wav"], "volume": { "unit": "event" } }),
+        json!({ "plane": "entity", "types": ["mood"], "schema_id": "sha256-cc" }),
+        json!({ "plane": "haptic", "shape": "buzz", "channels": 2 }),
+    ] {
+        assert_eq!(serde_json::to_value(port(declared.clone())).unwrap(), declared);
+    }
+}
+
+#[test]
+fn a_plane_this_build_does_not_know_feeds_nothing() {
+    let haptic = port(json!({ "plane": "haptic", "shape": "buzz" }));
+    assert!(!satisfies(&haptic, &haptic));
 }

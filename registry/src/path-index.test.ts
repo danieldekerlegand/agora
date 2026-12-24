@@ -6,7 +6,7 @@ import {
   forcePureTsFallback,
   isNativeIndexActive,
 } from './path-index.ts';
-import type { Registration } from './registry.ts';
+import { createRegistry, type Registration } from './registry.ts';
 import goldenData from './fixtures/golden-paths.json';
 
 /** The shape of `golden-paths.json` — captured from the retired TS `findCapabilityPath` (US-1). */
@@ -68,6 +68,31 @@ describe('binding shim', () => {
     const answer = findCapabilityPathIndexed([], { from: {}, to: {} });
     expect(answer).toBeUndefined();
     expect(typeof isNativeIndexActive()).toBe('boolean');
+  });
+
+  it('plans the same path as the fallback over a card with 0.5 fields and an unknown plane', () => {
+    const registry = createRegistry();
+    registry.register({
+      kcb_version: '0.5.9',
+      identity: 'sample:agent:composer',
+      endpoints: { mcp: 'http://composer.example/mcp' },
+      capabilities: [
+        {
+          name: 'compose',
+          version: '2.0.0',
+          binding: { tool: 'compose_2', endpoint: 'http://composer.example/mcp/v2' },
+          inputs: [
+            { plane: 'haptic', channels: 2 },
+            { plane: 'knowledge', shape: 'mood', payload_schema_id: 'sha256-aa' },
+          ],
+          outputs: [{ plane: 'media', media_types: ['audio/midi'], schema_id: 'sha256-bb' }],
+        },
+      ],
+    });
+    const query: PathQuery = { from: { plane: 'knowledge' }, to: { plane: 'media' } };
+    const plan = registry.path(query);
+    expect(plan).toEqual(findCapabilityPath(registry.list(), query));
+    expect(plan?.steps[0]?.endpoint).toBe('http://composer.example/mcp/v2');
   });
 
   // CI builds the addon and sets the flag, so there the parity cases above are known to have run

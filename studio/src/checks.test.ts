@@ -9,7 +9,7 @@
  * something a participant served and somebody handed straight in.
  */
 import { createRegistry } from '@agora/registry';
-import { embedManifest, SPEC_VERSIONS, type CapabilityManifest } from '@agora/schemas';
+import { embedManifest, KCB_READABLE_MINORS, SPEC_VERSIONS, type CapabilityManifest } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import { checkArtifact, checkContract, checkView } from './checks.ts';
@@ -106,7 +106,7 @@ describe('a document that does not conform', () => {
     // Both versions in the reason: the one the participant declared and the one this build
     // pins, so the reader can see which end moved without leaving the panel.
     expect(check.reasons.join(' ')).toContain('9.9.9');
-    expect(check.reasons.join(' ')).toContain(SPEC_VERSIONS.kcb);
+    expect(check.reasons.join(' ')).toContain(`KCB ${KCB_READABLE_MINORS.oldest}`);
   });
 
   it('flags a card carrying no KCB manifest extension, naming what was missing', () => {
@@ -129,7 +129,7 @@ describe('a document that does not conform', () => {
     expect(view.artifacts.every((artifact) => artifact.verdict === 'invalid')).toBe(true);
     const kcb = view.contracts.find((contract) => contract.spec === 'kcb');
     expect(kcb?.verdict).toBe('invalid');
-    expect(kcb?.reasons.join(' ')).toContain(SPEC_VERSIONS.kcb);
+    expect(kcb?.reasons.join(' ')).toContain(`KCB ${KCB_READABLE_MINORS.oldest}`);
   });
 });
 

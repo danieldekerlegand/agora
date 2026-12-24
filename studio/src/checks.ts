@@ -10,9 +10,9 @@
  *
  * 1. **The ruling is the schemas package's, never Studio's.** A card is checked by
  *    {@link parseManifest} and a manifest body by {@link parseManifestBody} (`schemas/manifest.ts`,
- *    keyed to the extension URI `agent-card.ts` owns), and the version those reject on is the
- *    one `schemas/src/versions.ts` pins — {@link isCompatibleKcbVersion} reads `SPEC_VERSIONS`,
- *    so bumping the pin moves this viewer with it and no constant here needs touching. Not one
+ *    keyed to the extension URI `agent-card.ts` owns), and the versions those accept are the
+ *    range `manifest.ts` states ({@link isCompatibleKcbVersion}), so widening it moves this viewer
+ *    with it and no constant here needs touching. Not one
  *    field requirement, plane vocabulary or version rule is restated in this file. Re-deriving
  *    any of them here would make Studio a second opinion on koine, which is the one thing an
  *    observer must never become.
@@ -21,7 +21,7 @@
  *    why, rather than a pass nobody granted or a failure nobody found. `unjudged` is a real
  *    reading of a real fabric; a fabricated `valid` is how a conformance claim gets laundered.
  * 3. **The reason travels with the verdict.** `invalid` alone is an accusation; `invalid`
- *    carrying `manifest.kcb_version 9.9.9 is not readable by KCB <pin>` is a finding the reader
+ *    carrying `manifest.kcb_version 9.9.9 is not readable by this build` is a finding the reader
  *    can check against the document printed directly beneath it.
  *
  * The ajv-backed `validate()` (`schemas/src/validate.ts`, `validator.ts`) is not called here:
@@ -34,7 +34,7 @@ import {
   isCompatibleKcbVersion,
   parseManifest,
   parseManifestBody,
-  SPEC_VERSIONS,
+  unreadableKcbVersion,
 } from '@agora/schemas';
 
 import type { ArtifactKind, ArtifactSource, SpecAdvertisement, SpecArtifact, SpecName, SpecView } from './specs.ts';
@@ -112,7 +112,7 @@ export function checkArtifact(artifact: SpecArtifact): ArtifactCheck {
  * Check one advertised contract's version against the version this build pins.
  *
  * KCB is the contract `@agora/schemas` states a compatibility rule for
- * ({@link isCompatibleKcbVersion}: same major, and below 1.0 the same minor), so KCB is the
+ * ({@link isCompatibleKcbVersion}: a stated range of minors), so KCB is the
  * contract with a verdict. For every other one the pinned version is a fact about this build
  * rather than a rule about the participant: the two agreeing is a pass anybody can see, and
  * the two differing is {@link UNJUDGED} — a disagreement worth surfacing, not a failure Studio
@@ -135,7 +135,7 @@ export function checkContract(contract: SpecAdvertisement): ContractCheck {
           ...base,
           verdict: 'invalid',
           by,
-          reasons: [`${contract.declared} is not readable by KCB ${SPEC_VERSIONS.kcb}`],
+          reasons: [unreadableKcbVersion(contract.declared)],
         };
   }
   if (contract.pinned === undefined) {

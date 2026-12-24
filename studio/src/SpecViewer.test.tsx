@@ -129,7 +129,7 @@ describe('the spec viewer', () => {
     ]);
     const panel = screen.getByRole('region', { name: 'spec viewer' });
     expect(panel.textContent).toContain('9.9.9');
-    expect(panel.textContent).toContain(`is not readable by KCB ${SPEC_VERSIONS.kcb}`);
+    expect(panel.textContent).toContain('9.9.9 is not readable by this build');
   });
 
   it('says unjudged where no rule exists, rather than passing the claim quietly', async () => {

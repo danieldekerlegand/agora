@@ -211,6 +211,8 @@ export function describePort(port: Port): string {
     return `media · ${port.media_types.join(', ')}${world}`;
   }
   if (port.plane === 'entity') return `entity · ${port.types.join(', ')}`;
+  // A plane this build does not know (KCB §7.2) is shown by name and nothing more.
+  if (port.plane !== 'knowledge') return String((port as { plane: unknown }).plane);
   const parts = [
     port.shape === undefined ? undefined : `shape ${port.shape}`,
     port.dialect === undefined ? undefined : `dialect ${port.dialect}`,
