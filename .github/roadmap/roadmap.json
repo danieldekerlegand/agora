@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T17:26:58+00:00",
+  "updated": "2026-12-24T17:28:58+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -143,10 +143,10 @@
       "wave": 2,
       "id": "merge-koine-catchup",
       "title": "Merge feat/pl-agora-koine-catchup: provenance re-copy, KGP held 0.6.0, KCB declared 0.5.9",
-      "status": "in-progress",
+      "status": "review",
       "category": "fix",
       "source": "origin/feat/pl-agora-koine-catchup",
-      "note": "Done when: the branch is merged, make check is green against koine HEAD with the Erlang gate actually run, and every held pin is declared against the koine version read.",
+      "note": "Merged, gate green, done-when met. Five rounds: 7, 8, 8, 8, 8; no blocker, no major since round 1. Round 5's three minors were fixed after scoring. Operator decides.",
       "rounds": [
         {
           "at": "2026-12-24T09:29:31+00:00",
@@ -175,6 +175,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done-when verified independently; minors: older contradictions in the version register, a legacy run id missing from the KINP lag entry"
+        },
+        {
+          "at": "2026-12-24T17:28:58+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Critic: 'I would accept this item'; the KINP lag list missed the src-kind run ids"
         }
       ]
     },

@@ -30,7 +30,8 @@ const SCHEMAS_DIR = resolve(HERE, '..'); // schemas
 const SNAPSHOT_DIR = join(SCHEMAS_DIR, 'src', 'koine-schemas');
 const TRAINER_SCHEMAS_DIR = resolve(SCHEMAS_DIR, '..', 'trainer', 'src', 'agora_trainer', 'schemas');
 
-/** The koine files the trainer package vendors — the subset of SCHEMA_FILES present in its dir. */
+/** The koine files the trainer package vendors — the subset of SCHEMA_FILES present in its dir.
+ *  A copy deleted from there is not seen here; the trainer's own drift test is what fails on it. */
 function trainerVendored() {
   if (!existsSync(TRAINER_SCHEMAS_DIR)) return [];
   return SCHEMA_FILES.filter((file) => existsSync(join(TRAINER_SCHEMAS_DIR, file)));
