@@ -374,8 +374,23 @@ describe('a cross-plane route is the registry path-finding, drawn', () => {
         capability: 'describe.audio',
         plane: 'media',
         crossPlane: true,
+        endpoint: CROSSING.endpoints.a2a,
       },
     ]);
+  });
+
+  it('carries the address of a capability that is hosted on its own', async () => {
+    const own = 'https://crossing.example/describe';
+    const hosted = {
+      ...CROSSING,
+      endpoints: {},
+      capabilities: CROSSING.capabilities?.map((one) => ({ ...one, endpoint: own })) ?? [],
+    };
+    const { edges } = await discoverTopology({
+      discovery: indexed(FREE, hosted),
+      routes: [route],
+    });
+    expect(edges.map((edge) => edge.endpoint)).toEqual([own]);
   });
 
   it('draws nothing for a route the registry could not plan', async () => {
@@ -429,6 +444,19 @@ describe('two addresses for one entity are one node, because the resolver says s
 
     expect(unnamed(topology.edges)).toEqual([
       { from: TWIN_HERE.identity, to: FREE.identity, scope: 'internal', transport: 'mcp' },
+    ]);
+  });
+
+  it('still draws a link stated against a name that is no longer indexed', async () => {
+    const { nodes, edges } = await discoverTopology({
+      discovery: indexed(FREE, TWIN_HERE),
+      resolver: authorityStating(TWINS),
+      observed: { connections: [{ from: FREE.identity, to: TWIN_THERE.identity }] },
+    });
+
+    expect(edges.map((edge) => edge.to)).toEqual([TWIN_HERE.identity]);
+    expect(nodes.find((node) => node.identity === TWIN_HERE.identity)?.aliases).toEqual([
+      TWIN_THERE.identity,
     ]);
   });
 
@@ -515,6 +543,18 @@ describe('a connection is named by how it was stated, not by where it resolves t
     });
     expect(edges[0]?.transport).toBe('a2a');
     expect(edges[0]?.statedAs).toEqual([`${FREE.identity}→${PAID.identity}::`]);
+  });
+
+  it('never gives two edges one name, however the plan reached them', () => {
+    const participants = [{ identity: FREE.identity }, { identity: PAID.identity }];
+    const { nodes } = topologyOf({ observed: { participants } });
+    const hop = { ...link, capability: 'c', statedAs: ['hop'] };
+    const edges = edgesOf(nodes, [
+      { ...hop, transport: 'mcp' },
+      { ...hop, transport: 'openai' },
+      { ...hop, transport: 'openai' },
+    ]);
+    expect(edges.map((edge) => edge.statedAs)).toEqual([['hop'], ['hop@openai']]);
   });
 
   it('keeps every name, and the operator’s mark, when two links are drawn as one', async () => {

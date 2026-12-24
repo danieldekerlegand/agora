@@ -37,13 +37,14 @@
  * a typo costs the user that one entry and an explanation rather than a blank screen.
  *
  * `expected` is the operator's own word on whether a peer can be watched from here at all, on a
- * participant or on one connection; `unwatchable` keeps a peer that is closed by design apart
+ * participant or on one connection; `unwatchable` keeps a peer that is closed on purpose apart
  * from one that is not running. `endpoints`, `manifest` and `card` are what make a described
  * fabric *watchable* rather than merely drawn: `endpoints` is where a peer dials, so the health
  * panel can observe the far end; `manifest` and `card` are the participant's own documents, so the
  * spec viewer has something to read. All three arrive the way everything here does — the host read
- * them and wrote them down, and Studio fetched none of them (ADR-0001 decisions 3 and 7). They are the user's copies of somebody
- * else's documents and are carried unvalidated: the viewer's checker says what they are.
+ * them and wrote them down, and Studio fetched none of them (ADR-0001 decisions 3 and 7). They are
+ * the user's copies of somebody else's documents and are carried unvalidated: the viewer's checker
+ * says what they are.
  */
 import { isJsonObject, type Json } from '@agora/schemas';
 

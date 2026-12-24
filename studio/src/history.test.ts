@@ -279,4 +279,33 @@ describe('a far end whose address goes away', () => {
     );
     expect(apart.map((record) => record.health.status)).toEqual(['down', 'down']);
   });
+
+  it('is not declared while somebody on the graph still publishes that address', async () => {
+    const before = await pass(null, fabric(PEER), 1_000, up);
+    // The service re-registered as somebody else, and no resolver says the two are one.
+    const moved = { ...OTHER, address: { identity: OTHER.identity, endpoints: { mcp } } };
+    const graph = topologyOf({
+      nodes: [CALLER, GONE, moved],
+      observed: { connections: [{ from: CALLER.identity, to: PEER.identity }] },
+    });
+    const after = only(await pass(before, graph, 2_000, up));
+    expect(after.health.status).toBe('unknown');
+    expect(after.errors).toEqual([]);
+  });
+
+  it('keeps the watched history when an unwatched row merges into it', async () => {
+    const never = { ...GONE, identity: 'sample:agent:never' };
+    const links = {
+      connections: [never, PEER].map((peer) => ({ from: CALLER.identity, to: peer.identity })),
+    };
+    const apart = topologyOf({ nodes: [CALLER, never, PEER], observed: links });
+    const before = await pass(null, apart, 1_000, refused);
+    expect(before.map((record) => record.health.status)).toEqual(['unknown', 'down']);
+
+    const one = { ...GONE, aliases: [never.identity] };
+    const merged = topologyOf({ nodes: [CALLER, one], observed: links });
+    const record = only(await pass(before, merged, 2_000, up));
+    expect(record.health.status).toBe('down');
+    expect(record.errors.map((error) => error.detail)).toContain('refused');
+  });
 });

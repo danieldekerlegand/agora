@@ -100,6 +100,8 @@ export interface TopologyEdge extends Connection {
    * crossing while planning the route; Studio never infers one from a pair of manifests.
    */
   crossPlane?: boolean;
+  /** Where the registry's plan said to dial this hop — a capability may be hosted on its own. */
+  endpoint?: string;
   /**
    * What this connection was called by whoever stated it: one name per link that landed on the
    * edge, first one first ({@link statedName}).
@@ -129,7 +131,7 @@ export interface Topology {
 
 /** A link before it has been scoped — an observed connection, or one hop of a planned route. */
 type Link = Connection &
-  Partial<Pick<TopologyEdge, 'capability' | 'plane' | 'crossPlane' | 'statedAs'>>;
+  Partial<Pick<TopologyEdge, 'capability' | 'plane' | 'crossPlane' | 'endpoint' | 'statedAs'>>;
 
 /**
  * The discovery surface Studio reads — structurally the registry's own `find` (plus `path`).
@@ -225,7 +227,9 @@ export async function discoverNodes(
  * closure decide who is whom. The group keeps its first-sighted node's address (the ranking
  * discovery made survives), gains the others as {@link TopologyNode.alsoAt}, is reachable if
  * *any* of those addresses is, and carries the collapsed identities as
- * {@link TopologyNode.aliases} so the edges can be re-pointed at it.
+ * {@link TopologyNode.aliases} so the edges can be re-pointed at it. A name the resolver ruled to
+ * be this entity is an alias even when nobody is indexed under it: a link stated against the name
+ * a service had before it re-registered still means that service.
  *
  * `based_on` is deliberately never joined. The firewall in identity.md §4.3 is that facts flow
  * across `same_as` and do not flow across lineage — a graph that merged a thing with what it
@@ -277,6 +281,12 @@ export async function resolveNodes(
     }
   }
 
+  const ruled = new Map<string, string[]>();
+  for (const name of new Set([...parent.keys(), ...parent.values()])) {
+    const key = rootOf(name);
+    ruled.set(key, [...(ruled.get(key) ?? []), name]);
+  }
+
   const order: string[] = [];
   const groups = new Map<string, TopologyNode[]>();
   for (const node of nodes) {
@@ -315,6 +325,9 @@ export async function resolveNodes(
         if (!capabilities.includes(capability)) capabilities.push(capability);
       }
     }
+    for (const name of ruled.get(key) ?? []) {
+      if (name !== identity && !aliases.includes(name)) aliases.push(name);
+    }
 
     const node: TopologyNode = { ...first, identity, reachable, discovered };
     if (capabilities.length) node.capabilities = capabilities;
@@ -339,7 +352,8 @@ export async function resolveNodes(
  * one projection the whole tree shares rather than a second guess at it.
  *
  * Links that come out as the same edge are drawn once. The edge keeps every name it was stated
- * under, and the first {@link Connection.expected} anybody gave it.
+ * under, and the first {@link Connection.expected} anybody gave it. No two edges share a name:
+ * where one plan reaches the same capability over two transports, the second's name says which.
  */
 export function edgesOf(
   nodes: readonly TopologyNode[],
@@ -352,6 +366,7 @@ export function edgesOf(
 
   const edges: TopologyEdge[] = [];
   const seen = new Map<string, TopologyEdge>();
+  const named = new Map<string, TopologyEdge>();
   for (const link of links) {
     const from = canonical.get(link?.from?.trim() ?? '');
     const to = canonical.get(link?.to?.trim() ?? '');
@@ -363,7 +378,7 @@ export function edgesOf(
     const statedAs = link.statedAs ?? [
       statedName({ ...link, from: link.from.trim(), to: link.to.trim() }),
     ];
-    const edge: TopologyEdge = { from, to, scope, statedAs };
+    const edge: TopologyEdge = { from, to, scope };
 
     const transport = link.transport?.trim() || transportAt(target);
     if (transport) edge.transport = transport;
@@ -371,14 +386,21 @@ export function edgesOf(
     if (link.capability) edge.capability = link.capability;
     if (link.plane) edge.plane = link.plane;
     if (link.crossPlane) edge.crossPlane = true;
+    if (link.endpoint) edge.endpoint = link.endpoint;
 
     const key = `${from} ${to} ${edge.transport ?? ''} ${edge.capability ?? ''}`;
     const drawn = seen.get(key);
     if (drawn) {
-      drawn.statedAs = [...new Set([...(drawn.statedAs ?? []), ...statedAs])];
+      const free = statedAs.filter((name) => !named.has(name));
+      for (const name of free) named.set(name, drawn);
+      drawn.statedAs = [...(drawn.statedAs ?? []), ...free];
       if (!drawn.expected && edge.expected) drawn.expected = edge.expected;
       continue;
     }
+    edge.statedAs = statedAs.map((name) =>
+      named.has(name) ? `${name}@${edge.transport ?? ''}` : name,
+    );
+    for (const name of edge.statedAs) named.set(name, edge);
     seen.set(key, edge);
     edges.push(edge);
   }
@@ -420,6 +442,7 @@ export function pathEdges(path?: CapabilityPath | null): TopologyEdge[] {
         ? transportOf(consumer.address)
         : transportOf(consumer.address, { endpoint: consumer.endpoint });
     if (transport) edge.transport = transport;
+    if (consumer.endpoint !== undefined) edge.endpoint = consumer.endpoint;
     if (consumer.input.plane !== consumer.output.plane) edge.crossPlane = true;
 
     edges.push(edge);

@@ -397,8 +397,8 @@
   color: #777;
 }
 
-/* Up is quiet, degraded and down are not, and unknown and closed are neither: nobody looked, which
-   is a reading of the monitor rather than of the connection. */
+/* Up is quiet, degraded and down are not, and unknown and unwatchable are neither: nobody
+   looked, which is a reading of the monitor rather than of the connection. */
 .studio-connection-up .status {
   color: #2f6f3e;
 }

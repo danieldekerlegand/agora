@@ -60,7 +60,8 @@ export function Connections({ connections }: ConnectionsProps) {
  *
  * The status is labelled as the far end's, because that is who was dialed: a green row whose
  * caller was never started says something true about the callee and nothing about the link.
- * When the address dialed was not the connection's own transport, the row says which it was.
+ * When the address dialed was not the connection's own transport, the row says which it was. A row
+ * marked unwatchable makes no claim about the far end at all, so it does not name it.
  */
 function ConnectionRow({ connection }: { connection: ConnectionRecord }) {
   const { health, errors } = connection;
@@ -73,10 +74,10 @@ function ConnectionRow({ connection }: { connection: ConnectionRecord }) {
       <span className="identity">{connection.from}</span> →{' '}
       <span className="identity">{connection.to}</span>
       {connection.transport ? <span className="transport"> {connection.transport}</span> : null}
-      <span className="subject"> far end</span>
+      {health.unwatched !== 'by-design' ? <span className="subject"> far end</span> : null}
       <span className="status"> {health.status}</span>
       {probed !== undefined ? <span className="probed"> at its {probed} address</span> : null}
-      {uptime !== undefined ? <span className="uptime"> up {elapsed(uptime)}</span> : null}
+      {uptime !== undefined ? <span className="uptime"> for {elapsed(uptime)}</span> : null}
       {uptime === undefined && connection.heldMs !== undefined ? (
         <span className="held"> for {elapsed(connection.heldMs)}</span>
       ) : null}
@@ -88,8 +89,8 @@ function ConnectionRow({ connection }: { connection: ConnectionRecord }) {
       ) : null}
       {errors.length > 0 ? (
         <ul className="studio-errors">
-          {errors.map((error) => (
-            <li key={`${error.status}:${error.detail}`}>
+          {errors.map((error, index) => (
+            <li key={index}>
               <ErrorRow error={error} />
             </li>
           ))}

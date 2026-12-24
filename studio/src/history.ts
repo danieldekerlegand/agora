@@ -25,7 +25,7 @@
  *    publishes no address on this one has been observed, and what was observed is bad news. Only
  *    the log can tell it from a peer that never published one, so the log is where it is ruled.
  */
-import type { MonitoredEdge, MonitoredTopology } from './connection.ts';
+import type { DirectLink, MonitoredEdge, MonitoredTopology } from './connection.ts';
 import { statedName, type TopologyEdge } from './topology.ts';
 
 /** What one failure said, and how many readings in a row have said it. */
@@ -50,6 +50,8 @@ export interface ConnectionRecord extends MonitoredEdge {
   heldMs?: number;
   /** The most recent failures, newest first. Bounded, and empty when there were none. */
   errors: readonly ConnectionError[];
+  /** Where the far end was last dialed — on this pass, or on an earlier one if not on this. */
+  link?: DirectLink;
 }
 
 /** How a pass is folded into the log. */
@@ -102,10 +104,10 @@ export function trackConnections(
 
   return monitored.edges.map((reading) => {
     const key = connectionKey(reading);
-    const prior = (reading.statedAs ?? [key])
-      .map((name) => before.get(name))
-      .find((record) => record !== undefined);
-    const edge = withdrawn(reading, prior);
+    const priors = (reading.statedAs ?? [key]).flatMap((name) => before.get(name) ?? []);
+    // Two rows that became one keep the history of the one somebody was watching.
+    const prior = priors.find((record) => record.link) ?? priors[0];
+    const edge = withdrawn(reading, prior, monitored);
     const at = edge.health.at ?? now();
     const unchanged = prior !== undefined && prior.health.status === edge.health.status;
     const held = unchanged ? prior.since : at;
@@ -127,12 +129,22 @@ export function trackConnections(
 /**
  * The edge as the log reads it: a far end that was dialed before and has no address now is `down`.
  * With nothing left to name its transport, the row keeps the one it last had.
+ *
+ * An address somebody on the graph still publishes was not withdrawn. The service moved to another
+ * name and no resolver tied the two, so all that is known of the old name is that nobody looked.
  */
-function withdrawn(edge: MonitoredEdge, prior: ConnectionRecord | undefined): MonitoredEdge {
+function withdrawn(
+  edge: MonitoredEdge,
+  prior: ConnectionRecord | undefined,
+  { nodes }: MonitoredTopology,
+): MonitoredEdge {
   if (edge.link || !prior) return edge;
   const transport = edge.transport ?? prior.transport;
   const named: MonitoredEdge = transport === undefined ? edge : { ...edge, transport };
-  if (edge.health.unwatched !== 'no-address' || !prior.link) return named;
+  const last = prior.link?.endpoint;
+  if (edge.health.unwatched !== 'no-address' || last === undefined) return named;
+  const published = nodes.flatMap((node) => [node.address, ...(node.alsoAt ?? [])]);
+  if (published.some(({ endpoints }) => Object.values(endpoints).includes(last))) return named;
   return { ...named, health: { status: 'down', detail: WITHDRAWN } };
 }
 

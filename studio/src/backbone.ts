@@ -49,8 +49,8 @@ export interface Participant {
 /**
  * Whether the operator expects to be able to watch something from where Studio runs.
  *
- * Only ever the operator's own statement. `unwatchable` is a peer closed by design: it is not
- * dialed, and reads `closed` rather than `unknown`. `watchable` is the default, worth writing
+ * Only ever the operator's own statement. `unwatchable` is a peer closed on purpose: it is not
+ * dialed, and reads `unwatchable` rather than `unknown`. `watchable` is the default, worth writing
  * on a connection to override what its far end says.
  */
 export type Expectation = 'watchable' | 'unwatchable';

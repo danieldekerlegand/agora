@@ -18,6 +18,7 @@ import { App } from './App.tsx';
 import { Connections } from './Connections.tsx';
 import { Stage } from './Stage.tsx';
 import { EMPTY_BACKBONE, type Backbone } from './backbone.ts';
+import { STUDIO_CONFIG_FORMAT, readStudioConfig } from './config.ts';
 import {
   monitorConnections,
   type ConnectionProbe,
@@ -87,8 +88,7 @@ describe('a connection that is working', () => {
     expect(link).toContain(PEER.identity);
     expect(link).toContain('mcp');
     // The far end is who was dialed, so `up` is said of it and never of the link.
-    expect(link).toContain('far end up');
-    expect(link).toContain('up 2m 0s');
+    expect(link).toContain('far end up for 2m 0s');
     expect(screen.getByText(/does not say whether the near end is running/)).toBeTruthy();
     expect(link).not.toContain('degraded');
     expect(screen.queryByText(/no answer/)).toBeNull();
@@ -135,6 +135,26 @@ describe('a connection that is not', () => {
     expect(screen.queryAllByRole('button')).toEqual([]);
     expect(screen.queryAllByRole('link')).toEqual([]);
   });
+
+  it('lists every outage once when the same two failures keep alternating', async () => {
+    const lost = { ...PEER, address: { ...PEER.address, endpoints: {} }, reachable: false };
+    const observed = { connections: [{ from: CALLER.identity, to: PEER.identity }] };
+    const gone = topologyOf({ nodes: [CALLER, lost], observed });
+    let log: ConnectionRecord[] | null = null;
+    const pass = async (graph: Topology, answered: boolean) => {
+      const reason = answered ? {} : { reason: 'fetch failed' };
+      const probe = () => ({ answered, status: 200, ...reason });
+      log = trackConnections(log, await monitorConnections(graph, { probe }));
+      return log;
+    };
+    const { rerender } = render(<Connections connections={await pass(fabric(), true)} />);
+    for (const round of [1, 2]) {
+      rerender(<Connections connections={await pass(fabric(), false)} />);
+      rerender(<Connections connections={await pass(gone, true)} />);
+      rerender(<Connections connections={await pass(fabric(), true)} />);
+      expect(document.querySelectorAll('.studio-errors li')).toHaveLength(round * 2);
+    }
+  });
 });
 
 describe('a connection nobody watched', () => {
@@ -167,10 +187,11 @@ describe('a far end watched some other way, or not meant to be', () => {
     expect(link).toContain('far end up at its http address');
   });
 
-  it('says a peer is closed by design rather than unknown', async () => {
+  it('says a peer is unwatchable by design, of nobody’s far end', async () => {
     const link = await panelFor({ expected: 'unwatchable' });
-    expect(link).toContain('closed unwatchable by design');
+    expect(link).toContain('unwatchable by design');
     expect(link).not.toContain('unknown');
+    expect(link).not.toContain('far end');
   });
 });
 
@@ -287,14 +308,23 @@ describe('a peer the config marks unwatchable', () => {
     connections: [{ from: 'sample:agent:a', to: 'sample:agent:b' }],
   };
 
-  it('reads closed on the page a config alone draws, with nothing watching anything', () => {
+  it('reads so on the page a config alone draws, with nothing watching anything', () => {
     render(<App backbone={backbone} />);
-    expect(rows()[0]).toContain('closed unwatchable by design');
+    expect(rows()[0]).toContain('unwatchable by design');
   });
 
-  it('reads closed beside discovery whose host supplied no probe', async () => {
+  it('reads so beside discovery whose host supplied no probe', async () => {
     const registry = createRegistry();
     render(<App backbone={backbone} discovery={{ discovery: registry }} monitor={{}} />);
-    await waitFor(() => expect(rows()[0]).toContain('closed unwatchable by design'));
+    await waitFor(() => expect(rows()[0]).toContain('unwatchable by design'));
+  });
+
+  it('reads so from the text of a config, the way the shipped page gets one', () => {
+    const config = readStudioConfig(
+      JSON.stringify({ format: STUDIO_CONFIG_FORMAT, ...backbone }),
+    );
+    expect(config.problems).toEqual([]);
+    render(<App backbone={config.backbone} cards={config.cards} problems={config.problems} />);
+    expect(rows()[0]).toContain('unwatchable by design');
   });
 });

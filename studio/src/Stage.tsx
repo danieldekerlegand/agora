@@ -7,7 +7,7 @@
  * has configured and nobody has pointed at a registry has genuinely nothing to draw.
  *
  * Anything else is three reads of one fabric: the topology graph — which connections exist —
- * the health panel beneath it — whether they work, and for how long they have — and the spec
+ * the health panel beneath it — whether each far end answers, and for how long it has — and the spec
  * viewer under both — what each participant claims to be, in its own published words. A configured
  * cast and a discovered one are the same shape — a node is a participant, an edge is a
  * connection — so rather than two views competing to describe the fabric, a backbone with no

@@ -16,6 +16,7 @@ import {
   httpProbe,
   monitorConnections,
   statusOf,
+  unwatchedConnections,
   type DirectLink,
   type Observation,
   type ProbeFetch,
@@ -358,6 +359,38 @@ describe('a provider that serves neither MCP nor A2A', () => {
   });
 });
 
+describe('an address the connection states for itself', () => {
+  it('is passed over when it is not a web address, and another is', async () => {
+    const plain = 'https://plain.example';
+    const endpoints = { grpc: 'grpc://plain.example', http: plain };
+    const graph = topologyOf({
+      nodes: [CARD, { ...SILENT, address: { identity: SILENT.identity, endpoints } }],
+      observed: {
+        connections: [{ from: CARD.identity, to: SILENT.identity, transport: 'grpc' }],
+      },
+    });
+    const fetch = fetching({ [plain]: answers(200) });
+    const { edges } = await monitorConnections(graph, { probe: httpProbe(fetch) });
+
+    expect(fetch.dialed.map(({ url }) => url)).toEqual([plain]);
+    expect(edges[0]?.health.status).toBe('up');
+    expect(edges[0]?.link?.transport).toBe('http');
+  });
+
+  it('is dialed where a plan put it, though the provider hosts nothing else', async () => {
+    const own = 'https://plain.example/capability';
+    const graph = topologyOf({ nodes: [CARD, SILENT] });
+    const hop = { from: CARD.identity, to: SILENT.identity, scope: 'internal' as const };
+    const fetch = fetching({ [own]: answers(200) });
+    const { edges } = await monitorConnections(
+      { ...graph, edges: [{ ...hop, endpoint: own }] },
+      { probe: httpProbe(fetch) },
+    );
+    expect(fetch.dialed.map(({ url }) => url)).toEqual([own]);
+    expect(edges[0]?.health.status).toBe('up');
+  });
+});
+
 describe('what only the host can say about a far end', () => {
   const linked = (peer: TopologyNode, expected?: 'watchable' | 'unwatchable') =>
     topologyOf({
@@ -367,7 +400,7 @@ describe('what only the host can say about a far end', () => {
       },
     });
 
-  it('reads a peer the operator marked unwatchable as closed, and does not dial it', async () => {
+  it('reads a peer the operator marked unwatchable as just that, and does not dial it', async () => {
     const fetch = fetching({});
     const probe = httpProbe(fetch);
     const { edges } = await monitorConnections(linked({ ...SERVER, expected: 'unwatchable' }), {
@@ -375,11 +408,16 @@ describe('what only the host can say about a far end', () => {
     });
 
     expect(edges[0]?.health).toEqual({
-      status: 'closed',
-      detail: 'unwatchable by design',
+      status: 'unwatchable',
+      detail: 'by design',
       unwatched: 'by-design',
     });
     expect(fetch.dialed).toEqual([]);
+  });
+
+  it('shows what stopped the host reading a peer, even with no probe', () => {
+    const { edges } = unwatchedConnections(linked({ ...SILENT, problem: 'fetch failed' }));
+    expect(edges[0]?.health).toEqual({ status: 'down', detail: 'fetch failed' });
   });
 
   it('lets one connection override what its far end says', async () => {
@@ -389,7 +427,7 @@ describe('what only the host can say about a far end', () => {
     const open = await monitorConnections(linked(closed, 'watchable'), { probe });
     const shut = await monitorConnections(linked(SERVER, 'unwatchable'), { probe });
     expect(open.edges[0]?.health.status).toBe('up');
-    expect(shut.edges[0]?.health.status).toBe('closed');
+    expect(shut.edges[0]?.health.status).toBe('unwatchable');
   });
 
   it('reads an address the host failed to learn as down, in the words of the failure', async () => {

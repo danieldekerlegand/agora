@@ -50,8 +50,8 @@ checker something to rule on. All three are your copies of somebody else's bytes
 Studio does not, and it validates them where it shows them rather than trusting the file.
 
 `expected` is your own word on whether a peer can be watched from where Studio runs. Mark a peer
-that is closed on purpose `unwatchable` and connections to it read `closed` (*unwatchable by
-design*) and are never dialed, so `unknown` is left for the ones worth looking into. The same field
+that is closed on purpose `unwatchable` and connections to it read *unwatchable by design* and are
+never dialed, so `unknown` is left for the ones worth looking into. The same field
 on a connection overrides its far end's. Studio never infers it. A host that hands in its own
 `discovery.observed` replaces the config's picture, so it carries these marks itself.
 
@@ -132,9 +132,9 @@ answer, nothing merges and nothing is lost — degraded, never broken.
 remembered between calls, which is what makes churn cheap: run it again and the answer is
 whatever is true now.
 
-## Health is observed on the real link, and uptime is counted
+## Health is the far end's own answer, and uptime is counted
 
-Which connections exist is discovery's answer; whether they *work* is only knowable by dialing.
+Which connections exist is discovery's answer; whether a far end *answers* is only knowable by dialing.
 So `monitorConnections` observes each edge the way a peer on it would — a direct dial of the far
 end's own published address, replaying that transport's **opening leg** by reference to the
 console's wires (A2A: a GET of the peer's Agent Card, `console/src/kcs/a2a-wire.ts`; MCP: a
@@ -156,12 +156,13 @@ Three limits of that reading are stated rather than hidden:
 - **Watching is not invoking.** A provider that publishes neither `mcp` nor `a2a` is watched with a
   GET of another `http(s)` address it does publish (its `manifest` first), and the row names which.
   There, `degraded` may only mean that nothing is served at that exact path. Peers still invoke
-  over MCP or A2A only.
+  over MCP or A2A only. Nothing but an `http(s)` address is ever dialed.
 - **An address that disappears is an outage.** A far end that was dialed before and now publishes no
   address reads `down` and keeps its history, because a connection is logged under the name it was
-  stated by and not under the address it currently resolves to; only one that never published an address is `unknown`.
-  A host that knows why it could not read a peer passes the error as that participant's `problem`,
-  and the row shows it.
+  stated by and not under the address it currently resolves to. Only one that never published an
+  address is `unknown`. List the peer in `observed.participants`: a peer known only from the index
+  leaves the graph with it, and takes its rows along. A host that knows why it could not read a peer passes the error as that participant's `problem`,
+  and the row shows it, probe or no probe.
 
 `trackConnections` folds the passes into the two things a moment cannot carry: **uptime**, timed
 from the first reading that saw the current status and reset the instant it changes, and the
