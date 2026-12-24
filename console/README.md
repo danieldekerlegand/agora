@@ -59,11 +59,10 @@ agora.
 ## The report is content-addressed
 
 §4.4 asks for a report that is "itself content-addressable and archivable", so every run is
-archived under `sha256-…` over its own evidence (`kcs/archive.ts`) — the same hash discipline
-KGP §3.2 mandates for a claim, and the same *split*: the address covers what was run, what was
-concluded and what was observed, and excludes wall-clock time, durations and
-the mark on console extensions. Three consequences,
-in order of how much they matter:
+archived under `sha256-…` over its own evidence (`kcs/archive.ts`) — the same hash discipline KGP
+§3.2 mandates for a claim, and the same *split*: the address covers what was run, what was
+concluded and what was observed, and excludes wall-clock time, durations and the mark on console
+extensions. Three consequences, in order of how much they matter:
 
 - **A re-run that observed the same fabric mints the same id**, so an archive dedups and an id
   that moved between two runs of one scenario is itself the finding.

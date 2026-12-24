@@ -51,7 +51,7 @@ describe.each(KOINE_SCENARIOS.map((entry) => [entry.scenario.id, entry] as const
       }
     });
 
-    it('marks every predicate KCS §5 does not name, with the clause it covers', async () => {
+    it('marks every console extension with the clause it covers, and nothing in KCS §5', async () => {
       const report = await replay(entry.scenario);
       for (const { predicate, extension } of report.assertions) {
         expect(extension, predicate).toBe(EXTENSION_ASSERTIONS[predicate]);
