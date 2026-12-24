@@ -43,8 +43,8 @@ dependencies = [
 
 [project.optional-dependencies]
 # The borrowed vendor adapters (US-2). Optional on purpose: 86 declared dependencies and
-# ~166 MB buy two native-wire vendors this router could not otherwise dial, which is a
-# deployment's call. Nothing imports it unless AGORA_LITELLM is set — see
+# ~166 MB buy four native-wire vendors this router could not otherwise dial, which is a
+# deployment's call. The repo's own gate always installs it, so its tests always run. Nothing imports it unless AGORA_LITELLM is set — see
 # `src/agora_provider_router/litellm_dispatch.py`. Scoped to THIS (superseded) router: the
 # canonical Erlang one dials all seven native-wire vendors through the Rust `wire` port program
 # and contains no LiteLLM at all — `../docs/archive/litellm-dispatch-adapter.md`.

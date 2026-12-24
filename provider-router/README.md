@@ -168,14 +168,17 @@ them a wire format they do not speak. Some of those adapters can be **borrowed**
 uv sync --extra litellm                    # from provider-router/; `pip install 'agora-provider-router[litellm]'` once published
 export AGORA_LITELLM=1
 export ANTHROPIC_API_KEY=sk-ant-...        # or GEMINI_API_KEY / GOOGLE_API_KEY
-export RUNWAY_API_KEY=key-...              # video, through LiteLLM's `runwayml` provider
+export RUNWAY_API_KEY=key-...              # image and video, through LiteLLM's `runwayml` provider
+export REPLICATE_API_TOKEN=r8_...          # text
 ```
 
 Four vendors then resolve to real rungs: Anthropic (text), Gemini (text and image), Replicate
 (text) and Runway (image and video). Each has a default model, overridable with
 `AGORA_PROVIDER_<NAME>_MODEL`. Every other pair stays `pending-adapter`: LiteLLM does not cover it
 *in the modality this router routes it for*, or answers in a shape the route cannot relay, and an
-honest refusal beats a translation nobody verified. The gaps are listed at the top of
+honest refusal beats a translation nobody verified. One caution: LiteLLM submits a Runway image to
+`AGORA_PROVIDER_RUNWAY_BASE_URL` but polls for it at Runway's own address, so do not point that
+variable at a proxy for images. The gaps are listed at the top of
 [`litellm_dispatch.py`](src/agora_provider_router/litellm_dispatch.py).
 
 It is **off by default and optional** for two reasons: 86 dependencies and ~166 MB is a

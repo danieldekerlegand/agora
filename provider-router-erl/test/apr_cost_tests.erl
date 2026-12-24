@@ -20,7 +20,7 @@ unit_of_names_what_a_rate_is_charged_against_test() ->
 the_shipped_rates_are_the_python_sheet_test() ->
     ?assertEqual({0.06, false}, apr_cost:rate_for(text, <<"openai">>, ?NO_ENV)),
     ?assertEqual({1.5, false}, apr_cost:rate_for(text, <<"anthropic">>, ?NO_ENV)),
-    ?assertEqual({0.03, false}, apr_cost:rate_for(text, <<"gemini">>, ?NO_ENV)),
+    ?assertEqual({0.25, false}, apr_cost:rate_for(text, <<"gemini">>, ?NO_ENV)),
     ?assertEqual({8000.0, false}, apr_cost:rate_for(image, <<"openai">>, ?NO_ENV)),
     ?assertEqual({30.0, false}, apr_cost:rate_for(speech, <<"elevenlabs">>, ?NO_ENV)),
     ?assertEqual({5000.0, false}, apr_cost:rate_for(music, <<"replicate">>, ?NO_ENV)),

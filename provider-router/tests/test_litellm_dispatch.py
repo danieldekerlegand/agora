@@ -11,8 +11,7 @@ module injected into ``sys.modules``. That is not a weaker test than the real li
 what is under test here: what matters is which arguments agora hands over and, far more
 importantly, **how many times it hands anything over at all**. ``TestTheCeilingStillRefuses``
 counts the calls, exactly as the spike's experiment 8 did. The real library is exercised
-separately by :class:`TestAgainstTheRealLibrary`, which skips when the extra is absent — the
-same rule the conformance suites give an absent sibling area.
+separately by :class:`TestAgainstTheRealLibrary`.
 
 The invariant half is asserted **per rung**, over :data:`RUNGS` — derived from
 :data:`NATIVE_ADAPTERS` rather than written down — because a new ``(vendor, modality)`` pair is
@@ -26,14 +25,18 @@ refusable where no layer prices it; and to leave the terminal placeholder and th
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import os
+import socket
 import sys
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -48,7 +51,14 @@ from agora_provider_router.backends import (
     TierResolution,
     resolve_tier,
 )
-from agora_provider_router.cost import BUDGET_HEADER, BUDGET_KEY, RATES, project, within
+from agora_provider_router.cost import (
+    BUDGET_HEADER,
+    BUDGET_KEY,
+    BUDGET_UNITS_PER_USD,
+    RATES,
+    project,
+    within,
+)
 from agora_provider_router.ladder import MODALITIES, PLACEHOLDER, resolve_all
 from agora_provider_router.litellm_dispatch import (
     CALLS,
@@ -57,7 +67,7 @@ from agora_provider_router.litellm_dispatch import (
     NATIVE_ADAPTERS,
     Adapter,
 )
-from agora_provider_router.litellm_prices import LOCAL_MAP_ENV
+from agora_provider_router.litellm_prices import COST_KEYS, LOCAL_MAP_ENV
 from agora_provider_router.router import Router, default_transport, http_transport
 from conftest import config_for, recording_transport, run
 
@@ -392,6 +402,23 @@ class TestBorrowedAdapters:
         assert resolution.backend is not None
         assert resolution.backend.provider == "runway"
         assert resolution.backend.model == "gen4_turbo"
+
+    def test_a_vendor_that_never_finishes_costs_its_rung_and_not_the_request(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """LiteLLM polls some vendors on its own clock; the ladder moves on at agora's."""
+
+        async def never(**_: Any) -> None:
+            await asyncio.Event().wait()
+
+        monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(aimage_generation=never))
+        router = Router(
+            config_for(**borrowed("runway")),
+            transport=litellm_dispatch.transport(http_transport, timeout=0.01),
+        )
+        completion = run(router.complete("image", REQUESTS["image"]))
+        assert completion.tier == PLACEHOLDER
+        assert os.environ["RUNWAYML_POLLING_TIMEOUT"]
 
     def test_a_configured_model_overrides_the_default(self) -> None:
         resolution = paid("text", AGORA_PROVIDER_ANTHROPIC_MODEL="claude-haiku-4-5", **BORROWED)
@@ -989,7 +1016,7 @@ class TestAgainstTheRealLibrary:
     ) -> None:
         """LiteLLM dials GitHub at import unless told to use the map it ships with."""
         monkeypatch.delenv(LOCAL_MAP_ENV)
-        litellm_dispatch._load()
+        litellm_dispatch._load(30.0)
         assert os.environ[LOCAL_MAP_ENV] == "True"
 
     @pytest.mark.parametrize("name", sorted(NATIVE_ADAPTERS))
@@ -1064,6 +1091,52 @@ class TestAgainstTheRealLibrary:
         assert completion.response["object"] == "chat.completion"
         assert completion.response["choices"][0]["message"]["content"] == "borrowed"
         assert completion.actual.estimate is False, "usage came back off the real response"
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_each_rung_costs_what_the_library_says(self, rung: tuple[str, str]) -> None:
+        """A misplaced decimal in the sheet waves a request past its ceiling."""
+        litellm = importlib.import_module("litellm")
+        vendor, modality = rung
+        model = (PAID_VENDORS[vendor].models or {})[modality]
+        entry = _price_entry(litellm, NATIVE_ADAPTERS[vendor].provider, model)
+        assert entry is not None
+        listed = next(entry[key] for key in COST_KEYS[modality] if key in entry)
+        assert RATES[modality][vendor] == pytest.approx(listed * BUDGET_UNITS_PER_USD)
+
+    def test_a_replicate_answer_is_decoded_and_no_other_host_is_dialed(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The real adapter end to end, over a faked HTTP client and a watched resolver."""
+        handler = importlib.import_module("litellm.llms.custom_httpx.http_handler")
+        monkeypatch.setattr(
+            importlib.import_module("litellm"), "DEFAULT_REPLICATE_POLLING_DELAY_SECONDS", 0
+        )
+        prediction = "https://api.replicate.com/v1/predictions/p1"
+        dialed: list[str] = []
+
+        async def post(_self: Any, url: str, **_: Any) -> httpx.Response:
+            dialed.append(url)
+            return httpx.Response(201, json={"urls": {"get": prediction}, "status": "starting"})
+
+        async def get(_self: Any, url: str, **_: Any) -> httpx.Response:
+            dialed.append(url)
+            return httpx.Response(200, json={"status": "succeeded", "output": ["hel", "lo"]})
+
+        def resolve(host: Any, *_: Any, **__: Any) -> Any:
+            dialed.append(str(host))
+            raise OSError("no network in this test")
+
+        monkeypatch.setattr(handler.AsyncHTTPHandler, "post", post)
+        monkeypatch.setattr(handler.AsyncHTTPHandler, "get", get)
+        monkeypatch.setattr(socket, "getaddrinfo", resolve)
+
+        completion = run(Router(config_for(**borrowed("replicate"))).complete("text", PROMPT))
+        assert completion.backend.provider == "replicate"
+        assert completion.response["choices"][0]["message"]["content"] == "hello"
+        assert dialed == [
+            "https://api.replicate.com/v1/models/meta/meta-llama-3-70b-instruct/predictions",
+            prediction,
+        ]
 
     @pytest.mark.parametrize("vendor", ["gemini", "runway"])
     def test_a_real_borrowed_image_comes_back_decoded(self, vendor: str) -> None:

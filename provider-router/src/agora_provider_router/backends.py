@@ -66,13 +66,13 @@ PAID_VENDORS: dict[str, PaidVendor] = {
     "groq": PaidVendor(
         "groq", "openai", "https://api.groq.com/openai/v1", {"text": "llama-3.3-70b-versatile"}
     ),
-    # The native-wire vendors declare their base URL too. This router cannot dial them with
-    # its own transport (no adapter — see the module docstring), but the vendor vocabulary
+    # The native-wire vendors declare their base URL too. This router cannot dial them with its
+    # own transport (no adapter — see the module docstring), but the vendor vocabulary
     # ``/v1/providers`` publishes is shared with the Erlang router (agora:80), which can: a
     # console reading either one must see the same table, so the address is declared in both.
-    # The ones with a borrowable LiteLLM adapter carry a default model as well — the Erlang
-    # router's own — so enabling ``AGORA_LITELLM`` is one variable, not one per vendor;
-    # ``AGORA_PROVIDER_<NAME>_MODEL`` overrides it, and a model id ages faster than a vendor does.
+    # The ones with a borrowable LiteLLM adapter carry a default model as well, so enabling
+    # ``AGORA_LITELLM`` is one variable, not one per vendor; ``AGORA_PROVIDER_<NAME>_MODEL``
+    # overrides it, and a model id ages faster than a vendor does.
     "anthropic": PaidVendor(
         "anthropic", "native", "https://api.anthropic.com/v1", {"text": "claude-sonnet-4-5"}
     ),

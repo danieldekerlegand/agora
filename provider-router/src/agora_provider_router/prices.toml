@@ -28,7 +28,7 @@ video = "second"
 openai = 0.06
 anthropic = 1.5
 groq = 0.06
-gemini = 0.03
+gemini = 0.25
 replicate = 0.275
 
 [rates.image]

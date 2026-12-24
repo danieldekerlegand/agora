@@ -72,6 +72,7 @@ extra (``pip install 'agora-provider-router[litellm]'``), for two reasons:
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import os
 from collections.abc import Mapping
@@ -186,7 +187,7 @@ async def _via_litellm(
     call = CALLS.get(backend.modality)
     if call is None:  # pragma: no cover — `dialable` keeps such a rung out of the ladder
         raise ValueError(f"no litellm surface for {backend.modality}")
-    litellm = _load()
+    litellm = _load(timeout)
     # The model is taken from the *backend*, never from the body: the ladder chose this rung,
     # and LiteLLM routes on a provider-qualified id a caller's `model` field cannot spell.
     request: dict[str, Any] = {
@@ -203,22 +204,30 @@ async def _via_litellm(
         # Only ever an explicitly configured override — LiteLLM knows each vendor's own
         # address, and the default in `PAID_VENDORS` is vocabulary for `/v1/providers`.
         request["api_base"] = backend.base_url
-    return _as_dict(await getattr(litellm, call)(**request))
+    # Bounded here because ``timeout`` above reaches one HTTP call at most. A vendor that answers
+    # with a task to poll (Runway, Replicate) is polled on LiteLLM's own clock, up to ten minutes.
+    return _as_dict(await asyncio.wait_for(getattr(litellm, call)(**request), timeout))
 
 
-def _load() -> Any:
+def _load(timeout: float) -> Any:
     """Import litellm lazily, with an actionable message when the extra is not installed.
 
     Lazy on purpose: the import costs seconds and ~166 MB of dependency, and a router that
-    never enables the adapter must pay neither. LiteLLM also fetches its price map over the
-    network at import unless told to use the bundled one, so it is told to: enabling a vendor
-    adapter is not leave to dial a host nobody configured.
+    never enables the adapter must pay neither.
+
+    Enabling a vendor adapter is not leave to dial a host nobody configured, and LiteLLM dials
+    two on its own: GitHub at import, for a fresher price map, and Hugging Face to count a
+    Replicate answer's tokens. Both have an offline default, which is what it is told to use.
     """
     os.environ.setdefault(LOCAL_MAP_ENV, "True")
+    # Runway images are polled in a thread, which cancelling the call does not stop.
+    os.environ.setdefault("RUNWAYML_POLLING_TIMEOUT", str(max(1, int(timeout))))
     try:
-        return importlib.import_module("litellm")
+        litellm: Any = importlib.import_module("litellm")
     except ImportError as exc:
         raise RuntimeError(MISSING_MESSAGE) from exc
+    litellm.disable_hf_tokenizer_download = True
+    return litellm
 
 
 def _as_dict(response: Any) -> dict[str, Any]:
