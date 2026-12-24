@@ -292,11 +292,11 @@ inline, positionally (FT-O), and that is what admission reads:
 | a declared license class (the §5.4 union the output inherits) | §4.3 | `license-missing` / `license-refused` |
 | no rows smuggled into the manifest | §4.1 | `records-inlined` |
 | `recordCount` sizes the spend estimate | FT-P | `budget` |
+| the inline header is verified against the file on fetch | §4.1 | `header-mismatch` / `record-count-overrun` |
 
 A base, pack or media asset whose license nobody resolved counts as `proprietary` in that union, and
 the model's lineage carries SPDX's `NOASSERTION` for it. The stock resolver cannot look one up, so
 every model it admits says so until a deployment injects a real one.
-| the inline header is verified against the file on fetch | §4.1 | `header-mismatch` / `record-count-overrun` |
 
 The trust tier stays **descriptive** — a `personal` corpus its owner is happy to publish is not
 pinned, and a `curated` corpus that must not leave is not green-lit. That is FT-N, and it is why
