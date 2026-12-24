@@ -359,6 +359,7 @@ Named so a reader does not have to wonder whether they were missed:
 
 - **`console/src/kcs/versioning.ts` and `console/src/kcs/authority.ts`** — self-declared and
   well-governed. Listed in §3 for completeness; not findings.
+- **`console/src/kcs/media.ts`** — the same class, added when §1.3 closed.
 - **`console/src/kcs/flow.ts` and `console/src/kcs/posture.ts`** — the same class, and **not** named
   in this tasklist's exclusion list. Swept, and they land in §3 with the other two: same declaration
   discipline, same koine-finding mapping, same reporting. No action.

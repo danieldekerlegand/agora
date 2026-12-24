@@ -13,34 +13,28 @@ import { describe, expect, it } from 'vitest';
 import { ASSERTION_PLANES } from './assertions.ts';
 import { findKoineScenariosDir, skippedBanner } from './scenarios/koine-prose.ts';
 
-/** `name(args)`: how §5 writes a predicate, anywhere. */
-const CALL = /`([\w.-]+)\s*\(/g;
-/** The same, or a bare `name` standing as an item of a group's list rather than in its prose. */
-const LISTED = /`([\w.-]+)\s*\(|(?<=^\s*|,\s+)`([\w.-]+)`/g;
-
-function namesIn(text: string, pattern: RegExp): string[] {
-  return [...text.matchAll(pattern)].map(([, called, bare]) => called ?? bare ?? '');
+/** The names in `text` written `name(args)`, which is how §5 writes every predicate. */
+function callsIn(text: string): string[] {
+  return [...text.matchAll(/`([\w.-]+)\s*\(/g)].map(([, name = '']) => name);
 }
 
 /**
  * §5's groups, from its bullets (`- **Media (KMI):** `name(args)`, …`), each under the first word
- * of its label, with its names sorted. A bullet of any other shape is an error, and so is a call
- * in §5 or its subsections to a name no group lists: skipping either would hide a difference.
- * A name §5 does not write as code is not seen.
+ * of its label, with its names sorted. A call anywhere in §5 to a name no group lists is an error,
+ * so a group written some other way is reported and not skipped. A name written without its
+ * parentheses is read as prose.
  */
 function vocabularyOf(spec: string): [group: string, names: string[]][] {
   const section = spec.split(/^(?=## )/m).find((part) => part.startsWith('## 5. ')) ?? '';
   const [list = ''] = section.split(/^(?=### )/m);
-  const groups = list
-    .split(/^(?=[-*+] )/m)
-    .slice(1)
-    .map((bullet): [string, string[]] => {
-      const [, label, body] = /^- \*\*(\w+)[^\n*]*:\*\*(.*?)(?:\n\n|$)/s.exec(bullet) ?? [];
-      if (label === undefined || body === undefined) throw new Error(`unreadable group: ${bullet}`);
-      return [label.toLowerCase(), namesIn(body, LISTED).sort()];
-    });
+  const groups = list.split(/^(?=[-*+] )/m).flatMap((bullet): [string, string[]][] => {
+    const [, label, body] = /^- \*\*(\w+)[^\n*]*:\*\*(.*?)(?:\n\n|$)/s.exec(bullet) ?? [];
+    return label === undefined || body === undefined
+      ? []
+      : [[label.toLowerCase(), callsIn(body).sort()]];
+  });
   const placed = groups.flatMap(([, names]) => names);
-  const stray = namesIn(section, CALL).filter((name) => !placed.includes(name));
+  const stray = callsIn(section).filter((name) => !placed.includes(name));
   if (stray.length > 0) throw new Error(`named in §5 but in no group: ${stray.join(', ')}`);
   return groups;
 }
@@ -51,10 +45,11 @@ const SPEC = [
   '## 5. Vocabulary',
   '',
   '- **Media (KMI):** `one(a, b)`,',
-  '  `two(a)` (on `a_field`, or with `expect: reject`, on a `fetch`).',
+  '  `two(a)` (on `a_field`, `b_field` or `expect: reject`).',
   '- **Liveness/timing:** `three(step)`.',
   '',
   'A `scenario` sets `kcs_version`; prose may name `one(a)` again.',
+  '- a run is `n` steps',
   '',
   '### 5.1 Precedence',
   '- a clause about `three(step)`, and `not_ours`, which §5 does not name',
@@ -80,8 +75,6 @@ describe('the §5 vocabulary, against koine', () => {
     ['another bullet mark', '* **Fresh:** `extra(a)`.\n'],
     ['prose after the list', '\nAlso `extra(a)`.\n'],
     ['a subsection', '\n### 5.0 More\n- **Fresh:** `extra(a)`.\n'],
-    ['a name with no arguments', '- **Fresh:** `extra`.\n'],
-    ['a bare name late in a list', '- **Fresh:** `one(a)`, `extra`.\n'],
     ['a spaced call', '- **Fresh:** `extra (a)`.\n'],
     ['a hyphenated name', '- **Fresh:** `extra-name(a)`.\n'],
   ])('never overlooks a predicate added as %s', (_how, added) => {

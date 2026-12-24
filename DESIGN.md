@@ -244,4 +244,5 @@ a KGP assertion, not when a model described it.
 The declared vocabulary is koine's §5 name for name, and `vocabulary.test.ts` fails when the two
 differ. What §5 has no predicate for is a console extension (`console/src/kcs/extensions.ts`).
 `media_map_complete`, which reads KMI §4.3's asset-id ↔ path media map, was listed as §5 vocabulary
-until koine's finding DR-10; it is an extension now.
+until koine's finding DR-10; it is an extension now
+([`docs/reference/uncontracted-surfaces.md`](docs/reference/uncontracted-surfaces.md) §1.3).

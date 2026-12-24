@@ -485,6 +485,7 @@ describe('the media plane (KMI §2/§5)', () => {
   it.each([
     ['no media map', undefined, /has no media_map/],
     ['an empty one', {}, /has no media_map/],
+    ['a path for no asset', { '': '/media/source.mp4' }, /has no path/],
     ['an empty path', { 'producer:asset:blake3-a1b2c3': '' }, /blake3-a1b2c3 has no path/],
   ])('fails a projection that ships %s', (_what, map, reason) => {
     const projection = {
