@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T18:20:22+00:00",
+  "updated": "2026-12-24T18:22:03+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -246,6 +246,13 @@
           "blockers": 0,
           "majors": 4,
           "note": "Counts right; legend, version policy and four finished phases still described the old state as current"
+        },
+        {
+          "at": "2026-12-24T18:22:03+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every count and SHA checks out; the page misdated its own origins, calling the July Chief run pre-Chief"
         }
       ]
     },
@@ -264,6 +271,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "README overclaimed: structure_matches (koine DR-10) is not implemented; docs index and ADR banner still said proposed"
+        },
+        {
+          "at": "2026-12-24T18:22:03+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done-when met; DESIGN.md, a code header and the uncontracted-surfaces register still told the old story"
         }
       ]
     },
@@ -583,9 +597,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 2,
-      "updatedAt": "2026-12-24T18:16:17+00:00",
-      "summary": "Truth rows round 1: roadmap 5, READMEs 6; all 6 majors and the minors fixed, round 2 critic next. merge-koine-catchup (8s) and ci-gates-for-real (last 9) await the operator."
+      "round": 3,
+      "updatedAt": "2026-12-24T18:22:03+00:00",
+      "summary": "Studio issues 1-4 built and gated, round 1 critic running. Truth rows at 7 and 8 after round 2, no majors; minors fixed. merge-koine-catchup and ci-gates-for-real await the operator."
     }
   ]
 }

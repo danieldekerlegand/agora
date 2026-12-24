@@ -315,7 +315,7 @@ how to be agora.
 | The SSE surface on `POST /v1/chat/completions` — the `"stream": true` opt-in, the chunk shape, the routing-report trailer — **and the `streaming` block the manifest declares it with** (agora:86) | `provider-router/src/agora_provider_router/streaming.py`, `manifest.py`, `provider-router-erl/src/apr_streaming.erl` | The route is OpenAI's, not koine's: KCB §4 `invoke` is request/response on MCP and A2A, and this router's SSE lives on neither. A declaration *about* a surface koine does not specify is not koine's to specify either. **Caveat:** the capability block does ride in a KCB manifest a peer indexes, so the general question — how a KCB capability says an invocation may be delivered incrementally — is real; it belongs with KCB §4.2 subscription flow, not with this key, and is not raised as a finding on the strength of one gateway's OpenAI route. |
 | The `AGORA_*` env prefix and `RouterConfig.env`'s retain-only-that-prefix rule | `config.py` | Deployment configuration, plus a secrets-hygiene rule about `repr`. |
 | `agora.studio.config/v1` | `studio/src/config.ts:57`, `examples/local-inference/src/topologies.ts:48` | **Excluded from this sweep by name** (see §4). A UI shell's own document for "which peers am I looking at"; Studio ships with no cast and this is how a user supplies one. |
-| Studio's topology / health / analytics model | `studio/src/{backbone,checks,analytics}.ts` | An observer's view model. *Caveat:* `analytics.ts` is typed on `ObservedSpan` and therefore inherits §1.1 — the view model is local, the shape it reads is not. |
+| Studio's topology / health / analytics model | `studio/src/{backbone,checks,analytics}.ts` | An observer's view model. `analytics.ts` reads koine's `ExchangeRecord` (KCS §9), so the shape it reads is contracted; it was `ObservedSpan`, and inherited §1.1, until 2026-09-12. |
 | The console's `ObservationLog` entry record and `Sighting` | `console/src/kcs/log.ts` | KCS §4.2 fixes what an entry must *stamp* (participant, plane, KINP ids, transaction time) and agora stamps all four. The record type is the executor's, in-process, never on a wire. |
 | `FeedPlane`'s `'control'` value | `console/src/monitor/feed.ts:26` | A display bucket, not a KCB §2.1 plane. Its own comment says so. |
 | The stand-in mechanism's *implementation* | `console/src/kcs/standin.ts` | The concept is **contracted** — KCS §2 delta N. What is local is how a fixture is matched and stamped. |
@@ -362,7 +362,7 @@ Named so a reader does not have to wonder whether they were missed:
   in this tasklist's exclusion list. Swept, and they land in §3 with the other two: same declaration
   discipline, same koine-finding mapping, same reporting. No action.
 - **`studio/`'s `agora.studio.config/v1`** — agora-local by design. Listed in §2; not a finding.
-  (Its `ObservedSpan` dependency *is* — §1.1.)
+  (Its `ObservedSpan` dependency was, until §1.1 closed on 2026-09-12.)
 - **The tier ladder and `X-Agora-Tier`** — agora's own. Listed in §2; not findings.
 
 ---
@@ -370,17 +370,15 @@ Named so a reader does not have to wonder whether they were missed:
 ## What this register does and does not commit to
 
 It commits to a verdict per surface, and to the urgency ordering: **§1.2 first** (koine already
-depends on it), then §1.1 (the one that declared a gate and shipped through it), then §1.3, §1.4,
+depends on it), then §1.3, §1.4,
 §1.5, §1.6 at leisure.
 
-It does **not** fix anything. §1.1's repair is
-[a draft ADR proposed to koine](koine-adr-kcs-emitted-telemetry.md) — a *proposal*, because agora
-does not edit koine's specs (ADR-0001). The offline check that reports when a tasklist declares a
-koine gate and ships without it now exists: `schemas/src/conformance/gated-ship-report.ts`
-(`make check-gated-ships`), whose `GATE_DECLARATIONS` register carries `55` as **SHIPPED AHEAD**
-and re-checks the claim against `koine/specs/conformance-scenario.md` on every run — printing it
-red *or* green, and going red the day koine folds the clause so the disclosure cannot outlive its
-gap. §1.2, §1.3, §1.4 and §1.5 are recorded
+It does **not** fix anything. §1.1 closed on 2026-09-12, when koine ratified
+[agora's proposal](koine-adr-kcs-emitted-telemetry.md) as KCS 0.4.0 §9 and §5.1 and the surface was
+rewritten against that text. `schemas/src/conformance/gated-ship-report.ts` (`make
+check-gated-ships`) reports when a tasklist declares a koine gate and ships without it; its
+`GATE_DECLARATIONS` register carried `55` as SHIPPED AHEAD until then and now carries it as
+**ratified**. §1.2, §1.3, §1.4 and §1.5 are recorded
 here and unowned; recording an unowned debt is the point of a register, and the alternative is the
 `55` pattern again.
 

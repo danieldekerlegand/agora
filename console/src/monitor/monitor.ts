@@ -106,8 +106,8 @@ export function describeMonitor(): MonitorDescription {
     controlPlane: 'emitted-telemetry-only',
     limitation:
       'invocations between two other peers are visible only when one of them emits an exchange ' +
-      'record on a stream this console watches; a provider that emits none is absent at the ' +
-      'invoke level. Tapping the wire between two peers would make this console a proxy ' +
+      'record on a stream this console watches; an exchange neither side records is absent at ' +
+      'the invoke level. Tapping the wire between two peers would make this console a proxy ' +
       '(ADR-0001 decision 7). Emitting a record is optional: a provider that emits none is ' +
       'still conformant (KCS §9a).',
   };

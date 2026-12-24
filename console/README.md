@@ -228,7 +228,7 @@ exists to avoid. So coverage splits:
   publishes to its subscribers reaches the feed, no matter which platform triggered the work.
 - **Control plane — only what a provider *emits*.** An `invoke` between two other peers is visible
   only if one of the two publishes a record of it on a stream the console watches (`kcs/exchange.ts` reads
-  those as `control`-plane rows). **A provider that emits no telemetry is simply absent at the
+  those as `control`-plane rows). **An exchange neither side records is simply absent at the
   invoke level** — the monitor says so per source rather than showing an empty view that reads
   like "no invocations happened".
 

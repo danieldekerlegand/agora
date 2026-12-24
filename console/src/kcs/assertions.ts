@@ -1,16 +1,19 @@
 /**
  * The cross-plane assertion vocabulary — KCS §5.
  *
- * "Assertions are what make a scenario a *conformance test* rather than a demo." Every
- * predicate §5 names is declared here; a predicate with no evaluator returns **pending**,
- * which counts as *not passing*.
+ * "Assertions are what make a scenario a *conformance test* rather than a demo." A declared
+ * predicate with no evaluator returns **pending**, and an undeclared one fails as unknown.
+ * Neither counts as passing.
  *
  * That is the load-bearing decision in this file. If an unknown predicate were skipped, a
  * scenario asserting `firewall_holds` would go green on a console that has never checked a
  * firewall — the same failure mode as the registry reading an unpriced route as free. So
  * the vocabulary is a closed list, an unimplemented name is pending rather than absent,
- * and the report shows it. Today every §5 name has an evaluator; the mechanism stays
+ * and the report shows it. Every name declared below has an evaluator; the mechanism stays
  * because a future KCS revision that adds one must land as a visible gap, not a silence.
+ *
+ * The list differs from koine's §5 in two names, which koine records as **DR-10**: it lacks
+ * `structure_matches`, and it carries `media_map_complete`, which §5 does not name.
  *
  * Evaluators read the **observation log** (§4.3), not the runner's internals and never a
  * model's prose: §7 Q2 says a scenario asserts structure and invariants, so a verdict here

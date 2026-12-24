@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**5 of 52 items done** — 30 todo · 6 in-progress · 2 review · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-24 18:20.*
+**5 of 52 items done** — 30 todo · 6 in-progress · 2 review · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-24 18:22.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="5 of 52 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `roadmap-reconcile` | 2 | claude-code · cloud session | 2026-12-24 18:16 | Truth rows round 1: roadmap 5, READMEs 6; all 6 majors and the minors fixed, round 2 critic next. merge-koine-catchup (8s) and ci-gates-for-real (last 9) await the operator. |
+| Backlog waves 2–4, then the UI track | ▶ active | `roadmap-reconcile` | 3 | claude-code · cloud session | 2026-12-24 18:22 | Studio issues 1-4 built and gated, round 1 critic running. Truth rows at 7 and 8 after round 2, no majors; minors fixed. merge-koine-catchup and ci-gates-for-real await the operator. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -54,8 +54,8 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 1 | `adopt-replace-list` | Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search) | decision | replace | rosetta DECISIONS (agora) |
 | 2 | `merge-koine-catchup` | Merge feat/pl-agora-koine-catchup: provenance re-copy, KGP held 0.6.0, KCB declared 0.5.9<br>*Merged, gate green, done-when met. Five rounds: 7, 8, 8, 8, 8; no blocker, no major since round 1. Round 5's three minors were fixed after scoring. Operator decides.* · rounds 7 → 8 → 8 → 8 → 8 | review | fix | origin/feat/pl-agora-koine-catchup |
 | 2 | `ci-gates-for-real` | Hosted CI runs the real gates (24/24 runs failed; OTP missing in CI)<br>*Hosted CI is green with koine, Erlang, wasm and PyO3 all run, and fails when anything skips. Five rounds: 7, 8, 8, 8, 9; one 9 where two in a row are needed. Operator decides.* · rounds 7 → 8 → 8 → 8 → 9 | review | fix | rosetta gauntlet-loops/agora.md |
-| 2 | `roadmap-reconcile` | Mark the 87 row done; record counts 42→45; dates<br>*Done when: every count, date and phase status in ROADMAP.md matches tasks/chief/completed and git.* · rounds 5 | in-progress | fix | ROADMAP.md |
-| 2 | `readme-status-stale` | README Status still calls the telemetry reader provisional; console README lists spans.ts as proposed<br>*Done when: no README or on-screen text calls the ratified exchange record provisional, proposed or un-ratified, or names spans.ts as a live file.* · rounds 6 | in-progress | fix | README.md, console/README.md |
+| 2 | `roadmap-reconcile` | Mark the 87 row done; record counts 42→45; dates<br>*Done when: every count, date and phase status in ROADMAP.md matches tasks/chief/completed and git.* · rounds 5 → 7 | in-progress | fix | ROADMAP.md |
+| 2 | `readme-status-stale` | README Status still calls the telemetry reader provisional; console README lists spans.ts as proposed<br>*Done when: no README or on-screen text calls the ratified exchange record provisional, proposed or un-ratified, or names spans.ts as a live file.* · rounds 6 → 8 | in-progress | fix | README.md, console/README.md |
 | 2 | `claude-md-coauthor` | CLAUDE.md commit co-author line is stale | todo | fix | CLAUDE.md |
 | 2 | `prior-art-reverify` | 90-day prior-art re-check (due 2026-11-11); triage the 11 watched gateways<br>*Newest: NeuralTrust/TrustGate (2026-12-22). Emphasise budget semantics, KCS and KINP over routing.* | todo | fix | ROADMAP Ongoing; rosetta COMPETITORS |
 | 2 | `studio-endpoint-transports` | Studio: endpointFor sees only mcp/a2a, so other transports read 'unwatchable'<br>*Done when: a provider publishing only other addresses is watched at one of them, and the row says which.* | in-progress | fix | issue #1 |

@@ -11,7 +11,7 @@
 
 > **Counted against the tree 2026-12-24.** `tasks/chief/completed/` holds **45** records — **44** merged (every `mergedToMain` an ancestor of `main`), **1** retired by decision (`57-python-router-retirement`, 2026-09-10, no `mergedToMain` — superseded by `docs/archive/router-hand-built-behaviours.md` §5, the Phase E trigger-watch and `86`). `tasks/chief/` holds **0** active, **0** parked. *(Was 42 records, 41 merged, on 2026-09-11.)* Work in flight since then is tracked in [`.github/roadmap/`](.github/roadmap/LOOP.md), not as tasklists.
 >
-> The phase rows below were re-marked against those records on **2026-09-11** (previous revision 2026-08-18). A portfolio-wide
+> The phase rows below were re-marked against those records on **2026-12-24** (previous revision 2026-09-11). A portfolio-wide
 > audit on 2026-08-25 found every roadmap here **understating** what shipped and none overstating it,
 > so treat an unticked row as unverified rather than as open work. `scripts/check-roadmap-truth.sh`
 > now fails when a merged tasklist is unnamed here or shown as open; the counts and prose above are
@@ -93,11 +93,13 @@ platform** axis (the Chief-driven work that stands those surfaces on established
 first shipped work is shown as those two tracks; the "second act", which has since run, follows as Phases
 `A`–`H`, and the **Ongoing** and **Loose wishlist** blocks close it out. Status legend:
 **✅ complete/merged · 🚧 partial / in-progress / cutover-blocked · ⬜ planned**. The Tasklist column
-is the Chief tasklist that delivered a row (✅ merged), the pre-Chief bootstrap program that did
-(US-AG1–4), or "—" where none owns it.
+is the Chief tasklist that delivered a row (✅ merged), with "July run" for one of the first run's
+(below), or "—" where none owns it.
 
-> The router/registry/resolver surfaces predate the Chief program and were built by the
-> **US-AG1–4 bootstrap** (see `progress.txt`), which has no completed `NN-*.json` record of its own.
+> The router, registry, resolver, translation engine and trainer were first built by an **earlier
+> Chief run** (2026-07-22 to 23, from `chief/10-agora-bootstrap`, merged `efb80a2`). Its records are
+> not in `completed/`, so the counts on this page leave it out, and its numbers were later reused: a
+> July `chief/70` or `chief/80` is not today's.
 > The bands that followed: `10`–`40` (the build program), `41` and `50`–`57` (Phases A–F; `57`
 > retired, `58` subsumed by `70`), `60`–`66` (Phase G), `67`–`68` (Phase H), `69`–`72` (Phases B and
 > B2), `73`–`87` and `910` (named in the rows they delivered), `900`/`901` (sweeps).
@@ -115,11 +117,11 @@ is the Chief tasklist that delivered a row (✅ merged), the pre-Chief bootstrap
 
 | Status | Milestone | Tasklist |
 |---|---|---|
-| ✅ | **KCB** capability-bus — `registry/` discovery (addresses, cost-ranked, cross-plane paths) + `@agora/sdk` projection | US-AG1–4 (bootstrap) |
-| ✅ | **KINP** identity — `resolver/` `resolve` (identity firewall) + `reconcile` (W3C API + review policy) | US-AG1–4 (bootstrap) |
+| ✅ | **KCB** capability-bus — `registry/` discovery (addresses, cost-ranked, cross-plane paths) + `@agora/sdk` projection | July run: `10-agora-bootstrap` *(merged `efb80a2`)* |
+| ✅ | **KINP** identity — `resolver/` `resolve` (identity firewall) + `reconcile` (W3C API + review policy) | July run: US-CS4 (`65e2f64`), served by `70-registry-resolver-services` *(merged `36d97f9`)* |
 | ✅ | **KGP** grounding-pack — `knowledge/` data-plane bridge (admit claims → deliver pack, egress-gated) | `40-fabric-data-plane-bridges` |
 | ✅ | **KMI** media-interchange — `translation/` engine over OpenTimelineIO, additive koine layer preserved | `30-translation-otio` |
-| ✅ | Model gateway (leaf) — `provider-router-erl/` **canonical** (ADR-0004) + `provider-router/` as byte-for-byte spec-of-record | US-AG1–4 + ADR-0004 |
+| ✅ | Model gateway (leaf) — `provider-router-erl/` **canonical** (ADR-0004) + `provider-router/` as byte-for-byte spec-of-record | July run: `10-agora-bootstrap`, then `80-erlang-provider-router` *(merged `915c07f`)*; ADR-0004 |
 | ✅ | **KCS** conformance — `console/` scenario runner + UI; data plane covered, and the control-plane exchange-record reader now reads **ratified koine text**. **Phase D has run** (`55` `9ec7350`, `56` `ce365c4`) and shipped `spans.ts` **ahead of a koine clause** — `make check-gated-ships` reported `55` SHIPPED AHEAD on every run, and the proposal that would close it was [`docs/reference/koine-adr-kcs-emitted-telemetry.md`](docs/reference/koine-adr-kcs-emitted-telemetry.md) (`82`). **koine FOLDED that proposal on 2026-09-12** — KCS **0.4.0** publishes §9, the exchange record, together with §5.1, the evidence-precedence rule that makes it safe — and `910` **rewrote the surface against the ratified text** rather than re-verdicting a register over an unchanged reader. What moved: `spans.ts` → `console/src/kcs/exchange.ts` (§9(b)'s record — the `{name, version}` capability pair, `callee`, `refs`, `trace`, `ceiling`/`spend` with §9(c)'s stated unit — plus §9(d)'s CLOSED four-token `status` and §9(e)'s *tier is the provenance trust tier* rule, which this tree's own sample emitters broke by carrying KCB price tokens (`free`, `paid`) and ladder rungs (`local-model`) in that field) and `console/src/kcs/evidence.ts` (§5.1, whose ordering `assertions.ts` had **backwards** — it read an attributed record first and fell back to the runner's own observation, where §5.1(a) says a direct observation outranks a record *always*). §5.1(b) also moved one assertion: a record binds on the facts it states, never on log adjacency, so `kcs:cross-owner-posture`'s ceiling assertion moved off the subscribe leg that transported the record and onto the invoke leg it is about. The same change advanced the KCS pin 0.3.0 → 0.4.0, deleted its `DECLARED_LAGS` entry, and re-verdicted `55` `ratified` — not deleted, which measurably fails the same tasklist again as `undisclosed` | closed by Phase D **+ koine folding the emitted-telemetry clause**, rewritten in `chief/910` |
 | ✅ | **KCS encodings of koine's scenarios** — every `koine/scenarios/*.md` encoded under `console/src/kcs/scenarios/`, `coverage.test.ts` holding set-equality with koine's directory, run over live links with delta-N stand-ins and committed as `console/evidence/kcs-live-run.json` (`partial-live`) — the artefact koine's ratification gate reads | `75-encode-scenarios-as-kcs` *(merged `f853240`)* · `76-run-kcs-over-live-links` *(merged `f32508e`)* |
 | ✅ | **KGP §4.1 projection + round-trip fixture** — the emitter (`77`), then the reader, rule 2 re-derived from the recovered graph, four packs × three encodings and a mutation test per encoding (`84`); koine read it at `af5b7dd` to promote KGP 0.5.2 | `77-kgp-projection-and-roundtrip-fixture` *(merged `85eb207`)* · `84-kgp-projection-reader-and-roundtrip` *(merged `af5b7dd`)* |
@@ -215,10 +217,8 @@ something sends it* — `52` is breadth **on top of** a transport, never instead
 
 > ⚠️ **Correction (2026-08-11, restated 2026-08-13) — the canonical dispatch path is Rust, not
 > LiteLLM.** The canonical Erlang router (ADR-0004) has **no LiteLLM code path**: nothing in
-> `rebar.config`, no import, no dispatch. (`grep -ril litellm provider-router-erl/` does *not*
-> return nothing, as this note previously claimed — it returns four files, six lines, every one a
-> prose comment attributing something to the Python side or pointing at
-> `docs/archive/litellm-dispatch-adapter.md`.) It covers **all seven** native-wire vendors — anthropic,
+> `rebar.config`, no import, no dispatch; its README mentions LiteLLM
+> only as a gateway you could put behind the router. It covers **all seven** native-wire vendors — anthropic,
 > gemini, replicate, elevenlabs, runway, luma, minimax — through the **Rust port program**
 > `translation/crates/wire` (built by `build-translator.sh`, driven by `apr_translate.erl` as a
 > supervised OS process: a *port, not a NIF*, so no third-party wire code can take down the node).
@@ -374,7 +374,7 @@ inventing a new control plane.
 | ✅ | UI shell / backbone — the app scaffold with **no preconfigured apps/services/connections**; participants come only from the user's own config (rosetta is the internal dogfood, per rosetta's roadmap); source-first TS + React alongside `console/` · M | `chief/60-studio-ui-backbone` *(merged `e9ac708`)* |
 | ✅ | Live topology graph — nodes = AI apps/services, edges = MCP/A2A connections (internal + external), discovered via the KCB `registry/` (addresses, cross-plane paths) and `resolver/` KINP identities · L | `chief/61-studio-topology-graph` *(merged `e3ce875`)* |
 | ✅ | Connection monitoring — per-connection health/status, uptime, and error surfaces over the real MCP/A2A links (never relayed) · M | `chief/62-studio-connection-monitoring` *(merged `bc9b9d7`)* |
-| ✅ | On-the-wire message viewer **with animation** — messages flowing between services animated along the graph edges in real time, with payload inspection, read from the `console/src/kcs/exchange.ts` exchange-record reader — **after `chief/55`** (Phase D), · L — *built on `55`'s `ObservedSpan`; since `910` it reads KCS §9's ratified record (see Phase D)* | `chief/63-studio-message-viewer-animated` *(merged `e8ee2ca`)* |
+| ✅ | On-the-wire message viewer **with animation** — messages flowing between services animated along the graph edges in real time, with payload inspection, read from the `console/src/kcs/exchange.ts` exchange-record reader — **after `chief/55`** (Phase D) · L — *built on `55`'s `ObservedSpan`; since `910` it reads KCS §9's ratified record (see Phase D)* | `chief/63-studio-message-viewer-animated` *(merged `e8ee2ca`)* |
 | ✅ | Analytics & reporting dashboards — traffic, latency, cost (router cost-estimation), and capability-usage across the network — **after `chief/55`** (Phase D) · M — *same change of record as the viewer* | `chief/64-studio-analytics-dashboards` *(merged `55bc456`)* |
 | ✅ | Spec-definition viewer — render the koine contracts each participant advertises (KINP/KGP/KCB/KMI/KCS/KFT) plus its AgentCard/manifest, validated by `@agora/schemas` · M | `chief/65-studio-spec-viewer` *(merged `47da5cc`)* |
 | ✅ | Runnable example setups — several example topologies with *thin* AI app/service examples (barely more than local-inference wrappers) so a user sees Studio populated without wiring their own; consumes the published `@agora/sdk`, never imported by it · M | `chief/66-studio-example-setups` *(merged `9042002`)* |
