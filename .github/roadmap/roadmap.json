@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T19:31:56+00:00",
+  "updated": "2026-12-24T19:35:46+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -864,27 +864,19 @@
       "status": "todo",
       "category": "feature",
       "source": "found by agora-main (runner.py reference_ladder defaults to no_records)"
-    },
-    {
-      "wave": 2,
-      "id": "erlang-tests-dial-out",
-      "title": "The router gate dials api.openai.com twice from a test that should not",
-      "status": "todo",
-      "category": "fix",
-      "source": "every local gate run, blocked by the sandbox proxy"
     }
   ],
   "loops": [
     {
       "id": "agora-main",
       "status": "active",
-      "item": "litellm-extra-in-ci",
+      "item": "kcb-0-5-reader",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
       "round": 1,
-      "updatedAt": "2026-12-24T19:17:10+00:00",
-      "summary": "Studio issue 3 and trainer licences done. Now the always-skipped LiteLLM tests, tests for the no-skips check, a daily CI run and the stale co-author line."
+      "updatedAt": "2026-12-24T19:35:46+00:00",
+      "summary": "Wave 3 begins with the KCB 0.5 reader while round 2 critics judge the LiteLLM tests, the no-skips check, the commit trailer and the prior-art re-check. Seven items await the operator."
     }
   ]
 }
