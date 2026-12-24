@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T18:10:38+00:00",
+  "updated": "2026-12-24T18:13:44+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -235,17 +235,19 @@
       "wave": 2,
       "id": "roadmap-reconcile",
       "title": "Mark the 87 row done; record counts 42→45; dates",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "ROADMAP.md"
+      "source": "ROADMAP.md",
+      "note": "Done when: every count, date and phase status in ROADMAP.md matches tasks/chief/completed and git."
     },
     {
       "wave": 2,
       "id": "readme-status-stale",
       "title": "README Status still calls the telemetry reader provisional; console README lists spans.ts as proposed",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "README.md, console/README.md"
+      "source": "README.md, console/README.md",
+      "note": "Done when: no README or on-screen text calls the ratified exchange record provisional, proposed or un-ratified, or names spans.ts as a live file."
     },
     {
       "wave": 2,
