@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T19:47:41+00:00",
+  "updated": "2026-12-24T19:54:00+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -371,6 +371,13 @@
           "blockers": 2,
           "majors": 4,
           "note": "OmniRoute has a caller-set limit on one request; LiteLLM does reserve image cost before the call; unit claim too strong"
+        },
+        {
+          "at": "2026-12-24T19:54:00+00:00",
+          "score": 6,
+          "blockers": 1,
+          "majors": 2,
+          "note": "Token Bank charges a default rate for unknown models; the archived keep-list still repeated retracted claims"
         }
       ]
     },
@@ -586,11 +593,20 @@
     {
       "wave": 3,
       "id": "kcb-0-5-reader",
-      "title": "KCB 0.5.x reader: migrate 0.4.x fixtures, then 0.5.1–0.5.9",
+      "title": "Read KCB 0.5 cards as koine writes them",
       "status": "in-progress",
       "category": "unblock",
       "source": "ROADMAP; koine AG-1/AG-2",
-      "note": "Done when: a card written to koine's own KCB §2 example at 0.5.9 is read and indexed, 0.3 and 0.4 cards still are, and the new entry and port fields are typed and checked. Fixtures need no move, because koine says readers and cards across these minors interoperate. The emitted version and the pin move last, in kcb-0-5-pin."
+      "note": "Done when: a card written to koine's own KCB §2 example at 0.5.9 is read and indexed, 0.3 and 0.4 cards still are, and the new entry and port fields are typed and checked. Fixtures need no move, because koine says readers and cards across these minors interoperate. The emitted version and the pin move last, in kcb-0-5-pin.",
+      "rounds": [
+        {
+          "at": "2026-12-24T19:51:35+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Studio marks koine's own example invalid; binding.tool is dropped by the registry, paths and console"
+        }
+      ]
     },
     {
       "wave": 3,
@@ -603,10 +619,11 @@
     {
       "wave": 3,
       "id": "kcb-version-schema-id",
-      "title": "Carry capability version and port schema_id in the registry",
+      "title": "Carry capability version, deprecation and port schema_id in the registry",
       "status": "todo",
       "category": "unblock",
-      "source": "koine AG-2"
+      "source": "koine AG-2",
+      "note": "Includes §7.3d: a returned entry carries `deprecated` and `removal_version`, and a deprecated one ranks lower. Path steps too, in both engines."
     },
     {
       "wave": 3,
@@ -927,9 +944,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-24T19:47:41+00:00",
-      "summary": "agora now reads a KCB 0.5 card as koine writes it. The LiteLLM, no-skips and prior-art items go to round 3. Seven items await the operator."
+      "round": 2,
+      "updatedAt": "2026-12-24T19:54:00+00:00",
+      "summary": "Round 1 review found Studio marking koine's own card invalid and the bound MCP tool dropped; both fixed. Seven items await the operator."
     }
   ]
 }
