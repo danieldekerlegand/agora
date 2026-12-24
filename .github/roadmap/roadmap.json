@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T19:35:46+00:00",
+  "updated": "2026-12-24T19:47:41+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -327,7 +327,7 @@
       "wave": 2,
       "id": "claude-md-coauthor",
       "title": "CLAUDE.md commit co-author line is stale",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "CLAUDE.md",
       "note": "Done when: no instruction names a model version for the commit trailer.",
@@ -338,8 +338,16 @@
           "blockers": 0,
           "majors": 0,
           "note": "No findings"
+        },
+        {
+          "at": "2026-12-24T19:42:56+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Second pass in a row"
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T19:42:56+00:00"
     },
     {
       "wave": 2,
@@ -356,6 +364,13 @@
           "blockers": 3,
           "majors": 6,
           "note": "GoModel can refuse unpriced models, Squirrel sizes an image request to rank, and older docs still held the August misreading"
+        },
+        {
+          "at": "2026-12-24T19:38:38+00:00",
+          "score": 5,
+          "blockers": 2,
+          "majors": 4,
+          "note": "OmniRoute has a caller-set limit on one request; LiteLLM does reserve image cost before the call; unit claim too strong"
         }
       ]
     },
@@ -572,10 +587,10 @@
       "wave": 3,
       "id": "kcb-0-5-reader",
       "title": "KCB 0.5.x reader: migrate 0.4.x fixtures, then 0.5.1–0.5.9",
-      "status": "todo",
+      "status": "in-progress",
       "category": "unblock",
       "source": "ROADMAP; koine AG-1/AG-2",
-      "note": "Oldest lag; tessera cannot be indexed until this lands"
+      "note": "Done when: a card written to koine's own KCB §2 example at 0.5.9 is read and indexed, 0.3 and 0.4 cards still are, and the new entry and port fields are typed and checked. Fixtures need no move, because koine says readers and cards across these minors interoperate. The emitted version and the pin move last, in kcb-0-5-pin."
     },
     {
       "wave": 3,
@@ -836,6 +851,13 @@
           "blockers": 0,
           "majors": 3,
           "note": "Replicate dialed huggingface.co, a stuck Runway image outlived the timeout, and five statements were stale"
+        },
+        {
+          "at": "2026-12-24T19:42:57+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 3,
+          "note": "Standalone test script fails without the extra; Runway bound lost when the price map loads first; Replicate ignores a configured address"
         }
       ]
     },
@@ -854,6 +876,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "31 mutations, 25 caught; one skip form was only caught by its count"
+        },
+        {
+          "at": "2026-12-24T19:42:56+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "28 of 32 mutations caught, every skip form among them"
         }
       ]
     },
@@ -864,6 +893,30 @@
       "status": "todo",
       "category": "feature",
       "source": "found by agora-main (runner.py reference_ladder defaults to no_records)"
+    },
+    {
+      "wave": 3,
+      "id": "kcb-invoke-version",
+      "title": "KCB §4.4: version, quoted_cost and planned_leg at invoke, and the major a grant was issued at",
+      "status": "todo",
+      "category": "unblock",
+      "source": "koine KCB 0.5.0, 0.5.7"
+    },
+    {
+      "wave": 3,
+      "id": "kcb-stream-and-fetch-outcomes",
+      "title": "KCB §4.2d, §4.5, §7.3g: name the adjustment answers, fetch outcomes and lifecycle frames",
+      "status": "todo",
+      "category": "unblock",
+      "source": "koine KCB 0.5.0, 0.5.2, 0.5.5, 0.5.8"
+    },
+    {
+      "wave": 3,
+      "id": "kcb-0-5-pin",
+      "title": "Move the KCB pin and the version agora emits to 0.5.x, and delete the declared lag",
+      "status": "todo",
+      "category": "unblock",
+      "source": "schemas/src/versions.ts DECLARED_LAGS; after the other kcb items"
     }
   ],
   "loops": [
@@ -875,8 +928,8 @@
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
       "round": 1,
-      "updatedAt": "2026-12-24T19:35:46+00:00",
-      "summary": "Wave 3 begins with the KCB 0.5 reader while round 2 critics judge the LiteLLM tests, the no-skips check, the commit trailer and the prior-art re-check. Seven items await the operator."
+      "updatedAt": "2026-12-24T19:47:41+00:00",
+      "summary": "agora now reads a KCB 0.5 card as koine writes it. The LiteLLM, no-skips and prior-art items go to round 3. Seven items await the operator."
     }
   ]
 }
