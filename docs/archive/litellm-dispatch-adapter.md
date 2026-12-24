@@ -267,9 +267,10 @@ curl localhost:8000/doctor                  # the anthropic rung now reads "read
 The default models (`claude-sonnet-4-5`, `gemini-2.5-flash`) are declared in `PAID_VENDORS`
 so enabling a vendor is one variable rather than three;
 `AGORA_PROVIDER_<NAME>_MODEL` overrides either, and a model id ages faster than a vendor does.
-`AGORA_PROVIDER_<NAME>_BASE_URL` is passed through to LiteLLM as `api_base` when set — but
-only when explicitly set, since LiteLLM knows each vendor's own address and the default in
-`PAID_VENDORS` is vocabulary for `/v1/providers` rather than something this router dials.
+`AGORA_PROVIDER_<NAME>_BASE_URL` moves a rung, and means what it means in the Erlang router: the
+vendor's path is appended to it. The address is always passed to LiteLLM, set or not, so that
+LiteLLM's own variables cannot move a rung. The caller's body cannot either: until 2026-12-24 it was
+passed whole, and an `api_base` in it sent the operator's key to a host the caller named.
 
 Everything else is unchanged: the same ladder order, the same `budget_units` ceiling, the same
 routing report, the same AgentCard.

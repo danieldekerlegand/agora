@@ -28,6 +28,8 @@ one** — next due **2027-03-24** — re-dating or retiring each one.
 >   reserves `n` × an image's price before the call against its cumulative budgets. It does not refuse
 >   such a request for its own size.
 > - **Runway is in LiteLLM** as `runwayml`, 1.95.0 included. The table in §2 said it was not.
+> - **LiteLLM's reach has grown.** 1.115.0 adds Replicate image, speech and video, and MiniMax image
+>   and video, to what §2 lists.
 
 The question this spike answers is narrow and it is not "is LiteLLM good". It is: **which of
 the provider-router's behaviours are commodity** — already solved by an off-the-shelf
@@ -73,19 +75,19 @@ The commodity that LiteLLM genuinely owns is **vendor wire adapters plus a maint
 map** — and that is precisely where the current router is weakest, not where it is strongest.
 
 `backends.py` declares seven vendors with `wire="native"` (Anthropic, Gemini, Replicate,
-ElevenLabs, Runway, Luma, MiniMax). All seven resolve to `pending-adapter`: the router
-recognises them, reports them, and refuses to dial them rather than send a wire format they
-do not speak. LiteLLM covers five of the seven **as read on 2026-08-02**, in the modality agora
-wants (the table is a snapshot of somebody else's provider list, so it is the row most likely to
+ElevenLabs, Runway, Luma, MiniMax). On 2026-08-02 all seven resolved to `pending-adapter`: the router
+recognised them, reported them, and refused to dial them rather than send a wire format they
+do not speak. LiteLLM covers six of the seven (five were recorded on 2026-08-02; Runway was missed),
+though not always in the modality agora wants (the table is a snapshot of somebody else's provider list, so it is the row most likely to
 have moved since):
 
 | agora vendor | in LiteLLM | modes LiteLLM prices for it |
 |---|---|---|
 | anthropic | yes | `chat` (24 models) |
 | gemini | yes | `chat`, `image_generation`, `audio_speech`, `video_generation`, … |
-| replicate | yes | `chat` (40) — **not** the image/music modes agora routes it for |
+| replicate | yes | `chat` (40) — **not** the image/music modes agora routes it for (1.95.0; 1.115.0 adds image, speech and video) |
 | elevenlabs | yes | `audio_speech`, `audio_transcription` |
-| minimax | yes | `chat`, `audio_speech` — **not** video |
+| minimax | yes | `chat`, `audio_speech` — **not** video (1.95.0; 1.115.0 adds it) |
 | runway | yes, as `runwayml` (corrected 2026-12-24) | `image_generation`, `video_generation` |
 | luma | **no** | — |
 
@@ -220,9 +222,9 @@ generation surface. Whatever LiteLLM fronts, `/v1/audio/music-generations` keeps
 
 > **Landed.** See [`litellm-dispatch-adapter.md`](../archive/litellm-dispatch-adapter.md) for what was
 > delegated, what was kept hand-built, and the one correction this section needs: LiteLLM
-> covers five of the seven native-wire vendors, but only **two** of those (Anthropic, Gemini)
-> line up with the modality agora actually routes the vendor for, so only two became dialable.
-> (It covers six; four are dialable through it since 2026-12-24.)
+> covers six of the seven native-wire vendors, and two of those (Anthropic, Gemini) became dialable
+> then. Four are since 2026-12-24. ElevenLabs and MiniMax speech are not, because LiteLLM answers
+> with a binary stream where agora's route relays JSON.
 
 Its gate reads: *proceed only if the spike cleared the placeholder, mlx-serve, local,
 budget-ceiling and cost-estimation needs; if any was NOT COVERED, this story instead lands the
@@ -291,11 +293,10 @@ no code path is being retired.
 Adopt LiteLLM **as a dispatch adapter for the paid tier**, not as the gateway. The ladder, the
 placeholder, the cost model's safety rules and the KCB manifest are agora's, and the spike found
 no LiteLLM mechanism for any of them on **2026-08-02**; what it did find is a maintained answer
-to the one problem the router punts on today — seven vendors it can name but cannot dial.
+to the one problem the router punted on then: seven vendors it could name but not dial.
 
-If the dependency weight (86 requires-dist, ~166 MB) outweighs five new dialable vendors (four as
-wired on 2026-12-24) for a
-given deployment, the alternative that costs nothing is to keep LiteLLM's **price map** as an
+If the dependency weight (86 requires-dist, ~166 MB) outweighs the new dialable vendors
+(four, as wired on 2026-12-24) for a given deployment, the alternative that costs nothing is to keep LiteLLM's **price map** as an
 `AGORA_PRICE_TABLE` source and write the two or three adapters by hand. Recording that as a
 live option is part of the spike's answer: the swap is worth doing for the adapters alone, and
 worth doing *only* for the adapters.

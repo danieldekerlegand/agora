@@ -143,9 +143,10 @@ definition — it implements `capability-bus.md` §4–§5, not a completion API
 ### 2.5 What *is* delegated, for contrast
 
 One thing, below the transport boundary, and **in the Python router only**: dispatch for the
-`wire="native"` paid vendors LiteLLM covers *in the modality agora routes them for* — Anthropic
+`wire="native"` paid vendors agora has wired to LiteLLM — Anthropic
 text, Gemini text and image, Replicate text, and Runway image and video (six pairs, 2026-12-24) —
-off by default behind `AGORA_LITELLM=1`. See [the adapter record](litellm-dispatch-adapter.md). Every row above sits
+off by default behind `AGORA_LITELLM=1`. LiteLLM also has ElevenLabs and MiniMax speech, left out
+because it answers with a binary stream where this route relays JSON. See [the adapter record](litellm-dispatch-adapter.md). Every row above sits
 above that boundary, which is why turning the adapter on cannot reach any of them.
 
 **And every rung added down there re-proves the rows up here** (`chief/51` US-2, 2026-08-18).
@@ -260,18 +261,16 @@ facts from a change of mood:
    failing the request. What remains unmet is the denomination — the caps are money, not the
    caller's `budget_units`. **Corrected 2026-12-24:** the caller-supplied half is unmet too. These
    budgets are cumulative and the deployment's; nothing lets a caller cap one request.
-3. **Unknown ≠ free.** An unmapped model must be refusable rather than priced at zero. **Unmet
-   as of the 2026-09-10 re-check**, and now with an upstream tracking issue rather than only our
-   observation: `get_model_info()` / `_get_model_info_helper()` still default a missing
-   input/output cost to `0`, so *price unknown* and *free* share one representation.
-   [`BerriAI/litellm#30198`](https://github.com/BerriAI/litellm/issues/30198) reports that this
-   silently disables budget enforcement for an entire model group; PR `#24949` is the attempt at
-   it.
+3. **Unknown ≠ free.** An unmapped model must be refusable rather than priced at zero.
    **Partly met, read from source 2026-12-24 and not re-run:** the proxy refuses unpriced models with
    a 403 before the call when `block_requests_for_models_without_pricing` is set. That shipped in
-   1.99.0, so it was already in the 1.100.1 measured above, off by default and not tried. The issue is
-   closed and `#24949` was merged on 2026-04-02. The spike's wire test should be re-run with the flag
-   on before this is called met.
+   1.99.0, so it was already in the 1.100.1 measured above, off by default and not tried. The issue
+   below is closed and its fix, PR `#24949`, was merged on 2026-04-02. The spike's
+   wire test should be re-run with the flag on before this is called met. *The 2026-09-10 re-check had read this as unmet:*
+   `get_model_info()` defaults a missing input/output cost to `0`, so *price unknown* and *free* share
+   one representation, which
+   [`BerriAI/litellm#30198`](https://github.com/BerriAI/litellm/issues/30198) reported as silently
+   disabling budget enforcement for a whole model group.
 4. **The canonical side.** Something reachable from Erlang — a sidecar over the wire, not a
    library import — or a reversal of ADR-0004. **MET (first branch) — MEASURED 2026-09-10 against
    `litellm[proxy]==1.100.1`**, by `chief/86-the-proxy-question`. The standing grounds, *"LiteLLM

@@ -150,7 +150,8 @@ Python router**, off by default behind `AGORA_LITELLM=1`, where they make **4 of
 dialable, in 6 pairs (anthropic text, gemini text and image, replicate text, runway image and video). So the
 borrowed adapters are not this router's dispatch path of record; the hand-written Rust codec is,
 and it is ahead of them 16 pairs to 6. That is what agora has wired against the 1.95 it locks:
-LiteLLM 1.115.0 has native adapters for six of the seven vendors, all but luma (2026-12-24).
+LiteLLM 1.115.0 has native adapters for six of the seven vendors, all but luma, and
+covers more modalities of Replicate and MiniMax than 1.95 does (2026-12-24).
 
 That ordering is deliberate, for two reasons that are independent of each other. LiteLLM cannot
 reach the canonical path without a NIF (an embedded interpreter in the BEAM's address space, where
@@ -170,7 +171,7 @@ against hex.pm and the project's source and README:
 
 | | Observed 2026-12-24 |
 |---|---|
-| Stars / org | **617**, single-org (558 on 2026-08-13) |
+| Stars / org | **617** on GitHub, single-org (558 on 2026-08-13) |
 | License | **Apache-2.0** |
 | Latest stable | **v1.33.0**, released 2026-12-17 on hex.pm (v1.20.0 on 2026-08-13) |
 | Coverage | About **43 provider modules** by file count, shared and local ones included. Its README claims support evidence for 600+ models, counted differently from the 1,205 recorded in August. No replicate, runway or luma module found |
@@ -186,8 +187,8 @@ evaluation rather than a default. What that evaluation has to answer, before any
    (`apr_router.erl`'s `transport` option). If adopting `req_llm` means the dial decision moves
    down into it, **pre-dial refusal** — a ceiling that skips a tier *without* dialing it — is what
    gets spent to buy the breadth. That is no longer a claim about being alone in having a ceiling
-   (see above): it is that a refusal taken *below* the transport boundary cannot enforce the three
-   rules in criterion 3 and the summary table, because at that depth the caller's `budget_units`
+   (see above): it is that a refusal taken *below* the transport boundary cannot enforce agora's
+   rules for a ceiling, because at that depth the caller's `budget_units`
    and an unpriced rung are no longer visible to it.
 2. **Does the always-completes ladder stay structural?** In-BEAM means a fault is the node's fault,
    which is precisely the property `apr_translate.erl` buys by paying for a port. The terminal
@@ -237,9 +238,9 @@ Read on **2026-12-24** from each project's source or docs. "Not found" means a s
 | [Gozar](https://github.com/sina2266/Gozar) 0.1.0 | None; cumulative | Not applicable; no price data | Requests, tokens |
 | [Token Bank](https://github.com/wink-run/tokenbank) 0.7.7 | Not found | Charged a default of 5 credits per 1,000 tokens; refused if the operator disabled the model | Its own credits |
 | [Routerly](https://github.com/Inebrio/Routerly) 0.6.1 | None; does not estimate the routed request | Adds zero to the budget | USD, calls, tokens, provider units |
-| [Squirrel](https://github.com/mylxsw/llm-gateway) 1.0.36 | No budgets found | Counts as zero when ranking by cost | Not applicable |
+| [Squirrel](https://github.com/mylxsw/llm-gateway) 1.0.37 | No budgets found | Counts as zero when ranking by cost | Not applicable |
 | [FreeLLM](https://github.com/Devansh-365/freellm) 2.2.0 | None; request and token caps | Treated as free when picking free models | Requests, tokens |
-| [TrustGate](https://github.com/NeuralTrust/TrustGate) 1.11.0 | Operator's `cost_cap`, on unit price | Refused under a per-key dollar budget, and by `cost_cap` by default; other dollar budgets add zero | Tokens or USD |
+| [TrustGate](https://github.com/NeuralTrust/TrustGate) 1.11.0 | Operator's `cost_cap`, on unit price | Refused by `cost_cap` by default, by a per-key dollar budget and by a blocking key-group budget; other dollar budgets add zero | Tokens or USD |
 | [OmniRoute](https://github.com/diegosouzapw/OmniRoute) 3.8.56 | Caller's `X-OmniRoute-Budget`, on estimated input cost; `auto` routes only, soft by default | Priced at the pool's median | USD |
 
 All thirteen proxy the call. None was found to refuse an image, speech, music or video request on its
