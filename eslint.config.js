@@ -40,6 +40,13 @@ export default tseslint.config(
     },
   },
   {
+    // These run in a browser, which has none of Node's globals. `make check-pages` opens the
+    // pages, but it only sees the code it reaches.
+    files: ['console/src/**/*.{ts,tsx}', 'studio/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', 'console/src/live/**'],
+    rules: { 'no-restricted-globals': ['error', 'process', 'Buffer', 'global', '__dirname'] },
+  },
+  {
     // The translation wasm bindings' test harness is a Node CommonJS script (run by its
     // own test.sh, `require`-ing the wasm-bindgen CJS module) — not part of the TS library
     // surface. Treat it as CommonJS so `no-undef` doesn't flag require/__dirname/console,

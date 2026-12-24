@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T22:31:31+00:00",
+  "updated": "2026-12-24T22:40:06+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1130,10 +1130,10 @@
       "wave": 3,
       "id": "console-browser-build",
       "title": "The console does not load in a browser: @agora/registry pulls Node modules into its bundle, and no gate builds or opens it",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "found while screenshotting console-extension-label; on main since 2026-07-23 (afdf29c)",
-      "note": "Done when: the console opens in a real browser with nothing stubbed, from both the dev server and a production build, and runs a scenario to a verdict; no Node module or Node global is reached from the page; the registry still uses its Rust index under Node; and a gate step builds the page and opens it, so this cannot come back unnoticed.",
+      "note": "The console opens in a real browser from the dev server and a production build. Pages import /core entry points with no Node in them; make check-pages builds and opens the console and Studio on every run.",
       "rounds": [
         {
           "at": "2026-12-24T22:31:31+00:00",
@@ -1141,29 +1141,38 @@
           "blockers": 0,
           "majors": 0,
           "note": "Pass 1 of 2. The gate opened one of three panels and could be affected by a program on port 8000; both fixed."
+        },
+        {
+          "at": "2026-12-24T22:40:05+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Pass 2 of 2. Lint now rejects Node globals in page code, and a wrong CHROME_PATH fails."
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T22:40:05+00:00"
     },
     {
       "wave": 3,
       "id": "console-live-router",
       "title": "The console page cannot reach a running router: the browser blocks the request, because no router sends Access-Control-Allow-Origin, so the README's live run shows four failures",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "critic round 1 on console-browser-build"
+      "source": "critic round 1 on console-browser-build",
+      "note": "Done when: with one setting naming the page's origin, the console opened in a real browser runs the provider-router scenario to all-pass against the Erlang router and against the Python one; without the setting, both routers answer exactly as before; an origin not listed gets no permission; both routers behave the same, and the README says how to do it."
     }
   ],
   "loops": [
     {
       "id": "agora-main",
       "status": "active",
-      "item": "console-browser-build",
+      "item": "console-live-router",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 2,
-      "updatedAt": "2026-12-24T22:31:31+00:00",
-      "summary": "Round 1 scored 9 with no majors, the first pass; round 2 is the confirming review"
+      "round": 1,
+      "updatedAt": "2026-12-24T22:40:06+00:00",
+      "summary": "The console page is fixed and gated after two passing reviews; next, letting that page talk to a running router"
     }
   ]
 }

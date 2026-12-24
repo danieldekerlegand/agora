@@ -43,12 +43,13 @@ const PAGES = [
   },
 ];
 
-const CHROME = [
-  process.env.CHROME_PATH,
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-].find((path) => path && existsSync(path));
+const CHROME =
+  process.env.CHROME_PATH ||
+  [
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ].find(existsSync);
 
 /** Vite swaps a Node module for an empty stand-in; name who imported it instead. */
 const noNodeModules = {
