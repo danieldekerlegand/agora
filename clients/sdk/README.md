@@ -136,13 +136,13 @@ tooling (ADR-0001). A cached copy is yours, and editing one is how the registry 
 
 ```ts
 import {
-  addressOf, embedManifest, endpointFor, isDialable, parseManifest, transportOf,
-  type CapabilityManifest,
+  addressOf, embedManifest, endpointFor, isDialable, parseManifest, SPEC_VERSIONS,
+  transportOf, type CapabilityManifest,
 } from '@agora/sdk';
 
 // 1. Be findable: serve this at /.well-known/agent-card.json
 const manifest: CapabilityManifest = {
-  kcb_version: '0.2.0',
+  kcb_version: SPEC_VERSIONS.kcb,
   identity: 'example:agent:sample-provider',
   endpoints: { a2a: 'https://provider.example/a2a' },
   capabilities: [{ name: 'summarize.text' }],

@@ -90,13 +90,14 @@ export async function runScenario(
   const resolver = options.resolver ?? createLocalResolver();
   const startedAt = clock();
 
+  const steps = [...(scenario.setup ?? []), ...scenario.steps, ...(scenario.teardown ?? [])];
   const { peers, participants, index } = await discover(scenario, options.registry, {
+    steps,
     fetch,
     log,
     fixtures: options.fixtures ?? fixturesOver(fetch),
   });
 
-  const steps = [...(scenario.setup ?? []), ...scenario.steps, ...(scenario.teardown ?? [])];
   const outcomes = new Map<string, StepOutcome>();
   const bindings = new Map<string, Json>();
   const assertions: AssertionOutcome[] = [];
@@ -191,7 +192,7 @@ function dialledAt(link: Link, steps: readonly Step[]): string | undefined {
 async function discover(
   scenario: ScenarioDocument,
   registry: CapabilityRegistry,
-  options: { fetch: HttpFetch; log: ObservationLog; fixtures: FixtureLoader },
+  options: { steps: Step[]; fetch: HttpFetch; log: ObservationLog; fixtures: FixtureLoader },
 ): Promise<{ peers: Map<string, Peer>; participants: ParticipantOutcome[]; index: CapabilityRegistry }> {
   const peers = new Map<string, Peer>();
   const participants: ParticipantOutcome[] = [];
@@ -206,7 +207,7 @@ async function discover(
     if (registration !== undefined) {
       const link = openLink(registration, { fetch: options.fetch, log: options.log });
       peers.set(participant.identity, link);
-      outcome.endpoint = dialledAt(link, [...(scenario.setup ?? []), ...scenario.steps]);
+      outcome.endpoint = dialledAt(link, options.steps);
       outcome.note = link.note;
     } else if (participant.standin !== undefined) {
       const { fixtures } = participant.standin;

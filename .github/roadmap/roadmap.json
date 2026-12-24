@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T21:04:39+00:00",
+  "updated": "2026-12-24T21:10:41+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -672,6 +672,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Done-when met against ten real services. The console report records the first advertised endpoint, so it now names /a2a while the run dialled the OpenAI route; stale mentions of a second document; each manifest captured twice."
+        },
+        {
+          "at": "2026-12-24T21:09:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Pass 1 of 2. The report's address ignored teardown steps; the SDK README's sample card declared a KCB version the registry refuses."
         }
       ]
     },
@@ -1041,9 +1048,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 3,
-      "updatedAt": "2026-12-24T21:04:39+00:00",
-      "summary": "Round 2 scored 7; the console report names the address it dialled again, one capture per service; round 3 is with a fresh reviewer"
+      "round": 4,
+      "updatedAt": "2026-12-24T21:10:41+00:00",
+      "summary": "Round 3 scored 9 with no majors, the first pass; both minors fixed; round 4 is the confirming review"
     }
   ]
 }

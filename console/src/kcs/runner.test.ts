@@ -161,6 +161,13 @@ describe('the execution model', () => {
     expect(report.green).toBe(true);
   });
 
+  it('reports the address of a participant that only teardown reaches', async () => {
+    const { report } = await replay(
+      variant([], { teardown: PROVIDER_ROUTER_ROUNDTRIP.steps.filter(({ kind }) => kind === 'invoke') }),
+    );
+    expect(report.participants.map(({ endpoint }) => endpoint)).toEqual([ENDPOINT]);
+  });
+
   it('fails a step that was supposed to be refused and was not', async () => {
     const steps = PROVIDER_ROUTER_ROUNDTRIP.steps.slice(0, 2).map((step) =>
       step.id === 'completion' ? { ...step, expect: 'reject' as const } : step,

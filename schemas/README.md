@@ -44,10 +44,9 @@ every consumer including the console's browser bundle) and the generated test fi
 This package is **published** alongside `@agora/sdk`, which is its one dependent outside the
 workspace; `make build-sdk` emits its `dist/` and stages the publishable copy.
 
-- **`versions.ts`** — `SPEC_VERSIONS = { kcb: '0.2.0', kinp: '0.2.0', kgp: '0.4.0', kft: '0.3.0',
-  kcs: '0.2.0' }`. The single source of the spec versions; `provider-router`'s
-  `test_skeleton.py` reads this file and asserts the Python `KCB_VERSION` agrees, so drift is a
-  gate failure, not a production surprise.
+- **`versions.ts`** — `SPEC_VERSIONS`, one koine version per spec. The single source of the
+  spec versions; `provider-router`'s `test_skeleton.py` reads this file and asserts the Python
+  `KCB_VERSION` agrees, so drift is a gate failure, not a production surprise.
 - **`validator.ts` / `validate.ts`** (imported as `@agora/schemas/validator`) — the ajv
   (draft-2020-12) **structural** validator over the
   six ported koine interchange artifacts: `validate(name, instance): string[]` (empty ⇒ conforms)
