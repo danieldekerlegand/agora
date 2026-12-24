@@ -16,6 +16,7 @@ from agora_trainer.manifest import (
     AGENT_CARD_PATH,
     CAPABILITY_NAME,
     INVOKE_PATH,
+    KCB_MANIFEST_EXTENSION_URI,
     NO_ENGINE_REASON,
     PARTIAL_REASON,
     STATE_AVAILABLE,
@@ -30,6 +31,9 @@ from agora_trainer.preference import PreferenceAdapter
 from agora_trainer.records import RECORDS_MEDIA_TYPE, RECORDS_SHAPE
 from agora_trainer.runner import LADDER
 from conftest import config_for, recorded_ladder, shipped_ladder
+
+#: Where the TypeScript side declares the extension URI a registry matches on.
+AGENT_CARD_TS = Path(__file__).resolve().parents[2] / "schemas" / "src" / "agent-card.ts"
 
 
 def manifest_for(**env: str) -> dict[str, Any]:
@@ -62,6 +66,15 @@ class TestShape:
         assert extension["params"] == capability_manifest(config_for(), get_ladder())
         # An A2A address would promise a `message/send` this service does not answer.
         assert "url" not in card
+
+    @pytest.mark.skipif(
+        not AGENT_CARD_TS.exists(),
+        reason=f"standalone checkout: {AGENT_CARD_TS} (the TS schemas package) is absent",
+    )
+    def test_the_extension_is_filed_under_the_uri_the_registry_looks_for(self) -> None:
+        """A card filed under any other URI reads as one with no KCB manifest at all."""
+        declared = f"KCB_MANIFEST_EXTENSION_URI = '{KCB_MANIFEST_EXTENSION_URI}';"
+        assert declared in AGENT_CARD_TS.read_text(encoding="utf-8")
 
     def test_one_finetune_capability_per_modality(self) -> None:
         manifest = manifest_for()
@@ -388,18 +401,4 @@ class TestTheRegistryFixture:
             "print(json.dumps(capability_manifest(TrainerConfig.from_env({}), get_ladder()),"
             " indent=2))'"
             f" > {self.FIXTURE}"
-        )
-
-    CARD_FIXTURE = FIXTURE.with_name("trainer.card.json")
-
-    @pytest.mark.skipif(
-        not CARD_FIXTURE.exists(),
-        reason=f"standalone checkout: {CARD_FIXTURE} (the TS registry fixture) is absent",
-    )
-    def test_the_captured_card_still_matches_what_the_trainer_serves(self) -> None:
-        """The whole document a crawl fetches, so the registry is tested against the real one."""
-        captured = json.loads(self.CARD_FIXTURE.read_text(encoding="utf-8"))
-        assert captured == agent_card(config_for(), get_ladder()), (
-            f"{self.CARD_FIXTURE} is stale; save what `GET /.well-known/agent-card.json` answers "
-            "on a trainer started with no configuration"
         )

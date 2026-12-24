@@ -28,7 +28,7 @@ it:
 * :mod:`~agora_trainer.pairing` — the FT-I paired-sample join + the KMI ``fetch:asset`` seam
 * :mod:`~agora_trainer.lineage` / :mod:`~agora_trainer.registration` — the §5 model/weight
   artifacts (identity, lineage, egress/license inheritance) + the §5.4 cross-boundary refusal
-* :mod:`~agora_trainer.app` — the HTTP surface (``/health``, the agent card, the manifest, invoke)
+* :mod:`~agora_trainer.app` — the HTTP surface (``/health``, the agent card, invoke)
 """
 
 import os

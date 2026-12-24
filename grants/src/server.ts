@@ -4,8 +4,8 @@
  * `GET /describe` (what this is, and what it will not do), `POST /grants` (one request, one
  * signed grant), `POST /grants/derive` (one presented parent, one narrower child) and
  * `GET /keys` (the public material a relying party verifies with, so verification never has to
- * dial back per request) — plus the two well-known documents that make the issuer discoverable
- * like any other participant (`manifest.ts`).
+ * dial back per request) — plus the AgentCard that makes the issuer discoverable like any
+ * other participant (`manifest.ts`).
  *
  * There is deliberately no fourth route for rotation. Minting is open to whoever the host puts
  * in front of this surface; deciding *which keys verify* is not the same authority, and putting

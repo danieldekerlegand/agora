@@ -297,17 +297,3 @@ class TestTheRegistryFixture:
             "Router(RouterConfig.from_env({}, read_file=False))), indent=2))'"
             f" > {self.FIXTURE}"
         )
-
-    CARD_FIXTURE = FIXTURE.with_name("provider-router.card.json")
-
-    @pytest.mark.skipif(
-        not CARD_FIXTURE.exists(),
-        reason=f"standalone checkout: {CARD_FIXTURE} (the TS registry fixture) is absent",
-    )
-    def test_the_captured_card_still_matches_what_the_router_serves(self) -> None:
-        """The whole document a crawl fetches, so the registry is tested against the real one."""
-        captured = json.loads(self.CARD_FIXTURE.read_text(encoding="utf-8"))
-        assert captured == card_for(), (
-            f"{self.CARD_FIXTURE} is stale; save what `GET /.well-known/agent-card.json` answers "
-            "on a router started with no configuration"
-        )

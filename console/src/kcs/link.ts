@@ -12,7 +12,7 @@
  */
 import { boundTool, endpointFor, type ProviderAddress } from '@agora/sdk';
 import type { Registration } from '@agora/registry';
-import type { Capability, Json, JsonObject, Plane } from '@agora/schemas';
+import type { Capability, Json, JsonObject, Plane, Step } from '@agora/schemas';
 import { isJsonObject } from '@agora/schemas';
 
 import { noFacts, readFacts, type Facts, type ObservedAsset } from './facts.ts';
@@ -239,6 +239,17 @@ export class Link implements Peer {
     );
     if (places.size > 1) throw new AmbiguousCapabilityError(this.identity, name, candidates);
     return found;
+  }
+
+  /** Where one step is sent, or `undefined` when nothing this provider published would serve it. */
+  endpointOf(step: Step): string | undefined {
+    if (step.kind === 'assert' || step.kind === 'resolve') return undefined;
+    try {
+      if (step.kind !== 'invoke') return this.endpointNamed(step.kind);
+      return endpointFor(this.address, this.capability(step.capability, step.options));
+    } catch {
+      return undefined; // The step itself reports why it could not be sent.
+    }
   }
 
   async invoke(request: InvokeRequest): Promise<InvocationResult> {

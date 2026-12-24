@@ -365,4 +365,13 @@ describe('what a link will not do', () => {
     expect(link(fetch).wire).toBeUndefined();
     expect(link(fetch).note).toMatch(/dialed directly at cas, subscribe, emit/);
   });
+
+  it('says where a step would go, and nothing for one it could not send', () => {
+    const { fetch } = scripted(() => ({ body: {} }));
+    const peer = link(fetch);
+    const participant = peer.identity;
+    const at = { id: 's', participant };
+    expect(peer.endpointOf({ ...at, kind: 'fetch', asset: 'x' })).toBe(peer.address.endpoints.cas);
+    expect(peer.endpointOf({ ...at, kind: 'invoke', capability: 'none' })).toBeUndefined();
+  });
 });

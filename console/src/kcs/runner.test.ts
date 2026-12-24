@@ -72,10 +72,12 @@ describe('kcs:provider-router-roundtrip', () => {
   });
 
   it('discovers through the registry, then dials the provider directly', async () => {
-    const { dialed, discovery } = await replay();
+    const { dialed, discovery, report } = await replay();
     // Exactly two connections: one crawl of the manifest, one call at the address the
     // capability advertised. No third party in the path (ADR-0001 decisions 3 and 7).
     expect(dialed).toEqual([CARD, ENDPOINT]);
+    // The router also publishes `mcp` and `a2a`; the report names the one this run used.
+    expect(report.participants.map(({ endpoint }) => endpoint)).toEqual([ENDPOINT]);
     expect(discovery.providers).toEqual(['agora:agent:provider-router']);
     expect(discovery.problems).toEqual([]);
     expect(describeRegistry().proxiesTraffic).toBe(false);

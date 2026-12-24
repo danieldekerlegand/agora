@@ -1,4 +1,4 @@
-import { parseManifestBody } from '@agora/schemas';
+import { embedManifest, parseManifestBody } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,18 +10,23 @@ import {
   TRAINER_IDENTITY,
   type ManifestFetch,
 } from './index.ts';
-import ROUTER_CARD from './fixtures/provider-router.card.json';
-import TRAINER_CARD from './fixtures/trainer.card.json';
 import TRAINER_MANIFEST from './fixtures/trainer.manifest.json';
+import ROUTER_SESSION from '../../console/src/fixtures/provider-router.session.json';
 
 /**
- * `trainer.card.json` is the AgentCard the general finetune trainer serves, and
- * `trainer.manifest.json` the manifest on it — captured verbatim, and re-asserted against the running Python by `trainer/tests/test_manifest.py`. So
+ * `trainer.manifest.json` is the manifest the general finetune trainer publishes — captured
+ * verbatim, and re-asserted against the running Python by `trainer/tests/test_manifest.py`, which
+ * also pins the card it rides on to this one: the trainer's identity and the one extension. So
  * these tests index the trainer the registry will actually meet, not a hand-written idea of it.
  *
  * The trainer is agora's KFT `finetune` provider (KFT §2), a **distinct** leaf capability from
  * the provider-router (ADR-0001 decision 1): its own package, its own manifest, its own address.
  */
+const TRAINER_CARD = embedManifest(
+  { name: TRAINER_IDENTITY },
+  parseManifestBody(TRAINER_MANIFEST),
+);
+
 function serving(body: unknown, { ok = true, status = 200 } = {}): [ManifestFetch, string[]] {
   const urls: string[] = [];
   const fetch: ManifestFetch = (url) => {
@@ -68,7 +73,7 @@ describe('crawling the trainer’s AgentCard (KCB §3 pull)', () => {
 
   it('refuses — and does not index — a different provider at the trainer’s address', async () => {
     const registry = createRegistry();
-    const [fetch] = serving(ROUTER_CARD);
+    const [fetch] = serving(ROUTER_SESSION.card);
     await expect(
       registerTrainer(registry, 'https://trainer.example', { fetch }),
     ).rejects.toThrow(CrawlError);
@@ -116,7 +121,7 @@ describe('the indexed trainer', () => {
 describe('the trainer and the provider-router are separate leaf capabilities (ADR-0001 §1)', () => {
   async function bothIndexed() {
     const registry = createRegistry();
-    const [routerFetch] = serving(ROUTER_CARD);
+    const [routerFetch] = serving(ROUTER_SESSION.card);
     const [trainerFetch] = serving(TRAINER_CARD);
     await registerProviderRouter(registry, 'https://router.example', { fetch: routerFetch });
     await registerTrainer(registry, 'https://trainer.example', { fetch: trainerFetch });

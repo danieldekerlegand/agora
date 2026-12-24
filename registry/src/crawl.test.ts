@@ -1,4 +1,9 @@
-import { embedManifest, KCB_MANIFEST_EXTENSION_URI, parseManifestBody, SPEC_VERSIONS } from '@agora/schemas';
+import {
+  embedManifest,
+  KCB_MANIFEST_EXTENSION_URI,
+  parseManifestBody,
+  SPEC_VERSIONS,
+} from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -12,15 +17,16 @@ import {
   type ManifestFetch,
 } from './index.ts';
 import { COMPOSER } from './fixtures/providers.ts';
-import ROUTER_CARD from './fixtures/provider-router.card.json';
 import ROUTER_MANIFEST from './fixtures/provider-router.manifest.json';
 import TRANSLATION_CARD from './fixtures/translation.card.json';
+import ROUTER_SESSION from '../../console/src/fixtures/provider-router.session.json';
+
+const ROUTER_CARD: unknown = ROUTER_SESSION.card;
 
 /**
- * `provider-router.card.json` is the AgentCard the real service serves with no keys
- * and no local servers — captured verbatim, and re-asserted against the running code by
- * `provider-router/tests/test_manifest.py`. So these tests index the router the registry
- * will actually meet, not a hand-written idea of it.
+ * The router's card is the one the real service serves with no keys and no local servers,
+ * out of the session the console captured from it; both routers' suites re-assert it. So these tests
+ * index the router the registry will actually meet, not a hand-written idea of it.
  */
 function serving(body: unknown, { ok = true, status = 200 } = {}): [ManifestFetch, string[]] {
   const urls: string[] = [];

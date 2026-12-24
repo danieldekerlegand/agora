@@ -43,7 +43,7 @@ Two choices mirror the provider-router's manifest discipline:
   true for a method the moment an engine is wired behind its rung.
 * **No endpoint is advertised that is not served.** A manifest address is a promise a peer will
   dial directly (ADR-0001 decision 3); a dead one is worse than an absent one. This build serves
-  ``/health``, the A2A agent card, this manifest, the `finetune` ``/invoke`` + ``/subscribe``
+  ``/health``, the agent card this manifest rides on, the `finetune` ``/invoke`` + ``/subscribe``
   task surface, and a completed run's outputs — the ``/exports`` §5.3 matrix and the ``/register``
   §8 registration — and publishes exactly those. ``invoke`` also rides each
   capability's own ``endpoint``, which is what ``endpointFor`` hands a caller — so a bridge that

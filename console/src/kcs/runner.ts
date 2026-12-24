@@ -46,7 +46,7 @@ import {
 import { evaluateAssertion, type AssertionContext } from './assertions.ts';
 import { bind, type Bindings } from './bindings.ts';
 import { platformFetch, type HttpFetch } from './http.ts';
-import { openLink, RefusedError, type Peer } from './link.ts';
+import { openLink, RefusedError, type Link, type Peer } from './link.ts';
 import { CONSOLE_IDENTITY, detail, ObservationLog } from './log.ts';
 import {
   isGreen,
@@ -162,6 +162,20 @@ interface RunState {
 }
 
 /**
+ * The address this run dials a participant at: where its first step goes. A provider publishes
+ * several, so the report must not name one the run never uses. A participant no step addresses
+ * is reported at whatever it published first.
+ */
+function dialledAt(link: Link, steps: readonly Step[]): string | undefined {
+  for (const step of steps) {
+    const endpoint =
+      'participant' in step && step.participant === link.identity ? link.endpointOf(step) : undefined;
+    if (endpoint !== undefined) return endpoint;
+  }
+  return Object.values(link.address.endpoints).find((endpoint) => endpoint !== undefined);
+}
+
+/**
  * Resolve every participant to a peer through the registry — never a hard-coded address
  * (§2). A participant the index does not know is *not* fatal on its own: the steps that
  * need it fail, and the report says which participant was missing.
@@ -192,9 +206,7 @@ async function discover(
     if (registration !== undefined) {
       const link = openLink(registration, { fetch: options.fetch, log: options.log });
       peers.set(participant.identity, link);
-      outcome.endpoint = Object.values(registration.address.endpoints).find(
-        (endpoint) => endpoint !== undefined,
-      );
+      outcome.endpoint = dialledAt(link, [...(scenario.setup ?? []), ...scenario.steps]);
       outcome.note = link.note;
     } else if (participant.standin !== undefined) {
       const { fixtures } = participant.standin;

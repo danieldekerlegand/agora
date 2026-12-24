@@ -4,7 +4,8 @@
  * A capability provider is itself a fabric entity (KCB §2), and issuance is a capability like
  * any other: it has a name, an address, ports and a cost. So the issuer publishes the same
  * document every other participant publishes — an AgentCard with the manifest riding as its one
- * extension, which is what a registry crawls (§3) — and is then discoverable by `find({capability: 'grant.issue'})` exactly as a text generator is.
+ * extension, which is what a registry crawls (§3) — and is then discoverable by
+ * `find({capability: 'grant.issue'})` exactly as a text generator is.
  *
  * What discovery hands back is an **address** (ADR-0001 decision 3): the registry indexes this
  * manifest and answers with where to dial, and the caller mints *directly* against the issuer.
