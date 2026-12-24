@@ -276,18 +276,26 @@ describe('ingesting a grounding pack — per-record admission', () => {
 
   it('decides on license alone, whatever provenance.reproduction says (KGP 0.6.1 §7.1.1)', () => {
     const resolver = createGroundingResolver();
-    const reproduced = (holderTerms: string) => ({
+    const reproduced = (holder: string) => ({
       provenance: {
         source: PRODUCER,
         confidence: 1,
-        reproduction: { holderTerms: { class: holderTerms } },
+        reproduction: {
+          underlyingWork: 'public-domain-by-age',
+          reproductionRight: { jurisdiction: 'US', status: 'none' },
+          holderTerms: {
+            class: holder,
+            url: 'https://example.org/terms',
+            retrieved_at: '2026-10-31',
+          },
+        },
       },
     });
     const report = resolver.ingest(
       pack({
         entities: [
-          entity('refkb:ent:a', 'A', reproduced('proprietary')),
-          entity('refkb:ent:b', 'B', { ...reproduced('public-domain'), license: 'CC-BY-NC-4.0' }),
+          entity('refkb:ent:a', 'A', reproduced('non-commercial')),
+          entity('refkb:ent:b', 'B', { ...reproduced('open'), license: 'CC-BY-NC-4.0' }),
         ],
       }),
     );

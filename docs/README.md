@@ -32,6 +32,7 @@ because a relative path out of this repository resolves for nobody reading it he
 - [What the reference engine does not do — the gap to a general trainer](reference/reference-dpo-engine-gap.md)
 - [What a real engine found in KFT's two-provider split — findings for koine](reference/kft-findings-for-koine.md)
 - [What agora ships that koine does not specify — the sorted register](reference/uncontracted-surfaces.md)
+- [How the September 2026 koine pins closed](reference/koine-pins-september-2026.md)
 - [`record.id` vs `csid` — every site that reads a pack record's identifier](reference/pack-record-identifier-sweep.md)
 - [The emitted-exchange record — a draft ADR proposed to koine](reference/koine-adr-kcs-emitted-telemetry.md)
   - [`koine-tasklist-kcs-emitted-telemetry.json`](reference/koine-tasklist-kcs-emitted-telemetry.json) — the draft's other half: the tasklist koine would run to ratify it
