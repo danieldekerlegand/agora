@@ -33,9 +33,9 @@
  *
  * * §5's vocabulary is a **closed list**, cited to koine (`assertions.ts` says where the two
  *   differ). Adding a predicate to it here would be agora re-specifying a
- *   ratified contract, which ADR-0001 puts in koine and not in a runtime.
+ *   contract ADR-0001 puts in koine and not in a runtime.
  * * These names are **console extensions**, reported as such. A scenario using one is
- *   asserting something KCS 0.2.0 cannot say, and the report should let a reader see that.
+ *   asserting something §5 cannot say, and the report should let a reader see that.
  * * An unknown predicate still **fails** (`assertions.ts`), and an extension that is
  *   declared but unimplemented would still be **pending**. The escape hatch widens what can
  *   be said; it does not widen what can quietly pass.

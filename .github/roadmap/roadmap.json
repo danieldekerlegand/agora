@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T18:31:39+00:00",
+  "updated": "2026-12-24T18:37:46+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -235,10 +235,10 @@
       "wave": 2,
       "id": "roadmap-reconcile",
       "title": "Mark the 87 row done; record counts 42→45; dates",
-      "status": "in-progress",
+      "status": "review",
       "category": "fix",
       "source": "ROADMAP.md",
-      "note": "Done when: every count, date and phase status in ROADMAP.md matches tasks/chief/completed and git.",
+      "note": "Five rounds: 5, 7, 8, 8, 6. Round 5's one major, the trainer wording, is fixed after scoring. Recommend accepting.",
       "rounds": [
         {
           "at": "2026-12-24T18:15:27+00:00",
@@ -267,6 +267,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Counts, SHAs, tallies and pins verified again; one phase's ordering note and the July history incomplete"
+        },
+        {
+          "at": "2026-12-24T18:37:37+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The page says the shipped trainer runs small dpo jobs; the stock service refuses them for want of a records fetch path"
         }
       ]
     },
@@ -274,10 +281,10 @@
       "wave": 2,
       "id": "readme-status-stale",
       "title": "README Status still calls the telemetry reader provisional; console README lists spans.ts as proposed",
-      "status": "in-progress",
+      "status": "review",
       "category": "fix",
       "source": "README.md, console/README.md",
-      "note": "Done when: no README or on-screen text calls the ratified exchange record provisional, proposed or un-ratified, or names spans.ts as a live file.",
+      "note": "Five rounds: 6, 8, 8, 8, 6. Round 5's one major, the trainer wording, is fixed after scoring. Recommend accepting.",
       "rounds": [
         {
           "at": "2026-12-24T18:15:27+00:00",
@@ -306,6 +313,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done-when met; three code comments and the uncontracted-surfaces register still carried old numbers"
+        },
+        {
+          "at": "2026-12-24T18:37:37+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Same trainer claim in the README; everything else is minor"
         }
       ]
     },
@@ -341,6 +355,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "The fallback could GET a wss or grpc address and call a live peer down"
+        },
+        {
+          "at": "2026-12-24T18:33:28+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A link stating a non-web transport still dialed an address a GET cannot reach"
         }
       ]
     },
@@ -359,6 +380,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "History still lost under a merged identity, or when only some addresses vanish"
+        },
+        {
+          "at": "2026-12-24T18:33:28+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Repeated outages duplicated error rows; a re-registered live peer read as down"
         }
       ]
     },
@@ -377,6 +405,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Every row speaks of the far end; some comments still spoke of the link"
+        },
+        {
+          "at": "2026-12-24T18:33:28+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Polish: a few comments still speak of the link"
         }
       ]
     },
@@ -395,6 +430,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "The mark had no effect without a probe, which is how the shipped page runs"
+        },
+        {
+          "at": "2026-12-24T18:33:28+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Works on every path; the status word closed reads as a claim about the peer"
         }
       ]
     },
@@ -651,6 +693,14 @@
       "status": "todo",
       "category": "fix",
       "source": "ci-gates-for-real round 5"
+    },
+    {
+      "wave": 5,
+      "id": "trainer-records-fetch",
+      "title": "Trainer: a real fetch path for a job's preference records, so the stock service can run the dpo jobs it advertises",
+      "status": "todo",
+      "category": "feature",
+      "source": "found by agora-main (runner.py reference_ladder defaults to no_records)"
     }
   ],
   "loops": [
@@ -661,9 +711,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 2,
-      "updatedAt": "2026-12-24T18:28:00+00:00",
-      "summary": "Studio issues round 1: 6, 5, 8, 6; every major fixed by naming connections as stated. Truth rows at 8 and 8 after round 3. merge-koine-catchup and ci-gates-for-real await the operator."
+      "round": 3,
+      "updatedAt": "2026-12-24T18:37:46+00:00",
+      "summary": "Studio round 3 is with a critic. Four items await the operator after five rounds each: merge-koine-catchup, ci-gates-for-real, roadmap-reconcile, readme-status-stale."
     }
   ]
 }

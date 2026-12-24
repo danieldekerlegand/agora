@@ -33,14 +33,14 @@ entries are in the first class today, §1.2 and §1.3.
 | 1 | ~~The emitted-exchange (span) vocabulary~~ — **CLOSED 2026-09-12**: koine folded it as KCS 0.4.0 §9 + §5.1, and the surface was rewritten against the ratified text | was `console/src/kcs/spans.ts`; now `console/src/kcs/exchange.ts` + `console/src/kcs/evidence.ts` | No — and there is nothing left to read that koine does not specify |
 | 2 | The KCS run-evidence document and its content address | `console/evidence/kcs-live-run.json`, `console/src/live/evidence.ts`, `console/src/kcs/archive.ts` | **YES — koine's ratification gate cites the path and quotes the `sha256-…`** |
 | 3 | The §5 vocabulary drift: `media_map_complete` in, `structure_matches` out | `console/src/kcs/assertions.ts:63` | **YES — koine wrote it down as finding DR-10 and named the fix as downstream work** |
-| 4 | How a spend ceiling travels, and how spend is reported back | `clients/sdk/src/openai.ts:40`, `schemas/src/manifest.ts:97`, `provider-router/src/agora_provider_router/router.py:110` | Exported on the one publishable SDK surface; no known external consumer |
+| 4 | How a spend ceiling travels, and how spend is reported back | `clients/sdk/src/openai.ts:40`, `schemas/src/manifest.ts:160`, `provider-router/src/agora_provider_router/router.py:209` | Exported on the one publishable SDK surface; no known external consumer |
 | 5 | The minted-grant wire document | `grants/src/grant.ts:219` | No — the three relying parties are all agora's |
 | 6 | Which key identifies a **provenance** record in a KGP §2 pack | `schemas/src/axes.ts` (`PACK_ID_KEYS.provenance`), `knowledge/src/pack.ts` (`PackAgent.id`) | No known external reader — but any peer's pack is read through it |
 | 7 | How a request says **where it may be computed** — the `accept_tiers` operand | `provider-router/src/agora_provider_router/ladder.py` (`parse_accept_tiers`), `router.py` (`TierRefusal`) | No — request-side only, on the router's own surfaces |
 
 ### 1.1 The span vocabulary — argued explicitly
 
-This one is different in kind from the other four, and the difference is the whole finding.
+This one is different in kind from the others, and the difference is the whole finding.
 
 `tasks/chief/completed/55-kcs-observability-rewrite.json:6` states its own gate verbatim:
 
@@ -144,9 +144,9 @@ no field list, no canonicalization rule, no hash. agora supplied all three
 (`archive.ts` — `sha256-` over canonical JSON with wall-clock excluded; `evidence.ts` — the same
 split over a whole suite run), and koine now depends on the result in five places:
 
-- `koine/CLAUDE.md:468` and `koine/ROADMAP.md:247` — cite the artifact by path;
-- `koine/specs/README.md:162` — the ratification gate's evidence;
-- `koine/scenarios/README.md:218` and `koine/scenarios/e2e-worlds-to-fabric.md:388` — quote the
+- `koine/CLAUDE.md:1659` and `koine/ROADMAP.md:304` — cite the artifact by path;
+- `koine/specs/README.md:167` — the ratification gate's evidence;
+- `koine/scenarios/README.md:359` and `koine/scenarios/e2e-worlds-to-fabric.md:388` — quote the
   address as the citable identity of the run (`sha256-2d9e6c43…c17bb3` then; koine has since
   superseded it with a later run's, which is the point: every re-run mints another);
 - `koine/docs/reference/kcs-encoding-gate-verification.md:66` — records that it is regenerable by
@@ -168,7 +168,7 @@ the guard passes on a vocabulary that has drifted in two directions at once, whi
 document declares the pinned `kcs_version` (0.3.0 when this was found, 0.4.0 now).
 
 This is not a discovery. koine already recorded it as **DR-10**
-(`koine/scenarios/kcs-format-stress.md:190`, restated in `conformance-scenario.md:165`), graded it
+(`koine/scenarios/kcs-format-stress.md:195`, restated in `conformance-scenario.md:310`), graded it
 **High**, and named the repair: *"Fixing the count gate into a drift gate against koine's §5 is
 downstream work (ADR-0001); unowned today."*
 
@@ -185,13 +185,13 @@ path search returns. Neither says how a ceiling reaches a provider on an invoke,
 reports what the call actually cost. agora answered both:
 
 - **Request side.** `auth.budget_units.{supported, header, request_key}` — a sub-block agora hangs off KCB §2's
-  `auth`, which `schemas/src/manifest.ts:97` leaves open (`[key: string]: unknown`). The default
+  `auth`, which `schemas/src/manifest.ts:160` leaves open (`[key: string]: unknown`). The default
   header name is `X-Agora-Budget-Units` (`clients/sdk/src/openai.ts:40`), and a provider that
   publishes its own wins. This is the *good* version of an invention — self-describing, defaulted,
   and `honorsBudgetUnits` tells a caller the ceiling will be ignored *before* it spends. It is still
   a shape koine does not define, on agora's one publishable surface.
 - **Response side.** The `cost` block — `currency`, `budget_units`, `projected_units`,
-  `actual_units` (`router.py:121`), read back by `console/src/kcs/wire.ts:234`. KCB has no
+  `actual_units` (`router.py:209`), read back by `console/src/kcs/wire.ts:237`. KCB has no
   actual-cost report at all; §4.4d's `quoted_cost` (0.5.0) is request-side.
 - **Which ceiling this is (agora:80 US-2).** KCB §5 gives the ceiling a *scope* — the grant —
   and `conformance-scenario.md` says `cost_within_ceiling` is "a KCB property accumulated across
@@ -311,11 +311,11 @@ how to be agora.
 | Surface | Where | Why it is not koine's |
 |---|---|---|
 | The tier ladder — `paid → mlx → local → placeholder`, the unconditional terminal tier, `AGORA_<MODALITY>_LADDER`, `AGORA_PREFER_LOCAL` | `provider-router/src/agora_provider_router/ladder.py`, `provider-router-erl/src/apr_ladder.erl` | koine has no ladder concept. This is one gateway's answer to "which backend next"; a conformant peer may have one backend or none. |
-| The out-of-band routing report and its headers — `X-Agora-Tier`, `X-Agora-Provider`, `X-Agora-Cost-Units`, `X-Agora-Model`, and `routing.attempts[]` | `router.py:110`, `apr_*_handler.erl` | An OpenAI-compatible gateway's own story about a call it served. Nothing in KCB asks for it and nothing outside the router reads it. (`X-Agora-Budget-Units` is **not** here — see §1.4.) |
+| The out-of-band routing report and its headers — `X-Agora-Tier`, `X-Agora-Provider`, `X-Agora-Cost-Units`, `X-Agora-Model`, and `routing.attempts[]` | `app.py:304`, `apr_*_handler.erl` | An OpenAI-compatible gateway's own story about a call it served. Nothing in KCB asks for it and nothing outside the router reads it. (`X-Agora-Budget-Units` is **not** here — see §1.4.) |
 | `/doctor` and `apr_router:dispatch_state/0` | `provider-router*/` | Operator introspection, pinned byte-for-byte between the two routers by `apr_conformance_SUITE` — an agora-internal contract, deliberately. |
 | The SSE surface on `POST /v1/chat/completions` — the `"stream": true` opt-in, the chunk shape, the routing-report trailer — **and the `streaming` block the manifest declares it with** (agora:86) | `provider-router/src/agora_provider_router/streaming.py`, `manifest.py`, `provider-router-erl/src/apr_streaming.erl` | The route is OpenAI's, not koine's: KCB §4 `invoke` is request/response on MCP and A2A, and this router's SSE lives on neither. A declaration *about* a surface koine does not specify is not koine's to specify either. **Caveat:** the capability block does ride in a KCB manifest a peer indexes, so the general question — how a KCB capability says an invocation may be delivered incrementally — is real; it belongs with KCB §4.2 subscription flow, not with this key, and is not raised as a finding on the strength of one gateway's OpenAI route. |
 | The `AGORA_*` env prefix and `RouterConfig.env`'s retain-only-that-prefix rule | `config.py` | Deployment configuration, plus a secrets-hygiene rule about `repr`. |
-| `agora.studio.config/v1` | `studio/src/config.ts:57`, `examples/local-inference/src/topologies.ts:48` | **Excluded from this sweep by name** (see §4). A UI shell's own document for "which peers am I looking at"; Studio ships with no cast and this is how a user supplies one. |
+| `agora.studio.config/v1` | `studio/src/config.ts:64`, `examples/local-inference/src/topologies.ts:48` | **Excluded from this sweep by name** (see §4). A UI shell's own document for "which peers am I looking at"; Studio ships with no cast and this is how a user supplies one. |
 | Studio's topology / health / analytics model | `studio/src/{backbone,checks,analytics}.ts` | An observer's view model. `analytics.ts` reads koine's `ExchangeRecord` (KCS §9), so the shape it reads is contracted; it was `ObservedSpan`, and inherited §1.1, until 2026-09-12. |
 | The console's `ObservationLog` entry record and `Sighting` | `console/src/kcs/log.ts` | KCS §4.2 fixes what an entry must *stamp* (participant, plane, KINP ids, transaction time) and agora stamps all four. The record type is the executor's, in-process, never on a wire. |
 | `FeedPlane`'s `'control'` value | `console/src/monitor/feed.ts:26` | A display bucket, not a KCB §2.1 plane. Its own comment says so. |

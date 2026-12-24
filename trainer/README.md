@@ -17,6 +17,10 @@ a new model entity (KINP) plus weight assets (KMI), advertised as the `finetune`
 > training framework, so every other rung is a seam with nothing behind it until a deployment wires
 > its own launcher and image.
 >
+> **The stock service runs no job yet, not even that one.** The engine reads preference records
+> through a `fetch:asset` path only a deployment can supply (`reference_ladder(records_fetch=…)`).
+> `agora_trainer.app` has none, so it refuses an in-bound `dpo` job `preference-pairs-unavailable`.
+>
 > **The envelope is declared, not discovered.** Each capability publishes an `envelope[]` — one row
 > per §3.1 method saying whether a job of that shape `runs`, on which engine, and otherwise the
 > KFT §8.1 grade (`"code": "out-of-envelope"`) plus the exact problem code `invoke` refuses it with

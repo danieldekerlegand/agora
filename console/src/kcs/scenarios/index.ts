@@ -20,18 +20,13 @@
  *
  * 1. **koine is the source of truth, and is never edited from here.** Each entry names the
  *    prose document it replays; the encoding cites it and does not replace it.
- * 2. **KCS 0.2.0 by reference, not by local re-definition.** The document shape comes from
+ * 2. **KCS by reference, not by local re-definition.** The document shape comes from
  *    `@agora/schemas`'s `parseScenario`, the observation model from `../runner.ts`, and the
  *    assertion vocabulary from `../assertions.ts` — which is a citation of §5 and a
  *    closed list.
- * 3. **Extension where a scenario needs what §5 cannot say, never replacement.** Two
- *    scenarios needed it — `kcs:live-schema-mutation`, whose own finding V-8 is the record
- *    that KCS §5's control-plane group predates KCB §7, and `kcs:multi-authority`, whose
- *    MA-11 is the record that every §5 predicate was written for a fabric with one holder of
- *    each authority role. The five predicates the first uses
- *    live in `../versioning.ts`, and the four an *authority boundary* needs — MA-11, the
- *    same finding one spec later — in `../authority.ts`. Both are declared as console
- *    extensions and reported as such; `../extensions.ts` is what merges them into one list.
+ * 3. **Extension where a scenario needs what §5 cannot say, never replacement.** Each
+ *    extension is declared as one and reported as such, in the chapter of the koine finding
+ *    that records the gap; `../extensions.ts` lists the chapters and merges them.
  * 4. **A summary is not an encoding.** Where a pass's load-bearing property is a *refusal* —
  *    an egress gate, a spend ceiling, a grant boundary — it is encoded as an `expect:
  *    reject` step with a `refused` assertion, because a gate that has never refused anything

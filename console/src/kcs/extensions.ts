@@ -1,8 +1,8 @@
 /**
- * The console extensions, in one list — KCS §7 open question 1's escape hatch, both chapters.
+ * The console extensions, in one list — KCS §7 open question 1's escape hatch, all four chapters.
  *
  * `assertions.ts` needs a single vocabulary to look a predicate up in, and the escape hatch
- * has grown a second chapter, so the merge lives here rather than in either chapter or in
+ * has grown chapters, so the merge lives here rather than in any one of them or in
  * `assertions.ts` itself:
  *
  * * `./versioning.ts` — **KCB §7**, the capability-lifecycle predicates
@@ -20,15 +20,15 @@
  *   control-plane group is about spend and reachability, which AP-1 is precisely the axis
  *   the fabric already expressed.
  *
- * Both findings file their gap the same way — as *evidence for* KCS open question 1 (*"fixed
- * core + an escape hatch"*), never as a demand on a ratified spec — and both are held to the
+ * All four file their gap the same way — as *evidence for* KCS open question 1 (*"fixed
+ * core + an escape hatch"*), never as a demand on the spec — and all are held to the
  * same three rules, which is the whole reason they are extensions and not additions:
  *
  * 1. §5's vocabulary stays a **closed list**, cited to koine (`assertions.ts` says where the two
- *    differ). Extending it here would be agora re-specifying a ratified
- *    contract, which ADR-0001 puts in koine and not in a runtime.
+ *    differ). Extending it here would be agora re-specifying a contract
+ *    ADR-0001 puts in koine and not in a runtime.
  * 2. These names are reported **as extensions**, so a reader of a report can see that a
- *    scenario asserted something KCS 0.3.0 cannot say.
+ *    scenario asserted something §5 cannot say.
  * 3. An unknown predicate still fails and a declared-but-unimplemented one is still pending.
  *    The hatch widens what can be *said*, never what can quietly *pass*.
  *
