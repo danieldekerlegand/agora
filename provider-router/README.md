@@ -178,8 +178,10 @@ Four vendors then resolve to real rungs: Anthropic (text), Gemini (text and imag
 *in the modality this router routes it for*, or answers in a shape the route cannot relay, and an
 honest refusal beats a translation nobody verified. LiteLLM always sends Replicate
 requests, and polls for Runway images, at the vendor's own address, so with
-`AGORA_PROVIDER_REPLICATE_BASE_URL` or `AGORA_PROVIDER_RUNWAY_BASE_URL` set that rung is refused
-rather than sent somewhere you did not choose. The gaps are listed at the top of
+`AGORA_PROVIDER_REPLICATE_BASE_URL` or `AGORA_PROVIDER_RUNWAY_BASE_URL` set to another one that rung
+is refused rather than sent somewhere you did not choose. Only ordinary request fields such as
+`messages` and `size` reach LiteLLM (`REQUEST_FIELDS`). Anything else in the body is dropped, because
+LiteLLM would read `api_base` or `fallbacks` there as instructions about where to send your key. The gaps are listed at the top of
 [`litellm_dispatch.py`](src/agora_provider_router/litellm_dispatch.py).
 
 It is **off by default and optional** for two reasons: 86 dependencies and ~166 MB is a

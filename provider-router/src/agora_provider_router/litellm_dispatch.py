@@ -138,6 +138,38 @@ CALLS: dict[str, str] = {
     "video": "avideo_generation",
 }
 
+#: agora modality → the request fields handed to LiteLLM. An allow-list, because LiteLLM takes its
+#: own controls as arguments beside the vendor's: passing a caller's body whole would let the caller
+#: send the operator's key to another host (``api_base``), switch to a model the ceiling never
+#: priced (``fallbacks``) or fake a paid answer (``mock_response``).
+REQUEST_FIELDS: dict[str, frozenset[str]] = {
+    "text": frozenset(
+        {
+            "frequency_penalty",
+            "logit_bias",
+            "logprobs",
+            "max_completion_tokens",
+            "max_tokens",
+            "messages",
+            "n",
+            "parallel_tool_calls",
+            "presence_penalty",
+            "reasoning_effort",
+            "response_format",
+            "seed",
+            "stop",
+            "temperature",
+            "tool_choice",
+            "tools",
+            "top_logprobs",
+            "top_p",
+            "user",
+        }
+    ),
+    "image": frozenset({"n", "prompt", "quality", "response_format", "size", "style", "user"}),
+    "video": frozenset({"input_reference", "prompt", "seconds", "size", "user"}),
+}
+
 #: What to tell a deployer that set :data:`ENABLE_ENV` without installing the extra. It
 #: surfaces as the rung's failure reason, and the walk continues to the next rung — an
 #: uninstalled optional dependency degrades the ladder, it never denies service.
@@ -196,7 +228,8 @@ async def _via_litellm(
     call = CALLS.get(backend.modality)
     if call is None:  # pragma: no cover — `dialable` keeps such a rung out of the ladder
         raise ValueError(f"no litellm surface for {backend.modality}")
-    if backend.base_url and (backend.provider, backend.modality) in FIXED_ADDRESS:
+    base_url, moved = _address(backend)
+    if moved and (backend.provider, backend.modality) in FIXED_ADDRESS:
         raise RuntimeError(
             f"{backend.provider} is configured at {backend.base_url}, but its borrowed "
             f"{backend.modality} adapter only dials the vendor's own address"
@@ -207,22 +240,49 @@ async def _via_litellm(
     # The model is taken from the *backend*, never from the body: the ladder chose this rung,
     # and LiteLLM routes on a provider-qualified id a caller's `model` field cannot spell.
     request: dict[str, Any] = {
-        **payload,
+        **_request_fields(backend.modality, payload),
         "model": model_id(backend),
         "timeout": timeout,
-        # An OpenAI-shaped body reaching a native vendor may carry parameters it has no
-        # equivalent for; dropping them beats failing the rung over a `logit_bias`.
-        "drop_params": True,
+        # Always stated, so that LiteLLM's own variables (``ANTHROPIC_API_BASE`` and its kin)
+        # cannot move a rung somewhere `/doctor` does not show.
+        "api_base": base_url,
     }
     if backend.api_key is not None:
         request["api_key"] = backend.api_key.get_secret_value()
-    if backend.base_url:
-        # Only ever an explicitly configured override — LiteLLM knows each vendor's own
-        # address, and the default in `PAID_VENDORS` is vocabulary for `/v1/providers`.
-        request["api_base"] = backend.base_url
     # Bounded here because ``timeout`` above reaches one HTTP call at most. A vendor that answers
     # with a task to poll (Runway, Replicate) is polled on LiteLLM's own clock, up to ten minutes.
     return _as_dict(await asyncio.wait_for(getattr(litellm, call)(**request), timeout))
+
+
+def _request_fields(modality: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+    """The caller's fields LiteLLM may see, saying the same length the ceiling was priced on.
+
+    ``cost.measure`` prefers ``duration`` and ``max_completion_tokens`` over their synonyms, so a
+    body carrying both must not have the other one sent.
+    """
+    fields = {key: value for key, value in payload.items() if key in REQUEST_FIELDS[modality]}
+    if modality == "video" and "duration" in payload:
+        fields["seconds"] = payload["duration"]
+    if "max_completion_tokens" in fields:
+        fields.pop("max_tokens", None)
+    return fields
+
+
+def _address(backend: Backend) -> tuple[str, bool]:
+    """The ``api_base`` that makes LiteLLM dial this rung's address, and whether it was moved.
+
+    A base URL means the same here as in the Erlang router: the vendor's path is appended to it
+    as it stands. LiteLLM adds ``/v1`` of its own for some vendors, which is undone here.
+    """
+    from .backends import PAID_VENDORS  # imported late: `backends` imports this module
+
+    own = (PAID_VENDORS[backend.provider].base_url or "").rstrip("/")
+    base = (backend.base_url or own).rstrip("/")
+    if backend.provider == "anthropic":
+        return f"{base}/messages", base != own
+    if (backend.provider, backend.modality) == ("runway", "image"):
+        return base.removesuffix("/v1"), base != own
+    return base, base != own
 
 
 def _bound_runway_polling(timeout: float) -> None:
@@ -230,7 +290,8 @@ def _bound_runway_polling(timeout: float) -> None:
 
     It polls in a thread, which cancelling the call does not stop, for ten minutes by default. The
     environment variable for that is read once at import, and the price source may have imported
-    the library already, so the value is set where it is used.
+    the library already, so the value is set where it is used. It is checked between polls: one
+    poll that hangs is bounded only by LiteLLM's own client, at ten minutes.
     """
     with contextlib.suppress(ImportError):
         importlib.import_module(RUNWAY_IMAGES).RUNWAYML_POLLING_TIMEOUT = timeout  # type: ignore[attr-defined]
@@ -252,6 +313,12 @@ def _load() -> Any:
     except ImportError as exc:
         raise RuntimeError(MISSING_MESSAGE) from exc
     litellm.disable_hf_tokenizer_download = True
+    # An OpenAI-shaped body may carry parameters a vendor has no equivalent for; dropping them
+    # beats failing the rung over a `logit_bias`. Set here because the video call forwards the
+    # per-request form to the vendor.
+    litellm.drop_params = True
+    # `_address` states Anthropic's whole URL.
+    os.environ["LITELLM_ANTHROPIC_DISABLE_URL_SUFFIX"] = "True"
     return litellm
 
 

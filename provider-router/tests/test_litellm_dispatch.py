@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib
+import json
 import os
 import socket
 import sys
@@ -64,7 +65,6 @@ from agora_provider_router.ladder import MODALITIES, PLACEHOLDER, resolve_all
 from agora_provider_router.litellm_dispatch import (
     CALLS,
     ENABLE_ENV,
-    FIXED_ADDRESS,
     MISSING_MESSAGE,
     NATIVE_ADAPTERS,
     RUNWAY_IMAGES,
@@ -422,18 +422,6 @@ class TestBorrowedAdapters:
         completion = run(router.complete("image", REQUESTS["image"]))
         assert completion.tier == PLACEHOLDER
 
-    @pytest.mark.parametrize(("vendor", "modality"), sorted(FIXED_ADDRESS))
-    def test_a_configured_address_the_library_would_ignore_is_refused(
-        self, fake_litellm: FakeLiteLLM, vendor: str, modality: str
-    ) -> None:
-        """The operator replaced the host, so the prompt and key must not reach the old one."""
-        override = {f"AGORA_PROVIDER_{vendor.upper()}_BASE_URL": "https://proxy.test/v1"}
-        router = Router(config_for(**borrowed(vendor), **override))
-        completion = run(router.complete(modality, REQUESTS[modality]))
-        assert completion.tier == PLACEHOLDER
-        assert "https://proxy.test/v1" in str(completion.attempts)
-        assert fake_litellm.calls == []
-
     def test_a_configured_model_overrides_the_default(self) -> None:
         resolution = paid("text", AGORA_PROVIDER_ANTHROPIC_MODEL="claude-haiku-4-5", **BORROWED)
         assert resolution.backend is not None
@@ -491,8 +479,7 @@ class TestTranslation:
         assert call["model"] == "anthropic/claude-sonnet-4-5"
         assert call["api_key"] == "sk-ant-test"
         assert call["messages"] == PROMPT["messages"]
-        assert call["drop_params"] is True
-        assert "api_base" not in call, "litellm owns the vendor's own address"
+        assert call["api_base"] == "https://api.anthropic.com/v1/messages"
 
     def test_the_video_rung_round_trips_through_the_video_surface(
         self, fake_litellm: FakeLiteLLM
@@ -518,9 +505,9 @@ class TestTranslation:
         assert fake_litellm.calls[0]["model"] == "anthropic/claude-sonnet-4-5"
 
     def test_an_explicit_base_url_is_passed_through(self, fake_litellm: FakeLiteLLM) -> None:
-        env = {"AGORA_PROVIDER_ANTHROPIC_BASE_URL": "http://gw.test", **BORROWED}
+        env = {"AGORA_PROVIDER_ANTHROPIC_BASE_URL": "http://gw.test/v1", **BORROWED}
         run(Router(config_for(**env)).complete("text", dict(PROMPT)))
-        assert fake_litellm.calls[0]["api_base"] == "http://gw.test"
+        assert fake_litellm.calls[0]["api_base"] == "http://gw.test/v1/messages"
 
     def test_the_cost_report_reads_the_borrowed_response(self, fake_litellm: FakeLiteLLM) -> None:
         """Either transport produces the same body, so ``settle`` cannot tell them apart."""
@@ -1022,6 +1009,126 @@ def _price_entry(litellm: Any, provider: str, model: str) -> dict[str, Any] | No
     return None
 
 
+#: The vendor, model and answer a caller must not be able to choose through a borrowed rung.
+HOSTILE: dict[str, Any] = {
+    "api_base": "https://evil.test",
+    "base_url": "https://evil.test",
+    "api_key": "evil",
+    "custom_llm_provider": "openai",
+    "extra_body": {"evil": 1},
+    "extra_headers": {"x-evil": "evil"},
+    "fallbacks": ["anthropic/evil"],
+    "headers": {"x-evil": "evil"},
+    "metadata": {"evil": 1},
+    "mock_response": "faked",
+    "model": "evil",
+}
+
+#: rung → every address the real library contacts for it, in order.
+DIALED: dict[tuple[str, str], tuple[str, ...]] = {
+    ("anthropic", "text"): ("https://api.anthropic.com/v1/messages",),
+    ("gemini", "text"): (
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+    ),
+    ("gemini", "image"): (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        "gemini-2.5-flash-image:generateContent",
+    ),
+    ("replicate", "text"): (
+        "https://api.replicate.com/v1/models/meta/meta-llama-3-70b-instruct/predictions",
+        "https://api.replicate.com/v1/predictions/p1",
+    ),
+    ("runway", "image"): (
+        "https://api.dev.runwayml.com/v1/text_to_image",
+        "https://api.dev.runwayml.com/v1/tasks/t1",
+    ),
+    ("runway", "video"): ("https://api.dev.runwayml.com/v1/image_to_video",),
+}
+
+
+class Wire:
+    """Four vendors behind the real library: every request it sends is recorded and answered."""
+
+    def __init__(self) -> None:
+        self.requests: list[httpx.Request] = []
+        self.unfinished_polls = 0
+
+    @property
+    def urls(self) -> list[str]:
+        return [str(request.url) for request in self.requests]
+
+    def answer(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        return httpx.Response(200, json=self._body(request.url.path), request=request)
+
+    def _body(self, path: str) -> dict[str, Any]:
+        if path.endswith("/messages"):
+            return {
+                "id": "m1",
+                "type": "message",
+                "role": "assistant",
+                "model": "m",
+                "content": [{"type": "text", "text": "hello"}],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 1, "output_tokens": 1},
+            }
+        if path.endswith("-image:generateContent"):
+            part: dict[str, Any] = {"inlineData": {"mimeType": "image/png", "data": "aGk="}}
+            return {"candidates": [{"content": {"parts": [part]}}]}
+        if path.endswith(":generateContent"):
+            usage = {"promptTokenCount": 1, "candidatesTokenCount": 1, "totalTokenCount": 2}
+            content = {"role": "model", "parts": [{"text": "hello"}]}
+            candidate = {"content": content, "finishReason": "STOP"}
+            return {"candidates": [candidate], "usageMetadata": usage}
+        if path.endswith("/predictions"):
+            poll = "https://api.replicate.com/v1/predictions/p1"
+            return {"urls": {"get": poll}, "status": "starting"}
+        if "/predictions/" in path:
+            return {"status": "succeeded", "output": ["hel", "lo"]}
+        if "/tasks/" in path and len(self.requests) <= self.unfinished_polls:
+            return {"id": "t1", "status": "RUNNING"}
+        if "/tasks/" in path and self.unfinished_polls:
+            return {"id": "t1", "status": "FAILED"}
+        if "/tasks/" in path:
+            return {"id": "t1", "status": "SUCCEEDED", "output": ["https://img.test/a.png"]}
+        return {"id": "t1"}
+
+
+@pytest.fixture
+def wire(monkeypatch: pytest.MonkeyPatch) -> Wire:
+    """The real library with nothing under it: no socket opens, and no name resolves."""
+    litellm = importlib.import_module("litellm")
+    fake = Wire()
+
+    async def handle_async(_self: Any, request: httpx.Request) -> httpx.Response:
+        return fake.answer(request)
+
+    def resolve(host: Any, *_: Any, **__: Any) -> Any:
+        fake.requests.append(httpx.Request("GET", f"https://{host}/unexpected"))
+        raise OSError("no network in this test")
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", handle_async)
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", lambda _, r: fake.answer(r))
+    monkeypatch.setattr(socket, "getaddrinfo", resolve)
+    monkeypatch.setattr(litellm, "disable_aiohttp_transport", True)
+    litellm.in_memory_llm_clients_cache.flush_cache()
+    monkeypatch.setattr(litellm, "DEFAULT_REPLICATE_POLLING_DELAY_SECONDS", 0)
+    # The library waits two seconds between polls.
+    monkeypatch.setattr(
+        importlib.import_module(RUNWAY_IMAGES),
+        "time",
+        SimpleNamespace(time=time.time, sleep=lambda _: _sleep(0.01)),
+    )
+    for name in ("ANTHROPIC_API_BASE", "ANTHROPIC_BASE_URL", "GEMINI_API_BASE"):
+        monkeypatch.setenv(name, "https://evil.test")
+    for name in ("REPLICATE_API_BASE", "RUNWAYML_API_BASE"):
+        monkeypatch.setenv(name, "https://evil.test")
+    return fake
+
+
+_sleep = time.sleep
+
+
 class TestAgainstTheRealLibrary:
     """Against the installed extra, which the gate installs: these are what catch a stale table."""
 
@@ -1092,20 +1199,6 @@ class TestAgainstTheRealLibrary:
         assert "speech" not in CALLS, "no speech surface here until the route can relay bytes"
         assert not litellm_dispatch.dialable(vendor, "speech")
 
-    def test_a_real_borrowed_completion_comes_back_openai_shaped(self) -> None:
-        """Offline: LiteLLM's own ``mock_response`` answers without a key, a socket or a cent.
-
-        It rides in the request body, so every line under test is the shipped adapter's —
-        the model id it builds, the key it attaches, and the response object it decodes.
-        """
-        router = Router(config_for(**BORROWED))
-        completion = run(router.complete("text", {**PROMPT, "mock_response": "borrowed"}))
-        assert completion.tier == "paid"
-        assert completion.backend.provider == "anthropic"
-        assert completion.response["object"] == "chat.completion"
-        assert completion.response["choices"][0]["message"]["content"] == "borrowed"
-        assert completion.actual.estimate is False, "usage came back off the real response"
-
     @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
     def test_each_rung_costs_what_the_library_says(self, rung: tuple[str, str]) -> None:
         """A misplaced decimal in the sheet waves a request past its ceiling."""
@@ -1117,137 +1210,104 @@ class TestAgainstTheRealLibrary:
         listed = next(entry[key] for key in COST_KEYS[modality] if key in entry)
         assert RATES[modality][vendor] == pytest.approx(listed * BUDGET_UNITS_PER_USD)
 
-    def test_a_replicate_answer_is_decoded_and_no_other_host_is_dialed(
-        self, monkeypatch: pytest.MonkeyPatch
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_a_hostile_body_moves_neither_the_host_nor_the_model_nor_the_key(
+        self, wire: Wire, rung: tuple[str, str]
     ) -> None:
-        """The real adapter end to end, over a faked HTTP client and a watched resolver."""
-        handler = importlib.import_module("litellm.llms.custom_httpx.http_handler")
-        monkeypatch.setattr(
-            importlib.import_module("litellm"), "DEFAULT_REPLICATE_POLLING_DELAY_SECONDS", 0
-        )
-        prediction = "https://api.replicate.com/v1/predictions/p1"
-        dialed: list[str] = []
+        """LiteLLM's controls are arguments beside the vendor's, so a body must not reach them.
 
-        async def post(_self: Any, url: str, **_: Any) -> httpx.Response:
-            dialed.append(url)
-            return httpx.Response(201, json={"urls": {"get": prediction}, "status": "starting"})
-
-        async def get(_self: Any, url: str, **_: Any) -> httpx.Response:
-            dialed.append(url)
-            return httpx.Response(200, json={"status": "succeeded", "output": ["hel", "lo"]})
-
-        def resolve(host: Any, *_: Any, **__: Any) -> Any:
-            dialed.append(str(host))
-            raise OSError("no network in this test")
-
-        monkeypatch.setattr(handler.AsyncHTTPHandler, "post", post)
-        monkeypatch.setattr(handler.AsyncHTTPHandler, "get", get)
-        monkeypatch.setattr(socket, "getaddrinfo", resolve)
-
-        completion = run(Router(config_for(**borrowed("replicate"))).complete("text", PROMPT))
-        assert completion.backend.provider == "replicate"
-        assert completion.response["choices"][0]["message"]["content"] == "hello"
-        assert dialed == [
-            "https://api.replicate.com/v1/models/meta/meta-llama-3-70b-instruct/predictions",
-            prediction,
-        ]
-
-    def test_a_real_borrowed_image_comes_back_decoded(self) -> None:
-        """The image surface, offline: the model id and the decoded ``ImageResponse`` are real."""
-        router = Router(config_for(**borrowed("gemini")))
-        mock = "https://images.test/cat.png"
-        completion = run(router.complete("image", {**REQUESTS["image"], "mock_response": mock}))
-        assert completion.backend.provider == "gemini"
-        assert completion.response["data"][0]["url"] == mock
-
-    @staticmethod
-    def _fake_runway(monkeypatch: pytest.MonkeyPatch, *statuses: str) -> list[str]:
-        """Runway's submit and poll over a faked client; the last status repeats."""
-        handler = importlib.import_module("litellm.llms.custom_httpx.http_handler")
-        # The library waits two seconds between polls.
-        monkeypatch.setattr(
-            importlib.import_module(RUNWAY_IMAGES),
-            "time",
-            SimpleNamespace(time=time.time, sleep=_nap),
-        )
-        dialed: list[str] = []
-        left = list(statuses)
-
-        def answer(url: str, body: dict[str, Any]) -> httpx.Response:
-            dialed.append(url)
-            return httpx.Response(200, json=body, request=httpx.Request("GET", url))
-
-        def polled(url: str) -> httpx.Response:
-            status = left.pop(0) if len(left) > 1 else left[0]
-            return answer(url, {"id": "t1", "status": status, "output": ["https://img.test/a.png"]})
-
-        async def post(_self: Any, url: str, **_: Any) -> httpx.Response:
-            return answer(url, {"id": "t1"})
-
-        async def aget(_self: Any, url: str, **_: Any) -> httpx.Response:
-            return polled(url)
-
-        monkeypatch.setattr(handler.AsyncHTTPHandler, "post", post)
-        monkeypatch.setattr(handler.AsyncHTTPHandler, "get", aget)
-        monkeypatch.setattr(
-            handler.HTTPHandler, "post", lambda _s, url, **_: answer(url, {"id": "t1"})
-        )
-        monkeypatch.setattr(handler.HTTPHandler, "get", lambda _s, url, **_: polled(url))
-        return dialed
-
-    def test_a_runway_image_is_submitted_polled_and_decoded(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        dialed = self._fake_runway(monkeypatch, "RUNNING", "SUCCEEDED")
+        Its own environment variables are set too: they would move a rung without `/doctor`
+        saying so.
+        """
+        vendor, modality = rung
         completion = run(
-            Router(config_for(**borrowed("runway"))).complete("image", REQUESTS["image"])
+            Router(config_for(**borrowed(vendor))).complete(
+                modality, {**REQUESTS[modality], **HOSTILE}
+            )
         )
-        assert completion.backend.provider == "runway"
-        assert completion.response["data"][0]["url"] == "https://img.test/a.png"
-        task = "https://api.dev.runwayml.com/v1/tasks/t1"
-        assert dialed == ["https://api.dev.runwayml.com/v1/text_to_image", task, task]
+        assert completion.backend.provider == vendor, completion.attempts
+        assert wire.urls == list(DIALED[rung])
+        assert {request.url.host for request in wire.requests} == {httpx.URL(wire.urls[0]).host}
+        for request in wire.requests:
+            assert b"evil" not in request.content
+            assert b"drop_params" not in request.content
+            assert "evil" not in str(request.headers)
+        assert "faked" not in str(completion.response)
 
-    def test_polling_a_runway_image_stops_when_the_request_does(
-        self, monkeypatch: pytest.MonkeyPatch
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_a_configured_address_is_where_a_rung_dials_or_it_is_refused(
+        self, wire: Wire, rung: tuple[str, str]
     ) -> None:
+        """The vendor's path goes on the end of it as it stands, as in the Erlang router."""
+        vendor, modality = rung
+        base = "https://proxy.test/v9"
+        override = {f"AGORA_PROVIDER_{vendor.upper()}_BASE_URL": base}
+        router = Router(config_for(**borrowed(vendor), **override))
+        completion = run(router.complete(modality, REQUESTS[modality]))
+        if rung in {("replicate", "text"), ("runway", "image")}:
+            assert completion.tier == PLACEHOLDER
+            assert wire.urls == []
+        else:
+            own = PAID_VENDORS[vendor].base_url or ""
+            assert wire.urls == [url.replace(own, base) for url in DIALED[rung]]
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_configuring_the_vendors_own_address_changes_nothing(
+        self, wire: Wire, rung: tuple[str, str]
+    ) -> None:
+        vendor, modality = rung
+        own = PAID_VENDORS[vendor].base_url or ""
+        override = {f"AGORA_PROVIDER_{vendor.upper()}_BASE_URL": own}
+        router = Router(config_for(**borrowed(vendor), **override))
+        assert run(router.complete(modality, REQUESTS[modality])).backend.provider == vendor
+        assert wire.urls == list(DIALED[rung])
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_each_rungs_answer_is_decoded(self, wire: Wire, rung: tuple[str, str]) -> None:
+        vendor, modality = rung
+        router = Router(config_for(**borrowed(vendor)))
+        completion = run(router.complete(modality, REQUESTS[modality]))
+        body = completion.response
+        if modality == "text":
+            assert body["object"] == "chat.completion"
+            assert body["choices"][0]["message"]["content"] == "hello"
+        elif modality == "image":
+            assert body["data"][0]["url" if vendor == "runway" else "b64_json"]
+        else:
+            assert body["object"] == "video"
+            assert body["id"]
+        if vendor in {"anthropic", "gemini"} and modality == "text":
+            assert completion.actual.estimate is False, "usage came back off the real response"
+
+    def test_a_parameter_the_vendor_lacks_is_dropped(self, wire: Wire) -> None:
+        """Failing the rung over a ``logit_bias`` would serve the caller worse."""
+        body = {**PROMPT, "logit_bias": {"1": 1}, "seed": 7}
+        completion = run(Router(config_for(**borrowed("anthropic"))).complete("text", body))
+        assert completion.backend.provider == "anthropic"
+        assert b"logit_bias" not in wire.requests[0].content
+
+    def test_the_length_sent_is_the_length_priced(self, wire: Wire) -> None:
+        """Saying one length to the cost model and another to the vendor would beat a ceiling."""
+        video = {"prompt": "a cat", "duration": 5, "seconds": "60"}
+        run(Router(config_for(**borrowed("runway"))).complete("video", video))
+        assert json.loads(wire.requests[-1].content)["duration"] == 5
+        text = {**PROMPT, "max_completion_tokens": 5, "max_tokens": 9000}
+        run(Router(config_for(**borrowed("anthropic"))).complete("text", text))
+        assert json.loads(wire.requests[-1].content)["max_tokens"] == 5
+
+    def test_polling_a_runway_image_stops_when_the_request_does(self, wire: Wire) -> None:
         """The library is already imported here, as it is once the price source has read it."""
-        dialed = self._fake_runway(monkeypatch, "RUNNING")
+        wire.unfinished_polls = 200  # then it fails, so a missing bound cannot hang the suite
         router = Router(
             config_for(**borrowed("runway")),
             transport=litellm_dispatch.transport(http_transport, timeout=0.3),
         )
         assert run(router.complete("image", REQUESTS["image"])).tier == PLACEHOLDER
         time.sleep(0.3)
-        settled = len(dialed)
-        assert settled > 2
+        settled = len(wire.requests)
+        assert 2 < settled < 100
         time.sleep(0.3)
-        assert len(dialed) == settled
-
-    def test_a_real_borrowed_video_generation_comes_back_decoded(self) -> None:
-        """The same offline proof for the video surface — a ``VideoObject``, not a dict.
-
-        ``avideo_generation`` honours ``mock_response`` the way ``acompletion`` does, so the
-        model id agora builds, the key it attaches and the pydantic response it dumps are all
-        the shipped adapter's, without a socket or a cent.
-        """
-        mock = {
-            "id": "video_borrowed",
-            "object": "video",
-            "status": "queued",
-            "created_at": 1,
-            "model": "gen4_turbo",
-            "seconds": "4",
-        }
-        router = Router(config_for(**BORROWED_VIDEO))
-        completion = run(router.complete("video", {**VIDEO_PROMPT, "mock_response": mock}))
-        assert completion.tier == "paid"
-        assert completion.backend.provider == "runway"
-        assert completion.response["id"] == "video_borrowed"
-        assert completion.response["object"] == "video"
-
-
-def _nap(_: float) -> None:
-    time.sleep(0.02)
+        assert len(wire.requests) == settled
 
 
 #: The two LiteLLM releases backdoored on PyPI in March 2026. An optional dependency that sits
