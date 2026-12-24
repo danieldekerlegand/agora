@@ -81,7 +81,7 @@ into `make check` (what CI runs):
 - **schemas** (`schemas/`, TS) — `@agora/schemas`, shared manifest schemas / protocol types; the
   koine spec versions are pinned once here and asserted across every language gate.
 
-**Chief program:** 45 records — **44 merged**, **1 retired** (`57`), **0 active** (measured 2026-12-24). The US-AG1–4 bootstrap and bands `10`–`40` built the core; `41`–`87` are the second act below; `900`/`901` are the dead-code and docs sweeps, and `910` closed three koine pins (KCS, KFT and KGP 0.6.0).
+**Chief program:** 45 records — **44 merged**, **1 retired** (`57`), **0 active** (measured 2026-12-24). The July run (see the note under Milestones) and bands `10`–`40` built the core; `41`–`87` are the second act below; `900`/`901` are the dead-code and docs sweeps, and `910` closed three koine pins (KCS, KFT and KGP 0.6.0).
 
 ---
 
