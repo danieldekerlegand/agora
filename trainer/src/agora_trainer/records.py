@@ -39,7 +39,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .egress import EGRESS_CLASSES, EXPORTABLE
-from .licensing import NO_ASSERTION
+from .licensing import declared_license
 from .validate import Problem
 
 #: The ``record`` discriminator every ``dataset-jsonl-header`` carries as its first field.
@@ -214,7 +214,7 @@ def check_dataset(job: Mapping[str, Any]) -> list[Problem]:
         # feeds is what the finetuned model and every weight asset inherit. An undeclared class
         # would make that union a guess, so the file is refused rather than classified for the
         # producer. (The job schema requires it too; this is the gate for a direct intake.)
-        if header.license is None or header.license.upper() == NO_ASSERTION:
+        if declared_license(header.license) is None:
             problems.append(
                 Problem(
                     code="license-missing",

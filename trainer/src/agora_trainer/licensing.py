@@ -17,7 +17,8 @@ deployment that *does* have one passes it in.
 A base, pack or media asset with **no license at all** is counted as :data:`NO_ASSERTION`, never
 left out. Leaving it out would let the inputs that *are* labelled answer for it, and §5.4 would then
 publish a model under a license nobody granted. The default admits such a job, because a resolver
-may simply not know; an allowlist refuses it unless it admits ``proprietary``. A ``records[]`` file
+may simply not know; an allowlist refuses it unless it admits ``proprietary``. Admission judges
+each input on its own class, so an allowed one never speaks for a refused one. A ``records[]`` file
 has no such excuse, since its header is where the class is declared: :func:`check_dataset
 <agora_trainer.records.check_dataset>` refuses one that omits it, whatever the policy.
 
@@ -80,6 +81,12 @@ _CLASSIFICATION: dict[str, str] = {
 
 #: A deployment's own license policy, consulted before the built-in table.
 Classifier = Callable[[str], str | None]
+
+
+def declared_license(value: str | None) -> str | None:
+    """``value`` as a declared license, or ``None`` when it is blank or :data:`NO_ASSERTION`."""
+    text = (value or "").strip()
+    return None if text.upper() in ("", NO_ASSERTION) else text
 
 
 def classify(license_id: str, classifier: Classifier | None = None) -> str:

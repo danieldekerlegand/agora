@@ -285,10 +285,9 @@ export const DECLARED_LAGS = {
       "the policy file's `non-commercial`. Failing closed to a CLASS is itself short of 0.7.0, whose " +
       '§7.1 makes a record whose `license` is blank, unknown or listed under no class **invalid** at ' +
       'every boundary. `knowledge/`, `resolver/` and the trainer\'s record headers refuse a ' +
-      'missing license (`license-missing`), but the trainer\'s `union_license` skips an ' +
-      'unlabelled base, pack or media input, and `union_class` reads an entirely unlabelled set ' +
-      'as `public-domain` — the silent default §7.1 forbids. An unlisted id is classed ' +
-      '`proprietary` everywhere, so a consumer that allowlists `proprietary` admits it, and the ' +
+      'missing license (`license-missing`), but the trainer classes an unlabelled base, pack or ' +
+      'media input `proprietary` and records `NOASSERTION` for it. An unlisted id is classed ' +
+      '`proprietary` everywhere, so a consumer that allowlists `proprietary` admits either, and the ' +
       'trainer admits every class by default. The id tables ' +
       'disagree with the policy file in both directions: they class ids it lists nowhere ' +
       '(`PUBLIC-DOMAIN`, `Unlicense`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, the `GPL-3.0` pair, ' +
@@ -304,8 +303,8 @@ export const DECLARED_LAGS = {
     until:
       '§7.1 is implemented against the policy file: the class set and default allowlist are ' +
       "koine's (`permissive` gone, `personal` present), the id map is the policy file's, a blank, " +
-      'unknown or unlisted id is refused as invalid rather than classed or skipped (the trainer\'s ' +
-      '`union_license` / `union_class` included), `US-GOV-PD` without a ' +
+      'unknown or unlisted id is refused as invalid rather than classed (the trainer\'s ' +
+      'unlabelled base, pack and media inputs included), `US-GOV-PD` without a ' +
       '`source_url` is treated as unlabelled, the classifier answers the SET of classes ' +
       'an id holds in TypeScript and in Python alike, admission refuses a record unless every ' +
       'class it holds is allowlisted, the census and manifest count a multi-class record under ' +

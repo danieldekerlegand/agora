@@ -294,12 +294,12 @@ inline, positionally (FT-O), and that is what admission reads:
 | `recordCount` sizes the spend estimate | FT-P | `budget` |
 | the inline header is verified against the file on fetch | §4.1 | `header-mismatch` / `record-count-overrun` |
 
-A base, pack or media asset whose license nobody resolved counts as `proprietary` in that union, and
-the model's lineage carries SPDX's `NOASSERTION` for it. The stock resolver cannot look one up, so
-until a deployment injects a real one every plan reads `proprietary` and lists those inputs under
-`unlicensed`. A deployment that trains only on some classes overrides `get_license_policy`, which
-both `/invoke` and `/datasets` admit under. An allowlist that includes `proprietary` also lets
-unlicensed inputs through.
+A base, pack or media asset whose license nobody resolved counts as `proprietary`, and the model's
+lineage carries SPDX's `NOASSERTION` for it. The service has one seam for each half of this, and
+`/invoke` and `/datasets` share both: `get_resolver` looks licenses up, and `get_license_policy`
+says which classes to train on. Every input has to be on that allowlist, the base included. The
+stock resolver knows no base's license, so until a deployment overrides it an allowlist without
+`proprietary` refuses every job, and one with it lets unlicensed inputs through.
 
 The trust tier stays **descriptive** — a `personal` corpus its owner is happy to publish is not
 pinned, and a `curated` corpus that must not leave is not green-lit. That is FT-N, and it is why

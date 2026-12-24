@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .egress import EXPORTABLE, most_restrictive
-from .licensing import DEFAULT_POLICY, NO_ASSERTION, LicensePolicy, union_class
+from .licensing import DEFAULT_POLICY, NO_ASSERTION, LicensePolicy, declared_license, union_class
 from .records import headers_of, records_of
 
 #: The nominal per-corpus sample count the offline resolver assumes when it cannot fetch real
@@ -51,8 +51,7 @@ class RecordFacts:
     @property
     def license_id(self) -> str:
         """The declared license, or SPDX's ``NOASSERTION`` where none was (§4.3)."""
-        declared = (self.license or "").strip()
-        return NO_ASSERTION if declared.upper() in ("", NO_ASSERTION) else declared
+        return declared_license(self.license) or NO_ASSERTION
 
 
 @dataclass(frozen=True)
@@ -98,11 +97,6 @@ class ResolvedInputs:
         said it may be used, and the inputs that are labelled cannot answer for it.
         """
         return union_class(policy.classify(r.license_id) for r in self.all_inputs)
-
-    @property
-    def unlicensed(self) -> tuple[str, ...]:
-        """The refs of the inputs that declare no license — what a refusal names."""
-        return tuple(r.ref for r in self.all_inputs if r.license_id == NO_ASSERTION)
 
 
 #: A resolver maps a job to its resolved inputs — the injection seam for a live `fetch:asset`

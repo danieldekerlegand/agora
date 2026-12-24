@@ -53,6 +53,7 @@ from .manifest import (
 )
 from .posture import POSTURE_HEADER, intersect, parse_posture, refusal
 from .registration import RegistrationRejected, Registrations, register_bundle
+from .resolve import Resolver, default_resolver
 from .runner import RunRejected, reference_ladder, run
 from .telemetry import TelemetryEvent
 from .validate import Problem, Report, Status
@@ -181,6 +182,17 @@ def get_license_policy() -> LicensePolicy:
 LicensesDep = Annotated[LicensePolicy, Depends(get_license_policy)]
 
 
+def get_resolver() -> Resolver:
+    """What both intakes learn a job's inputs from — a deployment's `fetch:asset` path (§4.1).
+
+    The default is the offline stand-in, which knows no base's, pack's or asset's license.
+    """
+    return default_resolver
+
+
+ResolverDep = Annotated[Resolver, Depends(get_resolver)]
+
+
 def get_dispatch() -> Dispatch:
     """How an admitted job reaches the selected provider — a direct `invoke` over HTTP."""
     return http_dispatch()
@@ -225,6 +237,7 @@ async def invoke(
     runs: RunsDep,
     ladder: LadderDep,
     licenses: LicensesDep,
+    resolver: ResolverDep,
 ) -> Response:
     """`invoke` the `finetune` capability (KCB §4) — admit the job, then stream §6 telemetry.
 
@@ -258,7 +271,9 @@ async def invoke(
     except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
         return _reject(_usage_report("request body is not valid JSON"))
     try:
-        events = run(payload, ladder=ladder, grant=_grant_from(request), licenses=licenses)
+        events = run(
+            payload, ladder=ladder, grant=_grant_from(request), licenses=licenses, resolver=resolver
+        )
     except RunRejected as exc:
         return _reject(exc.report)
     except EngineRefusal as exc:
@@ -484,6 +499,7 @@ async def datasets(
     directory: DirectoryDep,
     dispatch: DispatchDep,
     licenses: LicensesDep,
+    resolver: ResolverDep,
 ) -> Response:
     """The KFT dataset bridge (§4.1) — a producer offers its training exhaust *by reference*.
 
@@ -514,6 +530,7 @@ async def datasets(
         payload,
         grant=_grant_from(request),
         licenses=licenses,
+        resolver=resolver,
         directory=directory,
         dispatch=dispatch,
         provider=request.headers.get(PROVIDER_HEADER),

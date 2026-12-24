@@ -32,7 +32,7 @@ from typing import Any
 from .cost import epochs_of, estimate_gpu_seconds
 from .egress import EXPORTABLE, LOCAL_ONLY
 from .grant import UNGATED, Grant
-from .licensing import DEFAULT_POLICY, LicensePolicy
+from .licensing import DEFAULT_POLICY, NO_ASSERTION, LicensePolicy
 from .placement import Placement, PlacementRejected, select_placement
 from .records import check_dataset
 from .resolve import ResolvedInputs, Resolver, default_resolver
@@ -127,23 +127,24 @@ def admit(
     if egress_problem is not None:
         return _reject(egress_problem)
 
-    union_license = resolved.union_license(licenses)
-    if not licenses.admits(union_license):
+    # Each input is judged on its own class, never on the union's: the most restrictive class would
+    # answer for the rest, and an allowed `proprietary` input would wave a refused one through.
+    classes = [(facts, licenses.classify(facts.license_id)) for facts in resolved.all_inputs]
+    refused = [
+        f"{facts.ref} ({facts.license_id}, {name})"
+        for facts, name in classes
+        if not licenses.admits(name)
+    ]
+    if refused:
         return _reject(
             Problem(
                 code="license-refused",
                 path="/dataset",
                 message=(
-                    f"the corpus' union license class {union_license!r} (KFT §4.3 over "
-                    "{data ∪ base}, FT-B) is outside this deployment's allowlist "
-                    f"{licenses.describe()['allowlist']}; the finetuned model would inherit it "
-                    "(§5.4), so the job is refused before any compute is committed"
-                    + (
-                        f"; no license is declared for {', '.join(resolved.unlicensed)}, which "
-                        "counts as the most restrictive class"
-                        if resolved.unlicensed
-                        else ""
-                    )
+                    f"outside this deployment's allowlist {licenses.describe()['allowlist']}: "
+                    f"{', '.join(refused)}; the finetuned model would inherit the union over "
+                    "{data ∪ base} (KFT §4.3/§5.4, FT-B), so the job is refused before any compute "
+                    f"is committed. {NO_ASSERTION} is an input nobody declared a license for"
                 ),
             )
         )
@@ -181,7 +182,7 @@ def admit(
         placement=placement,
         estimate_units=estimate,
         cardinality=resolved.cardinality,
-        union_license=union_license,
+        union_license=resolved.union_license(licenses),
         resolved=resolved,
     )
     return Admission(report=Report(status=Status.OK), plan=plan)

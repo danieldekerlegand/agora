@@ -49,6 +49,7 @@ from .admission import AdmissionPlan, admit
 from .egress import is_local_only
 from .grant import UNGATED, Grant
 from .licensing import DEFAULT_POLICY, LicensePolicy
+from .lineage import union_license
 from .manifest import FINETUNE_EFFECT
 from .posture import POSTURE_HEADER, EffectClass, Posture, intersect
 from .posture import problem as posture_problem
@@ -157,9 +158,9 @@ class Submission:
             body["plan"] = {
                 "effective_egress": self.plan.effective_egress,
                 "union_license": self.plan.union_license,
-                # Which inputs nobody declared a license for: why a labelled corpus can still
-                # read `proprietary`.
-                "unlicensed": list(self.plan.resolved.unlicensed),
+                # Every license in that union, since the class above names only the worst. An
+                # input nobody declared one for is in it as `NOASSERTION`.
+                "licenses": list(union_license(self.plan.resolved)),
                 "cardinality": self.plan.cardinality,
                 "estimate_units": self.plan.estimate_units,
                 "placement": {

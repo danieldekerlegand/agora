@@ -150,7 +150,7 @@ class TestTheHappyPath:
         assert result.plan.effective_egress == "exportable"
         # Nobody resolved the base, so its license is unknown and the union says so (§4.3).
         assert result.plan.union_license == "proprietary"
-        assert result.describe()["plan"]["unlicensed"] == ["acme-labs:model:tiny-base"]
+        assert result.describe()["plan"]["licenses"] == ["CC-BY-4.0", "NOASSERTION"]
         assert result.plan.cardinality == 42
 
     def test_the_job_spec_the_registry_is_asked_carries_the_ft_k_facets(self) -> None:
