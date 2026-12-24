@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T09:29:23+00:00",
+  "updated": "2026-12-24T09:32:53+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -146,7 +146,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "origin/feat/pl-agora-koine-catchup",
-      "note": "Done when: the branch is merged, make check is green against koine HEAD with the Erlang gate actually run, and every held pin is declared against the koine version read."
+      "note": "Done when: the branch is merged, make check is green against koine HEAD with the Erlang gate actually run, and every held pin is declared against the koine version read.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:29:31+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Gate green incl. Erlang; the KGP lag entry omitted the unlisted-id MUST, and versions.ts still said every row is held"
+        }
+      ]
     },
     {
       "wave": 2,
@@ -460,9 +469,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-24T09:29:23+00:00",
-      "summary": "Merged; the full gate is green locally against koine HEAD, Erlang included. Round 1 critic running."
+      "round": 2,
+      "updatedAt": "2026-12-24T09:32:53+00:00",
+      "summary": "Round 1: 7/10, 0 blockers, 2 majors, all fixed. Round 2 critic running."
     }
   ]
 }
