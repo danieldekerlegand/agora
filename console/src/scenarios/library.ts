@@ -45,7 +45,7 @@ export const SCENARIO_LIBRARY: readonly LibraryEntry[] = [
     summary:
       'A scoped world stays out of the baseline across the media→knowledge bridge — the identity firewall.',
   },
-  // The twelve koine pressure tests, encoded (`../kcs/scenarios/`). Spread rather than
+  // The thirteen koine pressure tests, encoded (`../kcs/scenarios/`). Spread rather than
   // restated: the encodings' own list is what the coverage gate compares against koine, and a
   // second hand-written copy here is how the menu and the gate drift apart.
   ...KOINE_SCENARIOS.map((entry) => ({

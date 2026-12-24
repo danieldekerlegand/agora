@@ -13,16 +13,16 @@ import { describe, expect, it } from 'vitest';
 import { ASSERTION_PLANES } from './assertions.ts';
 import { findKoineScenariosDir, skippedBanner } from './scenarios/koine-prose.ts';
 
-/** The names in `text` written `name(args)`, which is how §5 writes every predicate. */
+/** The names in `text` written `name(args)`, which is how §5 writes every predicate, once each. */
 function callsIn(text: string): string[] {
-  return [...text.matchAll(/`([\w.-]+)\s*\(/g)].map(([, name = '']) => name);
+  return [...new Set([...text.matchAll(/`([\w.-]+)\s*\(/g)].map(([, name = '']) => name))];
 }
 
 /**
  * §5's groups, from its bullets (`- **Media (KMI):** `name(args)`, …`), each under the first word
  * of its label, with its names sorted. A call anywhere in §5 to a name no group lists is an error,
  * so a group written some other way is reported and not skipped. A name written without its
- * parentheses is read as prose.
+ * parentheses is read as prose, and a call in another group's prose as that group listing it.
  */
 function vocabularyOf(spec: string): [group: string, names: string[]][] {
   const section = spec.split(/^(?=## )/m).find((part) => part.startsWith('## 5. ')) ?? '';
@@ -45,7 +45,7 @@ const SPEC = [
   '## 5. Vocabulary',
   '',
   '- **Media (KMI):** `one(a, b)`,',
-  '  `two(a)` (on `a_field`, `b_field` or `expect: reject`).',
+  '  `two(a)` (unlike `one(a)`; on `a_field`, `b_field` or `expect: reject`).',
   '- **Liveness/timing:** `three(step)`.',
   '',
   'A `scenario` sets `kcs_version`; prose may name `one(a)` again.',
