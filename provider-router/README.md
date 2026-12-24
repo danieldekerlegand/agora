@@ -179,10 +179,22 @@ Four vendors then resolve to real rungs: Anthropic (text), Gemini (text and imag
 honest refusal beats a translation nobody verified. LiteLLM always sends Replicate
 requests, and polls for Runway images, at the vendor's own address, so with
 `AGORA_PROVIDER_REPLICATE_BASE_URL` or `AGORA_PROVIDER_RUNWAY_BASE_URL` set to another one that rung
-is refused rather than sent somewhere you did not choose. Only ordinary request fields such as
-`messages` and `size` reach LiteLLM (`REQUEST_FIELDS`). Anything else in the body is dropped, because
-LiteLLM would read `api_base` or `fallbacks` there as instructions about where to send your key. The gaps are listed at the top of
+is refused rather than sent somewhere you did not choose. The gaps are listed at the top of
 [`litellm_dispatch.py`](src/agora_provider_router/litellm_dispatch.py).
+
+Only ordinary request fields such as `messages` and `size` reach LiteLLM (`REQUEST_FIELDS`). The
+rest of the body is dropped:
+
+- `api_base`, `fallbacks` and the like, which LiteLLM would read as instructions about where to send
+  your key.
+- `n` and `reasoning_effort` on a text request, and a vendor's own tools such as web search. They cost
+  money the ceiling did not count. Your own `function` tools are passed through.
+
+A text request always states a length: yours, or the 1024 tokens it was priced at.
+
+**Images given as a URL** are fetched by the router itself for Gemini, and for Anthropic when the URL
+is `http://`. LiteLLM refuses an address inside your network, and no key is sent. If callers should
+not be able to make the router fetch public URLs either, leave the adapter off.
 
 It is **off by default and optional** for two reasons: 86 dependencies and ~166 MB is a
 deployment's call to make, and the canonical router is Erlang (ADR-0004), whose conformance suite

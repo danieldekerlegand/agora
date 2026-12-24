@@ -123,6 +123,9 @@ NATIVE_ADAPTERS: dict[str, Adapter] = {
 #: ignored, because the prompt and the key would go to a host the operator chose to replace.
 FIXED_ADDRESS: frozenset[tuple[str, str]] = frozenset({("replicate", "text"), ("runway", "image")})
 
+#: Keeps LiteLLM's Anthropic beta headers those of the installed version.
+LOCAL_BETA_HEADERS_ENV = "LITELLM_LOCAL_ANTHROPIC_BETA_HEADERS"
+
 #: Where LiteLLM keeps the clock it polls a Runway image on.
 RUNWAY_IMAGES = "litellm.llms.runwayml.image_generation.transformation"
 
@@ -141,20 +144,18 @@ CALLS: dict[str, str] = {
 #: agora modality → the request fields handed to LiteLLM. An allow-list, because LiteLLM takes its
 #: own controls as arguments beside the vendor's: passing a caller's body whole would let the caller
 #: send the operator's key to another host (``api_base``), switch to a model the ceiling never
-#: priced (``fallbacks``) or fake a paid answer (``mock_response``).
+#: priced (``fallbacks``) or fake a paid answer (``mock_response``). For text, ``n`` and
+#: ``reasoning_effort`` are left out as well: both buy output the ceiling did not count, and the
+#: canonical router's codec sends neither.
 REQUEST_FIELDS: dict[str, frozenset[str]] = {
     "text": frozenset(
         {
             "frequency_penalty",
             "logit_bias",
             "logprobs",
-            "max_completion_tokens",
-            "max_tokens",
             "messages",
-            "n",
             "parallel_tool_calls",
             "presence_penalty",
-            "reasoning_effort",
             "response_format",
             "seed",
             "stop",
@@ -240,7 +241,7 @@ async def _via_litellm(
     # The model is taken from the *backend*, never from the body: the ladder chose this rung,
     # and LiteLLM routes on a provider-qualified id a caller's `model` field cannot spell.
     request: dict[str, Any] = {
-        **_request_fields(backend.modality, payload),
+        **_request_fields(backend, payload),
         "model": model_id(backend),
         "timeout": timeout,
         # Always stated, so that LiteLLM's own variables (``ANTHROPIC_API_BASE`` and its kin)
@@ -251,21 +252,58 @@ async def _via_litellm(
         request["api_key"] = backend.api_key.get_secret_value()
     # Bounded here because ``timeout`` above reaches one HTTP call at most. A vendor that answers
     # with a task to poll (Runway, Replicate) is polled on LiteLLM's own clock, up to ten minutes.
-    return _as_dict(await asyncio.wait_for(getattr(litellm, call)(**request), timeout))
+    try:
+        response = await asyncio.wait_for(getattr(litellm, call)(**request), timeout)
+    except Exception as exc:
+        # LiteLLM's messages can quote the caller's own, and this one reaches the log.
+        status = getattr(exc, "status_code", None)
+        detail = type(exc).__name__ if status is None else f"{type(exc).__name__} (HTTP {status})"
+        raise RuntimeError(f"litellm: {detail}") from None
+    return _as_dict(response)
 
 
-def _request_fields(modality: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+def _request_fields(backend: Backend, payload: Mapping[str, Any]) -> dict[str, Any]:
     """The caller's fields LiteLLM may see, saying the same length the ceiling was priced on.
 
-    ``cost.measure`` prefers ``duration`` and ``max_completion_tokens`` over their synonyms, so a
-    body carrying both must not have the other one sent.
+    A text length is stated even when the caller gave none: LiteLLM would otherwise ask Anthropic
+    for the model's maximum, many times what the ceiling admitted.
     """
-    fields = {key: value for key, value in payload.items() if key in REQUEST_FIELDS[modality]}
-    if modality == "video" and "duration" in payload:
+    from .cost import completion_tokens  # imported late: `cost` imports `backends`
+
+    allowed = REQUEST_FIELDS[backend.modality]
+    fields = {key: value for key, value in payload.items() if key in allowed}
+    if backend.modality == "video" and "duration" in payload:
         fields["seconds"] = payload["duration"]
-    if "max_completion_tokens" in fields:
-        fields.pop("max_tokens", None)
+    if backend.modality == "text":
+        fields["max_tokens"] = int(completion_tokens(payload))
+        fields.update(_function_tools(fields.pop("tools", None)))
+        if "tools" not in fields:
+            fields.pop("tool_choice", None)
+            fields.pop("parallel_tool_calls", None)
+        if backend.provider == "gemini":
+            # LiteLLM would create a cached prompt first, at an address it builds wrongly.
+            fields["messages"] = _without(fields.get("messages"), "cache_control")
     return fields
+
+
+def _function_tools(tools: Any) -> dict[str, Any]:
+    """The caller's own function tools. A vendor's tools, such as web search, are billed apart
+    from tokens, so no ceiling here would have counted them."""
+    kept = [
+        {"type": "function", "function": tool["function"]}
+        for tool in (tools if isinstance(tools, list) else [])
+        if isinstance(tool, Mapping) and tool.get("type") == "function" and "function" in tool
+    ]
+    return {"tools": kept} if kept else {}
+
+
+def _without(value: Any, key: str) -> Any:
+    """``value`` with every ``key`` removed, at any depth."""
+    if isinstance(value, Mapping):
+        return {k: _without(v, key) for k, v in value.items() if k != key}
+    if isinstance(value, list):
+        return [_without(item, key) for item in value]
+    return value
 
 
 def _address(backend: Backend) -> tuple[str, bool]:
@@ -304,10 +342,14 @@ def _load() -> Any:
     never enables the adapter must pay neither.
 
     Enabling a vendor adapter is not leave to dial a host nobody configured, and LiteLLM dials
-    two on its own: GitHub at import, for a fresher price map, and Hugging Face to count a
-    Replicate answer's tokens. Both have an offline default, which is what it is told to use.
+    three on its own: GitHub at import, for a fresher price map, GitHub again for the beta headers
+    an Anthropic request may need, and Hugging Face to count a Replicate answer's tokens. Each has
+    an offline copy, which is what it is told to use.
     """
     os.environ.setdefault(LOCAL_MAP_ENV, "True")
+    os.environ.setdefault(LOCAL_BETA_HEADERS_ENV, "True")
+    # On, this makes every call an OpenAI-shaped one, which no vendor here speaks.
+    os.environ["USE_LITELLM_PROXY"] = "False"
     try:
         litellm: Any = importlib.import_module("litellm")
     except ImportError as exc:
@@ -317,6 +359,9 @@ def _load() -> Any:
     # beats failing the rung over a `logit_bias`. Set here because the video call forwards the
     # per-request form to the vendor.
     litellm.drop_params = True
+    # Gemini and Anthropic images given as a URL are fetched from here, not by the vendor. This is
+    # LiteLLM's guard against one that points inside the operator's network.
+    litellm.user_url_validation = True
     # `_address` states Anthropic's whole URL.
     os.environ["LITELLM_ANTHROPIC_DISABLE_URL_SUFFIX"] = "True"
     return litellm

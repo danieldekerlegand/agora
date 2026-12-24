@@ -412,15 +412,18 @@ class TestBorrowedAdapters:
         """LiteLLM polls some vendors on its own clock; the ladder moves on at agora's."""
 
         async def never(**_: Any) -> None:
-            await asyncio.Event().wait()
+            await asyncio.sleep(2)  # bounded, so a missing timeout fails rather than hangs
+            raise AssertionError("the ladder waited")
 
         monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(aimage_generation=never))
         router = Router(
             config_for(**borrowed("runway")),
             transport=litellm_dispatch.transport(http_transport, timeout=0.01),
         )
+        started = time.monotonic()
         completion = run(router.complete("image", REQUESTS["image"]))
         assert completion.tier == PLACEHOLDER
+        assert time.monotonic() - started < 1
 
     def test_a_configured_model_overrides_the_default(self) -> None:
         resolution = paid("text", AGORA_PROVIDER_ANTHROPIC_MODEL="claude-haiku-4-5", **BORROWED)
@@ -843,7 +846,7 @@ class TestTheLadderStillAlwaysCompletes:
         assert completion.actual.units == 0.0
         failed = next(a for a in completion.attempts if a.tier == "paid")
         assert failed.dialed is True, "it was contacted — that is a different fact from refused"
-        assert failed.reason is not None and "having a day" in failed.reason
+        assert failed.reason == "RuntimeError: litellm: RuntimeError", "the message stays out of it"
         assert len(fake_litellm.calls) == 1
 
     @pytest.mark.parametrize("modality", MODALITIES)
@@ -1146,8 +1149,8 @@ class TestAgainstTheRealLibrary:
 
         The ``mode`` assertion is the anti-fabrication rule made mechanical: a vendor LiteLLM
         knows is not the claim — the claim is that it knows it *for the modality agora routes
-        it for*. Replicate would pass a vendor-level check and fail this one, which is why
-        replicate is not in the table.
+        it for*. Replicate passes for text and would fail for images, which is why the table
+        lists it for text alone.
         """
         litellm = importlib.import_module("litellm")
         adapter = NATIVE_ADAPTERS[name]
@@ -1294,6 +1297,94 @@ class TestAgainstTheRealLibrary:
         text = {**PROMPT, "max_completion_tokens": 5, "max_tokens": 9000}
         run(Router(config_for(**borrowed("anthropic"))).complete("text", text))
         assert json.loads(wire.requests[-1].content)["max_tokens"] == 5
+
+    @pytest.mark.parametrize("vendor", ["anthropic", "gemini", "replicate"])
+    @pytest.mark.parametrize("stated", [{}, {"max_tokens": 50}, {"max_tokens": -1}], ids=str)
+    def test_no_text_rung_asks_for_more_than_its_ceiling_counted(
+        self, wire: Wire, vendor: str, stated: dict[str, int]
+    ) -> None:
+        """Left to itself LiteLLM asks Anthropic for the model's maximum, 64,000 tokens."""
+        body = {"messages": PROMPT["messages"], **stated, "n": 8, "reasoning_effort": "high"}
+        run(Router(config_for(**borrowed(vendor))).complete("text", body))
+        sent = json.loads(wire.requests[0].content)
+        length = {
+            "anthropic": lambda: sent["max_tokens"],
+            "gemini": lambda: sent["generationConfig"]["max_output_tokens"],
+            "replicate": lambda: sent["input"]["max_new_tokens"],
+        }[vendor]()
+        assert length == (50 if stated.get("max_tokens") == 50 else 1024)
+        assert "candidate_count" not in str(sent)
+        assert "thinking" not in str(sent)
+
+    @pytest.mark.parametrize("vendor", ["anthropic", "gemini"])
+    def test_a_callers_functions_are_sent_and_a_vendors_paid_tools_are_not(
+        self, wire: Wire, vendor: str
+    ) -> None:
+        function = {"name": "lookup", "description": "d", "parameters": {"type": "object"}}
+        paid_tools = [
+            {"type": "web_search_20250305", "name": "web_search", "max_uses": 1000},
+            {"type": "web_search"},
+            {"googleSearch": {}},
+        ]
+        router = Router(config_for(**borrowed(vendor)))
+        tools = [{"type": "function", "function": function}, *paid_tools]
+        run(router.complete("text", {**PROMPT, "tools": tools, "tool_choice": "auto"}))
+        run(router.complete("text", {**PROMPT, "tools": paid_tools, "tool_choice": "auto"}))
+        first, second = (json.loads(request.content) for request in wire.requests)
+        assert "lookup" in str(first["tools"])
+        assert "earch" not in str(first["tools"])
+        assert "tools" not in second
+
+    def test_the_ordinary_text_fields_reach_a_vendor_that_has_them(self, wire: Wire) -> None:
+        body = {**PROMPT, "temperature": 0.25, "top_p": 0.5, "stop": ["END"]}
+        body |= {"frequency_penalty": 0.125, "presence_penalty": 0.375}
+        run(Router(config_for(**borrowed("gemini"))).complete("text", body))
+        sent = json.loads(wire.requests[0].content)["generationConfig"]
+        assert sent["temperature"] == 0.25
+        assert sent["top_p"] == 0.5
+        assert sent["stop_sequences"] == ["END"]
+        assert sent["frequency_penalty"] == 0.125
+        assert sent["presence_penalty"] == 0.375
+
+    def test_structured_output_does_not_fetch_the_beta_headers(
+        self, wire: Wire, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        manager = importlib.import_module("litellm.anthropic_beta_headers_manager")
+        monkeypatch.setattr(manager, "_BETA_HEADERS_CONFIG", None)
+        schema = {"name": "a", "schema": {"type": "object", "properties": {}}}
+        body = {**PROMPT, "response_format": {"type": "json_schema", "json_schema": schema}}
+        run(Router(config_for(**borrowed("anthropic"))).complete("text", body))
+        assert wire.urls == list(DIALED["anthropic", "text"])
+
+    def test_a_long_prompt_marked_for_caching_is_still_answered(self, wire: Wire) -> None:
+        part = {"type": "text", "text": "word " * 9000, "cache_control": {"type": "ephemeral"}}
+        body = {"messages": [{"role": "user", "content": [part]}]}
+        run(Router(config_for(**borrowed("gemini"))).complete("text", body))
+        assert wire.urls == list(DIALED["gemini", "text"])
+
+    @pytest.mark.parametrize("vendor", ["anthropic", "gemini"])
+    def test_an_image_url_cannot_reach_inside_the_network_nor_quote_the_prompt(
+        self, wire: Wire, monkeypatch: pytest.MonkeyPatch, vendor: str
+    ) -> None:
+        inside = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 80))]
+        monkeypatch.setattr(socket, "getaddrinfo", lambda *_, **__: inside)
+        image = {"type": "image_url", "image_url": {"url": "http://images.test/a.png"}}
+        content = [{"type": "text", "text": "PRIVATE WORDS"}, image]
+        body = {"messages": [{"role": "user", "content": content}]}
+        completion = run(Router(config_for(**borrowed(vendor))).complete("text", body))
+        assert wire.urls == []
+        assert completion.tier == PLACEHOLDER
+        assert "litellm: " in str(completion.attempts)
+        assert "PRIVATE WORDS" not in str(completion.attempts)
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_litellms_own_proxy_switch_changes_nothing(
+        self, wire: Wire, monkeypatch: pytest.MonkeyPatch, rung: tuple[str, str]
+    ) -> None:
+        monkeypatch.setenv("USE_LITELLM_PROXY", "True")
+        vendor, modality = rung
+        run(Router(config_for(**borrowed(vendor))).complete(modality, REQUESTS[modality]))
+        assert wire.urls == list(DIALED[rung])
 
     def test_polling_a_runway_image_stops_when_the_request_does(self, wire: Wire) -> None:
         """The library is already imported here, as it is once the price source has read it."""

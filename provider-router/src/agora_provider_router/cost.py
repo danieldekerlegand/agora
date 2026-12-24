@@ -235,12 +235,16 @@ def _replacement_rates(modality: str, env: Mapping[str, str]) -> dict[str, float
     return replacement.get(modality, {})
 
 
+def completion_tokens(payload: Mapping[str, Any]) -> float:
+    """The answer length ``payload`` is priced at, stated by the caller or not. Never raises."""
+    stated = payload.get("max_completion_tokens", payload.get("max_tokens"))
+    return _non_negative(stated, DEFAULT_COMPLETION_TOKENS)
+
+
 def measure(modality: str, payload: Mapping[str, Any]) -> float:
     """How many :data:`UNIT_OF` units ``payload`` asks for. Never raises."""
     if modality == "text":
-        completion = payload.get("max_completion_tokens", payload.get("max_tokens"))
-        tokens = _non_negative(completion, DEFAULT_COMPLETION_TOKENS)
-        return round(_prompt_chars(payload) / CHARS_PER_TOKEN + tokens, 6)
+        return round(_prompt_chars(payload) / CHARS_PER_TOKEN + completion_tokens(payload), 6)
     if modality == "speech":
         for key in ("input", "text"):
             value = payload.get(key)
