@@ -99,6 +99,8 @@ describe('the scenario library', () => {
     };
     expect(markOf('claims_converge')).toBeUndefined();
     expect(markOf('replicated_bytes_verified')).toMatch(/^console extensionNot KCS §5\. KMI/);
+    // Toggles that all read alike would tell a screen reader nothing.
+    expect(screen.getByLabelText('console extension: replicated_bytes_verified')).toBeTruthy();
   });
 
   it('re-runs the selected scenario when asked again', async () => {

@@ -13,8 +13,11 @@ import { describe, expect, it } from 'vitest';
 import { bundledFixtures, SAMPLE_PIPELINE_CURATOR } from '../fixtures/standins.ts';
 import { SAMPLE_PIPELINE } from '../scenarios/sample-pipeline.ts';
 import { archiveReport, reportId, serializeArchive, verifyArchive } from './archive.ts';
+import { EXTENSION_ASSERTIONS } from './extensions.ts';
 import type { ConformanceReport } from './outcome.ts';
 import { runScenario } from './runner.ts';
+import { MULTI_AUTHORITY } from './scenarios/multi-authority.ts';
+import { replay } from './scenarios/replay.ts';
 
 type Injury = (document: Json) => void;
 
@@ -95,6 +98,22 @@ describe('an archive', () => {
     expect(await verifyArchive({ ...archive, report: { ...archive.report, green: false } })).toBe(
       false,
     );
+  });
+
+  it('carries the mark on a console extension, outside the address', async () => {
+    const archive = await archiveReport(await replay(MULTI_AUTHORITY));
+    const restored = JSON.parse(serializeArchive(archive)) as typeof archive;
+    const mark = restored.report.assertions.find(
+      ({ predicate }) => predicate === 'replicated_bytes_verified',
+    )?.extension;
+    expect(mark).toBe(EXTENSION_ASSERTIONS.replicated_bytes_verified);
+
+    // An archive written before the mark existed still answers to its own id.
+    const assertions = archive.report.assertions.map((assertion) => ({
+      ...assertion,
+      extension: undefined,
+    }));
+    expect(await reportId({ ...archive.report, assertions })).toBe(archive.report_id);
   });
 
   it('is not disturbed by how long the run took', async () => {

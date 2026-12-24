@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T21:55:08+00:00",
+  "updated": "2026-12-24T22:01:17+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1093,7 +1093,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "found while closing DR-10: the docs say extensions are reported as such, and nothing does",
-      "note": "Done when: every assertion in a conformance report says whether its predicate is a console extension and which clause it covers; the console's report shows that next to the predicate, and shows nothing extra for KCS §5 predicates; an archived report carries it and existing report ids do not change."
+      "note": "Done when: every assertion in a conformance report says whether its predicate is a console extension and which clause it covers; the console's report shows that next to the predicate, and shows nothing extra for KCS §5 predicates; an archived report carries it and existing report ids do not change.",
+      "rounds": [
+        {
+          "at": "2026-12-24T21:58:59+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No majors. Two guarantees had no test, the reason for the unchanged ids was wrong, and every toggle read the same to a screen reader."
+        }
+      ]
     },
     {
       "wave": 3,
@@ -1112,9 +1121,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-24T21:55:08+00:00",
-      "summary": "The report marks the console's own checks; round 1 is with a fresh reviewer. Found on the way: the console page does not load in a browser, next on the board"
+      "round": 2,
+      "updatedAt": "2026-12-24T22:01:17+00:00",
+      "summary": "Round 1 scored 8 with no majors; its four minors are fixed; round 2 is with a fresh reviewer"
     }
   ]
 }

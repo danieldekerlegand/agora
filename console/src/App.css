@@ -92,9 +92,10 @@ td {
 
 .library .summary,
 .report-id,
-.support {
+.support,
+.extension {
   font-size: 0.85rem;
-  opacity: 0.75;
+  opacity: 0.85;
 }
 
 .library .summary {
@@ -103,9 +104,7 @@ td {
 
 .extension {
   display: inline-block;
-  font-size: 0.85rem;
   margin-left: 0.4rem;
-  opacity: 0.75;
 }
 
 .extension summary {
@@ -114,7 +113,7 @@ td {
 
 li.fail,
 li.failed {
-  color: #b02a37;
+  color: light-dark(#b02a37, #f1818c);
 }
 
 li.skipped {
@@ -173,7 +172,7 @@ li.skipped {
 }
 
 .refused {
-  color: #b02a37;
+  color: light-dark(#b02a37, #f1818c);
 }
 
 .monitor .limitation {

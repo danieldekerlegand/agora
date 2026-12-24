@@ -20,9 +20,10 @@
  * the same scenario against the same fabric are the same evidence; that they took 41ms and
  * 47ms is not a difference in what was observed.
  *
- * It also excludes which predicates are console extensions. The archived report says so, but
- * that is a statement about KCS's vocabulary and not about the run: koine adopting a name must
- * not change the id of a run that already asserted it.
+ * It also excludes the mark saying which predicates are console extensions. The mark follows from
+ * the predicate name and the KCS version, which the address does cover, and leaving it out keeps
+ * the ids minted before the mark existed. So the mark is not tamper-evident: a reader who doubts
+ * one looks the name up in that version's §5.
  *
  * That determinism is only ever as strong as the scenario's own (§7 Q2): the log's `detail`
  * summaries are covered, so a scenario that recorded generated text into one would mint a
@@ -144,7 +145,8 @@ export function serializeArchive(archive: ReportArchive): string {
  * Re-derive the address from the archived report and check it still matches.
  *
  * An archive is only worth keeping if it can be challenged: this is the challenge. A report
- * whose verdict, assertion or log slice was edited after the fact answers `false`.
+ * whose verdict, assertion or log slice was edited after the fact answers `false`. An edit to what
+ * the address excludes (module note) does not.
  */
 export async function verifyArchive(archive: ReportArchive): Promise<boolean> {
   return (await reportId(archive.report)) === archive.report_id;

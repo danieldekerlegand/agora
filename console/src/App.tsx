@@ -515,7 +515,7 @@ function Extension({ assertion }: { assertion: AssertionOutcome }) {
   if (assertion.extension === undefined) return null;
   return (
     <details className="extension" data-testid={`extension-${assertion.id}`}>
-      <summary>console extension</summary>
+      <summary aria-label={`console extension: ${assertion.predicate}`}>console extension</summary>
       Not KCS §5. {assertion.extension}
     </details>
   );

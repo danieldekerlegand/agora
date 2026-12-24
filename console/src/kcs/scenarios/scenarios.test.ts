@@ -16,6 +16,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ASSERTION_NAMES } from '../assertions.ts';
+import { EXTENSION_ASSERTIONS } from '../extensions.ts';
 import { KOINE_SCENARIOS } from './index.ts';
 import { failedAssertions, failedSteps, replay, verdictOf } from './replay.ts';
 
@@ -50,9 +51,10 @@ describe.each(KOINE_SCENARIOS.map((entry) => [entry.scenario.id, entry] as const
       }
     });
 
-    it('marks every predicate KCS §5 does not name as a console extension', async () => {
+    it('marks every predicate KCS §5 does not name, with the clause it covers', async () => {
       const report = await replay(entry.scenario);
       for (const { predicate, extension } of report.assertions) {
+        expect(extension, predicate).toBe(EXTENSION_ASSERTIONS[predicate]);
         expect(extension === undefined, predicate).toBe(ASSERTION_NAMES.includes(predicate));
       }
     });
