@@ -11,7 +11,7 @@ on:
     branches: ['**']
   pull_request:
   # koine moving can turn an unchanged main red, so main is asked every day. GitHub runs schedules
-  # from the default branch only.
+  # from the default branch only, and stops them after 60 days without a push to the repo.
   schedule:
     - cron: '23 5 * * *'
 
