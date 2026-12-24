@@ -5,7 +5,8 @@ deployed service validates jobs without a ``../koine`` beside it (ADR-0001). Tha
 snapshot, and a snapshot drifts: this test byte-compares each vendored file against koine's
 canonical ``schemas/`` — the same discipline the TS side keeps for the koine registry fixture
 (``schemas/src/koine-fixture-drift.test.ts``). A ``koine:*`` bump that advanced the schema is
-red here until the copy is refreshed (recopy from koine, never hand-edit).
+red here until the copy is refreshed (``npm run -w @agora/schemas regen:koine-schemas``
+writes this copy and the validators' snapshot together; never hand-edit).
 
 koine is a sibling of the agora working tree (``../koine``); resolved against both this tree's
 own root and — for a git worktree, whose ``../koine`` does not exist — the primary working tree
@@ -61,7 +62,7 @@ def test_vendored_schema_is_byte_identical_to_koine(name: str) -> None:
     canonical = (KOINE_DIR / name).read_bytes()
     assert vendored == canonical, (
         f"{name} has drifted from koine; refresh it (do not hand-edit):\n"
-        f"  cp {KOINE_DIR / name} {VENDORED_DIR / name}"
+        "  npm run -w @agora/schemas regen:koine-schemas"
     )
 
 

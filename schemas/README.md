@@ -19,7 +19,7 @@ make check-schemas             # from repo root: lint + typecheck + vitest for @
 # or, inside schemas/:
 npm run typecheck              # tsc -p tsconfig.json
 npm run test                   # vitest run
-npm run regen:koine-schemas    # refresh the vendored koine JSON-Schema snapshot from a koine checkout
+npm run regen:koine-schemas    # refresh both vendored koine JSON-Schema copies (here and trainer/) from koine
 npm run regen:koine-fixture    # refresh the relation-registry test fixture
 # each regen has a :check variant that verifies instead of rewriting (exit 1 on drift)
 npm run check:koine-pins       # SPEC_VERSIONS vs koine's own `**Spec version:**` headers

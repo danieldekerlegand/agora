@@ -11,18 +11,16 @@ import { describe, expect, it } from 'vitest';
 // service has no `../koine` beside it, ADR-0001). Both are snapshots DERIVED from koine, never
 // authored here; a second authored copy is how the contract forks.
 //
-// Each copy is already pinned to koine on its own side — the snapshot by
-// `scripts/regen-koine-schemas.mjs --check`, the trainer's by `trainer/tests/test_schema_drift.py`.
-// Neither pin, though, is reachable from a checkout with no koine sibling (the script exits 2, the
-// pytest skips), and neither ever compares the two copies to EACH OTHER. So the drift this file
-// closes is the one that survives both: a refresh applied to one copy and not the other, which
-// leaves the trainer admitting jobs the conformance validators reject (or the reverse) while every
-// existing gate stays green.
+// `scripts/regen-koine-schemas.mjs` writes both copies and its `--check` pins both to koine;
+// `trainer/tests/test_schema_drift.py` pins the trainer's again from Python. None of that is
+// reachable from a checkout with no koine sibling (the script exits 2, the pytest skips). So the
+// drift this file closes is the one that survives there: one copy edited and not the other, which
+// leaves the trainer admitting jobs the conformance validators reject (or the reverse).
 //
 // Two assertions, deliberately split by what they need:
 //   1. copy ⇔ copy — pure bytes on disk, no koine, so it holds in ANY checkout. This is the one
 //      that catches a half-applied refresh.
-//   2. snapshot ⇔ koine — delegated to the regenerator's own `--check` mode rather than a fourth
+//   2. both copies ⇔ koine — delegated to the regenerator's own `--check` mode rather than a fourth
 //      hand-rolled koine resolver, so the pin and the derivation can never disagree about what
 //      "up to date" means.
 
