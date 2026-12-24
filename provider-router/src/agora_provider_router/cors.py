@@ -31,7 +31,7 @@ def allowed_origins() -> frozenset[str]:
 
 
 class CorsMiddleware:
-    """Plain ASGI rather than Starlette's helper base class, which would buffer a stream."""
+    """Adds the headers as an answer starts, and passes its body through untouched."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app

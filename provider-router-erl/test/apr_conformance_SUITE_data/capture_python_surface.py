@@ -173,9 +173,10 @@ CEILINGS = [
     ("POST", "/v1/chat/completions", {**CONSOLE_REQUEST, "budget_units": -5}, {}),
 ]
 
-#: A page's requests, from the origin this environment lists and from ones it does not.
+#: A page's requests, from the origin this environment lists and from ones it does not. The ``*``
+#: it also lists is there to show that it is not a wildcard.
 PAGE = "http://localhost:5173"
-BROWSER_ENV = {**BARE_ENV, "AGORA_ALLOWED_ORIGINS": f"https://console.example, {PAGE}/"}
+BROWSER_ENV = {**BARE_ENV, "AGORA_ALLOWED_ORIGINS": f"*, {PAGE}/"}
 PREFLIGHT = {"Origin": PAGE, "Access-Control-Request-Method": "POST"}
 BROWSER = [
     ("GET", "/.well-known/agent-card.json", None, {"Origin": PAGE}),
@@ -183,6 +184,9 @@ BROWSER = [
     ("GET", "/health", None, {}),
     ("OPTIONS", "/a2a", None, PREFLIGHT),
     ("OPTIONS", "/a2a", None, {**PREFLIGHT, "Origin": "null"}),
+    # Neither of these is a preflight: one does not ask, and one is not OPTIONS.
+    ("OPTIONS", "/a2a", None, {"Origin": PAGE}),
+    ("POST", "/a2a", send("what is the agora commons?"), PREFLIGHT),
     ("GET", "/health", None, {"Origin": f"{PAGE}, https://other.example"}),
     ("OPTIONS", "/mcp", None, {**PREFLIGHT, "Access-Control-Request-Headers": "content-type"}),
     ("POST", "/a2a", send("what is the agora commons?"), {"Origin": PAGE}),
@@ -191,7 +195,18 @@ BROWSER = [
 ]
 
 ENVIRONMENTS = [
-    ("bare", BARE_ENV, [("GET", "/health", None, {"Origin": PAGE})] + READS + GENERATIONS + CEILINGS + INVOCATIONS + CEILINGED_INVOCATIONS),
+    (
+        "bare",
+        BARE_ENV,
+        [
+            ("GET", "/health", None, {"Origin": PAGE}),
+            *READS,
+            *GENERATIONS,
+            *CEILINGS,
+            *INVOCATIONS,
+            *CEILINGED_INVOCATIONS,
+        ],
+    ),
     ("keyed", KEYED_ENV, READS + CEILINGS + CEILINGED_INVOCATIONS),
     ("browser", BROWSER_ENV, BROWSER),
 ]

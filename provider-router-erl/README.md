@@ -89,8 +89,8 @@ relayed upstream body must survive the round trip unchanged, and a digest is tak
   command). Three environments — **bare**, where every modality falls to the placeholder;
   **keyed**, where a ceiling of zero refuses the paid rung without dialing it; and **browser**,
   where one web origin may read the answers. Between them they cover the five generation routes,
-  the five reads, the 308 off the legacy manifest path and the refusal of an unreadable ceiling. Nothing in the capture opens a socket to a vendor, so it is reproducible
-  and free.
+  the five reads, the 308 off the legacy manifest path and the refusal of an unreadable ceiling.
+  Nothing in the capture opens a socket to a vendor, so it is reproducible and free.
 - `console/src/fixtures/provider-router.session.json` is pinned separately: it is a *third*
   party's copy of the same exchange, replayed by the conformance console instead of opening a
   socket. The Erlang router has to satisfy the identical fixture, or the console's scenario has

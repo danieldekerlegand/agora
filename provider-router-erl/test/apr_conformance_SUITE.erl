@@ -124,14 +124,17 @@ assert_exchange(Port, Exchange) ->
               end
       end, apr_json:kvs(apr_json:get(<<"response_headers">>, Exchange))),
     %% A permission the Python router did not give is as much a difference as a missing one.
-    Given = [Name || {"access-control-" ++ _ = Name, _} <- Headers],
-    Pinned = [Name || {<<"access-control-", _/binary>> = Name, _}
-                          <- apr_json:kvs(apr_json:get(<<"response_headers">>, Exchange))],
-    case lists:sort([list_to_binary(Name) || Name <- Given]) =:= lists:sort(Pinned) of
+    Given = lists:sort([list_to_binary(Name) || {Name, _} <- Headers, is_permission(Name)]),
+    Pinned = lists:sort([Name || {Name, _} <- apr_json:kvs(apr_json:get(<<"response_headers">>, Exchange)),
+                                 is_permission(binary_to_list(Name))]),
+    case Given =:= Pinned of
         true -> ok;
         false -> ct:fail({permission_diff, Method, Path, Given, Pinned})
     end,
     ok.
+
+is_permission("access-control-" ++ _) -> true;
+is_permission(Name) -> Name =:= "vary".
 
 %% The pinned Python body, with every member `apr_routes:divergences/0' declares for this path
 %% rewritten to the bytes this router answers with. Everything else is still compared exactly,

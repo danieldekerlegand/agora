@@ -1187,7 +1187,7 @@
       "name": "browser",
       "env": {
         "AGORA_ENV_FILE": "/nonexistent/agora-conformance/.env",
-        "AGORA_ALLOWED_ORIGINS": "https://console.example, http://localhost:5173/"
+        "AGORA_ALLOWED_ORIGINS": "*, http://localhost:5173/"
       },
       "exchanges": [
         {
@@ -1259,6 +1259,55 @@
             "vary": "Origin"
           },
           "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/a2a",
+          "headers": {
+            "Origin": "http://localhost:5173"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "access-control-allow-origin": "http://localhost:5173",
+            "access-control-expose-headers": "*",
+            "vary": "Origin"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "POST",
+          "path": "/a2a",
+          "headers": {
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST"
+          },
+          "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "message/send",
+            "params": {
+              "message": {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "what is the agora commons?"
+                  }
+                ],
+                "messageId": "agora-corpus-message",
+                "kind": "message",
+                "fromAgent": "agora-console"
+              }
+            }
+          },
+          "status": 200,
+          "response_headers": {
+            "access-control-allow-origin": "http://localhost:5173",
+            "access-control-expose-headers": "*",
+            "vary": "Origin"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"id\":\"task-e1a8c56c380c57fc\",\"contextId\":\"ctx-e1a8c56c380c57fc\",\"kind\":\"task\",\"status\":{\"state\":\"completed\",\"message\":{\"role\":\"agent\",\"parts\":[{\"kind\":\"text\",\"text\":\"[agora placeholder] no paid, mlx-serve or local backend was available; this is a deterministic stand-in for request a1c4d3e75997.\"}],\"messageId\":\"msg-e1a8c56c380c57fc\",\"kind\":\"message\",\"fromAgent\":\"agora:agent:provider-router\"}},\"metadata\":{\"agora\":{\"modality\":\"text\",\"tier\":\"placeholder\",\"provider\":\"placeholder\",\"model\":\"placeholder-text\",\"attempts\":[{\"tier\":\"paid\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"no API key for any text vendor (openai, anthropic, groq, gemini, replicate)\"},{\"tier\":\"mlx\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"mlx-serve base URL not set\"},{\"tier\":\"local\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"ollama base URL not set\"},{\"tier\":\"placeholder\",\"provider\":\"placeholder\",\"ok\":true,\"dialed\":true}],\"cost\":{\"currency\":\"budget_units\",\"budget_units\":null,\"projected_units\":0.0,\"actual_units\":0.0,\"projected\":{\"units\":0.0,\"unit\":\"token\",\"quantity\":1031.428571,\"rate\":0.0,\"unpriced\":false,\"estimate\":true},\"actual\":{\"units\":0.0,\"unit\":\"token\",\"quantity\":0.0,\"rate\":0.0,\"unpriced\":false,\"estimate\":false}}},\"protocolVersion\":\"1.1\"}}}"
         },
         {
           "method": "GET",

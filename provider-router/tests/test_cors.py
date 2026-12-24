@@ -43,6 +43,15 @@ def test_a_repeated_origin_is_not_the_listed_one(
     assert "access-control-allow-origin" not in client.get("/health", headers=twice).headers
 
 
+def test_repeated_requested_headers_are_all_allowed(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(ALLOWED_ORIGINS_ENV, PAGE)
+    asked = [("Access-Control-Request-Headers", name) for name in ("a", "b")]
+    preflight = client.options("/a2a", headers=[*PREFLIGHT.items(), *asked])
+    assert preflight.headers["access-control-allow-headers"] == "a, b"
+
+
 def test_a_stream_reaches_a_listed_page(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

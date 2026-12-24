@@ -145,10 +145,14 @@ configuration and stops there; the call is yours, and it goes straight to the ro
 
 The final move is proof. The **conformance console** runs a scenario against the *real*
 connections between services and asserts that the invariants held — it observes the actual wire,
-it is not a hub sitting in the middle. Bring up the UI (it discovers the router at
-`127.0.0.1:8000`) and run the round-trip that ships with it:
+it is not a hub sitting in the middle. A browser only lets the page read a router that lists the
+page's origin, so stop the router from Step 1 and start it again with that set. Then bring up the
+UI (it discovers the router at `127.0.0.1:8000`) and run the round-trip that ships with it:
 
 ```sh
+AGORA_ALLOWED_ORIGINS=http://localhost:5173 uv run --project provider-router agora-provider-router
+
+# In a second terminal:
 npm run dev -w @agora/console
 # In the UI, run `kcs:provider-router-roundtrip`: discover the router through the registry,
 # dial its address under a zero-unit budget ceiling, and assert the zero-spend tier served the
@@ -169,7 +173,7 @@ console.log(run.report.address, run.report.verdict);   // a citable sha256-… r
 ```
 
 The scenarios that ship are **illustrative, not normative** — they demonstrate the machinery.
-Fourteen do: the two the commons authored (`kcs:provider-router-roundtrip` and
+Fifteen do: the two the commons authored (`kcs:provider-router-roundtrip` and
 `kcs:sample-pipeline`, used above) plus thirteen encodings of koine's hand-walked pressure tests.
 You write your own scenarios against your own services, naming each participant by its identity.
 The enumeration and what each one proves are in
