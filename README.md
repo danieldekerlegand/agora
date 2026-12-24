@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**9 of 56 items done** — 28 todo · 2 in-progress · 8 review · 6 decision owed · 1 blocked · 2 parked · 9 done. *Updated 2026-12-24 20:22.*
+**9 of 56 items done** — 28 todo · 1 in-progress · 9 review · 6 decision owed · 1 blocked · 2 parked · 9 done. *Updated 2026-12-24 20:27.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="9 of 56 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `kcb-0-5-reader` | 5 | claude-code · cloud session | 2026-12-24 20:22 | The KCB reader and the LiteLLM adapter are each in their fifth and last review round. Eight items await the operator. |
+| Backlog waves 2–4, then the UI track | ▶ active | `kcb-0-5-reader` | 5 | claude-code · cloud session | 2026-12-24 20:27 | The LiteLLM adapter used its five rounds and moved to the operator, so nine items await a decision. The KCB reader is in its fifth round. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -63,7 +63,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 2 | `studio-link-vs-callee` | Studio: a connection reads 'up' when only the callee answers<br>*Done when: no row's status can be read as a claim about the dialer or the link.* · rounds 8 → 8 → 8 → 9 → 9 | done | fix | issue #3 |
 | 2 | `studio-visibility-vocab` | Studio: tell a deliberately closed peer from one that is down<br>*Five rounds, last 9 with nothing left to fix; it came one round too late for two in a row.* · rounds 6 → 8 → 8 → 8 → 9 | review | feature | issue #4 |
 | 2 | `trainer-unlabelled-input` | Trainer: an unlabelled base, pack or media input is skipped by the licence union, and all-unlabelled reads as public-domain<br>*Done when: an input with no licence counts as the most restrictive class at admission, a deployment's allowlist refuses it by name, and the model's lineage says a licence was missing instead of omitting it.* · rounds 7 → 6 → 8 → 9 → 9 | done | fix | found by agora-main (resolve.py union_license, licensing.py union_class) |
-| 2 | `litellm-extra-in-ci` | Run the Python router's 20 [litellm] tests somewhere: no gate installs the extra, so they always skip<br>*Done when: the 20 tests run in the gate everywhere, none skips, and whatever they catch is fixed.* · rounds 6 → 6 → 4 → 6 | in-progress | fix | found by agora-main |
+| 2 | `litellm-extra-in-ci` | Run the Python router's 20 [litellm] tests somewhere: no gate installs the extra, so they always skip<br>*Five review rounds: 6, 6, 4, 6, 6. The tests run in the gate and none skips. They and the reviews caught a key leak and several ways past the ceiling; all are fixed, the last three not re-reviewed. Accept as is, or ask for another round?* · rounds 6 → 6 → 4 → 6 → 6 | review | fix | found by agora-main |
 | 2 | `ci-skip-check-test` | Test check-no-skips.mjs against one line per skip form; add a scheduled CI run so koine moving turns main red by itself<br>*Done when: each skip form the script claims to catch has a test that fails without it, and main is checked daily without a push.* · rounds 8 → 9 → 9 | done | fix | ci-gates-for-real round 5 |
 | 3 | `kgp-0-7-licence-classes` | KGP 0.7: multi-class licence classifier and kgp:holdsLicenseClass (TS + Python) | todo | unblock | koine INT-8 |
 | 3 | `kinp-0-5-activity-kind` | KINP 0.5: add the activity kind; stop minting run/ spellings | todo | unblock | schemas/src/versions.ts DECLARED_LAGS |

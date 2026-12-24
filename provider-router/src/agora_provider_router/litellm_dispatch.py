@@ -236,6 +236,10 @@ async def _via_litellm(
             f"{backend.modality} adapter only dials the vendor's own address"
         )
     litellm = _load()
+    if backend.provider == "replicate":
+        # `_request_fields` wrote the whole prompt. Without this entry LiteLLM would wrap it in a
+        # chat template, fetched from Hugging Face for a model it does not know.
+        litellm.custom_prompt_dict[backend.model] = {}
     if (backend.provider, backend.modality) == ("runway", "image"):
         _bound_runway_polling(timeout)
     # The model is taken from the *backend*, never from the body: the ladder chose this rung,
@@ -265,25 +269,61 @@ async def _via_litellm(
 def _request_fields(backend: Backend, payload: Mapping[str, Any]) -> dict[str, Any]:
     """The caller's fields LiteLLM may see, saying the same length the ceiling was priced on.
 
-    A text length is stated even when the caller gave none: LiteLLM would otherwise ask Anthropic
-    for the model's maximum, many times what the ceiling admitted.
+    A length or size is stated even when the caller gave none, because LiteLLM's own default can
+    cost more than was priced: the model's maximum length for Anthropic, 1080p for a Runway image.
     """
-    from .cost import completion_tokens  # imported late: `cost` imports `backends`
+    from .cost import completion_tokens, measure  # imported late: `cost` imports `backends`
 
     allowed = REQUEST_FIELDS[backend.modality]
     fields = {key: value for key, value in payload.items() if key in allowed}
-    if backend.modality == "video" and "duration" in payload:
-        fields["seconds"] = payload["duration"]
+    if backend.modality == "video":
+        fields["seconds"] = int(measure("video", {**payload, "n": 1}))
+    if (backend.provider, backend.modality) == ("runway", "image"):
+        fields["ratio"] = _ratio_720p(fields.pop("size", None))
     if backend.modality == "text":
         fields["max_tokens"] = int(completion_tokens(payload))
         fields.update(_function_tools(fields.pop("tools", None)))
         if "tools" not in fields:
             fields.pop("tool_choice", None)
             fields.pop("parallel_tool_calls", None)
+        if "messages" not in fields and isinstance(payload.get("prompt"), str):
+            fields["messages"] = [{"role": "user", "content": payload["prompt"]}]
+        if backend.provider == "replicate":
+            prompt = _plain_prompt(fields.get("messages"))
+            fields["messages"] = [{"role": "user", "content": prompt}]
         if backend.provider == "gemini":
             # LiteLLM would create a cached prompt first, at an address it builds wrongly.
             fields["messages"] = _without(fields.get("messages"), "cache_control")
     return fields
+
+
+def _ratio_720p(size: Any) -> str:
+    """The 720p Runway ratio nearest an OpenAI ``size``. 720p is what the rate sheet prices; Runway
+    charges more for 1080p."""
+    width, _, height = str(size).partition("x")
+    if width.isdecimal() and height.isdecimal():
+        if int(width) < int(height):
+            return "720:1280"
+        if int(width) == int(height):
+            return "720:720"
+    return "1280:720"
+
+
+def _plain_prompt(messages: Any) -> str:
+    """A conversation as the one string a Replicate model takes: the text alone when there is one
+    message, else each turn under its role."""
+    turns: list[tuple[str, str]] = []
+    for message in messages if isinstance(messages, list) else []:
+        if not isinstance(message, Mapping):
+            continue
+        content = message.get("content")
+        parts = content if isinstance(content, list) else [{"text": content}]
+        texts = [part.get("text") for part in parts if isinstance(part, Mapping)]
+        text = "".join(text for text in texts if isinstance(text, str))
+        turns.append((str(message.get("role") or "user"), text))
+    if len(turns) == 1:
+        return turns[0][1]
+    return "\n\n".join([*(f"{role}: {text}" for role, text in turns), "assistant:"])
 
 
 def _function_tools(tools: Any) -> dict[str, Any]:
@@ -292,7 +332,7 @@ def _function_tools(tools: Any) -> dict[str, Any]:
     kept = [
         {"type": "function", "function": tool["function"]}
         for tool in (tools if isinstance(tools, list) else [])
-        if isinstance(tool, Mapping) and tool.get("type") == "function" and "function" in tool
+        if isinstance(tool, Mapping) and "function" in tool
     ]
     return {"tools": kept} if kept else {}
 
@@ -342,9 +382,10 @@ def _load() -> Any:
     never enables the adapter must pay neither.
 
     Enabling a vendor adapter is not leave to dial a host nobody configured, and LiteLLM dials
-    three on its own: GitHub at import, for a fresher price map, GitHub again for the beta headers
+    others on its own: GitHub at import, for a fresher price map, GitHub again for the beta headers
     an Anthropic request may need, and Hugging Face to count a Replicate answer's tokens. Each has
-    an offline copy, which is what it is told to use.
+    an offline copy, which is what it is told to use. `_via_litellm` stops the last one, Hugging
+    Face again for a Replicate chat template.
     """
     os.environ.setdefault(LOCAL_MAP_ENV, "True")
     os.environ.setdefault(LOCAL_BETA_HEADERS_ENV, "True")

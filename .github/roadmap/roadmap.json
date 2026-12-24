@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T20:22:57+00:00",
+  "updated": "2026-12-24T20:27:01+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -892,10 +892,10 @@
       "wave": 2,
       "id": "litellm-extra-in-ci",
       "title": "Run the Python router's 20 [litellm] tests somewhere: no gate installs the extra, so they always skip",
-      "status": "in-progress",
+      "status": "review",
       "category": "fix",
       "source": "found by agora-main",
-      "note": "Done when: the 20 tests run in the gate everywhere, none skips, and whatever they catch is fixed.",
+      "note": "Five review rounds: 6, 6, 4, 6, 6. The tests run in the gate and none skips. They and the reviews caught a key leak and several ways past the ceiling; all are fixed, the last three not re-reviewed. Accept as is, or ask for another round?",
       "rounds": [
         {
           "at": "2026-12-24T19:29:41+00:00",
@@ -924,6 +924,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "A borrowed text call could cost more than its ceiling, and structured output made the router fetch a file from GitHub"
+        },
+        {
+          "at": "2026-12-24T20:25:09+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 3,
+          "note": "A Runway image cost more than its ceiling; Replicate fetched prompt templates from Hugging Face and garbled multi-part messages"
         }
       ]
     },
@@ -1002,8 +1009,8 @@
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
       "round": 5,
-      "updatedAt": "2026-12-24T20:22:57+00:00",
-      "summary": "The KCB reader and the LiteLLM adapter are each in their fifth and last review round. Eight items await the operator."
+      "updatedAt": "2026-12-24T20:27:01+00:00",
+      "summary": "The LiteLLM adapter used its five rounds and moved to the operator, so nine items await a decision. The KCB reader is in its fifth round."
     }
   ]
 }

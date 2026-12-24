@@ -231,6 +231,7 @@ class FakeLiteLLM:
 
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
+        self.custom_prompt_dict: dict[str, Any] = {}
         self.surfaces: list[str] = []
         self.response: Any = Dumpable({"id": "borrowed"})
         #: Raised instead of answering — a vendor that took the call and failed it. The call
@@ -499,7 +500,7 @@ class TestTranslation:
         assert call["model"] == "runwayml/gen4_turbo", "the library's prefix, not agora's name"
         assert call["api_key"] == "rw-test"
         assert call["prompt"] == VIDEO_PROMPT["prompt"]
-        assert call["seconds"] == VIDEO_PROMPT["seconds"]
+        assert call["seconds"] == int(VIDEO_PROMPT["seconds"])
 
     def test_the_backend_model_wins_over_the_body(self, fake_litellm: FakeLiteLLM) -> None:
         """LiteLLM routes on a provider-qualified id a caller's ``model`` cannot spell."""
@@ -1334,6 +1335,70 @@ class TestAgainstTheRealLibrary:
         assert "lookup" in str(first["tools"])
         assert "earch" not in str(first["tools"])
         assert "tools" not in second
+        assert "tool_choice" not in second
+        assert "toolConfig" not in second
+
+    @pytest.mark.parametrize(
+        ("size", "ratio"),
+        [
+            (None, "1280:720"),
+            ("1280x720", "1280:720"),
+            ("1920x1080", "1280:720"),
+            ("1080x1920", "720:1280"),
+            ("1024x1024", "720:720"),
+            ("auto", "1280:720"),
+        ],
+    )
+    def test_a_runway_image_is_the_size_the_sheet_prices(
+        self, wire: Wire, size: str | None, ratio: str
+    ) -> None:
+        """5 credits at 720p and 8 at 1080p, which is what LiteLLM asks for by default."""
+        body = {"prompt": "a cat", "budget_units": 5000, **({"size": size} if size else {})}
+        completion = run(Router(config_for(**borrowed("runway"))).complete("image", body))
+        assert completion.backend.provider == "runway"
+        sent = json.loads(wire.requests[0].content)
+        assert sent == {"model": "gen4_image", "promptText": "a cat", "ratio": ratio}
+
+    @pytest.mark.parametrize(
+        ("stated", "sent"),
+        [({}, 5), ({"duration": "abc"}, 5), ({"duration": None, "seconds": 60}, 5), ({"n": 2}, 5)],
+        ids=str,
+    )
+    def test_a_video_always_states_the_length_priced(
+        self, wire: Wire, stated: dict[str, Any], sent: int
+    ) -> None:
+        body = {"prompt": "a cat", **stated}
+        run(Router(config_for(**borrowed("runway"))).complete("video", body))
+        assert json.loads(wire.requests[0].content)["duration"] == sent
+
+    @pytest.mark.parametrize("model", ["meta/meta-llama-3-70b-instruct", "deepseek-ai/deepseek-v3"])
+    def test_replicate_is_sent_plain_text_and_no_template_is_fetched(
+        self, wire: Wire, model: str
+    ) -> None:
+        """LiteLLM asks Hugging Face for the chat template of a model it does not know."""
+        env = borrowed("replicate") | {"AGORA_PROVIDER_REPLICATE_MODEL": model}
+        router = Router(config_for(**env))
+        part = {"type": "text", "text": "hello", "extra": "UNCOUNTED"}
+        turns = [
+            {"role": "system", "content": "be brief"},
+            {"role": "user", "content": [part, {"type": "text", "text": " there"}]},
+        ]
+        run(router.complete("text", {"messages": turns[1:]}))
+        run(router.complete("text", {"messages": turns}))
+        assert {request.url.host for request in wire.requests} == {"api.replicate.com"}
+        posts = [json.loads(r.content) for r in wire.requests if r.method == "POST"]
+        assert [post["input"]["prompt"] for post in posts] == [
+            "hello there",
+            "system: be brief\n\nuser: hello there\n\nassistant:",
+        ]
+
+    @pytest.mark.parametrize("vendor", ["anthropic", "gemini", "replicate"])
+    def test_a_completion_shaped_prompt_is_answered(self, wire: Wire, vendor: str) -> None:
+        completion = run(
+            Router(config_for(**borrowed(vendor))).complete("text", {"prompt": "hi there"})
+        )
+        assert completion.backend.provider == vendor
+        assert b"hi there" in wire.requests[0].content
 
     def test_the_ordinary_text_fields_reach_a_vendor_that_has_them(self, wire: Wire) -> None:
         body = {**PROMPT, "temperature": 0.25, "top_p": 0.5, "stop": ["END"]}

@@ -190,10 +190,15 @@ rest of the body is dropped:
 - `n` and `reasoning_effort` on a text request, and a vendor's own tools such as web search. They cost
   money the ceiling did not count. Your own `function` tools are passed through.
 
-A text request always states a length: yours, or the 1024 tokens it was priced at.
+A request always states the length it was priced at: yours, or 1024 tokens of text or 5 seconds of
+video. A Runway image is always made at 720p, the size its rate is for, in the shape nearest the `size`
+you asked for. Replicate is sent plain text, with each turn under its role when there are several.
 
-**Images given as a URL** are fetched by the router itself for Gemini, and for Anthropic when the URL
-is `http://`. LiteLLM refuses an address inside your network, and no key is sent. If callers should
+Keep LiteLLM's default HTTP transport. With its own `DISABLE_AIOHTTP_TRANSPORT` set, it resends a call
+after a dropped connection, so one ceiling could be paid twice.
+
+**Images and files given as a URL** can be fetched by the router itself: always for Gemini images, and
+for Anthropic with an `http://` image or a file URL. LiteLLM refuses an address inside your network, and no key is sent. If callers should
 not be able to make the router fetch public URLs either, leave the adapter off.
 
 It is **off by default and optional** for two reasons: 86 dependencies and ~166 MB is a
