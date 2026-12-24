@@ -8,11 +8,11 @@
  * red gate rather than a menu item that fails when somebody clicks it.
  *
  * Order is the order the console offers them: the cheapest real round-trip first, then the
- * multi-participant sample, then the twelve encoded koine pressure tests
+ * multi-participant sample, then the thirteen encoded koine pressure tests
  * (`../kcs/scenarios/`) in the order koine's own index lists them.
  *
  * Every entry is **neutral**. The first two are the commons' own sample cast — a runtime
- * ships the runner and a sample to prove it runs, not a particular deployment's. The twelve
+ * ships the runner and a sample to prove it runs, not a particular deployment's. The thirteen
  * koine encodings are cast from the KINP §3.4 *illustrative placeholder* namespaces, which
  * §3.4 states are "examples of what a registration looks like, not a reserved set"; they are
  * role names published in a contracts repo, so they may ship in a public runtime. An
