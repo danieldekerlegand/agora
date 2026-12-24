@@ -1,7 +1,7 @@
 /**
  * The spec viewer — pick a participant, read what it says it is.
  *
- * The graph says who is on the fabric and the health panel says whether their links work.
+ * The graph says who is on the fabric and the health panel says whether each far end answers.
  * This says what they *claim*: the koine contracts each participant advertises, cited to the
  * line of its own document that advertises them, and the documents themselves verbatim.
  *

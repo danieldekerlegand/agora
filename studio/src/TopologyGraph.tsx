@@ -68,7 +68,8 @@ export function TopologyGraph({ topology }: TopologyGraphProps) {
  * `discovered` versus `observed` is the honest difference between a manifest the registry
  * indexed and a peer the host merely saw traffic with, and `unreachable` reports a provider
  * that is indexed but published no endpoint — indexed and undialable is a real state, not an
- * error to hide. Aliases are the identities the KINP resolver folded into this one; showing
+ * error to hide. The operator's own `unwatchable` replaces it: that peer was never meant to be
+ * reachable from here. Aliases are the identities the KINP resolver folded into this one; showing
  * them is what keeps a merge legible instead of looking like a participant went missing.
  */
 function NodeRow({ node }: { node: TopologyNode }) {
@@ -77,7 +78,9 @@ function NodeRow({ node }: { node: TopologyNode }) {
       <span className="label">{labelOf(node)}</span>{' '}
       <span className="identity">{node.identity}</span>{' '}
       <span className="origin">{node.discovered ? 'discovered' : 'observed'}</span>
-      {node.discovered && !node.reachable ? (
+      {node.expected === 'unwatchable' ? (
+        <span className="unwatchable"> unwatchable by design</span>
+      ) : node.discovered && !node.reachable ? (
         <span className="unreachable"> unreachable</span>
       ) : null}
       {node.capabilities?.length ? (

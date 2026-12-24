@@ -229,7 +229,8 @@ export async function discoverNodes(
  * *any* of those addresses is, and carries the collapsed identities as
  * {@link TopologyNode.aliases} so the edges can be re-pointed at it. A name the resolver ruled to
  * be this entity is an alias even when nobody is indexed under it: a link stated against the name
- * a service had before it re-registered still means that service.
+ * a service had before it re-registered still means that service. That is why `stated`, the names
+ * links were given in, are put to the resolver along with the nodes.
  *
  * `based_on` is deliberately never joined. The firewall in identity.md §4.3 is that facts flow
  * across `same_as` and do not flow across lineage — a graph that merged a thing with what it
@@ -242,6 +243,7 @@ export async function discoverNodes(
 export async function resolveNodes(
   nodes: readonly TopologyNode[],
   resolver?: IdentityResolver | null,
+  stated: Iterable<string> = [],
 ): Promise<TopologyNode[]> {
   if (!resolver) return [...nodes];
 
@@ -261,10 +263,10 @@ export async function resolveNodes(
   };
 
   const canonical = new Map<string, string>();
-  for (const node of nodes) {
+  for (const identity of new Set([...nodes.map((node) => node.identity), ...stated])) {
     let answer: ResolvedIdentity | undefined;
     try {
-      answer = await resolver.resolve({ id: node.identity });
+      answer = await resolver.resolve({ id: identity });
     } catch {
       answer = undefined;
     }
@@ -272,12 +274,12 @@ export async function resolveNodes(
 
     const resolved = answer.id?.trim();
     if (resolved) {
-      canonical.set(node.identity, resolved);
-      join(node.identity, resolved);
+      canonical.set(identity, resolved);
+      join(identity, resolved);
     }
     for (const same of answer.sameAs ?? []) {
       const other = same?.trim();
-      if (other) join(node.identity, other);
+      if (other) join(identity, other);
     }
   }
 
@@ -349,7 +351,8 @@ export async function resolveNodes(
  *
  * Transport is the observation when the link carried one, and otherwise the transport the far
  * end's published address is dialed over — `transportOf` from the SDK, so the naming is the
- * one projection the whole tree shares rather than a second guess at it.
+ * one projection the whole tree shares rather than a second guess at it. A planned hop that has an
+ * address of its own already had that question answered, so an unnamed one stays unnamed.
  *
  * Links that come out as the same edge are drawn once. The edge keeps every name it was stated
  * under, and the first {@link Connection.expected} anybody gave it. No two edges share a name:
@@ -380,7 +383,8 @@ export function edgesOf(
     ];
     const edge: TopologyEdge = { from, to, scope };
 
-    const transport = link.transport?.trim() || transportAt(target);
+    const transport = 
+      link.transport?.trim() || (link.endpoint === undefined ? transportAt(target) : undefined);
     if (transport) edge.transport = transport;
     if (link.expected) edge.expected = link.expected;
     if (link.capability) edge.capability = link.capability;
@@ -552,7 +556,12 @@ export interface TopologyQuery {
  */
 export async function discoverTopology(options: TopologyQuery): Promise<Topology> {
   const found = await discoverNodes(options.discovery, options.query ?? {});
-  const nodes = await resolveNodes(found, options.resolver);
+  const stated = (options.observed?.connections ?? []).flatMap((link) => [link?.from, link?.to]);
+  const nodes = await resolveNodes(
+    found,
+    options.resolver,
+    stated.map((name) => name?.trim() ?? '').filter(Boolean),
+  );
 
   const paths: CapabilityPath[] = [];
   const plan = options.discovery.path;

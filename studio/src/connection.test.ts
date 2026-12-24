@@ -377,7 +377,7 @@ describe('an address the connection states for itself', () => {
     expect(edges[0]?.link?.transport).toBe('http');
   });
 
-  it('is dialed where a plan put it, though the provider hosts nothing else', async () => {
+  it('is a capability’s own only when its provider publishes no other', async () => {
     const own = 'https://plain.example/capability';
     const graph = topologyOf({ nodes: [CARD, SILENT] });
     const hop = { from: CARD.identity, to: SILENT.identity, scope: 'internal' as const };
@@ -418,6 +418,15 @@ describe('what only the host can say about a far end', () => {
   it('shows what stopped the host reading a peer, even with no probe', () => {
     const { edges } = unwatchedConnections(linked({ ...SILENT, problem: 'fetch failed' }));
     expect(edges[0]?.health).toEqual({ status: 'down', detail: 'fetch failed' });
+  });
+
+  it('keeps the host’s words where a probe declines, and prefers what a dial says', async () => {
+    const graph = linked({ ...SERVER, problem: 'fetch failed' });
+    const declined = await monitorConnections(graph, { probe: () => undefined });
+    expect(declined.edges[0]?.health).toEqual({ status: 'down', detail: 'fetch failed' });
+
+    const probe = () => ({ answered: true, status: 200 });
+    expect((await monitorConnections(graph, { probe })).edges[0]?.health.status).toBe('up');
   });
 
   it('lets one connection override what its far end says', async () => {

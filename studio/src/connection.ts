@@ -40,19 +40,23 @@ import type { Topology, TopologyEdge, TopologyNode } from './topology.ts';
  * How one connection is doing.
  *
  * `up` — the far end answered its own opening leg cleanly. `degraded` — it answered, but with
- * a refusal, an error status or a protocol-level error: the link carried a round trip, so it
- * is the service that is unwell rather than the connection. `down` — nothing came back at all.
+ * a refusal, an error status or a protocol-level error: somebody is there, and unwell. `down` — nothing came back at all.
  * `unknown` — nobody looked, or there was no address to look at. `unwatchable` — the operator said
  * it cannot be watched from here, so nobody was meant to look.
  */
 export type ConnectionStatus = 'up' | 'degraded' | 'down' | 'unknown' | 'unwatchable';
 
 /** Why there is no reading. Kept apart from the prose, because the log treats them differently. */
-export type Unwatched = 'not-probed' | 'no-address' | 'no-reading' | 'by-design';
+export type Unwatched =
+  | 'not-probed'
+  | 'no-address'
+  | 'undialable'
+  | 'no-reading'
+  | 'by-design';
 
 /** What one direct dial of a peer's own published address returned. */
 export interface Observation {
-  /** True when the far end answered at all — the link carried a round trip. */
+  /** True when the far end answered at all, however unhappily. */
   answered: boolean;
   /** The status it answered with, when it answered one. */
   status?: number;
@@ -162,15 +166,16 @@ export function healthOf(observation?: Observation | null): ConnectionHealth {
 /**
  * Where to dial for one connection, or nothing when there is nowhere.
  *
- * The endpoint a planned hop named wins, then the edge's own transport when the far end published
- * an address for it — those are the link the two participants actually hold. Otherwise the SDK's
- * preference order decides, and every address the KINP resolver folded into this node is tried
- * before giving up.
+ * The edge's own transport wins when the far end published an address for it — that is the
+ * link the two participants actually hold. Otherwise the SDK's preference order decides, and
+ * every address the KINP resolver folded into this node is tried before giving up.
  *
  * Last comes any other address the provider published. `endpointFor` rightly ignores
  * those, because it answers where to *invoke* and KCB's verbs run over MCP or A2A. Watching asks
  * less: a provider serving only `http` is one GET away from saying it is there. `manifest` is
- * tried first, being a document that a plain GET is meant to fetch. 
+ * tried first, being a document that a plain GET is meant to fetch. A planned hop's own capability
+ * endpoint is left for when the provider publishes nothing else: the question is whether the
+ * provider is there, and that address is for invoking.
  *
  * Only `http(s)` addresses are candidates, at every step. A web request cannot reach any other
  * scheme, and a dial that could never work must not be blamed on the peer.
@@ -186,10 +191,6 @@ export function directLink(
   if (!node) return undefined;
 
   const spoken = edge.transport;
-  if (edge.endpoint !== undefined && isWeb(edge.endpoint)) {
-    const link: DirectLink = { identity: node.identity, endpoint: edge.endpoint };
-    return spoken === undefined ? link : { ...link, transport: spoken };
-  }
   const addresses: readonly ProviderAddress[] = [node.address, ...(node.alsoAt ?? [])].map(
     (address) => ({
       ...address,
@@ -218,6 +219,9 @@ export function directLink(
       published.find(([name]) => name === 'manifest') ?? published[0] ?? [];
     if (transport && endpoint) return { identity: node.identity, endpoint, transport };
   }
+  if (edge.endpoint !== undefined && isWeb(edge.endpoint)) {
+    return { identity: node.identity, endpoint: edge.endpoint };
+  }
   return undefined;
 }
 
@@ -236,10 +240,19 @@ function undialed(
     return { status: 'unwatchable', detail: BY_DESIGN, unwatched: 'by-design' };
   }
   if (link) return undefined;
-  // Somebody did look, and what they learned is that it could not be read.
+  return node?.reachable || edge.endpoint !== undefined
+    ? unread(node, UNDIALABLE, 'undialable')
+    : unread(node, NO_ADDRESS, 'no-address');
+}
+
+/** The reading where no dial told us anything: the host's own failure to read it, or `unknown`. */
+function unread(
+  node: TopologyNode | undefined,
+  detail: string,
+  unwatched: Unwatched,
+): ConnectionHealth {
   if (node?.problem) return { status: 'down', detail: node.problem };
-  const detail = node?.reachable || edge.endpoint !== undefined ? UNDIALABLE : NO_ADDRESS;
-  return { status: 'unknown', detail, unwatched: 'no-address' };
+  return { status: 'unknown', detail, unwatched };
 }
 
 /**
@@ -266,11 +279,8 @@ export async function monitorConnections(
   const edges = await Promise.all(
     topology.edges.map(async (edge): Promise<MonitoredEdge> => {
       const link = directLink(edge, nodes);
-      const unlooked = undialed(
-        edge,
-        link,
-        nodes.find((node) => node.identity === edge.to),
-      );
+      const node = nodes.find((candidate) => candidate.identity === edge.to);
+      const unlooked = undialed(edge, link, node);
       if (unlooked || !link) return { ...edge, health: unlooked ?? healthOf() };
 
       let observation: Observation | undefined;
@@ -280,8 +290,7 @@ export async function monitorConnections(
         observation = { answered: false, reason: reasonOf(error) };
       }
       if (!observation) {
-        const health = { status: 'unknown', detail: NO_READING, unwatched: 'no-reading' } as const;
-        return { ...edge, health };
+        return { ...edge, health: unread(node, NO_READING, 'no-reading') };
       }
       return { ...edge, link, health: healthOf(observation) };
     }),
@@ -305,8 +314,9 @@ export function unwatchedConnections(topology: Topology): MonitoredTopology {
     nodes: [...nodes],
     edges: edges.map((edge) => {
       const node = nodes.find((candidate) => candidate.identity === edge.to);
-      const stated = undialed(edge, directLink(edge, nodes), node);
-      return { ...edge, health: stated && stated.status !== 'unknown' ? stated : healthOf() };
+      const stated = undialed(edge, undefined, node);
+      const health = stated?.status === 'unknown' ? undefined : stated;
+      return { ...edge, health: health ?? healthOf() };
     }),
   };
 }

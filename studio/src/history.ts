@@ -107,7 +107,7 @@ export function trackConnections(
     const priors = (reading.statedAs ?? [key]).flatMap((name) => before.get(name) ?? []);
     // Two rows that became one keep the history of the one somebody was watching.
     const prior = priors.find((record) => record.link) ?? priors[0];
-    const edge = withdrawn(reading, prior, monitored);
+    const edge = withdrawn(reading, prior);
     const at = edge.health.at ?? now();
     const unchanged = prior !== undefined && prior.health.status === edge.health.status;
     const held = unchanged ? prior.since : at;
@@ -129,22 +129,12 @@ export function trackConnections(
 /**
  * The edge as the log reads it: a far end that was dialed before and has no address now is `down`.
  * With nothing left to name its transport, the row keeps the one it last had.
- *
- * An address somebody on the graph still publishes was not withdrawn. The service moved to another
- * name and no resolver tied the two, so all that is known of the old name is that nobody looked.
  */
-function withdrawn(
-  edge: MonitoredEdge,
-  prior: ConnectionRecord | undefined,
-  { nodes }: MonitoredTopology,
-): MonitoredEdge {
+function withdrawn(edge: MonitoredEdge, prior: ConnectionRecord | undefined): MonitoredEdge {
   if (edge.link || !prior) return edge;
   const transport = edge.transport ?? prior.transport;
   const named: MonitoredEdge = transport === undefined ? edge : { ...edge, transport };
-  const last = prior.link?.endpoint;
-  if (edge.health.unwatched !== 'no-address' || last === undefined) return named;
-  const published = nodes.flatMap((node) => [node.address, ...(node.alsoAt ?? [])]);
-  if (published.some(({ endpoints }) => Object.values(endpoints).includes(last))) return named;
+  if (edge.health.unwatched !== 'no-address' || !prior.link) return named;
   return { ...named, health: { status: 'down', detail: WITHDRAWN } };
 }
 

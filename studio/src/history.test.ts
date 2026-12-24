@@ -280,17 +280,29 @@ describe('a far end whose address goes away', () => {
     expect(apart.map((record) => record.health.status)).toEqual(['down', 'down']);
   });
 
-  it('is not declared while somebody on the graph still publishes that address', async () => {
-    const before = await pass(null, fabric(PEER), 1_000, up);
-    // The service re-registered as somebody else, and no resolver says the two are one.
-    const moved = { ...OTHER, address: { identity: OTHER.identity, endpoints: { mcp } } };
-    const graph = topologyOf({
-      nodes: [CALLER, GONE, moved],
-      observed: { connections: [{ from: CALLER.identity, to: PEER.identity }] },
-    });
-    const after = only(await pass(before, graph, 2_000, up));
+  it('is still declared when a neighbour publishes the same address', async () => {
+    const beside = { ...OTHER, address: { identity: OTHER.identity, endpoints: { mcp } } };
+    const graph = (peer: TopologyNode): Topology =>
+      topologyOf({
+        nodes: [CALLER, peer, beside],
+        observed: { connections: [{ from: CALLER.identity, to: PEER.identity }] },
+      });
+    const before = await pass(null, graph(PEER), 1_000, refused);
+    const after = trackConnections(
+      before,
+      await monitorConnections(graph(GONE), { probe: () => up }),
+      { now: () => 61_000 },
+    );
+    expect(only(after).health.status).toBe('down');
+    expect(only(after).heldMs).toBe(60_000);
+  });
+
+  it('is not declared of a peer that still publishes one studio cannot dial', async () => {
+    const before = await pass(null, fabric(PEER), 1_000, refused);
+    const moved = { ...found({ events: 'wss://peer.example' }), reachable: true };
+    const after = only(await pass(before, fabric(moved), 2_000, up));
     expect(after.health.status).toBe('unknown');
-    expect(after.errors).toEqual([]);
+    expect(after.errors.map((error) => error.detail)).toEqual(['refused']);
   });
 
   it('keeps the watched history when an unwatched row merges into it', async () => {

@@ -20,6 +20,7 @@ import { Stage } from './Stage.tsx';
 import { EMPTY_BACKBONE, type Backbone } from './backbone.ts';
 import { STUDIO_CONFIG_FORMAT, readStudioConfig } from './config.ts';
 import {
+  httpProbe,
   monitorConnections,
   type ConnectionProbe,
   type Observation,
@@ -297,6 +298,65 @@ describe('the panel follows the statuses as they change', () => {
     await waitFor(() => expect(rows()[0]).toContain('far end down'));
     expect(rows()[0]).toContain('no longer publishes the address it was dialed at');
   });
+
+  it('follows a service that re-registered under a name only the old one resolves to', async () => {
+    const old = 'sample:agent:server-old';
+    const resolver: IdentityResolver = {
+      resolve: ({ id }) =>
+        ({ id: id === old ? SERVER.identity : id, sameAs: [] }) as unknown as ResolvedIdentity,
+    };
+    const observed = { connections: [{ from: CLIENT.identity, to: old }] };
+    render(
+      <App
+        discovery={{ discovery: indexed(), resolver, observed }}
+        monitor={{ probe: answering({ answered: true, status: 200 }) }}
+      />,
+    );
+    await waitFor(() => expect(rows()[0]).toContain('far end up'));
+  });
+
+  /** The row, and what was dialed, for a planned hop to a capability at an address of its own. */
+  async function planned(endpoints: Record<string, string>) {
+    const own = 'https://server.example/api/say';
+    const media = { plane: 'media' as const, media_types: ['audio/wav'] };
+    const registry = createRegistry();
+    registry.register({
+      ...CLIENT,
+      capabilities: [
+        { name: 'render', inputs: [{ plane: 'media', media_types: ['audio/midi'] }], outputs: [media] },
+      ],
+    });
+    registry.register({
+      ...SERVER,
+      endpoints,
+      capabilities: [
+        { name: 'say', endpoint: own, inputs: [media], outputs: [{ plane: 'knowledge' }] },
+      ],
+    });
+    const dialed: string[] = [];
+    const probe = httpProbe((url, init) => {
+      dialed.push(`${init?.method ?? 'GET'} ${url}`);
+      return Promise.resolve({ ok: true, status: 200 });
+    });
+    const from = { plane: 'media' as const, mediaType: 'audio/midi' };
+    const routes = [{ from, to: { plane: 'knowledge' as const } }];
+    render(<App discovery={{ discovery: registry, routes }} monitor={{ probe }} />);
+    await waitFor(() => expect(rows()[0]).toContain('far end up'));
+    return { row: rows()[0], dialed };
+  }
+
+  it('asks a provider at its own address, never by a handshake at a capability’s', async () => {
+    const http = 'https://server.example/api';
+    const { row, dialed } = await planned({ mcp: 'https://server.example/mcp', http });
+    expect(dialed).toEqual(['POST https://server.example/mcp']);
+    expect(row).toContain('far end up at its mcp address');
+  });
+
+  it('says so when a capability’s own address is the only one there is', async () => {
+    const { row, dialed } = await planned({});
+    expect(dialed).toEqual(['GET https://server.example/api/say']);
+    expect(row).toContain('far end up at the capability’s own address');
+  });
 });
 
 describe('a peer the config marks unwatchable', () => {
@@ -311,6 +371,8 @@ describe('a peer the config marks unwatchable', () => {
   it('reads so on the page a config alone draws, with nothing watching anything', () => {
     render(<App backbone={backbone} />);
     expect(rows()[0]).toContain('unwatchable by design');
+    // On the participant's own row too, which is the only place a peer with no links has.
+    expect(screen.getAllByText('unwatchable by design')).toHaveLength(1);
   });
 
   it('reads so beside discovery whose host supplied no probe', async () => {

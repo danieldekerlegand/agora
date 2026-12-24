@@ -52,7 +52,8 @@ Studio does not, and it validates them where it shows them rather than trusting 
 `expected` is your own word on whether a peer can be watched from where Studio runs. Mark a peer
 that is closed on purpose `unwatchable` and connections to it read *unwatchable by design* and are
 never dialed, so `unknown` is left for the ones worth looking into. The same field
-on a connection overrides its far end's. Studio never infers it. A host that hands in its own
+on a connection overrides its far end's, and where two connections are drawn as one the first mark
+wins. Studio never infers it. A host that hands in its own
 `discovery.observed` replaces the config's picture, so it carries these marks itself.
 
 That file **lives with you**, in the project whose fabric it describes; nothing like it ships
@@ -85,7 +86,7 @@ keeps them examples, which is that with no config Studio is still empty.
 | `src/backbone.ts` | the runtime picture — participants, connections, and the normalizer over whatever the caller handed in (defaults to empty) |
 | `src/Stage.tsx` | what the stage shows: the empty first-run state, else the graph (discovery's answer when there is one, else the configured cast projected into the same shape) with the connection health panel and the spec viewer beneath it |
 | `src/TopologyGraph.tsx` | the graph itself, drawn: nodes with what discovery knows about them, edges with their transport, scope, capability and plane |
-| `src/connection.ts` | per-connection health: where a *peer* dials each link, the probe seam, and the status one observation implies (`up` / `degraded` / `down` / `unknown` / `closed`) |
+| `src/connection.ts` | per-connection health: where a *peer* dials each link, the probe seam, and the status one observation implies (`up` / `degraded` / `down` / `unknown` / `unwatchable`) |
 | `src/history.ts` | the connection log — the pure fold that turns a sequence of passes into uptime and a bounded list of recent failures |
 | `src/useConnections.ts` | `useConnections` — one monitoring pass per graph, folded into that log; the health half of the churn seam |
 | `src/Connections.tsx` | the health panel: one row per connection, with its status, its uptime and what the far end said when it broke |
@@ -155,14 +156,16 @@ Three limits of that reading are stated rather than hidden:
   whether the near end is running.
 - **Watching is not invoking.** A provider that publishes neither `mcp` nor `a2a` is watched with a
   GET of another `http(s)` address it does publish (its `manifest` first), and the row names which.
-  There, `degraded` may only mean that nothing is served at that exact path. Peers still invoke
-  over MCP or A2A only. Nothing but an `http(s)` address is ever dialed.
+  There, `degraded` may only mean that nothing is served at that exact path. Peers still invoke over
+  MCP or A2A only. Nothing but an `http(s)` address is ever dialed, and a capability's own address
+  only when its provider publishes no other.
 - **An address that disappears is an outage.** A far end that was dialed before and now publishes no
   address reads `down` and keeps its history, because a connection is logged under the name it was
   stated by and not under the address it currently resolves to. Only one that never published an
   address is `unknown`. List the peer in `observed.participants`: a peer known only from the index
-  leaves the graph with it, and takes its rows along. A host that knows why it could not read a peer passes the error as that participant's `problem`,
-  and the row shows it, probe or no probe.
+  leaves the graph with it, and takes its rows along. A host that knows why it could not read a peer
+  passes the error as that participant's `problem`, and the row reads `down` with it unless a dial
+  says otherwise.
 
 `trackConnections` folds the passes into the two things a moment cannot carry: **uptime**, timed
 from the first reading that saw the current status and reset the instant it changes, and the
@@ -231,8 +234,8 @@ they populate everything else here — they describe a fabric, and every view re
 
 ## What a participant says it is
 
-The graph says who is there and the health panel says whether their links work. The spec viewer
-says what each participant **claims**: the koine contracts it advertises, and the documents it
+The graph says who is there and the health panel says whether each far end answers. The spec
+viewer says what each participant **claims**: the koine contracts it advertises, and the documents it
 advertised them in.
 
 Every claim is read off the participant's own publications and cited to the path that produced

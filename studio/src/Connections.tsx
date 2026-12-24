@@ -68,6 +68,9 @@ function ConnectionRow({ connection }: { connection: ConnectionRecord }) {
   const uptime = uptimeOf(connection);
   const dialed = health.unwatched === undefined ? connection.link?.transport : undefined;
   const probed = dialed === connection.transport ? undefined : dialed;
+  const hosted = connection.link !== undefined && connection.link.transport === undefined;
+  // One reading has held for no time yet, and "for 0ms" would read as a measurement.
+  const held = connection.heldMs || undefined;
 
   return (
     <>
@@ -77,9 +80,11 @@ function ConnectionRow({ connection }: { connection: ConnectionRecord }) {
       {health.unwatched !== 'by-design' ? <span className="subject"> far end</span> : null}
       <span className="status"> {health.status}</span>
       {probed !== undefined ? <span className="probed"> at its {probed} address</span> : null}
-      {uptime !== undefined ? <span className="uptime"> for {elapsed(uptime)}</span> : null}
-      {uptime === undefined && connection.heldMs !== undefined ? (
-        <span className="held"> for {elapsed(connection.heldMs)}</span>
+      {hosted && health.unwatched === undefined ? (
+        <span className="probed"> at the capability’s own address</span>
+      ) : null}
+      {held !== undefined ? (
+        <span className={uptime !== undefined ? 'uptime' : 'held'}> for {elapsed(held)}</span>
       ) : null}
       {health.latencyMs !== undefined ? (
         <span className="latency"> {Math.round(health.latencyMs)}ms</span>
