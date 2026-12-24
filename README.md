@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**5 of 49 items done** — 34 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-23 23:30.*
+**5 of 49 items done** — 34 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-24 09:29.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="5 of 49 items done">
 
@@ -18,7 +18,9 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 ### Where things stand
 
-*No loop is running on this repo.* Next up: merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.
+| Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
+|---|---|---|---|---|---|---|
+| Backlog waves 2–4, then the UI track | ▶ active | `merge-koine-catchup` | 1 | claude-code · cloud session | 2026-12-24 09:29 | Merged; the full gate is green locally against koine HEAD, Erlang included. Round 1 critic running. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -50,7 +52,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 1 | `koine-proposals-handoff` | Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine | decision | unblock | docs/reference/uncontracted-surfaces.md, kft-findings-for-koine.md |
 | 1 | `studio-console-merge` | Keep Studio and the console separate, or merge them into one shell | decision | feature | backlog scan 2026-12-23 |
 | 1 | `adopt-replace-list` | Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search) | decision | replace | rosetta DECISIONS (agora) |
-| 2 | `merge-koine-catchup` | Merge feat/pl-agora-koine-catchup: provenance re-copy, KGP held 0.6.0, KCB declared 0.5.9<br>*make check is red on main against koine 5909ce9 until this lands* | in-progress | fix | origin/feat/pl-agora-koine-catchup |
+| 2 | `merge-koine-catchup` | Merge feat/pl-agora-koine-catchup: provenance re-copy, KGP held 0.6.0, KCB declared 0.5.9<br>*Done when: the branch is merged, make check is green against koine HEAD with the Erlang gate actually run, and every held pin is declared against the koine version read.* | in-progress | fix | origin/feat/pl-agora-koine-catchup |
 | 2 | `ci-gates-for-real` | Hosted CI runs the real gates (24/24 runs failed; OTP missing in CI) | todo | fix | rosetta gauntlet-loops/agora.md |
 | 2 | `roadmap-reconcile` | Mark the 87 row done; record counts 42→45; dates | todo | fix | ROADMAP.md |
 | 2 | `readme-status-stale` | README Status still calls the telemetry reader provisional; console README lists spans.ts as proposed | todo | fix | README.md, console/README.md |
