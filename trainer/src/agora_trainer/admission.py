@@ -95,7 +95,8 @@ def _effective_egress(job: dict[str, Any], resolved: ResolvedInputs) -> tuple[st
                 code="egress-assertion",
                 path="/compute/egress",
                 message=(
-                    "compute.egress asserts 'exportable' but an input (data or base) is local-only "
+                    "compute.egress asserts 'exportable' but an input (data, base or resume "
+                    "checkpoint) is local-only "
                     "(KFT §4.2, FT-B); the assertion is verified against the data and rejected on "
                     "violation, never honored blindly"
                 ),

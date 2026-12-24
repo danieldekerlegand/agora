@@ -112,6 +112,14 @@ class TestTheAdmissionPosture:
         ):
             assert f"{ref} declares no license" in problem.message
 
+    def test_a_header_with_no_records_entry_is_pointed_at_where_it_is(self) -> None:
+        job = valid_text_job()
+        job["dataset"]["header"] = [exhaust_header(license="CC-BY-NC-4.0")]
+        job["dataset"].pop("records", None)
+        policy = LicensePolicy(allowlist=("permissive", "proprietary"))
+        admission = admit(job, licenses=policy)
+        assert [problem.path for problem in admission.report.problems] == ["/dataset/header/0"]
+
     def test_a_resumed_leg_is_judged_on_its_checkpoint_too(self) -> None:
         """§4.3: the earlier leg's corpus is in the weights, whatever this leg lists."""
         checkpoint = "mediastore:asset:blake3-ck"

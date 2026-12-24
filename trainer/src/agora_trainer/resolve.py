@@ -91,7 +91,10 @@ class ResolvedInputs:
         slots = {"knowledge": self.knowledge, "media": self.media, "records": self.records}
         found = [("/base_model", self.base)]
         for slot, inputs in slots.items():
-            found += [(f"/dataset/{slot}/{index}", facts) for index, facts in enumerate(inputs)]
+            for index, facts in enumerate(inputs):
+                # A header standing for no `records[]` entry is named by its own pointer already.
+                pointer = facts.ref.startswith("/dataset/")
+                found.append((facts.ref if pointer else f"/dataset/{slot}/{index}", facts))
         if self.checkpoint is not None:
             found.append(("/resume/checkpoint", self.checkpoint))
         return tuple(found)
