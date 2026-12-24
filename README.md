@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**5 of 50 items done** — 35 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-24 09:46.*
+**5 of 50 items done** — 35 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-24 09:49.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="5 of 50 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `merge-koine-catchup` | 5 | claude-code · cloud session | 2026-12-24 09:46 | Rounds: 7, 8, 8, 8 with 0 blockers and 0 majors since round 2. Round 5, the last this session, is with the critic. |
+| Backlog waves 2–4, then the UI track | ⏸ paused | `merge-koine-catchup` | 5 | claude-code · cloud session | 2026-12-24 09:49 | Paused by the operator. merge-koine-catchup is merged with a green gate; rounds 7, 8, 8, 8. Next: run the round 5 critic, set the item to review, then ci-gates-for-real (CI lacks a koine checkout, OTP and wasm-bindgen). |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
