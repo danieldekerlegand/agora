@@ -53,8 +53,9 @@ export interface AgentCard {
 /**
  * The stable URI identifying the KCB capability-manifest extension on an AgentCard —
  * `capability-bus.md` §2 (0.3.0), namespace root moved to a `w3id.org` permanent identifier at
- * 0.4.1 (§2.3). This is the single source of the literal — no other file hardcodes it; parsing
- * and emitting both key off this constant.
+ * 0.4.1 (§2.3). This is the TypeScript source of the literal; parsing and emitting both key
+ * off this constant. The routers, trainer and translation service mirror it in their own languages,
+ * and their suites pin the copies.
  *
  * Only the namespace *root* moved. The `kcb/manifest/<version>` path and its `0.3` version
  * segment are byte-unchanged, so this URI and the legacy-root one name the same

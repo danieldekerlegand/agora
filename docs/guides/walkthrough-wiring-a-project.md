@@ -114,9 +114,10 @@ const plan = registry.path({ from: { plane: 'knowledge' }, to: { plane: 'media' 
 console.log(plan?.steps.map((s) => s.capability), plan?.projectedUnits);
 ```
 
-Your *own* project joins the same way. Serve a KCB manifest describing what it offers, then index
-it with `registerFromWellKnown(registry, 'https://your-peer.example')`. Discovery returns its
-address; callers dial it directly. Details in [`../registry/README.md`](../../registry/README.md).
+Your *own* project joins the same way. Serve an AgentCard carrying your KCB manifest at
+`/.well-known/agent-card.json`, then index it with
+`registerFromWellKnown(registry, 'https://your-peer.example')`. Discovery returns its address;
+callers dial it directly. Details in [`../registry/README.md`](../../registry/README.md).
 
 ### From outside this repo
 

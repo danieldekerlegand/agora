@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T21:10:41+00:00",
+  "updated": "2026-12-24T21:15:10+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -654,10 +654,10 @@
       "wave": 3,
       "id": "kcb-agentcard-crawl",
       "title": "Registry crawls the AgentCard extension, not the removed standalone manifest",
-      "status": "in-progress",
+      "status": "done",
       "category": "replace",
       "source": "koine AG-1",
-      "note": "Done when: the registry crawls /.well-known/agent-card.json and reads the KCB extension off it, with no fallback to the file KCB 0.5.0 removed; every agora provider serves a card the registry can index (both routers, trainer, translation, grants, the console's live peers and both examples); a card with no extension is refused by name; and the test fixtures serve what the real router serves. Found: the crawl fails against the running router today, because the old address redirects to the card and the card is read as a bare manifest.",
+      "note": "The registry reads providers off /.well-known/agent-card.json, with no fallback to the file KCB 0.5.0 removed. Ten running services were crawled and indexed by each of four reviewers (7, 7, 9, 9).",
       "rounds": [
         {
           "at": "2026-12-24T20:53:11+00:00",
@@ -679,8 +679,16 @@
           "blockers": 0,
           "majors": 0,
           "note": "Pass 1 of 2. The report's address ignored teardown steps; the SDK README's sample card declared a KCB version the registry refuses."
+        },
+        {
+          "at": "2026-12-24T21:15:00+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Pass 2 of 2. A guide told readers to serve a bare manifest; a comment claimed one copy of the extension URI. Both fixed."
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T21:15:00+00:00"
     },
     {
       "wave": 3,
@@ -1044,13 +1052,13 @@
     {
       "id": "agora-main",
       "status": "active",
-      "item": "kcb-agentcard-crawl",
+      "item": "kcs-structure-matches",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 4,
-      "updatedAt": "2026-12-24T21:10:41+00:00",
-      "summary": "Round 3 scored 9 with no majors, the first pass; both minors fixed; round 4 is the confirming review"
+      "round": 1,
+      "updatedAt": "2026-12-24T21:15:10+00:00",
+      "summary": "The agent card crawl is done after two passing reviews; next is naming the structure_matches predicate"
     }
   ]
 }
