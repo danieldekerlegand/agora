@@ -293,7 +293,8 @@ placeholder, the cost model's safety rules and the KCB manifest are agora's, and
 no LiteLLM mechanism for any of them on **2026-08-02**; what it did find is a maintained answer
 to the one problem the router punts on today — seven vendors it can name but cannot dial.
 
-If the dependency weight (86 requires-dist, ~166 MB) outweighs five new dialable vendors for a
+If the dependency weight (86 requires-dist, ~166 MB) outweighs five new dialable vendors (four as
+wired on 2026-12-24) for a
 given deployment, the alternative that costs nothing is to keep LiteLLM's **price map** as an
 `AGORA_PRICE_TABLE` source and write the two or three adapters by hand. Recording that as a
 live option is part of the spike's answer: the swap is worth doing for the adapters alone, and

@@ -49,7 +49,7 @@ a budget cannot be verified. N4 stands: LiteLLM gives a caller no way to cap wha
 (`X-OmniRoute-Budget`) and filters out candidates estimated to cost more. It differs in its rules: it
 applies to `auto` routes only, estimates from the input tokens and a blended rate, gives an unpriced
 model the pool's median price, and by default goes over the cap when nothing fits. OpenRouter's
-`max_price`, TrustGate's `cost_cap` and GoModel's `max_price_per_mtok` cap a model's unit price
+`max_price` (unverified), TrustGate's `cost_cap` and GoModel's `max_price_per_mtok` cap a model's unit price
 instead.
 
 What agora can still say is how its ceiling behaves. Three claims are about the rules it is enforced
@@ -150,7 +150,7 @@ Python router**, off by default behind `AGORA_LITELLM=1`, where they make **4 of
 dialable, in 6 pairs (anthropic text, gemini text and image, replicate text, runway image and video). So the
 borrowed adapters are not this router's dispatch path of record; the hand-written Rust codec is,
 and it is ahead of them 16 pairs to 6. That is what agora has wired against the 1.95 it locks:
-LiteLLM 1.115.0 has native adapters for all of them but luma (2026-12-24).
+LiteLLM 1.115.0 has native adapters for six of the seven vendors, all but luma (2026-12-24).
 
 That ordering is deliberate, for two reasons that are independent of each other. LiteLLM cannot
 reach the canonical path without a NIF (an embedded interpreter in the BEAM's address space, where
@@ -232,10 +232,10 @@ Read on **2026-12-24** from each project's source or docs. "Not found" means a s
 | [Portkey](https://github.com/Portkey-AI/gateway) 2.2.3 (its `2.0.0` pre-release branch; the released 1.15.2 has no budgets) | Not found; cumulative | Not counted towards the budget | USD or tokens |
 | [OpenRouter](https://openrouter.ai) (hosted; **unverified**, its docs could not be opened and this is from search extracts) | Caller's `max_price`, on unit price | Not established | USD |
 | [GoModel](https://github.com/ENTERPILOT/GoModel) 0.2.15 | Operator's `max_price_per_mtok`, on unit price; budgets are "soft limits" | Dropped if that cap is set; otherwise reported as unknown | USD |
-| [VoidLLM](https://github.com/voidmind-io/voidllm) 0.0.39 | None; cumulative | Refused for pattern entries, zero for ordinary models | One currency, or tokens |
+| [VoidLLM](https://github.com/voidmind-io/voidllm) 0.0.39 | None; cumulative | Refused for pattern entries when a cost budget applies, else zero | One currency, or tokens |
 | [freellmpool](https://github.com/0xzr/freellmpool) 0.14.5 | No money budgets found | Not applicable | Provider quotas |
 | [Gozar](https://github.com/sina2266/Gozar) 0.1.0 | None; cumulative | Not applicable; no price data | Requests, tokens |
-| [Token Bank](https://github.com/wink-run/tokenbank) 0.7.6 | Not found | No credits charged | Its own credits |
+| [Token Bank](https://github.com/wink-run/tokenbank) 0.7.7 | Not found | Charged a default of 5 credits per 1,000 tokens; refused if the operator disabled the model | Its own credits |
 | [Routerly](https://github.com/Inebrio/Routerly) 0.6.1 | None; does not estimate the routed request | Adds zero to the budget | USD, calls, tokens, provider units |
 | [Squirrel](https://github.com/mylxsw/llm-gateway) 1.0.36 | No budgets found | Counts as zero when ranking by cost | Not applicable |
 | [FreeLLM](https://github.com/Devansh-365/freellm) 2.2.0 | None; request and token caps | Treated as free when picking free models | Requests, tokens |

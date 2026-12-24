@@ -73,8 +73,9 @@ table.
 
 ### 2.1 The behaviours the tasklist named as must-survive
 
-*(The tasklist called these "differentiators". Two rows no longer earn that word — see the
-supersession note in each; they remain must-survive **behaviours** of this router either way.)*
+*(The tasklist called these "differentiators". Other gateways now have some of them, so read them
+as **behaviours** of this router that must survive; [prior art](../explanation/prior-art.md) says who
+else does what.)*
 
 | Behaviour | Need | Python | Erlang | Asserted by |
 |---|---|---|---|---|
@@ -82,7 +83,7 @@ supersession note in each; they remain must-survive **behaviours** of this route
 | **`complete` never raises on runtime state** — a keyless install answers every request | N1 **NOT COVERED** (LiteLLM's chain terminates only because agora's last entry cannot fail) | `router.py` | `apr_router`, `apr_ladder_sup` | `tests/test_zero_spend.py`, `tests/test_fallthrough.py`, `apr_zero_spend_SUITE` |
 | The **per-request ceiling** (`budget_units` in the body, `X-Agora-Budget-Units` in a header) supplied by the caller, not the deployment | N4 **NOT COVERED** (2026-12-24): LiteLLM's budgets are cumulative. Kept because it is this router's wire contract, in the caller's `budget_units`, whoever else has one | `cost.py`, `app.py` | `apr_cost`, `apr_generate_handler` | `tests/test_budget.py`, `apr_budget_SUITE`, the corpus' keyed + ceiling exchanges |
 | **Skip without dialing** — an over-ceiling rung is refused before it is contacted, and `Attempt.dialed` makes that auditable | N4 **NOT COVERED** (2026-12-24), like the row above. What is load-bearing is *where* the refusal sits: above the injected transport boundary, so the caller's unit and an `unpriced` rung are both still visible to it, and the fall-through reaches a cheaper rung instead of aborting | `router.py`, `cost.py` | `apr_router`, `apr_rung_worker` | `tests/test_budget.py`, `apr_budget_SUITE`, `tests/test_conformance_fixture.py` |
-| **KCB exposure** — the AgentCard, the KCB manifest extension, the resolved-tier `cost` block the registry prefers zero-cost routes by | N6 **NOT COVERED** (LiteLLM's A2A support is a client; it publishes nothing about itself) | `manifest.py` | `apr_manifest`, `apr_manifest_handler`, `apr_redirect_handler` | `tests/test_manifest.py`, `schemas/`, the corpus' two well-known reads |
+| **KCB exposure** — the AgentCard, the KCB manifest extension, the resolved-tier `cost` block the registry prefers zero-cost routes by | N6 **NOT COVERED** (LiteLLM's proxy serves cards for the agents registered with it, none for its own models; 2026-12-24) | `manifest.py` | `apr_manifest`, `apr_manifest_handler`, `apr_redirect_handler` | `tests/test_manifest.py`, `schemas/`, the corpus' two well-known reads |
 | **The `invoke` verb on its own transports** — an MCP tool call and an A2A task at the addresses the manifest advertises, each landing on the same ladder as `/v1` | N6 **NOT COVERED** (its proxy serves agents registered with it, not its own ladder; 2026-12-24) | `invoke.py`, `mcp.py`, `a2a.py` | `apr_invoke`, `apr_mcp`, `apr_a2a`, `apr_jsonrpc_handler` | `tests/test_mcp.py`, `tests/test_a2a.py`, `apr_invoke_SUITE`, the corpus' invoke exchanges |
 
 ### 2.2 The cost model
@@ -143,8 +144,8 @@ definition — it implements `capability-bus.md` §4–§5, not a completion API
 
 One thing, below the transport boundary, and **in the Python router only**: dispatch for the
 `wire="native"` paid vendors LiteLLM covers *in the modality agora routes them for* — Anthropic
-and Gemini for text, and Runway for video (`chief/51` US-1, 2026-08-18) — off by default behind
-`AGORA_LITELLM=1`. See [the adapter record](litellm-dispatch-adapter.md). Every row above sits
+text, Gemini text and image, Replicate text, and Runway image and video (six pairs, 2026-12-24) —
+off by default behind `AGORA_LITELLM=1`. See [the adapter record](litellm-dispatch-adapter.md). Every row above sits
 above that boundary, which is why turning the adapter on cannot reach any of them.
 
 **And every rung added down there re-proves the rows up here** (`chief/51` US-2, 2026-08-18).
@@ -166,12 +167,12 @@ and a covered vendor's key, and both runs are diffed against `python-surface.jso
 The default surface is the contract; the adapter is an operator's opt-in on top of it.
 
 The canonical Erlang router delegates nothing here: it **renders** for all seven native-wire
-vendors — 8 `(vendor,modality)` pairs — through agora's **own** Rust codec
+vendors — 16 `(vendor,modality)` pairs — through agora's **own** Rust codec
 `translation/crates/wire`, run as a supervised OS port by `apr_translate` (a port, not a NIF, so
 a fault in wire-format code cannot take the node down; that module's own doc is the record), and
 it **sends** them over its own `apr_transport` (`chief/73` US-1, 2026-08-18). Delegation is
 therefore the *superseded* side's story, and the canonical side is ahead of it 16 pairs to 6
-(counted 2026-08-11, restated 2026-08-18 when the Runway rung landed).
+(counted 2026-12-24).
 
 Those are two claims, not one. Wire coverage was 8 for two tasklists while dispatch was zero —
 the router rendered every pair and sent nothing, degrading honestly through `pending-adapter` and
@@ -253,7 +254,8 @@ facts from a change of mood:
 2. **The ceiling.** A per-request, caller-supplied ceiling that causes a fall-through to a
    cheaper rung rather than an abort, and that refuses a rung **before** contacting it. **Advanced
    as of the 2026-09-10 re-check, still unmet — and this is the only one of the four that moved.**
-   The pre-dial half was already met by `fail_closed_budget_enforcement`. The **fall-through half
+   The pre-dial half was already met: LiteLLM checks its budgets before the call
+   (`fail_closed_budget_enforcement` only adds spend it cannot verify). The **fall-through half
    is now met too**: Budget Fallbacks reroute to the first fallback still within budget instead of
    failing the request. What remains unmet is the denomination — the caps are money, not the
    caller's `budget_units`. **Corrected 2026-12-24:** the caller-supplied half is unmet too. These
@@ -264,7 +266,7 @@ facts from a change of mood:
    input/output cost to `0`, so *price unknown* and *free* share one representation.
    [`BerriAI/litellm#30198`](https://github.com/BerriAI/litellm/issues/30198) reports that this
    silently disables budget enforcement for an entire model group; PR `#24949` is the attempt at
-   it. **This is the concrete watch item** — when it lands, re-run the gate.
+   it.
    **Partly met, read from source 2026-12-24 and not re-run:** the proxy refuses unpriced models with
    a 403 before the call when `block_requests_for_models_without_pricing` is set. That shipped in
    1.99.0, so it was already in the 1.100.1 measured above, off by default and not tried. The issue is
