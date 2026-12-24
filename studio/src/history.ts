@@ -2,7 +2,7 @@
  * The connection log — how long each connection has held its status, and what it said when it
  * stopped working.
  *
- * A reading from `connection.ts` is a single moment: this connection answered, or it did not,
+ * A reading from `connection.ts` is a single moment: the far end answered, or it did not,
  * just now. What a person watching a fabric actually needs is the two things a moment cannot
  * carry — *how long* it has been that way, and *what the last failures said* — so this module
  * folds a sequence of passes into exactly those, and nothing else.
@@ -101,13 +101,21 @@ export function trackConnections(
   for (const record of previous ?? []) {
     for (const name of record.statedAs ?? [record.key]) before.set(name, record);
   }
+  // A link restated under its far end's new name still joins the same two participants.
+  const restated = new Set(monitored.edges.flatMap((edge) => edge.statedAs ?? []));
+  const unclaimed = (previous ?? []).filter(
+    (record) => !(record.statedAs ?? [record.key]).some((name) => restated.has(name)),
+  );
 
   return monitored.edges.map((reading) => {
     const key = connectionKey(reading);
     const priors = (reading.statedAs ?? [key]).flatMap((name) => before.get(name) ?? []);
     // Two rows that became one keep the history of the one somebody was watching.
-    const prior = priors.find((record) => record.link) ?? priors[0];
-    const edge = withdrawn(reading, prior);
+    const prior =
+      priors.find((record) => record.link) ??
+      priors[0] ??
+      unclaimed.find((record) => joinsTheSame(record, reading));
+    const edge = withdrawn(reading, prior, monitored);
     const at = edge.health.at ?? now();
     const unchanged = prior !== undefined && prior.health.status === edge.health.status;
     const held = unchanged ? prior.since : at;
@@ -126,19 +134,40 @@ export function trackConnections(
   });
 }
 
+/** Whether two edges are one connection by what they resolve to, whatever they were called. */
+function joinsTheSame(a: TopologyEdge, b: TopologyEdge): boolean {
+  return (
+    a.from === b.from &&
+    a.to === b.to &&
+    a.capability === b.capability &&
+    a.transport === b.transport
+  );
+}
+
 /**
  * The edge as the log reads it: a far end that was dialed before and has no address now is `down`.
  * With nothing left to name its transport, the row keeps the one it last had.
+ *
+ * Not when whoever was dialed is still there at the same address. Then the peer did not go away;
+ * what went is the resolver's word that this name means that peer, which is no news about it.
  */
-function withdrawn(edge: MonitoredEdge, prior: ConnectionRecord | undefined): MonitoredEdge {
+function withdrawn(
+  edge: MonitoredEdge,
+  prior: ConnectionRecord | undefined,
+  { nodes }: MonitoredTopology,
+): MonitoredEdge {
   if (edge.link || !prior) return edge;
   const transport = edge.transport ?? prior.transport;
   const named: MonitoredEdge = transport === undefined ? edge : { ...edge, transport };
   if (edge.health.unwatched !== 'no-address' || !prior.link) return named;
+  const { identity, endpoint } = prior.link;
+  const dialed = nodes.find((node) => node.identity === identity);
+  const published = dialed ? [dialed.address, ...(dialed.alsoAt ?? [])] : [];
+  if (published.some(({ endpoints }) => Object.values(endpoints).includes(endpoint))) return named;
   return { ...named, health: { status: 'down', detail: WITHDRAWN } };
 }
 
-/** A connection's uptime — how long it has been up, and `undefined` when it is not up. */
+/** A connection's uptime — how long its far end has been up, and `undefined` when it is not up. */
 export function uptimeOf(record: ConnectionRecord): number | undefined {
   return record.health.status === 'up' ? record.heldMs : undefined;
 }

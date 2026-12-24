@@ -315,6 +315,66 @@ describe('the panel follows the statuses as they change', () => {
     await waitFor(() => expect(rows()[0]).toContain('far end up'));
   });
 
+  it('does not call a peer down because the resolver could not answer', async () => {
+    const old = 'sample:agent:server-old';
+    const knowing: IdentityResolver = {
+      resolve: ({ id }) =>
+        ({ id: id === old ? SERVER.identity : id, sameAs: [] }) as unknown as ResolvedIdentity,
+    };
+    const failing: IdentityResolver = {
+      resolve: () => {
+        throw new Error('authority unreachable');
+      },
+    };
+    const discovery = indexed();
+    const observed = {
+      participants: [{ identity: old }],
+      connections: [{ from: CLIENT.identity, to: old }],
+    };
+    const monitor = { probe: answering({ answered: true, status: 200 }) };
+    const app = (resolver: IdentityResolver) => (
+      <App discovery={{ discovery, resolver, observed }} monitor={monitor} />
+    );
+    const { rerender } = render(app(knowing));
+    await waitFor(() => expect(rows()[0]).toContain('far end up'));
+    rerender(app(failing));
+    await waitFor(() => expect(rows()[0]).toContain('far end unknown'));
+    expect(document.querySelectorAll('.studio-errors li')).toHaveLength(0);
+  });
+
+  it('applies a mark made under an old name to the peer that name resolves to', async () => {
+    const old = 'sample:agent:server-old';
+    const resolver: IdentityResolver = {
+      resolve: ({ id }) =>
+        ({ id: id === old ? SERVER.identity : id, sameAs: [] }) as unknown as ResolvedIdentity,
+    };
+    const observed: Backbone = {
+      participants: [{ identity: old, expected: 'unwatchable' }],
+      connections: [{ from: CLIENT.identity, to: SERVER.identity }],
+    };
+    const dialed: string[] = [];
+    const probe: ConnectionProbe = (link) => {
+      dialed.push(link.endpoint);
+      return { answered: true, status: 200 };
+    };
+    render(<App discovery={{ discovery: indexed(), resolver, observed }} monitor={{ probe }} />);
+    await waitFor(() => expect(rows()[0]).toContain('unwatchable by design'));
+    expect(dialed).toEqual([]);
+  });
+
+  it('watches a described cast that says where its peers are, with no discovery at all', async () => {
+    const backbone: Backbone = {
+      participants: [
+        { identity: CLIENT.identity },
+        { identity: SERVER.identity, endpoints: { mcp: 'https://server.example/mcp' } },
+      ],
+      connections: [{ from: CLIENT.identity, to: SERVER.identity }],
+    };
+    const monitor = { probe: answering({ answered: true, status: 200 }) };
+    render(<App backbone={backbone} monitor={monitor} />);
+    await waitFor(() => expect(rows()[0]).toContain('mcp far end up'));
+  });
+
   /** The row, and what was dialed, for a planned hop to a capability at an address of its own. */
   async function planned(endpoints: Record<string, string>) {
     const own = 'https://server.example/api/say';

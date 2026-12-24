@@ -23,7 +23,7 @@ import './App.css';
 import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import { Stage } from './Stage.tsx';
 import { backboneOf, type Backbone } from './backbone.ts';
-import type { TopologyQuery } from './topology.ts';
+import { topologyOf, type TopologyQuery } from './topology.ts';
 import { useConnections, type ConnectionsOptions } from './useConnections.ts';
 import { useTopology } from './useTopology.ts';
 
@@ -88,10 +88,11 @@ export function App({
   );
   const { topology, problem } = useTopology(query);
 
-  // Only what discovery answered with is watched: a configured cast carries no address to
-  // dial, so probing it could say nothing a panel of unwatched rows does not already say.
+  // What is watched is what is drawn: discovery's answer where there is a discovery to ask, else
+  // the cast as it was described, which may carry the addresses its peers publish.
+  const described = useMemo(() => topologyOf({ observed: backbone ?? null }), [backbone]);
   const { connections, problem: unwatchable } = useConnections(
-    monitor ? topology : null,
+    monitor ? (discovery ? topology : described) : null,
     monitor,
   );
 

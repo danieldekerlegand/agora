@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T18:49:03+00:00",
+  "updated": "2026-12-24T18:52:47+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -369,6 +369,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "A planned hop could post an MCP handshake to a capability URL that is not MCP"
+        },
+        {
+          "at": "2026-12-24T18:51:20+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A streaming address never ends its body, so one peer froze every reading"
         }
       ]
     },
@@ -401,6 +408,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "A dead peer behind a shared gateway still turned unknown"
+        },
+        {
+          "at": "2026-12-24T18:51:20+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "History lost when a planned peer re-registers; a resolver failure for one pass invents an outage"
         }
       ]
     },
@@ -433,6 +447,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Every status names the far end; two old sentences still spoke of links working"
+        },
+        {
+          "at": "2026-12-24T18:51:20+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every dialed status names the far end; only code comments left"
         }
       ]
     },
@@ -465,6 +486,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Works on every path; README named a status that no longer exists"
+        },
+        {
+          "at": "2026-12-24T18:51:20+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "A mark given under an alias was missed when no connection used that name"
         }
       ]
     },
@@ -756,9 +784,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 4,
-      "updatedAt": "2026-12-24T18:45:07+00:00",
-      "summary": "Studio round 4 and trainer licence round 2 are going to critics. Four items await the operator after five rounds each: merge-koine-catchup, ci-gates-for-real, roadmap-reconcile, readme-status-stale."
+      "round": 5,
+      "updatedAt": "2026-12-24T18:52:47+00:00",
+      "summary": "Studio is on its fifth and last round; trainer licences on round 3. Four items await the operator: merge-koine-catchup, ci-gates-for-real, roadmap-reconcile, readme-status-stale."
     }
   ]
 }

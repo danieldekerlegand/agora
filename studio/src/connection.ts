@@ -166,8 +166,9 @@ export function healthOf(observation?: Observation | null): ConnectionHealth {
 /**
  * Where to dial for one connection, or nothing when there is nowhere.
  *
- * The edge's own transport wins when the far end published an address for it — that is the
- * link the two participants actually hold. Otherwise the SDK's preference order decides, and
+ * The edge's own transport wins when it is one Studio speaks and the far end published an address
+ * for it — that is the link the two participants actually hold. Otherwise the SDK's preference
+ * order decides, and
  * every address the KINP resolver folded into this node is tried before giving up.
  *
  * Last comes any other address the provider published. `endpointFor` rightly ignores
@@ -199,7 +200,7 @@ export function directLink(
       ),
     }),
   );
-  if (spoken !== undefined) {
+  if (isSpoken(spoken)) {
     for (const address of addresses) {
       const named = address.endpoints[spoken];
       if (named) return { identity: node.identity, endpoint: named, transport: spoken };
@@ -216,13 +217,21 @@ export function directLink(
   for (const { endpoints } of addresses) {
     const published = Object.entries(endpoints);
     const [transport, endpoint] =
-      published.find(([name]) => name === 'manifest') ?? published[0] ?? [];
+      published.find(([name]) => name === 'manifest') ??
+      published.find(([name]) => name === spoken) ??
+      published[0] ??
+      [];
     if (transport && endpoint) return { identity: node.identity, endpoint, transport };
   }
   if (edge.endpoint !== undefined && isWeb(edge.endpoint)) {
     return { identity: node.identity, endpoint: edge.endpoint };
   }
   return undefined;
+}
+
+/** Whether Studio knows this transport's own opening leg, and so what its answer means. */
+function isSpoken(transport: string | undefined): transport is 'mcp' | 'a2a' {
+  return transport === 'mcp' || transport === 'a2a';
 }
 
 /** Whether a web request can be made of this address at all. */
@@ -346,7 +355,12 @@ export interface HttpProbeOptions {
   now?: () => number;
   /** Abort in flight — a pass the host has moved on from should not keep a socket open. */
   signal?: AbortSignal;
+  /** How long one dial may take, in ms. One silent peer must not hold up every other reading. */
+  timeoutMs?: number;
 }
+
+/** Long enough for a peer that is slow, short enough that a pass still ends. */
+const TIMEOUT_MS = 10_000;
 
 /** How Studio names itself to a peer it is dialing. Capability, never caller. */
 const CLIENT_INFO = { name: 'agora-studio', version: '0.0.0' } as const;
@@ -361,28 +375,48 @@ const MCP_ACCEPT = 'application/json, text/event-stream';
  * opening legs of `console/src/kcs/a2a-wire.ts` and `mcp-wire.ts`, so a probe asks exactly
  * what a real client asks and a peer that answers this answers production. Anything else
  * published is dialed with a plain GET of the address it published, which is the most a
- * monitor can honestly say about a transport it does not speak.
+ * monitor can honestly say about a transport it does not speak. A happy answer to that GET is
+ * judged by its status and its body is left unread, because it may be a stream that never ends.
  *
  * No capability is invoked and no payload of anybody's is sent, here or anywhere else in this
  * file: the request bodies are a handshake this prober is a party to.
  */
 export function httpProbe(fetch: ProbeFetch, options: HttpProbeOptions = {}): ConnectionProbe {
   const now = options.now ?? (() => Date.now());
+  const { signal, timeoutMs = TIMEOUT_MS } = options;
 
   return async (link: DirectLink): Promise<Observation> => {
-    const leg = openingLeg(link, options.signal);
-    const at = now();
-    let response: ProbeResponse;
-    try {
-      response = await fetch(leg.url, leg.init);
-    } catch (error) {
-      return { answered: false, reason: reasonOf(error), latencyMs: now() - at, at };
-    }
+    const dial = new AbortController();
+    const hangUp = () => dial.abort();
+    if (signal?.aborted) hangUp();
+    signal?.addEventListener('abort', hangUp);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`no answer within ${timeoutMs}ms`)), timeoutMs);
+    });
 
-    const latencyMs = now() - at;
-    const reason = await refusalOf(response);
-    const observation: Observation = { answered: true, status: response.status, latencyMs, at };
-    return reason === undefined ? observation : { ...observation, reason };
+    const leg = openingLeg(link, dial.signal);
+    const at = now();
+    try {
+      let response: ProbeResponse;
+      try {
+        response = await Promise.race([fetch(leg.url, leg.init), late]);
+      } catch (error) {
+        return { answered: false, reason: reasonOf(error), latencyMs: now() - at, at };
+      }
+
+      const latencyMs = now() - at;
+      const observation: Observation = { answered: true, status: response.status, latencyMs, at };
+      if (response.ok && !isSpoken(link.transport)) return observation;
+      const unfinished = () => `answered ${response.status}, then never finished its answer`;
+      const reason = await Promise.race([refusalOf(response), late]).catch(unfinished);
+      return reason === undefined ? observation : { ...observation, reason };
+    } finally {
+      // Whatever is still open is not worth keeping: the reading is already taken.
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', hangUp);
+      hangUp();
+    }
   };
 }
 

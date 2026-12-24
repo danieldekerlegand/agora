@@ -43,8 +43,8 @@ unrecognized one is refused rather than guessed at — and draws exactly the fab
 ```
 
 Identity is the only required field on a participant. `endpoints`, `manifest` and `card` make a
-described fabric *watchable* rather than merely drawn: `endpoints` is where a **peer** dials, so a host with
-a probe can observe the real link and the health panel reports something; `manifest` and `card`
+described fabric *watchable* rather than merely drawn: `endpoints` is where a **peer**
+dials, so a host with a probe can ask the far end and the health panel reports something; `manifest` and `card`
 are the participant's own documents, so the spec viewer has its own words to render and its
 checker something to rule on. All three are your copies of somebody else's bytes — you read them,
 Studio does not, and it validates them where it shows them rather than trusting the file.
@@ -162,7 +162,7 @@ Three limits of that reading are stated rather than hidden:
 - **An address that disappears is an outage.** A far end that was dialed before and now publishes no
   address reads `down` and keeps its history, because a connection is logged under the name it was
   stated by and not under the address it currently resolves to. Only one that never published an
-  address is `unknown`. List the peer in `observed.participants`: a peer known only from the index
+  address is `unknown`. List the peer in `observed.participants` and its link in `observed.connections`: a peer known only from the index
   leaves the graph with it, and takes its rows along. A host that knows why it could not read a peer
   passes the error as that participant's `problem`, and the row reads `down` with it unless a dial
   says otherwise.
@@ -180,7 +180,9 @@ its history with it; there is no stale row to reap.
 <App discovery={{ discovery: registry }} monitor={{ probe: httpProbe(fetch) }} />
 ```
 
-Without a `monitor`, every connection on the panel reports as unwatched rather than green.
+Without a `monitor`, no connection on the panel is green: each reports as unwatched, or as whatever
+the host itself said of it (`expected`, `problem`). A dial that gets no answer is given up after ten
+seconds (`httpProbe(fetch, { timeoutMs })`), so one silent peer cannot hold up the rest.
 
 ## Drawing it, and keeping it true
 

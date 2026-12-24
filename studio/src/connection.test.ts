@@ -23,7 +23,7 @@ import {
   type ProbeRequestInit,
   type ProbeResponse,
 } from './connection.ts';
-import { topologyOf, type Topology, type TopologyNode } from './topology.ts';
+import { topologyOf, type Topology, type TopologyEdge, type TopologyNode } from './topology.ts';
 
 /** A peer that serves MCP — dialed with an `initialize`, the way the console's wire opens one. */
 const SERVER: TopologyNode = {
@@ -93,6 +93,9 @@ function clock(start: number, step: number): () => number {
   let at = start - step;
   return () => (at += step);
 }
+
+/** An edge for a probe that is called directly; a probe reads only the link. */
+const EDGE: TopologyEdge = { from: 'sample:agent:a', to: 'sample:agent:slow', scope: 'external' };
 
 const healthByEdge = (edges: { to: string; health: { status: string } }[]) =>
   Object.fromEntries(edges.map((edge) => [edge.to, edge.health.status]));
@@ -377,6 +380,18 @@ describe('an address the connection states for itself', () => {
     expect(edges[0]?.link?.transport).toBe('http');
   });
 
+  it('gives way to the manifest when studio does not speak its transport', async () => {
+    const manifest = 'https://plain.example/m';
+    const endpoints = { openai: 'https://plain.example/v1', manifest };
+    const graph = topologyOf({
+      nodes: [CARD, { ...SILENT, address: { identity: SILENT.identity, endpoints } }],
+      observed: {
+        connections: [{ from: CARD.identity, to: SILENT.identity, transport: 'openai' }],
+      },
+    });
+    expect(directLink(graph.edges[0]!, graph.nodes)?.endpoint).toBe(manifest);
+  });
+
   it('is a capability’s own only when its provider publishes no other', async () => {
     const own = 'https://plain.example/capability';
     const graph = topologyOf({ nodes: [CARD, SILENT] });
@@ -454,5 +469,37 @@ describe('what only the host can say about a far end', () => {
       },
     });
     expect(nodes).toEqual([{ ...SERVER, expected: 'unwatchable', problem: 'refused' }]);
+  });
+});
+
+describe('a peer that will not finish', () => {
+  const never = () => new Promise<never>(() => undefined);
+  const link = { identity: 'sample:agent:slow', endpoint: 'https://slow.example' };
+
+  it('is read by its status alone where its answer may be a stream', async () => {
+    const probe = httpProbe(() => Promise.resolve({ ok: true, status: 200, text: never }));
+    expect(await probe({ ...link, transport: 'sse' }, EDGE)).toMatchObject({
+      answered: true,
+      status: 200,
+    });
+  });
+
+  it('is hung up on, so every other connection still gets its reading', async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const silent = httpProbe(
+      (_, init) => {
+        signals.push(init?.signal);
+        return never();
+      },
+      { timeoutMs: 5 },
+    );
+    const observation = await silent({ ...link, transport: 'a2a' }, EDGE);
+    expect(observation).toMatchObject({ answered: false, reason: 'no answer within 5ms' });
+    expect(signals[0]?.aborted).toBe(true);
+
+    const trailing = httpProbe(() => Promise.resolve({ ok: true, status: 200, text: never }), {
+      timeoutMs: 5,
+    });
+    expect(statusOf(await trailing({ ...link, transport: 'mcp' }, EDGE))).toBe('degraded');
   });
 });

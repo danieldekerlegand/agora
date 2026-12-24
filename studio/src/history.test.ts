@@ -320,4 +320,17 @@ describe('a far end whose address goes away', () => {
     expect(record.health.status).toBe('down');
     expect(record.errors.map((error) => error.detail)).toContain('refused');
   });
+
+  it('keeps the history of a link restated under its far end’s new name', async () => {
+    // The peer re-registered; the resolver keeps the old identity as the entity's own.
+    const renamed = { ...PEER, aliases: ['sample:agent:peer-new'] };
+    const restated = topologyOf({
+      nodes: [CALLER, renamed],
+      observed: { connections: [{ from: CALLER.identity, to: 'sample:agent:peer-new' }] },
+    });
+    const before = await pass(null, fabric(PEER), 1_000, refused);
+    const after = only(await pass(before, restated, 61_000, refused));
+    expect(after.heldMs).toBe(60_000);
+    expect(after.errors[0]?.count).toBe(2);
+  });
 });

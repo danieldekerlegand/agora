@@ -230,7 +230,7 @@ export async function discoverNodes(
  * {@link TopologyNode.aliases} so the edges can be re-pointed at it. A name the resolver ruled to
  * be this entity is an alias even when nobody is indexed under it: a link stated against the name
  * a service had before it re-registered still means that service. That is why `stated`, the names
- * links were given in, are put to the resolver along with the nodes.
+ * the host itself used, are put to the resolver along with the nodes.
  *
  * `based_on` is deliberately never joined. The firewall in identity.md §4.3 is that facts flow
  * across `same_as` and do not flow across lineage — a graph that merged a thing with what it
@@ -556,7 +556,10 @@ export interface TopologyQuery {
  */
 export async function discoverTopology(options: TopologyQuery): Promise<Topology> {
   const found = await discoverNodes(options.discovery, options.query ?? {});
-  const stated = (options.observed?.connections ?? []).flatMap((link) => [link?.from, link?.to]);
+  const stated = [
+    ...(options.observed?.participants ?? []).map((participant) => participant?.identity),
+    ...(options.observed?.connections ?? []).flatMap((link) => [link?.from, link?.to]),
+  ];
   const nodes = await resolveNodes(
     found,
     options.resolver,
