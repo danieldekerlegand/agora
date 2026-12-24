@@ -6,9 +6,11 @@
  * Read off koine's own spec headers (`../koine/specs/<spec>.md`, the `**Spec version:**` line) —
  * never from memory and never from another agora file, because the pins exist in FOUR languages:
  * here; as `agora_provider_router.KCB_VERSION` and `agora_trainer.KCB_VERSION` + `KFT_VERSION` in
- * Python; as `apr:kcb_version/0` in Erlang; and as `KMI_VERSION` in `translation-core` (Rust).
+ * Python; as `apr:kcb_version/0` in Erlang; and as `KMI_VERSION` in `translation-core` and `KCB_VERSION` in
+ * `translation-service` (Rust).
  * `provider-router/tests/test_skeleton.py`, `trainer/tests/test_skeleton.py` and
- * `apr_conformance_SUITE` read this file and assert the others agree with it — that keeps the
+ * `apr_conformance_SUITE` read this file and assert the others agree with it (the translation
+ * service's through the card `registry/src/crawl.test.ts` indexes) — that keeps the
  * polyglot split honest, but only against ITSELF. Bump them all together, and take each value from
  * koine's header when you do.
  *
@@ -201,7 +203,7 @@ export const DECLARED_LAGS = {
       'is optional, so silence stays conformant, but advancing the row claims a build that ' +
       'implements them. This one READS them (2026-12-24): `parseManifest` takes a 0.3 to 0.5 card, ' +
       'its identity and addresses off the card itself (§2), the new entry and port fields, and a ' +
-      'port on a plane it does not know. The registry crawls the card and nothing else (§2.2). It does not yet match or rank on ' +
+      'port on a plane it does not know. The registry crawls the card and nothing else, and no agora service serves the old file (§2.2; the routers only redirect it, which §2.2 permits). It does not yet match or rank on ' +
       "`version`, pass on or rank by `deprecated` (§7.3d), recompute a `schema_id`, honour §4.4's operands or emit §7.3g's frames. RE-READ " +
       'at koine 0.5.8 (2026-09-12): eight ' +
       'further publications now sit on top of the held fold and not one of them is implemented ' +
@@ -220,9 +222,8 @@ export const DECLARED_LAGS = {
       'and §7.2 keep conformant, and the carrier plus its `context refused` outcome land on the ' +
       'same invoke surface as the held fold — re-declared, not widened.',
     until:
-      'the seven folds are implemented or declared-absent where §7.1 lets them be, §2.2\'s ' +
-      'standalone manifest path is retired from `registry/src/crawl.ts` and every participant ' +
-      'that serves it, and 0.5.1…0.5.9 are read on the same terms. The reader came first, so each ' +
+      'the seven folds are implemented or declared-absent where §7.1 lets them be, ' +
+      'and 0.5.1…0.5.9 are read on the same terms. The reader came first, so each ' +
       'half can land on its own; the pin and the version agora emits move together, last.',
   },
   kinp: {

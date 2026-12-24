@@ -48,7 +48,8 @@ describe('the issuer publishes a KCB manifest of its own', () => {
   it('rides on an AgentCard as its single KCB extension, the way a peer serves one', () => {
     const card = grantIssuerCard(BASE);
     expect(parseManifest(card)).toEqual(manifest);
-    expect(card.url).toBe(BASE);
+    // No A2A address: the issuer answers no `message/send`.
+    expect(card.url).toBeUndefined();
   });
 
   it('trims a trailing slash rather than minting a double-slashed address', () => {
@@ -78,8 +79,10 @@ describe('a registry can discover it, and hands back an address', () => {
     // the caller mints *directly*. A credential that travelled through the registry would make
     // the registry a party to every authorization on the fabric.
     expect(registry.proxiesTraffic).toBe(false);
-    expect(registry.address(GRANT_ISSUER_IDENTITY)?.endpoints).toMatchObject({
-      a2a: `${BASE}${AGENT_CARD_PATH}`,
+    expect(registry.address(GRANT_ISSUER_IDENTITY)?.endpoints).toEqual({
+      grants: `${BASE}/grants`,
+      keys: `${BASE}/keys`,
+      manifest: `${BASE}${AGENT_CARD_PATH}`,
     });
   });
 

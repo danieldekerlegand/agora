@@ -59,7 +59,7 @@ manifest, so that stays true.
 | `POST /mcp` | The MCP handshake and one tool call (§4). Served by the MCP peers. |
 
 A peer publishes the endpoints it actually answers on and only those, so the manifest is a true
-statement about the process — an MCP-only peer serves no agent card, and says so with a 404.
+statement about the process — an MCP-only peer's card names no A2A address, and `/a2a` there is a 404.
 
 ## The example setups
 
@@ -87,8 +87,8 @@ running fabric. Paste one into the `<script type="application/json" id="studio-c
 the page that serves Studio and the graph, the connection panel and the spec viewer are populated
 by it.
 
-Each config carries, per participant, where it publishes (`endpoints`) and the documents it
-serves (`manifest`, and `card` for the A2A peers) — read off the running processes, so Studio has
+Each config carries, per participant, where it publishes (`endpoints`) and the `card` it
+serves with the `manifest` on it — read off the running processes, so Studio has
 a real address to observe each link at and the participants' own words to render. `topologies.ts`
 generates them and `topologies.test.ts` fails if a file drifts from what it generates or from what
 the processes actually serve; regenerate with the `--print` line above.

@@ -3,8 +3,8 @@
  *
  * **It is true of what runs.** A config that described a cast nobody serves would be a picture
  * of nothing — so each topology is started on ephemeral ports and every claim in its config is
- * checked against what the processes actually answer with: the endpoint map, the manifest at
- * the manifest route, the card at the card route. The documents are validated by
+ * checked against what the processes actually answer with: the endpoint map, the card at
+ * the card route, the manifest on it. The documents are validated by
  * `@agora/schemas`, the judge, not by this test.
  *
  * **It is obviously sample data.** Every peer is `example:` scoped and every file says so in its

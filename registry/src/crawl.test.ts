@@ -12,23 +12,16 @@ import {
   type ManifestFetch,
 } from './index.ts';
 import { COMPOSER } from './fixtures/providers.ts';
+import ROUTER_CARD from './fixtures/provider-router.card.json';
 import ROUTER_MANIFEST from './fixtures/provider-router.manifest.json';
 import TRANSLATION_CARD from './fixtures/translation.card.json';
 
 /**
- * `provider-router.manifest.json` is the manifest the real service publishes with no keys
+ * `provider-router.card.json` is the AgentCard the real service serves with no keys
  * and no local servers — captured verbatim, and re-asserted against the running code by
  * `provider-router/tests/test_manifest.py`. So these tests index the router the registry
  * will actually meet, not a hand-written idea of it.
  */
-/** The crawled document: a card carrying `manifest`, as KCB §2 has a provider publish it. */
-function cardFor(manifest: unknown): unknown {
-  const parsed = parseManifestBody(manifest);
-  return embedManifest({ name: parsed.identity }, parsed);
-}
-
-const ROUTER_CARD = cardFor(ROUTER_MANIFEST);
-
 function serving(body: unknown, { ok = true, status = 200 } = {}): [ManifestFetch, string[]] {
   const urls: string[] = [];
   const fetch: ManifestFetch = (url) => {
@@ -36,6 +29,12 @@ function serving(body: unknown, { ok = true, status = 200 } = {}): [ManifestFetc
     return Promise.resolve({ ok, status, json: () => Promise.resolve(body) });
   };
   return [fetch, urls];
+}
+
+/** A card for a provider with no captured one of its own. */
+function cardFor(manifest: unknown): unknown {
+  const parsed = parseManifestBody(manifest);
+  return embedManifest({ name: parsed.identity }, parsed);
 }
 
 describe('crawling a provider’s AgentCard (KCB §3 pull)', () => {

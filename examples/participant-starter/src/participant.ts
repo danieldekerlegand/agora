@@ -2,12 +2,11 @@
  * The participant starter — the smallest thing that is a discoverable, dial-able peer.
  *
  * Publishing makes you a participant: an **A2A AgentCard** at the well-known path with your
- * **KCB manifest** riding as its one extension (capability-bus.md §2/§6) — plus that manifest
- * as a bare body, which is what a registry crawl pulls (§3) — and one answer to an A2A
- * `message/send` at the address the card advertises. That is the whole contract. A peer reads
+ * **KCB manifest** riding as its one extension (capability-bus.md §2/§6), which is what a
+ * registry crawls (§3), and one answer to an A2A `message/send` at the address the card advertises. That is the whole contract. A peer reads
  * your card, learns WHERE to dial you and WHAT you can do, and then dials you *directly*
  * — nothing relays on your behalf (ADR-0001 decisions 2-4), so there is no bus to join and no
- * hub to route through. Serve those routes and you are on the fabric.
+ * hub to route through. Serve those two routes and you are on the fabric.
  *
  * Everything above the plumbing divider is the ~20 lines you copy: change {@link IDENTITY} and
  * {@link CAPABILITY} to describe what you offer, and replace {@link summarize} with your real

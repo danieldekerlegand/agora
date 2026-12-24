@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T20:49:45+00:00",
+  "updated": "2026-12-24T20:56:56+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -657,7 +657,16 @@
       "status": "in-progress",
       "category": "replace",
       "source": "koine AG-1",
-      "note": "Done when: the registry crawls /.well-known/agent-card.json and reads the KCB extension off it, with no fallback to the file KCB 0.5.0 removed; every agora provider serves a card the registry can index (both routers, trainer, translation, grants, the console's live peers and both examples); a card with no extension is refused by name; and the test fixtures serve what the real router serves. Found: the crawl fails against the running router today, because the old address redirects to the card and the card is read as a bare manifest."
+      "note": "Done when: the registry crawls /.well-known/agent-card.json and reads the KCB extension off it, with no fallback to the file KCB 0.5.0 removed; every agora provider serves a card the registry can index (both routers, trainer, translation, grants, the console's live peers and both examples); a card with no extension is refused by name; and the test fixtures serve what the real router serves. Found: the crawl fails against the running router today, because the old address redirects to the card and the card is read as a bare manifest.",
+      "rounds": [
+        {
+          "at": "2026-12-24T20:53:11+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "All ten real services index over HTTP. Docs and headers still describe the removed file; nothing pins the trainer's extension URI; registry tests wrap a made-up card; grants names an A2A address it does not answer; versions register contradicts itself."
+        }
+      ]
     },
     {
       "wave": 3,
@@ -1025,9 +1034,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-24T20:49:45+00:00",
-      "summary": "The registry reads providers off their agent card; all three real services index; round 1 is with a fresh reviewer"
+      "round": 2,
+      "updatedAt": "2026-12-24T20:56:56+00:00",
+      "summary": "Round 1 scored 7; every finding fixed, real captured cards now pin all three services; round 2 is with a fresh reviewer"
     }
   ]
 }

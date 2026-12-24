@@ -1,0 +1,974 @@
+{
+  "name": "agora:agent:trainer",
+  "version": "0.1.0",
+  "capabilities": {
+    "extensions": [
+      {
+        "uri": "https://w3id.org/koine/kcb/manifest/0.3",
+        "description": "KCB capability manifest (koine capability-bus.md §2).",
+        "required": false,
+        "params": {
+          "kcb_version": "0.4.9",
+          "identity": "agora:agent:trainer",
+          "version": "0.1.0",
+          "endpoints": {
+            "invoke": "http://127.0.0.1:8001/invoke",
+            "subscribe": "http://127.0.0.1:8001/subscribe",
+            "exports": "http://127.0.0.1:8001/exports",
+            "register": "http://127.0.0.1:8001/register",
+            "health": "http://127.0.0.1:8001/health",
+            "manifest": "http://127.0.0.1:8001/.well-known/agent-card.json"
+          },
+          "produces": [
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "text-generation"
+              ],
+              "shape": "finetuned-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "image-text-to-text"
+              ],
+              "shape": "finetuned-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "video-text-to-text"
+              ],
+              "shape": "finetuned-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "text-to-image"
+              ],
+              "shape": "finetuned-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "text-to-video"
+              ],
+              "shape": "finetuned-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "text-to-audio"
+              ],
+              "shape": "finetuned-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "audio-to-audio"
+              ],
+              "shape": "finetuned-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "audio-text-to-text"
+              ],
+              "shape": "finetuned-model"
+            },
+            {
+              "plane": "media",
+              "media_types": [
+                "application/vnd.koine.model+safetensors",
+                "application/vnd.koine.model+gguf"
+              ],
+              "world_pattern": "*",
+              "shape": "weights"
+            }
+          ],
+          "consumes": [
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "text-generation"
+              ],
+              "shape": "base-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "image-text-to-text"
+              ],
+              "shape": "base-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "video-text-to-text"
+              ],
+              "shape": "base-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "text-to-image"
+              ],
+              "shape": "base-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "text-to-video"
+              ],
+              "shape": "base-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "text-to-audio"
+              ],
+              "shape": "base-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "audio-to-audio"
+              ],
+              "shape": "base-model"
+            },
+            {
+              "plane": "entity",
+              "types": [
+                "model",
+                "audio-text-to-text"
+              ],
+              "shape": "base-model"
+            },
+            {
+              "plane": "knowledge",
+              "dialect": "grounding-only",
+              "shape": "training-set"
+            },
+            {
+              "plane": "media",
+              "media_types": [
+                "application/vnd.koine.dataset+jsonl"
+              ],
+              "world_pattern": "*",
+              "shape": "training-records"
+            },
+            {
+              "plane": "media",
+              "media_types": [
+                "image/*"
+              ],
+              "shape": "training-set"
+            },
+            {
+              "plane": "media",
+              "media_types": [
+                "video/*"
+              ],
+              "shape": "training-set"
+            },
+            {
+              "plane": "media",
+              "media_types": [
+                "audio/*"
+              ],
+              "shape": "training-set"
+            }
+          ],
+          "capabilities": [
+            {
+              "name": "finetune",
+              "endpoint": "http://127.0.0.1:8001/invoke",
+              "modality": "text-generation",
+              "methods": [
+                "sft",
+                "lora",
+                "qlora",
+                "full",
+                "dpo"
+              ],
+              "effect": {
+                "reversibility": "irreversible",
+                "visibility": "external",
+                "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+              },
+              "state": "partial",
+              "envelope": [
+                {
+                  "method": "sft",
+                  "runs": false,
+                  "engine": "llama-factory",
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured"
+                },
+                {
+                  "method": "lora",
+                  "runs": false,
+                  "engine": "llama-factory",
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured"
+                },
+                {
+                  "method": "qlora",
+                  "runs": false,
+                  "engine": "llama-factory",
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured"
+                },
+                {
+                  "method": "full",
+                  "runs": false,
+                  "code": "out-of-envelope",
+                  "reason": "unsupported-method"
+                },
+                {
+                  "method": "dpo",
+                  "runs": true,
+                  "engine": "agora-reference-dpo",
+                  "resumes": false,
+                  "scale": {
+                    "max_parameters": 65536,
+                    "max_steps": 100,
+                    "max_rows": 256,
+                    "max_seq_len": 2048,
+                    "tiers": [
+                      "local"
+                    ]
+                  }
+                }
+              ],
+              "engine": "agora-reference-dpo",
+              "unavailable": {
+                "code": "out-of-envelope",
+                "reason": "method-not-served",
+                "detail": "this deployment runs some of this modality's KFT §3.1 methods and refuses the rest; the per-method `envelope` says which, and names the §8.1 problem code each refused method is answered with, so a caller can tell before dispatching whether ITS job runs here",
+                "methods": [
+                  "sft",
+                  "lora",
+                  "qlora",
+                  "full"
+                ]
+              },
+              "inputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "text-generation"
+                  ],
+                  "shape": "base-model"
+                },
+                {
+                  "plane": "knowledge",
+                  "dialect": "grounding-only",
+                  "shape": "training-set"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.dataset+jsonl"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "training-records"
+                }
+              ],
+              "outputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "text-generation"
+                  ],
+                  "shape": "finetuned-model"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.model+safetensors",
+                    "application/vnd.koine.model+gguf"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "weights"
+                }
+              ],
+              "cost": {
+                "tier": "local",
+                "meter": "gpu-seconds",
+                "est_units": 1800000,
+                "basis": "nominal single run; admission recomputes per job (KFT §7, FT-E)",
+                "unpriced": false
+              }
+            },
+            {
+              "name": "finetune",
+              "endpoint": "http://127.0.0.1:8001/invoke",
+              "modality": "image-text-to-text",
+              "methods": [
+                "lora",
+                "qlora"
+              ],
+              "effect": {
+                "reversibility": "irreversible",
+                "visibility": "external",
+                "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+              },
+              "state": "unavailable",
+              "envelope": [
+                {
+                  "method": "lora",
+                  "runs": false,
+                  "engine": "llama-factory",
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured"
+                },
+                {
+                  "method": "qlora",
+                  "runs": false,
+                  "engine": "llama-factory",
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured"
+                }
+              ],
+              "unavailable": {
+                "code": "out-of-envelope",
+                "reason": "engine-not-configured",
+                "detail": "this deployment has no KFT §9 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired",
+                "methods": [
+                  "lora",
+                  "qlora"
+                ]
+              },
+              "inputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "image-text-to-text"
+                  ],
+                  "shape": "base-model"
+                },
+                {
+                  "plane": "knowledge",
+                  "dialect": "grounding-only",
+                  "shape": "training-set"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "image/*"
+                  ],
+                  "shape": "training-set"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.dataset+jsonl"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "training-records"
+                }
+              ],
+              "outputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "image-text-to-text"
+                  ],
+                  "shape": "finetuned-model"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.model+safetensors",
+                    "application/vnd.koine.model+gguf"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "weights"
+                }
+              ],
+              "cost": {
+                "tier": "local",
+                "meter": "gpu-seconds",
+                "est_units": 1200000,
+                "basis": "nominal single run; admission recomputes per job (KFT §7, FT-E)",
+                "unpriced": false
+              }
+            },
+            {
+              "name": "finetune",
+              "endpoint": "http://127.0.0.1:8001/invoke",
+              "modality": "video-text-to-text",
+              "methods": [
+                "lora",
+                "qlora"
+              ],
+              "effect": {
+                "reversibility": "irreversible",
+                "visibility": "external",
+                "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+              },
+              "state": "unavailable",
+              "envelope": [
+                {
+                  "method": "lora",
+                  "runs": false,
+                  "engine": "llama-factory",
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured"
+                },
+                {
+                  "method": "qlora",
+                  "runs": false,
+                  "engine": "llama-factory",
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured"
+                }
+              ],
+              "unavailable": {
+                "code": "out-of-envelope",
+                "reason": "engine-not-configured",
+                "detail": "this deployment has no KFT §9 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired",
+                "methods": [
+                  "lora",
+                  "qlora"
+                ]
+              },
+              "inputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "video-text-to-text"
+                  ],
+                  "shape": "base-model"
+                },
+                {
+                  "plane": "knowledge",
+                  "dialect": "grounding-only",
+                  "shape": "training-set"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "video/*"
+                  ],
+                  "shape": "training-set"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.dataset+jsonl"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "training-records"
+                }
+              ],
+              "outputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "video-text-to-text"
+                  ],
+                  "shape": "finetuned-model"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.model+safetensors",
+                    "application/vnd.koine.model+gguf"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "weights"
+                }
+              ],
+              "cost": {
+                "tier": "local",
+                "meter": "gpu-seconds",
+                "est_units": 3600000,
+                "basis": "nominal single run; admission recomputes per job (KFT §7, FT-E)",
+                "unpriced": false
+              }
+            },
+            {
+              "name": "finetune",
+              "endpoint": "http://127.0.0.1:8001/invoke",
+              "modality": "text-to-image",
+              "methods": [
+                "lora",
+                "full"
+              ],
+              "effect": {
+                "reversibility": "irreversible",
+                "visibility": "external",
+                "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+              },
+              "state": "unavailable",
+              "envelope": [
+                {
+                  "method": "lora",
+                  "runs": false,
+                  "engine": "diffusers",
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured"
+                },
+                {
+                  "method": "full",
+                  "runs": false,
+                  "engine": "diffusers",
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured"
+                }
+              ],
+              "unavailable": {
+                "code": "out-of-envelope",
+                "reason": "engine-not-configured",
+                "detail": "this deployment has no KFT §9 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired",
+                "methods": [
+                  "lora",
+                  "full"
+                ]
+              },
+              "inputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "text-to-image"
+                  ],
+                  "shape": "base-model"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "image/*"
+                  ],
+                  "shape": "training-set"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.dataset+jsonl"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "training-records"
+                }
+              ],
+              "outputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "text-to-image"
+                  ],
+                  "shape": "finetuned-model"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.model+safetensors",
+                    "application/vnd.koine.model+gguf"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "weights"
+                }
+              ],
+              "cost": {
+                "tier": "local",
+                "meter": "gpu-seconds",
+                "est_units": 900000,
+                "basis": "nominal single run; admission recomputes per job (KFT §7, FT-E)",
+                "unpriced": false
+              }
+            },
+            {
+              "name": "finetune",
+              "endpoint": "http://127.0.0.1:8001/invoke",
+              "modality": "text-to-video",
+              "methods": [
+                "lora"
+              ],
+              "effect": {
+                "reversibility": "irreversible",
+                "visibility": "external",
+                "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+              },
+              "state": "unavailable",
+              "envelope": [
+                {
+                  "method": "lora",
+                  "runs": false,
+                  "engine": "diffusers",
+                  "code": "out-of-envelope",
+                  "reason": "engine-not-configured"
+                }
+              ],
+              "unavailable": {
+                "code": "out-of-envelope",
+                "reason": "engine-not-configured",
+                "detail": "this deployment has no KFT §9 engine configured for this modality, so `invoke` refuses every job for it (agora ADR-0001); the ports and methods describe what the capability is for, and it becomes available when an engine is wired",
+                "methods": [
+                  "lora"
+                ]
+              },
+              "inputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "text-to-video"
+                  ],
+                  "shape": "base-model"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "video/*"
+                  ],
+                  "shape": "training-set"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.dataset+jsonl"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "training-records"
+                }
+              ],
+              "outputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "text-to-video"
+                  ],
+                  "shape": "finetuned-model"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.model+safetensors",
+                    "application/vnd.koine.model+gguf"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "weights"
+                }
+              ],
+              "cost": {
+                "tier": "local",
+                "meter": "gpu-seconds",
+                "est_units": 5400000,
+                "basis": "nominal single run; admission recomputes per job (KFT §7, FT-E)",
+                "unpriced": false
+              }
+            },
+            {
+              "name": "finetune",
+              "endpoint": "http://127.0.0.1:8001/invoke",
+              "modality": "text-to-audio",
+              "methods": [
+                "lora",
+                "full"
+              ],
+              "effect": {
+                "reversibility": "irreversible",
+                "visibility": "external",
+                "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+              },
+              "state": "unavailable",
+              "envelope": [
+                {
+                  "method": "lora",
+                  "runs": false,
+                  "code": "out-of-envelope",
+                  "reason": "unsupported-modality"
+                },
+                {
+                  "method": "full",
+                  "runs": false,
+                  "code": "out-of-envelope",
+                  "reason": "unsupported-modality"
+                }
+              ],
+              "unavailable": {
+                "code": "out-of-envelope",
+                "reason": "unsupported-modality",
+                "detail": "this deployment runs some of this modality's KFT §3.1 methods and refuses the rest; the per-method `envelope` says which, and names the §8.1 problem code each refused method is answered with, so a caller can tell before dispatching whether ITS job runs here",
+                "methods": [
+                  "lora",
+                  "full"
+                ]
+              },
+              "inputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "text-to-audio"
+                  ],
+                  "shape": "base-model"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "audio/*"
+                  ],
+                  "shape": "training-set"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.dataset+jsonl"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "training-records"
+                }
+              ],
+              "outputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "text-to-audio"
+                  ],
+                  "shape": "finetuned-model"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.model+safetensors",
+                    "application/vnd.koine.model+gguf"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "weights"
+                }
+              ],
+              "cost": {
+                "tier": "local",
+                "meter": "gpu-seconds",
+                "est_units": 0,
+                "basis": "no reference run: this deployment serves no rung for this modality, so it quotes no estimate rather than an invented one (KCB §2.1 `unpriced`; the per-method `envelope` carries the KFT §8.1 refusal)",
+                "unpriced": true
+              }
+            },
+            {
+              "name": "finetune",
+              "endpoint": "http://127.0.0.1:8001/invoke",
+              "modality": "audio-to-audio",
+              "methods": [
+                "full",
+                "lora"
+              ],
+              "effect": {
+                "reversibility": "irreversible",
+                "visibility": "external",
+                "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+              },
+              "state": "unavailable",
+              "envelope": [
+                {
+                  "method": "full",
+                  "runs": false,
+                  "code": "out-of-envelope",
+                  "reason": "unsupported-modality"
+                },
+                {
+                  "method": "lora",
+                  "runs": false,
+                  "code": "out-of-envelope",
+                  "reason": "unsupported-modality"
+                }
+              ],
+              "unavailable": {
+                "code": "out-of-envelope",
+                "reason": "unsupported-modality",
+                "detail": "this deployment runs some of this modality's KFT §3.1 methods and refuses the rest; the per-method `envelope` says which, and names the §8.1 problem code each refused method is answered with, so a caller can tell before dispatching whether ITS job runs here",
+                "methods": [
+                  "full",
+                  "lora"
+                ]
+              },
+              "inputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "audio-to-audio"
+                  ],
+                  "shape": "base-model"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "audio/*"
+                  ],
+                  "shape": "training-set"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.dataset+jsonl"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "training-records"
+                }
+              ],
+              "outputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "audio-to-audio"
+                  ],
+                  "shape": "finetuned-model"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.model+safetensors",
+                    "application/vnd.koine.model+gguf"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "weights"
+                }
+              ],
+              "cost": {
+                "tier": "local",
+                "meter": "gpu-seconds",
+                "est_units": 0,
+                "basis": "no reference run: this deployment serves no rung for this modality, so it quotes no estimate rather than an invented one (KCB §2.1 `unpriced`; the per-method `envelope` carries the KFT §8.1 refusal)",
+                "unpriced": true
+              }
+            },
+            {
+              "name": "finetune",
+              "endpoint": "http://127.0.0.1:8001/invoke",
+              "modality": "audio-text-to-text",
+              "methods": [
+                "lora",
+                "qlora"
+              ],
+              "effect": {
+                "reversibility": "irreversible",
+                "visibility": "external",
+                "note": "a finetune mints a model entity and weight assets with no inverse on this bus, and the leg may place an exportable corpus on compute outside this authority domain (KFT §4.2 burst); a local-only corpus stays in-tier by the §4.2 gate, which refuses rather than downgrades"
+              },
+              "state": "unavailable",
+              "envelope": [
+                {
+                  "method": "lora",
+                  "runs": false,
+                  "code": "out-of-envelope",
+                  "reason": "unsupported-modality"
+                },
+                {
+                  "method": "qlora",
+                  "runs": false,
+                  "code": "out-of-envelope",
+                  "reason": "unsupported-modality"
+                }
+              ],
+              "unavailable": {
+                "code": "out-of-envelope",
+                "reason": "unsupported-modality",
+                "detail": "this deployment runs some of this modality's KFT §3.1 methods and refuses the rest; the per-method `envelope` says which, and names the §8.1 problem code each refused method is answered with, so a caller can tell before dispatching whether ITS job runs here",
+                "methods": [
+                  "lora",
+                  "qlora"
+                ]
+              },
+              "inputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "audio-text-to-text"
+                  ],
+                  "shape": "base-model"
+                },
+                {
+                  "plane": "knowledge",
+                  "dialect": "grounding-only",
+                  "shape": "training-set"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "audio/*"
+                  ],
+                  "shape": "training-set"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.dataset+jsonl"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "training-records"
+                }
+              ],
+              "outputs": [
+                {
+                  "plane": "entity",
+                  "types": [
+                    "model",
+                    "audio-text-to-text"
+                  ],
+                  "shape": "finetuned-model"
+                },
+                {
+                  "plane": "media",
+                  "media_types": [
+                    "application/vnd.koine.model+safetensors",
+                    "application/vnd.koine.model+gguf"
+                  ],
+                  "world_pattern": "*",
+                  "shape": "weights"
+                }
+              ],
+              "cost": {
+                "tier": "local",
+                "meter": "gpu-seconds",
+                "est_units": 0,
+                "basis": "no reference run: this deployment serves no rung for this modality, so it quotes no estimate rather than an invented one (KCB §2.1 `unpriced`; the per-method `envelope` carries the KFT §8.1 refusal)",
+                "unpriced": true
+              }
+            }
+          ],
+          "auth": {
+            "scheme": "capability-token",
+            "grants_required": [
+              "invoke:finetune"
+            ],
+            "budget_units": {
+              "supported": true,
+              "currency": "budget_units",
+              "meter": "gpu-seconds"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -2,7 +2,7 @@
  * The discovery client — publish your manifest to a KCB registry, and find a peer through it.
  *
  * A producer becomes findable one of two ways (capability-bus.md §3): a registry **crawls** the
- * manifest you serve at your well-known path, or you **push** it. Crawling needs the registry to
+ * AgentCard you serve at A2A's well-known path, or you **push** it. Crawling needs the registry to
  * be able to reach you; pushing is the path that works from behind a NAT, from a short-lived job,
  * or from any producer that would rather announce itself than wait to be found. This is that push
  * path plus the lookup verbs a caller needs afterwards — over HTTP, because the registry's

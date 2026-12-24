@@ -228,8 +228,8 @@ hand every downstream hop the very authority attenuation exists to withhold.
 ## Discovery
 
 The issuer publishes its own KCB manifest (`src/manifest.ts`) — `grant.issue` and `grant.derive`,
-each with its address, both `est_units: 0` — as an AgentCard extension and as the bare body a
-registry crawl pulls (§3). A host finds it the way it finds anything else:
+each with its address, both `est_units: 0` — as the extension on its AgentCard, which is
+what a registry crawls (§3). A host finds it the way it finds anything else:
 
 ```ts
 registry.find({ capability: 'grant.issue' })[0].capabilities[0].endpoint  // → where to mint

@@ -2,10 +2,9 @@
  * The issuer's own KCB manifest — how a host finds the thing that mints its credentials.
  *
  * A capability provider is itself a fabric entity (KCB §2), and issuance is a capability like
- * any other: it has a name, an address, ports and a cost. So the issuer publishes the same two
- * documents every other participant publishes — an A2A AgentCard with the manifest riding as its
- * one extension, and the bare manifest body a registry crawl pulls (§3) — and is then
- * discoverable by `find({capability: 'grant.issue'})` exactly as a text generator is.
+ * any other: it has a name, an address, ports and a cost. So the issuer publishes the same
+ * document every other participant publishes — an AgentCard with the manifest riding as its one
+ * extension, which is what a registry crawls (§3) — and is then discoverable by `find({capability: 'grant.issue'})` exactly as a text generator is.
  *
  * What discovery hands back is an **address** (ADR-0001 decision 3): the registry indexes this
  * manifest and answers with where to dial, and the caller mints *directly* against the issuer.
@@ -59,7 +58,7 @@ export function grantIssuerManifest(baseUrl: string): CapabilityManifest {
     endpoints: {
       grants: `${base}/grants`,
       keys: `${base}/keys`,
-      a2a: `${base}${AGENT_CARD_PATH}`,
+      manifest: `${base}${AGENT_CARD_PATH}`,
     },
     produces: [GRANT],
     consumes: [PRINCIPAL],
@@ -85,11 +84,11 @@ export function grantIssuerManifest(baseUrl: string): CapabilityManifest {
   };
 }
 
-/** The manifest riding as the single KCB extension on an A2A AgentCard (§2/§6). */
+/**
+ * The manifest riding as the single KCB extension on an AgentCard (§2/§6). It names no `url`: the
+ * issuer answers plain HTTP at the manifest's own endpoints, and no A2A `message/send`.
+ */
 export function grantIssuerCard(baseUrl: string): AgentCard {
   const base = baseUrl.replace(/\/+$/, '');
-  return embedManifest(
-    { name: GRANT_ISSUER_IDENTITY, url: base },
-    grantIssuerManifest(base),
-  );
+  return embedManifest({ name: GRANT_ISSUER_IDENTITY }, grantIssuerManifest(base));
 }

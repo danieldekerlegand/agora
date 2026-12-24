@@ -389,3 +389,17 @@ class TestTheRegistryFixture:
             " indent=2))'"
             f" > {self.FIXTURE}"
         )
+
+    CARD_FIXTURE = FIXTURE.with_name("trainer.card.json")
+
+    @pytest.mark.skipif(
+        not CARD_FIXTURE.exists(),
+        reason=f"standalone checkout: {CARD_FIXTURE} (the TS registry fixture) is absent",
+    )
+    def test_the_captured_card_still_matches_what_the_trainer_serves(self) -> None:
+        """The whole document a crawl fetches, so the registry is tested against the real one."""
+        captured = json.loads(self.CARD_FIXTURE.read_text(encoding="utf-8"))
+        assert captured == agent_card(config_for(), get_ladder()), (
+            f"{self.CARD_FIXTURE} is stale; save what `GET /.well-known/agent-card.json` answers "
+            "on a trainer started with no configuration"
+        )

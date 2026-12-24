@@ -166,9 +166,13 @@ describe('the AgentCard a registry crawls', () => {
     expect(manifest).toEqual(grantIssuerManifest(base));
 
     const card = (await (await fetch(`${base}${AGENT_CARD_PATH}`)).json()) as {
+      url?: string;
       capabilities?: { extensions?: unknown[] };
     };
     expect(card.capabilities?.extensions).toHaveLength(1);
+    // It answers no A2A `message/send`, so it names no address to send one to.
+    expect(card.url).toBeUndefined();
+    expect(manifest?.endpoints.a2a).toBeUndefined();
     // Discovery is an address, never a route through anybody: what the crawl indexes is where
     // to dial this issuer, and the mint happens between the caller and it (ADR-0001 dec. 3).
     expect(describeGrantIssuer()).toMatchObject({ proxiesTraffic: false });

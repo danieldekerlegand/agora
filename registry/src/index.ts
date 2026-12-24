@@ -10,7 +10,7 @@
  * - `path.ts`     — capability-path search across providers (§3 composition)
  * - `ports.ts`    — port matching, the arithmetic under both
  * - `cost.ts`     — the ranking: zero-cost routes first, unpriced last (delta K)
- * - `crawl.ts`    — pull population from a provider's well-known manifest
+ * - `crawl.ts`    — pull population from a provider's AgentCard
  */
 import { SPEC_VERSIONS } from '@agora/schemas';
 
