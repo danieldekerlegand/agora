@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**7 of 53 items done** — 27 todo · 3 in-progress · 7 review · 6 decision owed · 1 blocked · 2 parked · 7 done. *Updated 2026-12-24 19:17.*
+**7 of 53 items done** — 26 todo · 4 in-progress · 7 review · 6 decision owed · 1 blocked · 2 parked · 7 done. *Updated 2026-12-24 19:25.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="7 of 53 items done">
 
@@ -57,7 +57,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 2 | `roadmap-reconcile` | Mark the 87 row done; record counts 42→45; dates<br>*Five rounds: 5, 7, 8, 8, 6. Round 5's one major, the trainer wording, is fixed after scoring. Recommend accepting.* · rounds 5 → 7 → 8 → 8 → 6 | review | fix | ROADMAP.md |
 | 2 | `readme-status-stale` | README Status still calls the telemetry reader provisional; console README lists spans.ts as proposed<br>*Five rounds: 6, 8, 8, 8, 6. Round 5's one major, the trainer wording, is fixed after scoring. Recommend accepting.* · rounds 6 → 8 → 8 → 8 → 6 | review | fix | README.md, console/README.md |
 | 2 | `claude-md-coauthor` | CLAUDE.md commit co-author line is stale<br>*Done when: no instruction names a model version for the commit trailer.* | in-progress | fix | CLAUDE.md |
-| 2 | `prior-art-reverify` | 90-day prior-art re-check (due 2026-11-11); triage the 11 watched gateways<br>*Newest: NeuralTrust/TrustGate (2026-12-22). Emphasise budget semantics, KCS and KINP over routing.* | todo | fix | ROADMAP Ongoing; rosetta COMPETITORS |
+| 2 | `prior-art-reverify` | 90-day prior-art re-check (due 2026-11-11); triage the 11 watched gateways<br>*Done when: every dated claim in the three docs is re-dated, reworded or retired against primary sources, and the watched gateways are triaged. 12 checked, TrustGate included.* | in-progress | fix | ROADMAP Ongoing; rosetta COMPETITORS |
 | 2 | `studio-endpoint-transports` | Studio: endpointFor sees only mcp/a2a, so other transports read 'unwatchable'<br>*Five rounds, last 8 with no majors. Meets its done-when. Open minor: endpoints given in config are ignored for a peer the index holds without any.* · rounds 6 → 6 → 6 → 6 → 8 | review | fix | issue #1 |
 | 2 | `studio-outage-reclassified` | Studio: a peer that goes down becomes 'unknown' after re-discovery and leaves no trace<br>*Five rounds, last 6 with one major, fixed after the round and not re-judged: a failed resolver no longer reads as an outage whatever the canonical id. Open minor: two links that came apart can show the same text.* · rounds 5 → 5 → 6 → 6 → 6 | review | fix | issue #2 |
 | 2 | `studio-link-vs-callee` | Studio: a connection reads 'up' when only the callee answers<br>*Done when: no row's status can be read as a claim about the dialer or the link.* · rounds 8 → 8 → 8 → 9 → 9 | done | fix | issue #3 |

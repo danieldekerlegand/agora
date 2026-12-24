@@ -92,7 +92,7 @@ independent of the recovered reason do.**
    runtime dependency. Making a Python process mandatory on the canonical request path undoes
    that direction while the tree is still carrying the cost of it.
 3. **A gateway's cost model is fail-open where agora's is fail-closed.** LiteLLM's
-   `cost_per_token` answers `(0, 0)` for an unmapped model — *free* where agora means *unknown*
+   `cost_per_token` answers `(0, 0)` for an unmapped Ollama model — *free* where agora means *unknown*
    (spike experiment 6, [`spike-litellm-leaf.md`](spike-litellm-leaf.md)). Agora's rule is that an
    unpriced model never passes a ceiling. That rule survives only while the refusal stays above
    the transport boundary, which is precisely where a gateway would sit below.

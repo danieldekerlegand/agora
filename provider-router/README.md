@@ -215,7 +215,7 @@ It only ever fills rates in. `AGORA_PRICE_TABLE` and `AGORA_PRICE_<MODALITY>_<PR
 over it, the zero-spend tiers are still free ahead of it, and a model the map does not price falls
 back to the shipped sheet and then to `unpriced` — never to zero. That last one is the whole
 reason the map is read directly rather than through `litellm.cost_per_token`, which answers
-`(0, 0)` for a model it has never heard of: *free* where it means *unknown*. It is a source of
+`(0, 0)` for some models it has no price for: *free* where it means *unknown*. It is a source of
 numbers, not a cost model — the `budget_units` denomination, the `unpriced` rule and the
 non-text `measure()` all stay in `cost.py`.
 

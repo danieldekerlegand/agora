@@ -1,6 +1,6 @@
 # Which provider-router behaviours must remain hand-built
 
-> **Status:** Archived · **Updated:** 2026-08-18 · **Owner:** agora
+> **Status:** Archived · **Updated:** 2026-12-24 · **Owner:** agora
 
 **Status:** the US-3 record for the LiteLLM leaf-gateway tasklist. **Decision: NO-GO on
 retiring or repointing the dual Erlang/Python router.** Nothing was retired, nothing was
@@ -22,7 +22,13 @@ adapter](litellm-dispatch-adapter.md) (what US-2 actually borrowed), and
 > narrower claims that *do* survive are in [`prior-art.md`](../explanation/prior-art.md). Re-checking
 > every dated comparison in here is a standing item in the *Ongoing* block of
 > [ROADMAP.md](../../ROADMAP.md) — **every 90 days, and before any tasklist that cites one**, next
-> due **2026-11-11** — which is the discipline this document went without for nine days.
+> due **2027-03-24** — which is the discipline this document went without for nine days.
+
+> **Corrected 2026-12-24.** The paragraph above misread `fail_closed_budget_enforcement`: it covers an
+> unreachable spend store, not a request's ceiling, and was already in 1.95.0. LiteLLM's pre-call
+> budgets are cumulative, so N4 stands for a caller's ceiling on one request. The `(0, 0)` answer in
+> §2.2 is what `cost_per_token` gives for an Ollama model; most other unmapped models raise. Nothing
+> on the keep-list changes. Precondition 3 in §5 does: see the note there.
 
 US-3's own gate is conditional:
 
@@ -269,6 +275,11 @@ facts from a change of mood:
    [`BerriAI/litellm#30198`](https://github.com/BerriAI/litellm/issues/30198) reports that this
    silently disables budget enforcement for an entire model group; PR `#24949` is the attempt at
    it. **This is the concrete watch item** — when it lands, re-run the gate.
+   **Partly met, read from source 2026-12-24 and not re-run:** the proxy refuses unpriced models with
+   a 403 before the call when `block_requests_for_models_without_pricing` is set. That shipped in
+   1.99.0, so it was already in the 1.100.1 measured above, off by default and not tried. The issue is
+   closed and `#24949` was merged on 2026-04-02. The spike's wire test should be re-run with the flag
+   on before this is called met.
 4. **The canonical side.** Something reachable from Erlang — a sidecar over the wire, not a
    library import — or a reversal of ADR-0004. **MET (first branch) — MEASURED 2026-09-10 against
    `litellm[proxy]==1.100.1`**, by `chief/86-the-proxy-question`. The standing grounds, *"LiteLLM

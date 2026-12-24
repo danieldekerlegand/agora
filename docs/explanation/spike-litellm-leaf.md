@@ -1,6 +1,6 @@
 # Spike — does LiteLLM cover the leaf gateway's needs?
 
-> **Status:** Current · **Updated:** 2026-08-18 · **Owner:** agora
+> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** agora
 
 **Status:** complete, with **one finding superseded** — see the N4 banner below.
 **Subject:** `litellm==1.95.0` (MIT), evaluated **2026-08-02**. Every verdict here is a reading
@@ -13,7 +13,19 @@ cites an experiment number from it. Nothing here was migrated — no production 
 and `make check-provider-router` / `make check-router-erl` stay green.
 **Re-checked on a cadence:** every verdict here is a competitive claim, and the *Ongoing* block of
 [ROADMAP.md](../../ROADMAP.md) re-checks them **every 90 days, and before any tasklist that cites
-one** — next due **2026-11-11** — re-dating or retiring each one.
+one** — next due **2027-03-24** — re-dating or retiring each one.
+
+> **Corrected 2026-12-24.** Three readings below were wrong or have moved; each stays as written, with
+> this note as the correction. [`prior-art.md`](prior-art.md) is the current comparison.
+>
+> - **N4 is not superseded.** `fail_closed_budget_enforcement` was already in 1.95.0, and only decides
+>   what happens when the spend store cannot be reached. The budgets LiteLLM checks before a call are
+>   cumulative. It still has no ceiling a caller can put on one request.
+> - **N5's `(0, 0)` is narrower than stated.** `cost_per_token` answers that for an Ollama model, which
+>   is what experiment 6 asked it. For most other unmapped models it raises. Since 1.99.0 the proxy can
+>   also refuse unpriced models, if the operator sets `block_requests_for_models_without_pricing`.
+> - **N6:** LiteLLM's proxy does serve A2A cards for the agents registered with it. It still publishes
+>   none for its own models.
 
 The question this spike answers is narrow and it is not "is LiteLLM good". It is: **which of
 the provider-router's behaviours are commodity** — already solved by an off-the-shelf

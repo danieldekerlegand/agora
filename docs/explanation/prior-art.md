@@ -1,6 +1,6 @@
 # How agora relates to existing tools
 
-> **Status:** Current · **Updated:** 2026-08-18 · **Owner:** agora
+> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** agora
 
 agora is the **runtime** that implements the [koine](https://github.com/danieldekerlegand/koine)
 specifications — *koine specifies, agora implements*. This document places each of agora's
@@ -16,7 +16,7 @@ implementation language is an internal detail.
 > stops being re-checked — which is exactly how the budget-ceiling claim below went stale. An
 > undated comparison here is a bug. Re-checking them is a standing item in
 > the *Ongoing* block of [ROADMAP.md](../../ROADMAP.md):
-> **every 90 days, and before any tasklist that cites one** — next due **2026-11-11**.
+> **every 90 days, and before any tasklist that cites one** — last done 2026-12-24, next due **2027-03-24**.
 
 ## provider-router — an OpenAI-compatible model gateway
 
@@ -33,32 +33,34 @@ from the capability-bus registry (which routes *between* participants and never 
 already run an OpenAI-compatible gateway, you can expose it as a KCB capability the same way — the
 router is a reference implementation, not a mandate.
 
-**Measured against LiteLLM (spike run 2026-08-02, comparison re-checked 2026-08-11):**
-[`spike-litellm-leaf.md`](spike-litellm-leaf.md) takes that comparison apart feature by feature,
-with runnable evidence. Short version: LiteLLM covers the mlx-serve and local tiers, and has no
-always-completes terminal rung and no KCB manifest — those two are agora's, and the spike shows
-why. The four claims that survive that comparison are enumerated below, each with its assertion.
+**Measured against twelve gateways (2026-12-24).** LiteLLM was measured in 2026-08 in
+[`spike-litellm-leaf.md`](spike-litellm-leaf.md), with runnable evidence. This re-check read the
+source or docs of LiteLLM and eleven others; [the table below](#the-gateways-checked) says what
+each does. "Not found" there means a search found nothing, not that the feature is known to be
+absent.
 
-**A hard budget ceiling is *not* on that list, and this document used to say it was.** The spike's
-N4 finding — that no caller-supplied ceiling could refuse a rung *before* dialing it, because
-LiteLLM's budget primitives were cumulative and merely aborted — was true of `litellm==1.95.0` on
-2026-08-02 and is **superseded as of 2026-08-11**: LiteLLM now ships **dollar-denominated pre-call
-budgets with `fail_closed_budget_enforcement`**. Enforcing a budget before spending is therefore a
-commodity, agora is not alone in doing it, and nothing here should imply otherwise. N4 is re-dated
-in place rather than deleted, so the record shows a claim that was tested and later overtaken.
+**Checking a budget before spending is a commodity, and agora does not claim it.** LiteLLM checks
+cumulative key and team budgets before a call, and has since at least 1.95.0. An earlier version of
+this document credited that to `fail_closed_budget_enforcement` and called the spike's N4 finding
+superseded because of it. Both were wrong: the flag only decides what happens when the spend store
+cannot be reached. N4's actual finding still holds, now across all twelve: none was found to let a
+**caller** cap what **one request** may cost in total. OpenRouter's `max_price` and TrustGate's `cost_cap`
+come closest, and both cap a model's unit price rather than the request.
 
-**What survives is narrower, and every piece of it is checkable from here.** Three of the four
-are properties of the *rules a ceiling is enforced under* rather than of the ceiling itself; the
-fourth is a property of the ladder a refusal falls through. Each names the assertion that holds
-it, so the next survey can re-check a claim the same way this one was — Python paths are under
-`provider-router/tests/`, Erlang ones under `provider-router-erl/test/`.
+What agora can still say is how its ceiling behaves. Three claims are about the rules it is enforced
+under, and the fourth is about the ladder a refusal falls through. Each names the assertion that
+holds it. Python paths are under `provider-router/tests/`, Erlang ones under
+`provider-router-erl/test/`.
 
-1. **An `unpriced` rung never passes a ceiling** (contrast verified 2026-08-11). LiteLLM's
-   `cost_per_token` answers `(0, 0)` for an unmapped model — *free* where it means *unknown*,
-   i.e. fail-**open** on exactly the case a ceiling exists to catch, which would make an unknown
-   vendor the cheapest route in the ladder. agora treats unpriced as **un-ceilable**: `rate_for`
-   returns `(0.0, unpriced=True)` and `within` refuses that rung under *any* ceiling, however
-   generous.
+1. **An `unpriced` rung never passes a ceiling, and nobody has to switch that on** (2026-12-24).
+   Refusing an unpriced model is **no longer agora's alone**. TrustGate refuses one with
+   `model_unpriced` under an enforced dollar budget, VoidLLM does for some models, and LiteLLM's
+   proxy does if the operator sets `block_requests_for_models_without_pricing` (since 1.99.0, off by
+   default). The common default is still the opposite: Routerly and VoidLLM's ordinary models add
+   zero to a budget, and LiteLLM's `cost_per_token` answers `(0, 0)` for an Ollama model it has no
+   price for, though it raises for most other unmapped models. agora treats unpriced as
+   **un-ceilable**: `rate_for` returns `(0.0, unpriced=True)` and `within` refuses that rung under
+   *any* ceiling, however generous.
    *Asserted:* `test_cost.py::TestRates::test_unknown_provider_is_flagged_unpriced_not_free`,
    `test_cost.py::TestCeiling::test_an_unpriced_rung_never_satisfies_a_ceiling`,
    `test_budget.py::TestZeroCeilingNeverSpends::test_an_unpriced_paid_vendor_is_refused_under_any_ceiling`,
@@ -68,6 +70,8 @@ it, so the next survey can re-check a claim the same way this one was — Python
    `apr_cost_tests:an_unpriced_rung_is_refused_under_any_ceiling_test/0`.
 
 2. **The ceiling is denominated in the caller's own `budget_units`**, not in an assumed currency.
+   None of the twelve has a caller-defined unit (2026-12-24); they count dollars, tokens, calls or
+   their own credits.
    KCB ceilings travel between projects with no shared billing account, so a ceiling that
    presumes USD can only ever bound money — denominating it in the caller's unit is what makes a
    non-currency allocation (a quota, a credit, a research allocation) enforceable at all. The
@@ -86,8 +90,9 @@ it, so the next survey can re-check a claim the same way this one was — Python
 3. **`measure()` sizes non-text modalities**, so the ceiling means something for image, speech,
    music and video rather than only for tokens: seconds of video (× `n`), characters of speech,
    generations for image and music — each erring high on purpose when the request states no
-   size. A token-counting projection has no answer for any of them, and a rate source may move
-   the rate but never the quantity.
+   size. A rate source may move the rate but never the quantity. LiteLLM does price images,
+   characters and seconds, but after the call: its pre-call reservation skips every route without a
+   token price. None of the twelve was found sizing these before dialing (2026-12-24).
    *Asserted:* `test_cost.py::TestMeasure::test_speech_measures_the_input_text`,
    `::test_video_multiplies_seconds_by_count`, `::test_image_and_music_count_generations`, and
    `test_cost.py::TestTheKeptRulesUnderARateSource::test_the_non_text_measure_is_untouched_by_the_source`.
@@ -96,8 +101,9 @@ it, so the next survey can re-check a claim the same way this one was — Python
    `apr_cost_tests:image_and_music_measure_the_count_test/0`.
 
 4. **The ladder terminates in a rung that cannot fail** — the strongest of the four, and the one
-   no gateway surveyed here ships (surveyed 2026-08-02, re-checked 2026-08-11; the survey is
-   LiteLLM, and `req_llm` is **unevaluated** — criterion 2 below is precisely this question).
+   none of the twelve gateways was found to ship (2026-12-24; `req_llm` is **unevaluated** —
+   criterion 2 below is precisely this question). An operator can assemble something close in
+   LiteLLM by giving a deployment a `mock_response` and listing it last.
    The distinction is the whole claim: *having* a last entry and
    *terminating because the last entry cannot fail* are different guarantees. The first says what
    gets tried last; the second says the request is answered — deterministically, at zero spend,
@@ -135,10 +141,11 @@ the two questions are kept apart deliberately: see
 and `apr_router:dispatch_state/0` for the router's own answer.
 
 LiteLLM's own adapters *are* borrowed rather than reimplemented — but only in the **superseded
-Python router**, off by default behind `AGORA_LITELLM=1`, where they make **3 of 7** vendors
-dialable (anthropic and gemini text, runway video — `chief/51` US-1 added the third). So the
+Python router**, off by default behind `AGORA_LITELLM=1`, where they make **4 of 7** vendors
+dialable, in 6 pairs (anthropic text, gemini text and image, replicate text, runway image and video). So the
 borrowed adapters are not this router's dispatch path of record; the hand-written Rust codec is,
-and it is ahead of them 16 pairs to 3.
+and it is ahead of them 16 pairs to 6. That is what agora has wired against the 1.95 it locks:
+LiteLLM 1.115.0 has native adapters for all of them but luma (2026-12-24).
 
 That ordering is deliberate, for two reasons that are independent of each other. LiteLLM cannot
 reach the canonical path without a NIF (an embedded interpreter in the BEAM's address space, where
@@ -153,19 +160,19 @@ to a comment. Both arguments, and the pin, are in
 **The untried option for canonical-side breadth: `agentjido/req_llm`.** Neither reason above is an
 argument against *breadth*, and the hand-written Rust codec is not the only way to get it. The
 candidate nobody here has evaluated is
-[`agentjido/req_llm`](https://github.com/agentjido/req_llm) — facts re-verified **2026-08-13**
-against the GitHub API, hex.pm and the project README:
+[`agentjido/req_llm`](https://github.com/agentjido/req_llm) — facts re-verified **2026-12-24**
+against hex.pm and the project's source and README:
 
-| | Observed 2026-08-13 |
+| | Observed 2026-12-24 |
 |---|---|
-| Stars / org | **558**, single-org (the 2026-08-11 sweep recorded 554) |
+| Stars / org | **617**, single-org (558 on 2026-08-13) |
 | License | **Apache-2.0** |
-| Latest stable | **v1.20.0**, released 2026-08-10 on hex.pm (the sweep's `v1.0.0` is stale) |
-| Coverage | **1,205 models across 21 implemented provider integrations** (1,218 / 22 counting a cataloged-but-unimplemented namespace) |
+| Latest stable | **v1.33.0**, released 2026-12-17 on hex.pm (v1.20.0 on 2026-08-13) |
+| Coverage | About **43 provider modules** by file count, shared and local ones included. Its README claims support evidence for 600+ models, counted differently from the 1,205 recorded in August. No replicate, runway or luma module found |
 | Runtime | **Native BEAM** — an Elixir library over `Req`/`Finch`; no port program, no Python sidecar |
-| Accounting | Normalized per-response token usage plus `input_cost`/`output_cost`/`total_cost` in USD |
+| Accounting | Token usage and USD cost per response. An unknown price is now reported as unknown rather than zero |
 
-**It is a candidate, not an adoption.** 21 maintained provider integrations against 7 codecs
+**It is a candidate, not an adoption.** Some 40 maintained provider modules against 7 codecs
 written by hand is the asymmetry that decides a build-vs-adopt call, so it deserves a real
 evaluation rather than a default. What that evaluation has to answer, before any of it counts:
 
@@ -188,10 +195,10 @@ evaluation rather than a default. What that evaluation has to answer, before any
 4. **It is Elixir, and this router is Erlang/rebar3.** Adopting it pulls Elixir and the
    `Req`/`Finch` tree into a `rebar3` build and gate — a build-system question, not just a library
    choice.
-5. **The KCB manifest is agora's promise, not a vendor catalog passthrough.** 21 providers reachable
-   is not 21 capabilities advertised; what the manifest claims must stay what this router will
+5. **The KCB manifest is agora's promise, not a vendor catalog passthrough.** 40 providers reachable
+   is not 40 capabilities advertised; what the manifest claims must stay what this router will
    answer for.
-6. **Maintainer pool.** 558★ single-org is thin for a layer-zero dependency on a request hot path —
+6. **Maintainer pool.** 617★ single-org is thin for a layer-zero dependency on a request hot path —
    the same standard that disqualified an unpinned LiteLLM applies here, and points at pinning and
    vendoring discipline rather than at a veto.
 
@@ -210,16 +217,42 @@ recovered ADR-0004 reasoning, LiteLLM's maintenance figures as a **dependency** 
 2026-08-18), the gateway/governance boundary and the conditions that would re-open the question are
 in [`canonical-router-transport-decision.md`](canonical-router-transport-decision.md).
 
+### The gateways checked
+
+Read on **2026-12-24** from each project's source or docs. "Not found" means a search found nothing.
+
+| Gateway | Ceiling on one request | Model with no known price | Budget unit |
+|---|---|---|---|
+| [LiteLLM](https://github.com/BerriAI/litellm) 1.115.0 | None; cumulative budgets, checked before the call | Admitted; refused if the operator opts in | USD |
+| [Portkey](https://github.com/Portkey-AI/gateway) 1.15.2 | Not found; cumulative | Not counted towards the budget | USD or tokens |
+| [OpenRouter](https://openrouter.ai) (hosted; read from search extracts only) | Caller's `max_price`, on unit price | Not established | USD |
+| [GoModel](https://github.com/ENTERPILOT/GoModel) 0.2.15 | None; "soft limits" | Reported as unknown; no refusal found | USD |
+| [VoidLLM](https://github.com/voidmind-io/voidllm) 0.0.39 | None; cumulative | Refused for pattern entries, zero for ordinary models | One currency, or tokens |
+| [freellmpool](https://github.com/0xzr/freellmpool) 0.14.5 | No money budgets found | Not applicable | Provider quotas |
+| [Gozar](https://github.com/sina2266/Gozar) 0.1.0 | None; cumulative | Not found | Requests, tokens, cost |
+| [Token Bank](https://github.com/wink-run/tokenbank) 0.7.6 | Not found | Not found | Its own credits |
+| [Routerly](https://github.com/Inebrio/Routerly) 0.6.1 | None; does not estimate a request | Adds zero to the budget | USD, calls, tokens, provider units |
+| [Squirrel](https://github.com/mylxsw/llm-gateway) 1.0.36 | No budgets found | Not applicable | Not applicable |
+| [FreeLLM](https://github.com/Devansh-365/freellm) 2.2.0 | None; request and token caps | Not applicable | Requests, tokens |
+| [TrustGate](https://github.com/NeuralTrust/TrustGate) 1.11.0 | Operator's `cost_cap`, on unit price | Refused under an enforced dollar budget | Tokens or USD |
+
+All twelve proxy the call. None was found to size an image, speech, music or video request before
+dialing, or to end in a built-in rung that cannot fail. LiteLLM and TrustGate serve A2A cards for
+agents registered with them. A gateway publishing a card for **itself** is not unique to agora
+either: [OmniRoute](https://github.com/diegosouzapw/OmniRoute) does.
+
 ## discovery registry — capability discovery, addresses not proxies
 
 **What it is:** the KCB registry. `find` a capability and it returns an **address**; it ranks
 routes cheapest-first and can chain capabilities across planes into a path. It never relays
 traffic — peers dial each other directly.
 
-**How it relates:** conceptually similar to an agent registry/catalog over A2A Agent Cards (an
-area A2A itself is actively standardizing). agora's registry adds two things on top of a flat
+**How it relates:** conceptually similar to an agent registry/catalog over A2A Agent Cards. A2A has
+[not standardized a registry API](https://github.com/a2aproject/A2A/blob/main/docs/topics/agent-discovery.md),
+though vendors ship their own (2026-12-24). agora's registry adds two things on top of a flat
 lookup: **cross-plane path-finding** (compose knowledge→media capabilities) and **cost-ranked**
-routing with projected spend, so a caller can gate budget before invoking.
+routing with projected spend, so a caller can gate budget before invoking. No registry was found that
+does both (2026-12-24, from a few searches, so with moderate confidence).
 
 ## resolver — identity resolve & reconcile
 
@@ -227,9 +260,9 @@ routing with projected spend, so a caller can gate budget before invoking.
 (never crossing a `based_on` edge — the identity firewall); `reconcile` maps an ambiguous
 name to a stable id.
 
-**How it relates:** `reconcile` consumes the [W3C Entity Reconciliation API](https://openrefine.org/docs/technical-reference/reconciliation-api)
-(as used by OpenRefine and Wikidata) directly — the same request/response shape reconciliation
-services already speak. agora adds the firewall-aware merge and the auto-apply/review-queue policy.
+**How it relates:** `reconcile` consumes the [Entity Reconciliation API](https://openrefine.org/docs/technical-reference/reconciliation-api)
+(as used by OpenRefine and Wikidata) directly — a W3C Community Group report, not a W3C standard — the same request/response shape reconciliation
+services already speak. It covers matching and prescribes no merge (2026-12-24). agora adds the firewall-aware merge and the auto-apply/review-queue policy.
 
 ## translation engine — knowledge & media payload translation
 
@@ -247,21 +280,24 @@ payloads; it is not a transport or a hub.
 scenario runner + UI. It discovers participants, opens the **same direct MCP/A2A links production
 uses**, records every exchange, and evaluates cross-plane assertions. It observes; it is not a hub.
 
-**How it relates:** it tests the actual A2A/MCP protocols end-to-end rather than mocking them.
+**How it relates:** it tests the actual A2A/MCP protocols end-to-end rather than mocking them, and
+it is not alone in that (2026-12-24). The A2A [TCK](https://github.com/a2aproject/a2a-tck) and the MCP
+[conformance suite](https://github.com/modelcontextprotocol/conformance) each test one
+implementation, and A2A's [ITK](https://github.com/a2aproject/a2a-itk) sends one instruction through
+a cluster of live agents and checks the trace. What this adds is assertions about **meaning across
+planes** — identity, knowledge, media — over a deployment's own participants, where ITK checks that
+A2A messages got through agents built for the test.
 Reports are content-addressed and archivable.
 
 ## Summary
 
-Every "agora's addition" below is a comparison, and a comparison is only as fresh as its date:
-the LiteLLM readings were measured **2026-08-02** and re-checked **2026-08-11**, the `req_llm`
-facts were taken **2026-08-13**, and the registry / resolver / translation / console rows compare
-against published standards (A2A Agent Cards, the W3C Reconciliation API, MCP) rather than a
-moving product, so they age with the specs and not with a release.
+Every "agora's addition" below is a comparison, and a comparison is only as fresh as its date: all of
+them were re-checked **2026-12-24**.
 
 | Component | Reuses | agora's addition |
 |---|---|---|
-| provider-router | OpenAI API; general LLM-gateway pattern; **budget enforcement before the call** (no longer agora's own — LiteLLM ships dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`, 2026-08-11) | always-completes zero-spend terminal rung; `unpriced` never passes a ceiling; `budget_units` denomination; non-text `measure()`; KCB exposure; its **own** native-vendor wire codec (Rust, 7 vendors — not LiteLLM's, 2026-08-13) |
+| provider-router | OpenAI API; general LLM-gateway pattern; budget enforcement before the call | a caller's ceiling on one request's projected total; always-completes zero-spend terminal rung; `budget_units` denomination; non-text `measure()` before dialing; `unpriced` never passes a ceiling, with nothing to switch on; KCB exposure; its **own** native-vendor wire codec (Rust, 7 vendors) |
 | discovery registry | A2A Agent Card discovery | cross-plane path-finding; cost-ranked routing; addresses-not-proxies |
-| resolver | W3C Entity Reconciliation API | identity-firewall-aware merge; review policy |
+| resolver | Entity Reconciliation API | identity-firewall-aware merge; review policy |
 | translation engine | koine serialization projections | one core, multiple front-ends |
 | conformance console | real MCP/A2A connections | cross-plane semantic assertions |
