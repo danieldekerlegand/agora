@@ -46,11 +46,14 @@ export class UnknownCapabilityError extends Error {
 export class AmbiguousCapabilityError extends Error {
   constructor(identity: string, name: string, entries: readonly Capability[]) {
     const offered = entries.map(
-      (entry) => `${entry.version ?? 'unversioned'} (tool ${boundTool(entry) ?? name})`,
+      (entry) =>
+        `${entry.version ?? 'unversioned'} (tool ${boundTool(entry) ?? name}` +
+        `${entry.endpoint === undefined ? '' : ` at ${entry.endpoint}`})`,
     );
     super(
       `${identity} serves ${name} more than once: ${offered.join(', ')}. ` +
-        'Name one with the step options `capability_version` and `tool`',
+        'Name one with the step options `capability_version` and `tool`; ' +
+        'entries that share both cannot be told apart',
     );
     this.name = 'AmbiguousCapabilityError';
   }

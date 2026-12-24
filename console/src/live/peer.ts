@@ -51,8 +51,8 @@ export const CARD_PATH = '/.well-known/agent-card.json';
 /**
  * The A2A surface's base.
  *
- * `GET` it for the peer's agent card; `GET ${A2A_PATH}/<capability>` for the card of one
- * capability, which is what a manifest's `capabilities[].endpoint` points at (KCB §2.1:
+ * `POST` it a `message/send`; `GET ${A2A_PATH}/<capability>` with {@link CARD_PATH} after it for
+ * the card of one capability, which is what a manifest's `capabilities[].endpoint` points at (KCB §2.1:
  * "where this specific capability is invoked, when it differs from the provider's
  * endpoints"). Each card names its own `${…}/send` as the `url` a `message/send` goes to.
  *
@@ -203,6 +203,10 @@ export function peerManifest(
 
 /** Where one capability's A2A card is published — what its manifest entry points at. */
 export function capabilityCardUrl(baseUrl: string, capability: string): string {
+  return `${capabilityBase(baseUrl, capability)}${CARD_PATH}`;
+}
+
+function capabilityBase(baseUrl: string, capability: string): string {
   return `${baseUrl}${A2A_PATH}/${encodeURIComponent(capability)}`;
 }
 
@@ -221,8 +225,8 @@ export function peerCard(
 ): AgentCard {
   const send =
     capability === undefined
-      ? `${baseUrl}${A2A_PATH}/${A2A_SEND}`
-      : `${capabilityCardUrl(baseUrl, capability)}/${A2A_SEND}`;
+      ? `${baseUrl}${A2A_PATH}`
+      : `${capabilityBase(baseUrl, capability)}/${A2A_SEND}`;
   return embedManifest(
     {
       name: manifest.identity,
@@ -304,17 +308,21 @@ async function handle(state: PeerState, req: IncomingMessage, res: ServerRespons
   if (method === 'POST' && path === MCP_PATH && state.transport === 'mcp') {
     return mcp(state, res, await readJson(req));
   }
-  if (a2aServed && (path === CARD_PATH || path === A2A_PATH) && method === 'GET') {
+  if (a2aServed && path === CARD_PATH && method === 'GET') {
     return send(res, 200, card(state));
+  }
+  if (a2aServed && path === A2A_PATH && method === 'POST') {
+    return a2a(state, res, undefined, await readJson(req));
   }
   if (a2aServed && path.startsWith(`${A2A_PATH}/`)) {
     const rest = path.slice(A2A_PATH.length + 1);
-    if (method === 'POST' && rest === A2A_SEND) return a2a(state, res, undefined, await readJson(req));
     if (method === 'POST' && rest.endsWith(`/${A2A_SEND}`)) {
       const capability = decodeURIComponent(rest.slice(0, -(A2A_SEND.length + 1)));
       return a2a(state, res, capability, await readJson(req));
     }
-    if (method === 'GET') return send(res, 200, card(state, decodeURIComponent(rest)));
+    if (method === 'GET' && rest.endsWith(CARD_PATH)) {
+      return send(res, 200, card(state, decodeURIComponent(rest.slice(0, -CARD_PATH.length))));
+    }
   }
   if (method === 'GET' && path.startsWith(`${CAS_PATH}/`)) {
     const asset = decodeURIComponent(path.slice(CAS_PATH.length + 1));

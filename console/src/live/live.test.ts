@@ -16,6 +16,7 @@
  * Three things are held to account here, and all three are the same worry from different
  * sides: **a suite that was never run must never be able to look green.**
  */
+import { parseManifest } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import { FORMAT_STRESS, ANALYZER, MEDIASTORE } from '../kcs/scenarios/format-stress.ts';
@@ -28,7 +29,7 @@ import {
   UnreachableParticipantError,
   type LiveScenarioResult,
 } from './run.ts';
-import { startPeer, type LiveTransport } from './peer.ts';
+import { CARD_PATH, startPeer, type LiveTransport } from './peer.ts';
 import { bundledStandins } from '../fixtures/standins.ts';
 import { parseFixture, type StandinFixture } from '../kcs/standin.ts';
 
@@ -121,6 +122,24 @@ describe('the same document over a real A2A connection', () => {
     );
     expect(result.participants.find((entry) => entry.identity === ANALYZER)?.transport).toBe('a2a');
   });
+});
+
+it('answers a task sent to the address its card states', async () => {
+  const peer = await startPeer({
+    identity: ANALYZER, fixture: fixtureAt(FORMAT_STRESS_ANALYZER), transport: 'a2a',
+  });
+  try {
+    const card = parseManifest(await (await fetch(peer.manifestUrl.replace(/\/\.well-known.*/, CARD_PATH))).json());
+    const params = { message: { role: 'user', parts: [{ kind: 'text', text: 'x' }], messageId: 'm' } };
+    const response = await fetch(card.endpoints.a2a ?? '', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'message/send', params }),
+    });
+    expect(await response.json()).toMatchObject({ jsonrpc: '2.0', id: 1 });
+  } finally {
+    await peer.close();
+  }
 });
 
 describe('what was live and what was stood in for', () => {

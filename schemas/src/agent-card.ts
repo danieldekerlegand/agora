@@ -4,7 +4,7 @@
  *
  * A capability provider already publishes an **A2A AgentCard** at the standard
  * `/.well-known/agent-card.json`; it carries the provider's identity (`name`, a KINP agent id)
- * and its A2A service endpoint (`url`). Rather than publish a second, standalone
+ * and its A2A service address (`supported_interfaces[].url`, or `url` on a v0.x card). Rather than publish a second, standalone
  * `/.well-known/kcb-manifest.json`, KCB rides as one **named extension** of that card: a single
  * entry under `capabilities.extensions[]` whose `uri` is {@link KCB_MANIFEST_EXTENSION_URI} and
  * whose `params` object is the KCB payload (§2, §2.2). That URI's namespace root moved at KCB
@@ -37,12 +37,15 @@ export interface AgentCapabilities {
 
 /**
  * The A2A AgentCard served at `/.well-known/agent-card.json`. `name` is the provider's KINP
- * agent id, `url` its A2A service endpoint; the KCB manifest is an entry in
- * `capabilities.extensions[]` (§2).
+ * agent id and the KCB manifest is an entry in `capabilities.extensions[]` (§2). A v1.0 card lists
+ * its service addresses in `supported_interfaces`, a v0.x one names it in `url`; `manifest.ts`'s
+ * `a2aAddress` reads either.
  */
 export interface AgentCard {
   name?: string;
   url?: string;
+  /** Written by the provider and unchecked here, like the rest of the card. */
+  supported_interfaces?: unknown;
   capabilities?: AgentCapabilities;
   [key: string]: unknown;
 }

@@ -1,9 +1,10 @@
 /**
  * The A2A client wire — dial a provider's Agent Card, then send it a task.
  *
- * KCB §4 maps the `invoke` verb onto an "A2A task" (capability-bus.md §4/§6): the console
- * fetches the peer's Agent Card at `endpoints.a2a` (KCB §2 `/.well-known/agent-card.json`,
- * §6), reads the JSON-RPC endpoint the card advertises, and sends one `message/send` there.
+ * KCB §4 maps the `invoke` verb onto an "A2A task" (capability-bus.md §4/§6). `endpoints.a2a` is
+ * either the peer's service address, as KCB §2 reads it off a card, or the address of the card
+ * itself (`/.well-known/agent-card.json`). The console sends one `message/send` to the first, and
+ * for the second fetches the card to learn where that is.
  * It speaks the exact wire shapes an A2A host serves: camelCase keys, a Message of
  * `kind`-tagged Parts (text/data/file) carrying `messageId`/`contextId`, and a returned Task
  * whose `status.state` is the kebab-case {@link https://google.github.io/A2A/ TaskState}.
@@ -12,8 +13,8 @@
  * `message/send` POST) are driven through the injected {@link WireIO} seam, so each is an
  * observed, direct connection a delta-N stand-in can substitute for (ADR-0001 decision 7).
  */
-import type { Json, JsonObject } from '@agora/schemas';
-import { isJsonObject } from '@agora/schemas';
+import type { AgentCard, Json, JsonObject } from '@agora/schemas';
+import { a2aAddress, isJsonObject } from '@agora/schemas';
 
 import { digestFromUri, readString } from './json.ts';
 import { RefusedError } from './link.ts';
@@ -58,19 +59,27 @@ export class InputRequiredError extends Error {
   }
 }
 
+/**
+ * The Agent Card could not be read, or names no address this wire speaks.
+ *
+ * Not a {@link RefusedError} either: no task was sent, so a step declaring `expect: reject` must
+ * not go green on it.
+ */
+export class AgentCardError extends Error {
+  constructor(endpoint: string, why: string) {
+    super(`no A2A task was sent: the agent card at ${endpoint} ${why}`);
+    this.name = 'AgentCardError';
+  }
+}
+
 export const a2aWire: Wire = {
   name: 'a2a',
 
   async invoke(context: WireContext, io: WireIO): Promise<InvocationResult> {
-    // 1. agent-card — a GET at the published address; its `url` is where a task is sent.
-    const card = await io.exchange(
-      { url: context.endpoint, method: 'GET', headers: { accept: 'application/json' }, body: {} },
-      {
-        request: { wire: a2aWire.name, step: 'agent-card', endpoint: context.endpoint },
-        response: (body) => ({ agent: readString(body.name), version: readString(body.version) }),
-      },
-    );
-    const target = sendTarget(card, context.endpoint);
+    // 1. agent-card — only when the published address is the card's.
+    const target = isCardAddress(context.endpoint)
+      ? sendTarget(await fetchCard(context.endpoint, io), context.endpoint)
+      : context.endpoint;
 
     // 2. message/send — the invoke itself; the returned Task normalises to one result.
     const envelope = await io.exchange(sendCall(target, context), {
@@ -139,23 +148,35 @@ function messageMetadata(context: WireContext): JsonObject | undefined {
   return { [budgetHeader]: context.budgetUnits };
 }
 
-/**
- * Where a task is sent: the card's own `url` (Orchestrator's `AgentCard.url`), else a JSON-RPC
- * interface it advertises, else the card address with its well-known suffix stripped. A card
- * that names no address falls back to its own origin — never an invented one.
- */
-function sendTarget(card: JsonObject, cardEndpoint: string): string {
-  const direct = readString(card.url);
-  if (direct !== undefined) return direct;
-  for (const key of ['additionalInterfaces', 'supportedInterfaces', 'interfaces']) {
-    const list = Array.isArray(card[key]) ? card[key] : [];
-    const jsonrpc = list
-      .filter(isJsonObject)
-      .find((entry) => entry.protocolBinding === 'JSONRPC' || entry.transport === 'JSONRPC');
-    const url = readString(jsonrpc?.url);
-    if (url !== undefined) return url;
+/** Whether an address is a card's, by A2A's well-known path or the file it names. */
+function isCardAddress(endpoint: string): boolean {
+  const { pathname } = new URL(endpoint);
+  return pathname.includes('/.well-known/') || pathname.endsWith('.json');
+}
+
+/** GET the card. A provider that will not serve one has refused no task. */
+async function fetchCard(endpoint: string, io: WireIO): Promise<JsonObject> {
+  try {
+    return await io.exchange(
+      { url: endpoint, method: 'GET', headers: { accept: 'application/json' }, body: {} },
+      {
+        request: { wire: a2aWire.name, step: 'agent-card', endpoint },
+        response: (body) => ({ agent: readString(body.name), version: readString(body.version) }),
+      },
+    );
+  } catch (error) {
+    if (error instanceof RefusedError) {
+      throw new AgentCardError(endpoint, `answered ${error.status}: ${error.reason}`);
+    }
+    throw error;
   }
-  return cardEndpoint.replace(/\/\.well-known\/agent-card\.json$/, '') || cardEndpoint;
+}
+
+/** Where a task is sent: the JSON-RPC address the card states, never one worked out from its own. */
+function sendTarget(card: JsonObject, endpoint: string): string {
+  const stated = a2aAddress(card as AgentCard);
+  if (typeof stated === 'string' && stated !== '') return stated;
+  throw new AgentCardError(endpoint, 'names no JSON-RPC address');
 }
 
 /** The `message/send` result — a Task (or a bare Message), or a {@link RefusedError} on error. */

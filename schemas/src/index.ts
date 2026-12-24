@@ -129,6 +129,7 @@ export {
   isCompatibleKcbVersion,
   KCB_READABLE_MINORS,
   ManifestError,
+  a2aAddress,
   parseManifest,
   parseManifestBody,
   toAgentCardExtension,

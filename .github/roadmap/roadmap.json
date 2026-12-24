@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T20:27:01+00:00",
+  "updated": "2026-12-24T20:36:04+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -608,10 +608,10 @@
       "wave": 3,
       "id": "kcb-0-5-reader",
       "title": "Read KCB 0.5 cards as koine writes them",
-      "status": "in-progress",
+      "status": "review",
       "category": "unblock",
       "source": "ROADMAP; koine AG-1/AG-2",
-      "note": "Done when: a card written to koine's own KCB §2 example at 0.5.9 is read and indexed, 0.3 and 0.4 cards still are, and the new entry and port fields are typed and checked. Fixtures need no move, because koine says readers and cards across these minors interoperate. The emitted version and the pin move last, in kcb-0-5-pin.",
+      "note": "Done when: a card written to koine's own KCB §2 example at 0.5.9 is read and indexed, 0.3 and 0.4 cards still are, and the new entry and port fields are typed and checked. Fixtures need no move, because koine says readers and cards across these minors interoperate. The emitted version and the pin move last, in kcb-0-5-pin. Five review rounds: 6, 6, 6, 7, 7. The reader itself held up; each round found a card shape the console could not call. All are fixed, the last not re-reviewed. Accept as is, or ask for another round?",
       "rounds": [
         {
           "at": "2026-12-24T19:51:35+00:00",
@@ -640,6 +640,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "The console could not pick an unversioned entry beside a version served at its own address"
+        },
+        {
+          "at": "2026-12-24T20:32:42+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The console cannot call an A2A-only provider written in koine's card shape, and reports it as a refusal"
         }
       ]
     },
@@ -998,19 +1005,28 @@
       "status": "todo",
       "category": "unblock",
       "source": "schemas/src/versions.ts DECLARED_LAGS; after the other kcb items"
+    },
+    {
+      "wave": 3,
+      "id": "knowledge-deliver-over-mcp",
+      "title": "Deliver a grounding pack to a provider whose knowledge sink is an MCP tool",
+      "status": "todo",
+      "category": "unblock",
+      "source": "KCB §2.4; fifth review of kcb-0-5-reader",
+      "note": "An entry with no binding is the MCP tool of its own name at params.mcp (KCB §2.4), but the knowledge bridge posts the bare pack to that address. Done when: a sink served over MCP gets the pack through tools/call, or is refused by name, bound or not; a test drives a real MCP handshake; a sink with its own endpoint still gets the plain POST."
     }
   ],
   "loops": [
     {
       "id": "agora-main",
       "status": "active",
-      "item": "kcb-0-5-reader",
+      "item": "kcb-agentcard-crawl",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 5,
-      "updatedAt": "2026-12-24T20:27:01+00:00",
-      "summary": "The LiteLLM adapter used its five rounds and moved to the operator, so nine items await a decision. The KCB reader is in its fifth round."
+      "round": 1,
+      "updatedAt": "2026-12-24T20:36:04+00:00",
+      "summary": "The KCB reader used its five rounds and moved to the operator, so ten items await a decision. Next: read providers from their agent card."
     }
   ]
 }

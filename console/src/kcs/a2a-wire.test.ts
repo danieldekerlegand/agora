@@ -9,7 +9,7 @@
 import { SPEC_VERSIONS, type CapabilityManifest } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
-import { a2aWire, InputRequiredError } from './a2a-wire.ts';
+import { a2aWire, AgentCardError, InputRequiredError } from './a2a-wire.ts';
 import type { HttpFetch } from './http.ts';
 import { invokeIO, RefusedError } from './link.ts';
 import { ObservationLog } from './log.ts';
@@ -152,6 +152,37 @@ describe('the a2a wire', () => {
     const { io } = run(fetch);
     await a2aWire.invoke(context(), io);
     expect(calls[1]?.url).toBe('https://orchestrator.example/rpc');
+  });
+
+  it('reads the address off a card in koine\'s own shape (KCB §2)', async () => {
+    const card = { name: 'writer', supported_interfaces: [
+      { url: 'https://orchestrator.example/grpc', protocol_binding: 'GRPC' },
+      { url: SEND_TARGET, protocol_binding: 'JSONRPC' },
+    ] };
+    const { fetch, calls } = a2aEndpoint(rpc(COMPLETED), card);
+    await a2aWire.invoke(context(), run(fetch).io);
+    expect(calls.map((call) => call.url)).toEqual([CARD_ENDPOINT, SEND_TARGET]);
+  });
+
+  it('sends the task straight to a service address, which serves no card', async () => {
+    const { fetch, calls } = a2aEndpoint(rpc(COMPLETED));
+    await a2aWire.invoke(context({ endpoint: SEND_TARGET }), run(fetch).io);
+    expect(calls.map(({ method, url }) => [method, url])).toEqual([['POST', SEND_TARGET]]);
+  });
+
+  it.each([
+    ['the card is not served', 404, CARD],
+    ['the card offers no JSON-RPC', 200, { url: SEND_TARGET, preferredTransport: 'GRPC' }],
+    ['the card states no address', 200, { name: 'writer' }],
+  ])('does not call it a refusal when %s', async (_why, status, card) => {
+    const { fetch, calls } = a2aEndpoint(rpc(COMPLETED), card);
+    const answering: HttpFetch = async (url, init) => ({
+      ...(await fetch(url, init)), ok: status === 200, status,
+    });
+    const invocation = a2aWire.invoke(context(), run(answering).io);
+    await expect(invocation).rejects.toBeInstanceOf(AgentCardError);
+    await expect(invocation).rejects.not.toBeInstanceOf(RefusedError);
+    expect(calls).toHaveLength(1);
   });
 
   it('refuses a failed task with the provider\'s own reason, not an unhandled throw', async () => {

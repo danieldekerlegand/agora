@@ -81,14 +81,15 @@ export function httpConsumer(options: HttpConsumerOptions): KgpConsumer {
 
 /**
  * The capability a manifest publishes for *consuming* knowledge: one whose `inputs` carry a
- * knowledge-plane port. `dialect` narrows it to a consumer that can evaluate what is being sent
+ * knowledge-plane port. One that is not bound to an MCP tool comes first, because this bridge
+ * cannot deliver to a tool. `dialect` narrows it to a consumer that can evaluate what is being sent
  * (KGP §5), and `world` to one that serves the world the claims are asserted in (KINP §5).
  */
 export function knowledgeSink(
   manifest: CapabilityManifest,
   query: { readonly dialect?: string; readonly world?: string } = {},
 ): Capability | undefined {
-  return (manifest.capabilities ?? []).find((capability) =>
+  const sinks = (manifest.capabilities ?? []).filter((capability) =>
     (capability.inputs ?? []).some((port) => {
       if (port.plane !== 'knowledge') return false;
       if (query.dialect !== undefined && port.dialect !== undefined && port.dialect !== query.dialect) {
@@ -100,6 +101,7 @@ export function knowledgeSink(
       return true;
     }),
   );
+  return sinks.find((sink) => boundTool(sink) === undefined) ?? sinks[0];
 }
 
 export interface ManifestConsumerOptions {

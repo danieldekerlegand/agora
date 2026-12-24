@@ -299,6 +299,21 @@ describe('consumerFromManifest', () => {
     expect(() => consumerFromManifest(manifest)).toThrow(ConsumerError);
   });
 
+  it('prefers the sink it can post to over one that is an MCP tool, in either order', () => {
+    const inputs = [{ plane: 'knowledge' as const }];
+    const posted = { name: 'ingest', version: '1.0.0', inputs, endpoint: 'http://127.0.0.1:9/in' };
+    const tool = { name: 'ingest', version: '2.0.0', inputs, binding: { tool: 'ingest_2' } };
+    for (const capabilities of [[posted, tool], [tool, posted]]) {
+      const manifest: CapabilityManifest = {
+        kcb_version: SPEC_VERSIONS.kcb,
+        identity: 'someone:agent:authority',
+        endpoints: { mcp: 'http://127.0.0.1:9/mcp' },
+        capabilities,
+      };
+      expect(consumerFromManifest(manifest).endpoint).toBe(posted.endpoint);
+    }
+  });
+
   it('refuses a sink that is an MCP tool, rather than posting a bare pack at it', () => {
     const manifest: CapabilityManifest = {
       kcb_version: SPEC_VERSIONS.kcb,

@@ -302,20 +302,27 @@ function withCardFacts(card: AgentCard, params: Record<string, unknown>): Record
 
 /**
  * The card's JSON-RPC address, the one A2A binding agora speaks: A2A v1.0's interface list, in
- * either JSON spelling, else the v0.x top-level `url`. A card offering only other bindings has no
- * address agora could dial, so it gets none.
+ * either JSON spelling, else the v0.x top-level `url`, else v0.x's `additionalInterfaces`. A card
+ * offering only other bindings has no address agora could dial, so it gets none.
  */
-function a2aAddress(card: AgentCard): unknown {
+export function a2aAddress(card: AgentCard): unknown {
   const interfaces = [card.supported_interfaces, card.supportedInterfaces].find(
     (list) => Array.isArray(list) && list.length > 0,
   );
   if (interfaces === undefined) {
-    return (card.preferredTransport ?? 'JSONRPC') === 'JSONRPC' ? card.url : undefined;
+    const preferred = (card.preferredTransport ?? 'JSONRPC') === 'JSONRPC' ? card.url : undefined;
+    return preferred ?? jsonRpcUrl(card.additionalInterfaces);
   }
-  for (const entry of interfaces as unknown[]) {
+  return jsonRpcUrl(interfaces);
+}
+
+/** The first JSON-RPC `url` in a list of A2A interfaces. v0.x calls the binding `transport`. */
+function jsonRpcUrl(interfaces: unknown): string | undefined {
+  for (const entry of Array.isArray(interfaces) ? (interfaces as unknown[]) : []) {
     if (typeof entry !== 'object' || entry === null) continue;
-    const { url, protocol_binding, protocolBinding } = entry as Record<string, unknown>;
-    if ((protocol_binding ?? protocolBinding) === 'JSONRPC' && typeof url === 'string' && url) return url;
+    const { url, protocol_binding, protocolBinding, transport } = entry as Record<string, unknown>;
+    const binding = protocol_binding ?? protocolBinding ?? transport;
+    if (binding === 'JSONRPC' && typeof url === 'string' && url) return url;
   }
   return undefined;
 }
