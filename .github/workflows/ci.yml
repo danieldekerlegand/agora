@@ -4,7 +4,9 @@ name: check
 #
 # Several area gates skip when a toolchain is missing, so that a laptop without Erlang can still
 # run the rest. A hosted run that skipped them would be green over things it never checked, so
-# this job installs everything and the "Nothing may skip" step fails when anything is absent.
+# this job installs every toolchain and "No gate may skip" fails when one is absent. What still
+# skips is opt-in by design: the live-vendor call, the Python router's [litellm] extra, and the
+# trainer's hand-off check against a sibling this repo cannot read.
 on:
   push:
     branches: ['**']
@@ -64,7 +66,7 @@ jobs:
         if: steps.wasm-bindgen-cache.outputs.cache-hit != 'true'
         run: cargo install wasm-bindgen-cli --version '${{ steps.wasm-bindgen.outputs.version }}' --locked
 
-      - name: Nothing may skip
+      - name: No gate may skip
         run: |
           for tool in node uv cargo escript rebar3 wasm-bindgen jq; do
             command -v "$tool" >/dev/null || { echo "::error::$tool is missing, so its gate would skip"; exit 1; }

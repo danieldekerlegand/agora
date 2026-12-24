@@ -65,7 +65,7 @@ install-trainer:  ## Install the trainer's Python deps
 install-ts:  ## Install the TypeScript workspace deps
 	$(NPM) install
 
-check: check-tasklist-categories check-koine-pins check-gated-ships check-provider-router check-router-erl check-trainer check-ts check-conformance check-translation  ## Run every area's gate (what CI runs)
+check: check-tasklist-categories check-koine-pins check-gated-ships check-provider-router check-router-erl check-trainer check-ts check-path-index check-conformance check-translation  ## Run every area's gate (what CI runs)
 
 # --- provider-router (Python / uv) ---
 # Superseded by provider-router-erl (see below), and kept green: it is the executable
