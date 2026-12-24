@@ -4,10 +4,8 @@ name: check
 #
 # Several area gates skip when a toolchain is missing, so that a laptop without Erlang can still
 # run the rest. A hosted run that skipped them would be green over things it never checked, so
-# this job installs everything, checks that up front, and fails at the end if any gate said it
-# skipped. What still skips is opt-in or needs something this repo cannot have: the live-vendor
-# call, the Python router's [litellm] extra, and the two parity checks against private siblings
-# (the trainer's hand-off and the PyO3 live-parity module).
+# this job installs everything, checks that up front, and fails at the end if any gate or test
+# skipped for a reason outside the short allow-list in scripts/check-no-skips.sh.
 on:
   push:
     branches: ['**']
@@ -16,20 +14,20 @@ on:
 permissions:
   contents: read
 
-# A newer push to a branch replaces its older run; every commit on main is checked.
+# A newer push to a branch replaces its older run; every push to main is checked.
 concurrency:
   group: check-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 env:
   GATE_LOG: ${{ github.workspace }}/gate.log
+  PYTEST_ADDOPTS: '-rs' # name each skip, for check-no-skips.sh
   UV_PYTHON: '3.12'
+  UV_LOCKED: '1' # a stale uv.lock fails instead of being rewritten
   RUST_VERSION: '1.97.0' # pinned: a new clippy must not turn an unchanged tree red
 
 jobs:
   check:
-    # A pull request from this repo is already covered by the push of the same commit.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -58,6 +56,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: '0.14.0'
           enable-cache: true
 
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
@@ -112,10 +111,10 @@ jobs:
           AGORA_REQUIRE_NATIVE_INDEX: '1'
         run: make -k -j"$(nproc)" -O check 2>&1 | tee -a "$GATE_LOG"
 
-      - name: No gate skipped
+      - name: Nothing skipped
         run: |
-          if grep -E 'SKIPPED — |— skipping|: SKIP \(' "$GATE_LOG"; then
-            echo "::error::a gate skipped (above), so this run did not check everything"; exit 1
-          fi
+          scripts/check-no-skips.sh "$GATE_LOG"
           # Its build is best-effort, and without it the router's translation suites skip.
           test -x provider-router-erl/priv/agora-translation-port || { echo "::error::the translation port was not built"; exit 1; }
+      - name: The gate left the tree alone
+        run: git diff --exit-code # a stale package-lock.json is rewritten by npm install

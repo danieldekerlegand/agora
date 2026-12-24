@@ -1,7 +1,7 @@
 // Build the N-API addon and copy it next to the crate as `agora_path_index.node`, where the TS
 // shim (`registry/src/path-index.ts`) looks for it. Invoked by `npm run build:native -w
-// @agora/registry`. Not part of the gate: the shim falls back to pure TS when the artifact is
-// absent, so a platform with no prebuilt addon still runs (US-5).
+// @agora/registry`. Optional locally: the shim falls back to pure TS when the artifact is absent,
+// so a platform with no prebuilt addon still runs (US-5). Hosted CI builds it and requires it.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
