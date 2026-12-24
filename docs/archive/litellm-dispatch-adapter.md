@@ -121,6 +121,11 @@ router routes each vendor for** (`PAID_PROVIDERS`), and on that test three survi
 > `mode` for it, **and** checks each recorded gap is still a gap — so a refusal that has
 > quietly gone stale fails the suite instead of ageing in this table.
 
+> **Updated 2026-12-24.** This table is history. agora later widened what it routes each vendor
+> for, and three pairs LiteLLM could serve went unnoticed because no gate installed the extra, so
+> the check above always skipped. It runs now; the current table is the docstring of
+> `provider-router/src/agora_provider_router/litellm_dispatch.py`.
+
 | vendor | agora routes it for | outcome |
 |---|---|---|
 | **anthropic** | text | **dialable** — `anthropic/` chat |

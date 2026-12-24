@@ -8,12 +8,18 @@ zero-spend assertions would pass or fail by accident of the machine.
 from __future__ import annotations
 
 import asyncio
+import os
 from collections.abc import Awaitable
 from typing import Any, TypeVar
 
 from agora_provider_router.backends import Backend
 from agora_provider_router.config import RouterConfig
+from agora_provider_router.litellm_prices import LOCAL_MAP_ENV
 from agora_provider_router.router import Router, Transport
+
+# LiteLLM fetches its price map at import otherwise, and the suite would then judge the vendor
+# table against whatever GitHub served that day instead of the locked version.
+os.environ[LOCAL_MAP_ENV] = "True"
 
 T = TypeVar("T")
 

@@ -13,7 +13,6 @@ import { stripVTControlCharacters } from 'node:util';
 
 /** Skips this repo cannot, or deliberately does not, avoid in CI. */
 const ALLOWED = [
-  /the \[litellm\] extra is not installed/,
   /the lugh sibling \(.*\) is absent/,
   /could not import 'culturescrape'/,
   /set AGORA_LIVE_VENDOR_TEST=1/,

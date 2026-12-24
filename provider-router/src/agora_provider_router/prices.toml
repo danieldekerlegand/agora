@@ -29,10 +29,13 @@ openai = 0.06
 anthropic = 1.5
 groq = 0.06
 gemini = 0.03
+replicate = 0.275
 
 [rates.image]
 openai = 8000.0
 replicate = 4000.0
+gemini = 3900.0
+runway = 5000.0
 
 [rates.speech]
 elevenlabs = 30.0

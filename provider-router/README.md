@@ -171,12 +171,12 @@ export ANTHROPIC_API_KEY=sk-ant-...        # or GEMINI_API_KEY / GOOGLE_API_KEY
 export RUNWAY_API_KEY=key-...              # video, through LiteLLM's `runwayml` provider
 ```
 
-Anthropic and Gemini then resolve to real text rungs and Runway to a real video one (default
-models `claude-sonnet-4-5`, `gemini-2.5-flash` and `gen4_turbo`, overridable with
-`AGORA_PROVIDER_<NAME>_MODEL`). The other four stay `pending-adapter`: LiteLLM does not cover them
-*in the modality this router routes them for*, and an honest refusal beats a translation nobody
-verified — the gaps are listed in
-[`docs/archive/litellm-dispatch-adapter.md`](../docs/archive/litellm-dispatch-adapter.md).
+Four vendors then resolve to real rungs: Anthropic (text), Gemini (text and image), Replicate
+(text) and Runway (image and video). Each has a default model, overridable with
+`AGORA_PROVIDER_<NAME>_MODEL`. Every other pair stays `pending-adapter`: LiteLLM does not cover it
+*in the modality this router routes it for*, or answers in a shape the route cannot relay, and an
+honest refusal beats a translation nobody verified. The gaps are listed at the top of
+[`litellm_dispatch.py`](src/agora_provider_router/litellm_dispatch.py).
 
 It is **off by default and optional** for two reasons: 86 dependencies and ~166 MB is a
 deployment's call to make, and the canonical router is Erlang (ADR-0004), whose conformance suite

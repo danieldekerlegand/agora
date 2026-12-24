@@ -57,7 +57,7 @@ help:  ## List the available targets
 install: install-py install-trainer install-ts  ## Install every area's dependencies
 
 install-py:  ## Install the provider-router's Python deps
-	$(UV) sync --extra dev
+	$(UV) sync --extra dev --extra litellm
 
 install-trainer:  ## Install the trainer's Python deps
 	$(UV_TRAINER) sync --extra dev

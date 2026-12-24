@@ -27,6 +27,7 @@ refusable where no layer prices it; and to leave the terminal placeholder and th
 from __future__ import annotations
 
 import importlib
+import os
 import sys
 import tomllib
 from collections.abc import Mapping
@@ -56,6 +57,7 @@ from agora_provider_router.litellm_dispatch import (
     NATIVE_ADAPTERS,
     Adapter,
 )
+from agora_provider_router.litellm_prices import LOCAL_MAP_ENV
 from agora_provider_router.router import Router, default_transport, http_transport
 from conftest import config_for, recording_transport, run
 
@@ -399,12 +401,13 @@ class TestBorrowedAdapters:
     @pytest.mark.parametrize(
         ("modality", "key_var"),
         [
-            # litellm carries an ElevenLabs TTS adapter, but `aspeech` answers with a binary
+            # litellm carries TTS adapters for these two, but `aspeech` answers with a binary
             # stream where `/v1/audio/speech` relays a JSON body — a response-shape gap.
             ("speech", "ELEVENLABS_API_KEY"),
+            ("speech", "MINIMAX_API_KEY"),
             ("image", "REPLICATE_API_TOKEN"),  # litellm files replicate under chat only
             ("music", "REPLICATE_API_TOKEN"),  # litellm has no music surface at all
-            ("video", "MINIMAX_API_KEY"),  # litellm covers minimax chat and speech, not video
+            ("video", "MINIMAX_API_KEY"),  # litellm covers no minimax video
             ("video", "LUMA_API_KEY"),  # luma is not a litellm provider at all
         ],
     )
@@ -417,11 +420,11 @@ class TestBorrowedAdapters:
         assert resolution.backend is None
 
     def test_a_covered_vendor_does_not_cover_the_modalities_beside_it(self) -> None:
-        """Runway is dialable for video only — the claim is per pair, never per vendor."""
-        assert litellm_dispatch.dialable("runway", "video")
+        """Replicate is dialable for text only — the claim is per pair, never per vendor."""
+        assert litellm_dispatch.dialable("replicate", "text")
         for modality in MODALITIES:
-            if modality != "video":
-                assert not litellm_dispatch.dialable("runway", modality)
+            if modality != "text":
+                assert not litellm_dispatch.dialable("replicate", modality)
 
     def test_every_declared_adapter_is_one_agora_actually_routes(self) -> None:
         """The table cannot claim a vendor/modality pair the rest of the router disagrees on."""
@@ -949,11 +952,18 @@ UNCOVERED: frozenset[tuple[str, str]] = frozenset(
 )
 
 #: The gaps that are NOT "LiteLLM has no adapter" — it has one, and what does not fit is the
-#: shape of the answer. ElevenLabs is the only one: ``litellm.aspeech`` hands back a binary
+#: shape of the answer. Speech is the only one: ``litellm.aspeech`` hands back a binary
 #: stream where ``/v1/audio/speech`` relays a JSON body, so a rung would have to invent an
 #: encoding nobody specified. Kept apart from :data:`UNCOVERED` because the two are owed
 #: different work — this one needs a decision about the route, not an upstream adapter.
-RESPONSE_SHAPE_GAPS: frozenset[tuple[str, str]] = frozenset({("elevenlabs", "speech")})
+RESPONSE_SHAPE_GAPS: frozenset[tuple[str, str]] = frozenset(
+    {("elevenlabs", "speech"), ("minimax", "speech")}
+)
+
+
+#: A model LiteLLM's map files under a name that is not the vendor's own slug. The router sends
+#: the vendor's, since that is what the vendor answers to.
+MAP_SPELLING: dict[str, str] = {"meta/meta-llama-3-70b-instruct": "meta/llama-3-70b-instruct"}
 
 
 def _price_entry(litellm: Any, provider: str, model: str) -> dict[str, Any] | None:
@@ -963,6 +973,7 @@ def _price_entry(litellm: Any, provider: str, model: str) -> dict[str, Any] | No
     qualified and ``claude-sonnet-4-5`` bare — so both are tried, qualified first, exactly
     as :mod:`agora_provider_router.litellm_prices` does for the same reason.
     """
+    model = MAP_SPELLING.get(model, model)
     for key in (f"{provider}/{model}", model):
         entry = litellm.model_cost.get(key)
         if isinstance(entry, dict):
@@ -971,11 +982,15 @@ def _price_entry(litellm: Any, provider: str, model: str) -> dict[str, Any] | No
 
 
 class TestAgainstTheRealLibrary:
-    """Skipped when the extra is not installed — the same rule an absent sibling area gets."""
+    """Against the installed extra, which the gate installs: these are what catch a stale table."""
 
-    @pytest.fixture(autouse=True)
-    def _require_litellm(self) -> None:
-        pytest.importorskip("litellm", reason="the [litellm] extra is not installed")
+    def test_enabling_the_adapter_does_not_fetch_the_live_price_map(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """LiteLLM dials GitHub at import unless told to use the map it ships with."""
+        monkeypatch.delenv(LOCAL_MAP_ENV)
+        litellm_dispatch._load()
+        assert os.environ[LOCAL_MAP_ENV] == "True"
 
     @pytest.mark.parametrize("name", sorted(NATIVE_ADAPTERS))
     def test_every_declared_adapter_resolves_in_litellm(self, name: str) -> None:
@@ -1005,7 +1020,7 @@ class TestAgainstTheRealLibrary:
 
         If LiteLLM grows one of these, this fails and the rung is owed — an honest refusal
         that has quietly become a *stale* refusal is the failure mode the gap table has.
-        ElevenLabs speech is exempt: LiteLLM does dial it, and the gap is the binary-stream
+        The speech pairs are exempt: LiteLLM does dial them, and the gap is the binary-stream
         response shape ``/v1/audio/speech`` cannot relay.
         """
         litellm = importlib.import_module("litellm")
@@ -1023,17 +1038,18 @@ class TestAgainstTheRealLibrary:
         ]
         assert not listed, f"litellm now lists {prefix} for {modality}: {listed[:3]} — add the rung"
 
-    def test_the_elevenlabs_gap_is_the_response_shape_and_not_the_vendor(self) -> None:
+    @pytest.mark.parametrize("vendor", sorted(vendor for vendor, _ in RESPONSE_SHAPE_GAPS))
+    def test_a_speech_gap_is_the_response_shape_and_not_the_vendor(self, vendor: str) -> None:
         """Named separately because the reason is agora's route, not LiteLLM's coverage."""
         litellm = importlib.import_module("litellm")
         assert any(
             isinstance(entry, dict)
-            and entry.get("litellm_provider") == "elevenlabs"
+            and entry.get("litellm_provider") == vendor
             and entry.get("mode") == LITELLM_MODES["speech"]
             for entry in litellm.model_cost.values()
-        ), "litellm dropped its elevenlabs speech adapter — re-read the gap table"
+        ), f"litellm dropped its {vendor} speech adapter — re-read the gap table"
         assert "speech" not in CALLS, "no speech surface here until the route can relay bytes"
-        assert not litellm_dispatch.dialable("elevenlabs", "speech")
+        assert not litellm_dispatch.dialable(vendor, "speech")
 
     def test_a_real_borrowed_completion_comes_back_openai_shaped(self) -> None:
         """Offline: LiteLLM's own ``mock_response`` answers without a key, a socket or a cent.
@@ -1048,6 +1064,16 @@ class TestAgainstTheRealLibrary:
         assert completion.response["object"] == "chat.completion"
         assert completion.response["choices"][0]["message"]["content"] == "borrowed"
         assert completion.actual.estimate is False, "usage came back off the real response"
+
+    @pytest.mark.parametrize("vendor", ["gemini", "runway"])
+    def test_a_real_borrowed_image_comes_back_decoded(self, vendor: str) -> None:
+        """The image surface, offline: the model id and the decoded ``ImageResponse`` are real."""
+        key = {"gemini": "GEMINI_API_KEY", "runway": "RUNWAY_API_KEY"}[vendor]
+        router = Router(config_for(**{key: "k", ENABLE_ENV: "1"}))
+        mock = "https://images.test/cat.png"
+        completion = run(router.complete("image", {**REQUESTS["image"], "mock_response": mock}))
+        assert completion.backend.provider == vendor
+        assert completion.response["data"][0]["url"] == mock
 
     def test_a_real_borrowed_video_generation_comes_back_decoded(self) -> None:
         """The same offline proof for the video surface — a ``VideoObject``, not a dict.

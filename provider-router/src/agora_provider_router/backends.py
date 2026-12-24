@@ -70,9 +70,9 @@ PAID_VENDORS: dict[str, PaidVendor] = {
     # its own transport (no adapter — see the module docstring), but the vendor vocabulary
     # ``/v1/providers`` publishes is shared with the Erlang router (agora:80), which can: a
     # console reading either one must see the same table, so the address is declared in both.
-    # The three with a borrowable LiteLLM adapter carry a default model as well, so enabling
-    # ``AGORA_LITELLM`` is one variable rather than three; ``AGORA_PROVIDER_<NAME>_MODEL``
-    # overrides it, and a model id ages faster than a vendor does.
+    # The ones with a borrowable LiteLLM adapter carry a default model as well — the Erlang
+    # router's own — so enabling ``AGORA_LITELLM`` is one variable, not one per vendor;
+    # ``AGORA_PROVIDER_<NAME>_MODEL`` overrides it, and a model id ages faster than a vendor does.
     "anthropic": PaidVendor(
         "anthropic", "native", "https://api.anthropic.com/v1", {"text": "claude-sonnet-4-5"}
     ),
@@ -80,12 +80,20 @@ PAID_VENDORS: dict[str, PaidVendor] = {
         "gemini",
         "native",
         "https://generativelanguage.googleapis.com/v1beta",
-        {"text": "gemini-2.5-flash"},
+        {"text": "gemini-2.5-flash", "image": "gemini-2.5-flash-image"},
     ),
-    "replicate": PaidVendor("replicate", "native", "https://api.replicate.com/v1"),
+    "replicate": PaidVendor(
+        "replicate",
+        "native",
+        "https://api.replicate.com/v1",
+        {"text": "meta/meta-llama-3-70b-instruct"},
+    ),
     "elevenlabs": PaidVendor("elevenlabs", "native", "https://api.elevenlabs.io/v1"),
     "runway": PaidVendor(
-        "runway", "native", "https://api.dev.runwayml.com/v1", {"video": "gen4_turbo"}
+        "runway",
+        "native",
+        "https://api.dev.runwayml.com/v1",
+        {"image": "gen4_image", "video": "gen4_turbo"},
     ),
     "luma": PaidVendor("luma", "native", "https://api.lumalabs.ai/dream-machine/v1"),
     "minimax": PaidVendor("minimax", "native", "https://api.minimax.chat/v1"),

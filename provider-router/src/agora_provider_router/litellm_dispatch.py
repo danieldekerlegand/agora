@@ -28,26 +28,26 @@ adapter on cannot make a zero-budget request spend anything.
 
 Which vendors are actually covered
 ----------------------------------
-The spike found LiteLLM adapters for five of the seven native-wire vendors, but coverage has
-to line up with the *modality agora routes each vendor for* (:data:`PAID_PROVIDERS`), and on
-that test three of the seven survive — re-checked against ``litellm==1.95.0``, the version
-the extra floors at:
+Coverage has to line up with the *modality agora routes each vendor for*
+(:data:`~agora_provider_router.backends.PAID_PROVIDERS`), not merely with the vendor. Checked
+against ``litellm==1.95.0``, the version the extra floors at:
 
-===========  ==============================  ====================================================
-vendor       agora routes it for             status
-===========  ==============================  ====================================================
-anthropic    text                            **covered** — ``anthropic/`` chat
-gemini       text                            **covered** — ``gemini/`` chat
-runway       video                           **covered** — ``runwayml/`` video generation
-replicate    image, music                    gap: LiteLLM files replicate under *chat* only
-minimax      video                           gap: LiteLLM covers its chat and speech, not video
-elevenlabs   speech                          gap: LiteLLM does dial ElevenLabs TTS, but
-                                             ``aspeech`` answers with a binary stream where this
-                                             router's ``/v1/audio/speech`` relays a JSON body
-luma         video                           gap: not a LiteLLM provider at all
-===========  ==============================  ====================================================
+===========  ======================  ============================================================
+vendor       covered                 gap
+===========  ======================  ============================================================
+anthropic    text
+gemini       text, image
+runway       image, video
+replicate    text                    image, speech, music, video: LiteLLM files it as chat only
+minimax                              speech: a binary stream (below); music, video: not listed
+elevenlabs                           speech: a binary stream (below)
+luma                                 image, video: not a LiteLLM provider at all
+===========  ======================  ============================================================
 
-Note the two names in the runway row: agora's vendor is ``runway`` and LiteLLM's provider
+The two speech gaps are not for want of an adapter. ``litellm.aspeech`` answers with a binary
+stream where this router's ``/v1/audio/speech`` relays a JSON body.
+
+Runway has two names: agora's vendor is ``runway`` and LiteLLM's provider
 prefix is ``runwayml``, which is exactly what :attr:`Adapter.provider` is for — the vendor
 vocabulary ``/v1/providers`` publishes is shared with the Erlang router and does not move
 because a borrowed library spells one of them differently.
@@ -61,7 +61,7 @@ Off by default
 The adapter is opt-in via :data:`ENABLE_ENV` (``AGORA_LITELLM=1``) and LiteLLM is an optional
 extra (``pip install 'agora-provider-router[litellm]'``), for two reasons:
 
-* **Weight.** 86 declared dependencies, ~166 MB installed, for three new dialable vendors.
+* **Weight.** 86 declared dependencies, ~166 MB installed, for four new dialable vendors.
   That is a deployment's call to make, not this package's.
 * **The byte-for-byte corpus.** The canonical router is Erlang (ADR-0004) and
   ``apr_conformance_SUITE`` asserts the two surfaces answer with identical *bytes*. LiteLLM is
@@ -73,11 +73,13 @@ extra (``pip install 'agora-provider-router[litellm]'``), for two reasons:
 from __future__ import annotations
 
 import importlib
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from .ladder import LOCAL_TIERS
+from .litellm_prices import LOCAL_MAP_ENV
 
 if TYPE_CHECKING:  # pragma: no cover — imported for types only, so there is no import cycle
     from .backends import Backend
@@ -104,18 +106,19 @@ class Adapter:
 
 
 #: agora vendor name → its LiteLLM adapter. Only the vendor/modality pairs verified against
-#: the library are listed; see the module docstring for the five that are not, and why.
+#: the library are listed; see the module docstring for the ones that are not, and why.
 NATIVE_ADAPTERS: dict[str, Adapter] = {
     "anthropic": Adapter("anthropic", ("text",)),
-    "gemini": Adapter("gemini", ("text",)),
+    "gemini": Adapter("gemini", ("text", "image")),
+    "replicate": Adapter("replicate", ("text",)),
     # LiteLLM spells this vendor ``runwayml``; agora spells it ``runway``. The prefix is the
     # library's business and the vendor name is the router's, so they meet only here.
-    "runway": Adapter("runwayml", ("video",)),
+    "runway": Adapter("runwayml", ("image", "video")),
 }
 
 #: agora modality → the LiteLLM coroutine that serves it. ``speech`` is absent because
 #: ``litellm.aspeech`` answers with a binary stream rather than the JSON body this router
-#: relays — LiteLLM *does* carry an ElevenLabs text-to-speech adapter, so that gap is a
+#: relays — LiteLLM *does* carry ElevenLabs and MiniMax text-to-speech, so that gap is a
 #: response-shape one and not a missing-vendor one — and ``music`` because LiteLLM has no
 #: music-generation surface at all (spike exp 9): ``/v1/audio/music-generations`` is agora's
 #: own route over its own vendors.
@@ -207,8 +210,11 @@ def _load() -> Any:
     """Import litellm lazily, with an actionable message when the extra is not installed.
 
     Lazy on purpose: the import costs seconds and ~166 MB of dependency, and a router that
-    never enables the adapter must pay neither.
+    never enables the adapter must pay neither. LiteLLM also fetches its price map over the
+    network at import unless told to use the bundled one, so it is told to: enabling a vendor
+    adapter is not leave to dial a host nobody configured.
     """
+    os.environ.setdefault(LOCAL_MAP_ENV, "True")
     try:
         return importlib.import_module("litellm")
     except ImportError as exc:
