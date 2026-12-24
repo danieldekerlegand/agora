@@ -19,14 +19,15 @@ one** — next due **2027-03-24** — re-dating or retiring each one.
 >   it. That was a misreading: `fail_closed_budget_enforcement` was already in 1.95.0, and
 >   decides what happens when the spend behind a budget cannot be verified. The budgets LiteLLM checks before a call are
 >   cumulative. It still has no ceiling a caller can put on one request.
-> - **N5's `(0, 0)` is narrower than stated.** `cost_per_token` answers that for an Ollama model, which
->   is what experiment 6 asked it. For most other unmapped models it raises. Since 1.99.0 the proxy can
+> - **N5's `(0, 0)` is narrower than stated.** `cost_per_token` answers that for some
+>   providers' unmapped models, Ollama's among them, which is what experiment 6 asked it. For others it raises. Since 1.99.0 the proxy can
 >   also refuse unpriced models, if the operator sets `block_requests_for_models_without_pricing`.
 > - **N6:** LiteLLM's proxy does serve A2A cards for the agents registered with it. It still publishes
 >   none for its own models.
-> - **LiteLLM does not only price tokens.** It prices images, characters and seconds too, after the
->   call. What it lacks is a projection that can refuse such a request before it.
-> - **Runway is in LiteLLM** as `runwayml`, 1.95.0 included. The table in §2 says it is not.
+> - **LiteLLM does not only price tokens.** It prices images, characters and seconds too, and
+>   reserves `n` × an image's price before the call against its cumulative budgets. It does not refuse
+>   such a request for its own size.
+> - **Runway is in LiteLLM** as `runwayml`, 1.95.0 included. The table in §2 said it was not.
 
 The question this spike answers is narrow and it is not "is LiteLLM good". It is: **which of
 the provider-router's behaviours are commodity** — already solved by an off-the-shelf
@@ -42,7 +43,7 @@ spike touches `registry/`.
 ## 1. The verdict table
 
 Every verdict below was measured against `litellm==1.95.0` on **2026-08-02** unless its cell
-carries a second date; N4 is the only one that does.
+carries a second date.
 
 | # | Need | Verdict | Mechanism / gap |
 |---|---|---|---|
@@ -50,8 +51,8 @@ carries a second date; N4 is the only one that does.
 | N2 | **mlx-serve** tier | **COVERED** | `openai/<model>` + `api_base` — mlx-serve serves the OpenAI wire natively, so it needs no adapter (exp 4). Identical to what `backends.py` already does. |
 | N3 | **Local / Ollama** tier | **COVERED** | `ollama_chat/<model>` is a first-class provider with a configurable `api_base` (exp 5). |
 | N4 | **Per-request budget ceiling** that skips an over-ceiling tier *without dialing it* | **NOT COVERED** (2026-08-02, confirmed 2026-12-24) | *As measured against `litellm==1.95.0`:* no per-request ceiling parameter anywhere on the call surface (exp 7); the budget primitives were cumulative and **aborted** rather than falling through (exp 7), and the cost strategy **ranked** deployments but never refused one (exp 8). The budgets it checks before a call are cumulative. What the experiments show is that the filter agora runs is its own ~10 lines *above the transport boundary* (exp 8 — over-ceiling rung dialed **0 times**), and it is N5's `unpriced` rule, not the ceiling, that keeps it fail-**closed**. See §3 N4. |
-| N5 | **Cost estimation** per tier/modality | **COVERED-WITH-A-THIN-SHIM** for text pricing / **NOT COVERED** for the two safety rules | `token_counter` + `cost_per_token` project a text request before dispatch, off a 2985-model built-in price map (exp 6). But an **unmapped** model prices as `(0, 0)` — LiteLLM's estimator says *free* where it means *unknown* (exp 6) — and it prices in **USD**, not KCB `budget_units`. Non-text quantities (seconds of video, characters of speech, `n` images) have no LiteLLM equivalent. |
-| N6 | Exposure as a **KCB capability** (AgentCard + manifest extension) | **NOT COVERED** | LiteLLM's A2A support is a *client*: `litellm/a2a_protocol/card_resolver.py` **fetches** other agents' cards. Nothing publishes one for itself, and there is no notion of a KCB manifest extension. `manifest.py` stays exactly as it is. |
+| N5 | **Cost estimation** per tier/modality | **COVERED-WITH-A-THIN-SHIM** for text pricing / **NOT COVERED** for the two safety rules | `token_counter` + `cost_per_token` project a text request before dispatch, off a 2985-model built-in price map (exp 6). But an unmapped Ollama model prices as `(0, 0)`, *free* where it means *unknown* (exp 6; other providers' may raise, 2026-12-24) — and it prices in **USD**, not KCB `budget_units`. Of the non-text quantities, LiteLLM reserves for `n` images before the call and not for seconds of video or characters of speech (2026-12-24). |
+| N6 | Exposure as a **KCB capability** (AgentCard + manifest extension) | **NOT COVERED** | LiteLLM fetches other agents' cards, and its proxy serves cards for the agents registered with it (2026-12-24). Nothing publishes one for its own models, and there is no notion of a KCB manifest extension. `manifest.py` stays exactly as it is. |
 | N7 | The five modalities the router ladders | **PARTIAL** | text / image / speech / video have LiteLLM surfaces; **music has none at all** (exp 9). `/v1/audio/music-generations` is agora's own route over its own vendors. |
 
 The headline **as of 2026-08-02** was that two of the three differentiators the tasklist named as
@@ -60,7 +61,7 @@ without dialing) were not things LiteLLM did, and the third (KCB exposure) was n
 
 **Re-stated 2026-12-24:** all three still hold, but checking *a* budget before a call is a commodity,
 so the claim is about the rules agora's ceiling is enforced *under*: a caller sets it for one
-request, `unpriced` never passes it, its unit is the caller's `budget_units`, and `measure()` sizes
+request, `unpriced` never passes it, its unit is KCB's `budget_units`, and `measure()` sizes
 non-text modalities.
 `docs/explanation/prior-art.md` carries the restatement and names the assertion behind each claim.
 
@@ -85,7 +86,7 @@ have moved since):
 | replicate | yes | `chat` (40) — **not** the image/music modes agora routes it for |
 | elevenlabs | yes | `audio_speech`, `audio_transcription` |
 | minimax | yes | `chat`, `audio_speech` — **not** video |
-| runway | **no** (wrong: it is there as `runwayml`) | — |
+| runway | yes, as `runwayml` (corrected 2026-12-24) | `image_generation`, `video_generation` |
 | luma | **no** | — |
 
 So the honest upside is: **Anthropic, Gemini and ElevenLabs become dialable rungs for text
@@ -164,9 +165,9 @@ is the point: **the filter is agora's, and it works just as well above LiteLLM a
 Three things about *how* agora enforces one, each a property of N5's cost model rather than of
 the ceiling itself, plus one property of the ladder the refusal falls through:
 
-* `unpriced` never passes a ceiling — where `cost_per_token` on an unmapped model answers
+* `unpriced` never passes a ceiling — where `cost_per_token` on an unmapped Ollama model answers
   `(0, 0)`, i.e. fail-**open** on exactly the case a ceiling exists to catch (N5 below).
-* The denomination is the caller's `budget_units`, not an assumed currency — which is what
+* The denomination is KCB's `budget_units`, not an assumed currency — which is what
   lets a non-currency allocation be a ceiling at all (N5).
 * `measure()` sizes non-text modalities, so the ceiling means something for image, speech,
   music and video (N5).
@@ -191,8 +192,9 @@ price map far larger and better maintained than `prices.toml`. Three things do n
 * **The unit is USD, not `budget_units`.** KCB ceilings travel between projects with no shared
   billing account; agora's sheet is anchored at 1 unit = US$0.00001. A conversion is trivial;
   a *silent* one is a mispriced ceiling.
-* **Non-text quantity has no equivalent.** `measure()` sizes seconds of video, characters of
-  speech and `n` images before the call, each erring high on purpose. LiteLLM prices those after it.
+* **Non-text quantity has no full equivalent.** `measure()` sizes seconds of video, characters of
+  speech and `n` images before the call, each erring high on purpose, and can refuse on the result.
+  LiteLLM reserves for images only, and refuses on the budget left rather than on the request (2026-12-24).
 
 Verdict: LiteLLM's map is a good **source of rates** to layer under `AGORA_PRICE_TABLE`. It is
 not a replacement for `cost.py`.
@@ -200,8 +202,8 @@ not a replacement for `cost.py`.
 ### N6 — KCB exposure
 
 `litellm/a2a_protocol/` resolves *remote* agent cards (`/.well-known/agent-card.json`) so
-LiteLLM can call A2A agents through the completion interface. It publishes nothing about
-itself, and knows nothing of the KCB manifest extension URI, the per-modality capability
+LiteLLM can call A2A agents through the completion interface, and its proxy serves cards for agents
+registered with it (2026-12-24). It publishes nothing about its own models, and knows nothing of the KCB manifest extension URI, the per-modality capability
 entries or the resolved-tier `cost` block that lets the registry prefer zero-cost routes.
 `manifest.py` is untouched by any swap.
 
@@ -220,6 +222,7 @@ generation surface. Whatever LiteLLM fronts, `/v1/audio/music-generations` keeps
 > delegated, what was kept hand-built, and the one correction this section needs: LiteLLM
 > covers five of the seven native-wire vendors, but only **two** of those (Anthropic, Gemini)
 > line up with the modality agora actually routes the vendor for, so only two became dialable.
+> (It covers six; four are dialable through it since 2026-12-24.)
 
 Its gate reads: *proceed only if the spike cleared the placeholder, mlx-serve, local,
 budget-ceiling and cost-estimation needs; if any was NOT COVERED, this story instead lands the
@@ -289,10 +292,6 @@ Adopt LiteLLM **as a dispatch adapter for the paid tier**, not as the gateway. T
 placeholder, the cost model's safety rules and the KCB manifest are agora's, and the spike found
 no LiteLLM mechanism for any of them on **2026-08-02**; what it did find is a maintained answer
 to the one problem the router punts on today — seven vendors it can name but cannot dial.
-
-*(The ceiling itself was on that list until 2026-08-11 and is not any more — see N4's banner. It
-stays hand-built for the reasons in §4's third point; it is simply not something only agora
-has.)*
 
 If the dependency weight (86 requires-dist, ~166 MB) outweighs five new dialable vendors for a
 given deployment, the alternative that costs nothing is to keep LiteLLM's **price map** as an

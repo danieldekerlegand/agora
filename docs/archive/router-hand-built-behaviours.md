@@ -16,7 +16,7 @@ adapter](litellm-dispatch-adapter.md) (what US-2 actually borrowed), and
 > no ceiling a caller supplies can refuse a rung before dialing it. That was a misreading of
 > `fail_closed_budget_enforcement`, which is about spend that cannot be verified. LiteLLM's pre-call
 > budgets are cumulative, so the finding stands. The `(0, 0)` answer in §2.2 is what `cost_per_token`
-> gives for an Ollama model; most other unmapped models raise. Nothing on the keep-list changes, and
+> gives for some providers' unmapped models, Ollama's among them; others raise. Nothing on the keep-list changes, and
 > preconditions 2 and 3 in §5 carry their own notes. The current comparison is
 > [`prior-art.md`](../explanation/prior-art.md), re-checked **every 90 days, and before any tasklist
 > that cites one**, next due **2027-03-24**.
@@ -83,19 +83,18 @@ supersession note in each; they remain must-survive **behaviours** of this route
 | The **per-request ceiling** (`budget_units` in the body, `X-Agora-Budget-Units` in a header) supplied by the caller, not the deployment | N4 **NOT COVERED** (2026-12-24): LiteLLM's budgets are cumulative. Kept because it is this router's wire contract, in the caller's `budget_units`, whoever else has one | `cost.py`, `app.py` | `apr_cost`, `apr_generate_handler` | `tests/test_budget.py`, `apr_budget_SUITE`, the corpus' keyed + ceiling exchanges |
 | **Skip without dialing** — an over-ceiling rung is refused before it is contacted, and `Attempt.dialed` makes that auditable | N4 **NOT COVERED** (2026-12-24), like the row above. What is load-bearing is *where* the refusal sits: above the injected transport boundary, so the caller's unit and an `unpriced` rung are both still visible to it, and the fall-through reaches a cheaper rung instead of aborting | `router.py`, `cost.py` | `apr_router`, `apr_rung_worker` | `tests/test_budget.py`, `apr_budget_SUITE`, `tests/test_conformance_fixture.py` |
 | **KCB exposure** — the AgentCard, the KCB manifest extension, the resolved-tier `cost` block the registry prefers zero-cost routes by | N6 **NOT COVERED** (LiteLLM's A2A support is a client; it publishes nothing about itself) | `manifest.py` | `apr_manifest`, `apr_manifest_handler`, `apr_redirect_handler` | `tests/test_manifest.py`, `schemas/`, the corpus' two well-known reads |
-| **The `invoke` verb on its own transports** — an MCP tool call and an A2A task at the addresses the manifest advertises, each landing on the same ladder as `/v1` | N6 **NOT COVERED** (a client resolves other agents' cards; it serves neither surface) | `invoke.py`, `mcp.py`, `a2a.py` | `apr_invoke`, `apr_mcp`, `apr_a2a`, `apr_jsonrpc_handler` | `tests/test_mcp.py`, `tests/test_a2a.py`, `apr_invoke_SUITE`, the corpus' invoke exchanges |
+| **The `invoke` verb on its own transports** — an MCP tool call and an A2A task at the addresses the manifest advertises, each landing on the same ladder as `/v1` | N6 **NOT COVERED** (its proxy serves agents registered with it, not its own ladder; 2026-12-24) | `invoke.py`, `mcp.py`, `a2a.py` | `apr_invoke`, `apr_mcp`, `apr_a2a`, `apr_jsonrpc_handler` | `tests/test_mcp.py`, `tests/test_a2a.py`, `apr_invoke_SUITE`, the corpus' invoke exchanges |
 
 ### 2.2 The cost model
 
 Each "LiteLLM does X" in the right-hand column was read from `litellm==1.95.0` on **2026-08-02**
-and re-checked **2026-08-11**, when the budget finding above went stale; all three still held on
-that re-check.
+and re-checked **2026-12-24**.
 
 | Behaviour | Need | Why it cannot be delegated |
 |---|---|---|
-| **`unpriced` never passes a ceiling** | N5 **NOT COVERED** | `litellm.cost_per_token` returns `(0, 0)` for an unmapped model — *free* where it means *unknown*. Inheriting that makes an unknown vendor the cheapest route in the ladder. |
+| **`unpriced` never passes a ceiling** | N5 **NOT COVERED** | `litellm.cost_per_token` returns `(0, 0)` for an unmapped Ollama model — *free* where it means *unknown*. Inheriting that makes an unknown vendor the cheapest route in the ladder. |
 | **Denomination in KCB `budget_units`**, anchored at 1 unit = US$0.00001 | N5 **NOT COVERED** | A ceiling travels between projects with no shared billing account, so it cannot be USD. A conversion is trivial; a *silent* one is a mispriced ceiling. |
-| **Non-text `measure()`** — seconds of video, characters of speech, `n` images, each erring high on purpose | N5 **NOT COVERED** | LiteLLM prices these after the call and projects none of them before it. |
+| **Non-text `measure()`** — seconds of video, characters of speech, `n` images, each erring high on purpose | N5 **NOT COVERED** | LiteLLM reserves for `n` images before the call, not for seconds or characters, and never refuses a request for its own size (2026-12-24). |
 | **`AGORA_PRICE_TABLE` / `AGORA_PRICE_<MODALITY>_<PROVIDER>` overrides** over the shipped `prices.toml` | — | The sheet is data with a documented anchor; LiteLLM's map is a *source* of rates layered underneath (below), never a replacement for the rules above. |
 
 Sites: `cost.py` + `prices.toml` / `apr_cost`; asserted by `tests/test_cost.py`,

@@ -273,7 +273,7 @@ call, and all fixed. Two were the kind that go green while asserting the wrong t
 | Status | Milestone | Tasklist |
 |---|---|---|
 | ✅ | **`schemas/src/versions.ts` lagged koine on 4 of 6 specs** — kcb `0.2.0` vs **0.3.0**, kinp `0.2.0` vs **0.2.1**, kgp `0.4.0` vs **0.5.0**, kft `0.3.0` vs **0.4.0** — and **`kmi` was absent entirely** though `translation/` ships a KMI runtime. The three language constants were asserted only against **each other**, never against koine. All six were repinned in lockstep, the candidate-version policy recorded, and the **drift gate** that reads koine's spec headers added · M · **subsumed + retired `chief/58`** | `chief/70-spec-pin-repin-and-drift-gate` *(merged `3263695`)* |
-| ✅ | **Hard budget ceilings are no longer a differentiator** — LiteLLM now ships dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`, so the N4 finding is superseded *(misread, corrected 2026-12-24: those budgets are cumulative, and a caller's ceiling on one request is still not found elsewhere)*. Re-date it rather than delete it, and restate the four claims that **do** survive: the **`unpriced`-never-passes-a-ceiling rule** (LiteLLM's `cost_per_token` returns `(0,0)` for an unmapped model — *free* where it means *unknown*, i.e. fail-**open**), **`budget_units` denomination**, **non-text `measure()`**, and the **always-completes terminal rung** (no surveyed gateway has one) · S | `chief/71-budget-differentiator-honesty` *(merged `5c9886c`)* |
+| ✅ | **Hard budget ceilings are no longer a differentiator** — LiteLLM now ships dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`, so the N4 finding is superseded *(misread, corrected 2026-12-24: those budgets are cumulative, and a caller's ceiling on one request exists elsewhere too; [prior-art.md](docs/explanation/prior-art.md) has the current comparison)*. Re-date it rather than delete it, and restate the four claims that **do** survive: the **`unpriced`-never-passes-a-ceiling rule** (LiteLLM's `cost_per_token` returns `(0,0)` for an unmapped model — *free* where it means *unknown*, i.e. fail-**open**), **`budget_units` denomination**, **non-text `measure()`**, and the **always-completes terminal rung** (no surveyed gateway has one) · S | `chief/71-budget-differentiator-honesty` *(merged `5c9886c`)* |
 | ✅ | **KCB extension URI migration** — the manifest extension URI was on `https://koine.dev`, which was **unregistered** (verified 2026-08-11); koine moved it to `w3id.org/koine/…` with a dual-accept window. agora had pinned the old string in **six** places, including the **byte-for-byte conformance corpus**, which was regenerated rather than hand-edited · M, cross-repo | `chief/72-kcb-extension-uri-migration` *(merged `9d3d07e`, after `koine:75`)* |
 
 *Depends on:* `72` waited on `koine:75-w3id-namespace-migration` (merged `dcc0ec3`), because migrating to a guessed URI would have been a second defect; it merged `9d3d07e`. `70` subsumed `chief/58`, which is now **retired** (file removed). `70` and `72` both move pinned constants across all three languages, so they shared a conflict domain and ran apart. Source: the 2026-08 prior-art sweep's *Verified defects* table.
@@ -351,9 +351,9 @@ ratification blocks the ratification waiting on it; and candidate means "not yet
 four languages plus fixtures — is accepted, and the drift gate is what makes it land on the next
 `make check`. Enforcement is **not** uniform, and the policy says where: KGP pack ingest forgives
 everything but a different major (`resolver/src/grounding.ts`), so a producer that moved first is
-never rejected; KCB manifests and KCS scenarios refuse a different pre-1.0 *minor*
-(`isCompatibleKcbVersion` / `isCompatibleKcsVersion`), so those rows move their fixtures in the same
-change; KINP/KMI/KFT have no predicate at all, so their pins govern what agora emits. agora emits
+never rejected; KCB manifests are read from 0.3 through 0.5 whatever the pin
+(`isCompatibleKcbVersion`, 2026-12-24); KCS scenarios refuse a different pre-1.0 *minor*
+(`isCompatibleKcsVersion`), so that row moves its fixtures in the same change; KINP/KMI/KFT have no predicate at all, so their pins govern what agora emits. agora emits
 the `w3id.org` KCB extension URI (`chief/72`) and still accepts the legacy one, as KCB §2.3
 requires until 0.6.0.
 

@@ -8,7 +8,8 @@ for this story was *GO, NARROWED*. **Code:**
 **Tests:** `provider-router/tests/test_litellm_dispatch.py`.
 
 > **Corrected 2026-12-24.** This document says `fail_closed_budget_enforcement` made a hard ceiling a
-> commodity, and that `cost_per_token` answers `(0, 0)` for every unmapped model. Both were misread;
+> commodity, and that `cost_per_token` answers `(0, 0)` for every unmapped model. Both were misread, and
+> its vendor counts are of their date: 4 of 7 vendors now, in 6 pairs, against the codec's 16;
 > [`spike-litellm-leaf.md`](../explanation/spike-litellm-leaf.md) has the correction.
 
 > ## ⚠️ Scope correction — 2026-08-11
