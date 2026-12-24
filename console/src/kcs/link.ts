@@ -42,6 +42,20 @@ export class UnknownCapabilityError extends Error {
   }
 }
 
+/** Thrown when a name fits several entries served in different places, and none was picked. */
+export class AmbiguousCapabilityError extends Error {
+  constructor(identity: string, name: string, entries: readonly Capability[]) {
+    const offered = entries.map(
+      (entry) => `${entry.version ?? 'unversioned'} (tool ${entry.binding?.tool ?? name})`,
+    );
+    super(
+      `${identity} serves ${name} more than once: ${offered.join(', ')}. ` +
+        'Name one with the step option `tool`',
+    );
+    this.name = 'AmbiguousCapabilityError';
+  }
+}
+
 /**
  * Thrown when a scenario asks for a verb the provider publishes no address for.
  *
@@ -178,22 +192,40 @@ export class Link implements Peer {
   }
 
   get note(): string {
-    const wire = this.wire;
-    return wire === undefined
-      ? `dialed directly at ${Object.keys(this.address.endpoints).join(', ')}`
-      : `dialed directly over the ${wire.name} wire`;
+    const { manifest } = this.registration;
+    if (this.wire === undefined) {
+      return `dialed directly at ${Object.keys(this.address.endpoints).join(', ')}`;
+    }
+    // Per capability, because one provider can serve some over MCP and others over OpenAI.
+    const entries = manifest.capabilities?.length ? manifest.capabilities : [undefined];
+    const names = new Set(entries.map((entry) => wireFor(manifest, entry).name));
+    return `dialed directly over the ${[...names].join(' and ')} wire`;
   }
 
-  /** The capability as its provider declares it — the manifest is authoritative (KCB §3). */
-  capability(name: string): Capability {
+  /**
+   * The capability as its provider declares it — the manifest is authoritative (KCB §3).
+   *
+   * Two entries may share a name and be served at different tools or addresses (§2.4). `tool`
+   * says which is meant; without it the call is refused rather than sent to whichever is first.
+   */
+  capability(name: string, tool?: unknown): Capability {
     const declared = this.registration.manifest.capabilities ?? [];
-    const found = declared.find((entry) => entry.name === name);
+    const named = declared.filter((entry) => entry.name === name);
+    const bound = named.filter((entry) => tool !== undefined && entry.binding?.tool === tool);
+    const candidates = bound.length > 0 ? bound : named;
+    const [found] = candidates;
     if (found === undefined) throw new UnknownCapabilityError(this.identity, name);
+    const places = new Set(
+      candidates.map((entry) =>
+        JSON.stringify([entry.binding?.tool ?? name, endpointFor(this.address, entry)]),
+      ),
+    );
+    if (places.size > 1) throw new AmbiguousCapabilityError(this.identity, name, candidates);
     return found;
   }
 
   async invoke(request: InvokeRequest): Promise<InvocationResult> {
-    const capability = this.capability(request.capability);
+    const capability = this.capability(request.capability, request.options.tool);
     const endpoint = endpointFor(this.address, capability);
     if (endpoint === undefined) {
       throw new NoAddressError(this.identity, 'invoke', request.capability);

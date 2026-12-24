@@ -39,11 +39,12 @@ Everything below is exported from the package root (`@agora/sdk`) and enumerated
 - `addressOf(manifest: CapabilityManifest): ProviderAddress` — the one projection: a manifest's
   identity plus its published endpoints.
 - `isDialable(address): boolean` — true when the address carries any endpoint.
-- `endpointFor(address, capability?): string | undefined` — the URL to dial: a capability's own
-  `endpoint` if it declares one, else the address's `mcp`, else its `a2a`. `undefined` rather than
-  a guess when the provider published nothing.
+- `endpointFor(address, capability?): string | undefined` — the URL to dial. A capability with a
+  `binding` is an MCP tool (KCB §2.4): the binding's `endpoint`, else the address's `mcp`. Any other:
+  its own `endpoint` if it declares one, else the address's `mcp`, else its `a2a`. `undefined`
+  rather than a guess when the provider published nothing.
 - `transportOf(address, capability?): Transport | undefined` — names the transport `endpointFor`
-  resolves over, precedence `openai` → `mcp` → `a2a`. It names a protocol; it never opens one.
+  resolves over: `mcp` for a bound capability, else precedence `openai` → `mcp` → `a2a`. It names a protocol; it never opens one.
 - `KCB_CLIENT_VERSION` — the KCB version this build speaks, pinned to `SPEC_VERSIONS.kcb`.
 - Types: `ProviderAddress { identity; endpoints }`, `ProviderEndpoints { mcp?; a2a?; [name] }`,
   `Transport = 'mcp' | 'a2a' | 'openai'`.

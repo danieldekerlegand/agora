@@ -95,16 +95,16 @@ export function openAiConfigFor(
 
   let capability: Capability | undefined;
   if (options.capability !== undefined) {
-    capability = manifest.capabilities?.find((entry) => entry.name === options.capability);
+    // A capability that says where it is dialed must actually be hosted on the OpenAI base;
+    // `transportOf` owns that precedence, so there is one implementation of it. Two entries may
+    // share a name (KCB §2.4), so the first one hosted there is the answer.
+    capability = manifest.capabilities?.find(
+      (entry) =>
+        entry.name === options.capability &&
+        ((entry.endpoint === undefined && entry.binding === undefined) ||
+          transportOf(addressOf(manifest), entry) === 'openai'),
+    );
     if (capability === undefined) return undefined;
-    // A capability that names its own endpoint must actually be hosted on the OpenAI base;
-    // `transportOf` owns that precedence, so there is one implementation of it.
-    if (
-      (capability.endpoint !== undefined || capability.binding !== undefined) &&
-      transportOf(addressOf(manifest), capability) !== 'openai'
-    ) {
-      return undefined;
-    }
   }
 
   const ceiling = budgetUnitsBlock(manifest);

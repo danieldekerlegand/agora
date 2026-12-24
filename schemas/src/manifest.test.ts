@@ -417,12 +417,25 @@ describe('a card written to KCB §2', () => {
     const url = 'https://composer.example/a2a';
     const supported_interfaces = [
       { protocol_binding: 'JSONRPC' },
+      { url: '', protocol_binding: 'JSONRPC' },
       { url, protocol_binding: 'JSONRPC' },
     ];
     expect(parseManifest({ ...bare, supported_interfaces }).endpoints.a2a).toBe(url);
     expect(parseManifest({ ...bare, url, preferredTransport: 'GRPC' }).endpoints.a2a).toBe(
       undefined,
     );
+  });
+
+  it('falls back to the v0.x url when the interface list is empty', () => {
+    const url = 'https://composer.example/a2a';
+    const card = { ...koineExample(), supported_interfaces: [], url };
+    expect(parseManifest(card).endpoints.a2a).toBe(url);
+  });
+
+  it('refuses a malformed `mcp` by the name the author wrote', () => {
+    const card = koineExample();
+    Object.assign(card.capabilities?.extensions?.[0]?.params ?? {}, { mcp: 7 });
+    expect(() => parseManifest(card)).toThrow('manifest.mcp must be');
   });
 
   it('refuses a card and a manifest that name different providers', () => {
@@ -447,6 +460,7 @@ describe('a card written to KCB §2', () => {
     [{ deprecated: 'false' }, 'deprecated'],
     [{ binding: 'compose_2' }, 'binding'],
     [{ binding: { tool: 7 } }, 'binding.tool'],
+    [{ binding: { endpoint: '' } }, 'binding.endpoint'],
     [{ inputs: [{ plane: 'knowledge', schema_id: 1 }] }, 'inputs[0].schema_id'],
     [{ inputs: [{ plane: 'knowledge', payload_schema_id: '' }] }, 'inputs[0].payload_schema_id'],
     [{ inputs: [{ plane: 'knowledge', shape: 1 }] }, 'inputs[0].shape'],

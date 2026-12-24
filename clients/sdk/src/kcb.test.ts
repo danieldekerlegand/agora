@@ -84,8 +84,15 @@ describe('@agora/sdk — KCB addressing', () => {
     };
     expect(endpointFor(address, successor)).toBe('http://y/mcp/v2');
     expect(transportOf(address, successor)).toBe('mcp');
-    // A binding that names only a tool leaves the address where it was.
-    expect(endpointFor(address, { binding: { tool: 'compose_2' } })).toBe('http://y/mcp');
+  });
+
+  it('dials an entry bound only by tool at the provider’s MCP address or not at all', () => {
+    const tool = { binding: { tool: 'compose_2' }, endpoint: 'http://y/v1/chat/completions' };
+    const serves = (endpoints: Record<string, string>) => ({ identity: 'x:agent:y', endpoints });
+    const both = serves({ mcp: 'http://y/mcp', openai: 'http://y/v1', a2a: 'http://y/a2a' });
+    expect([endpointFor(both, tool), transportOf(both, tool)]).toEqual(['http://y/mcp', 'mcp']);
+    const neither = serves({ openai: 'http://y/v1', a2a: 'http://y/a2a' });
+    expect([endpointFor(neither, tool), transportOf(neither, tool)]).toEqual([undefined, undefined]);
   });
 
   it('invents no transport when nothing dialable — or nothing hosts the endpoint', () => {

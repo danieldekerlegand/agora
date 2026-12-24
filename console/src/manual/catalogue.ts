@@ -52,6 +52,11 @@ export interface CataloguedCapability {
   /** KINP identity of the provider that declares it. */
   provider: string;
   name: string;
+  /** Two entries may share a name and differ in version (KCB §7.1). */
+  version?: string | undefined;
+  deprecated: boolean;
+  /** The MCP tool its `binding` names, which is what tells two such entries apart (§2.4). */
+  tool?: string | undefined;
   /** The address to dial for this capability, when the manifest names one. */
   endpoint?: string | undefined;
   inputs: Port[];
@@ -167,6 +172,9 @@ function describeCapability(
   return {
     provider: manifest.identity,
     name: capability.name,
+    version: capability.version,
+    deprecated: capability.deprecated === true,
+    tool: capability.binding?.tool,
     endpoint: endpointFor(addressOf(manifest), capability),
     inputs,
     outputs,

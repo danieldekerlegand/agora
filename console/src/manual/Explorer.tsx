@@ -39,10 +39,11 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
   const [identity, setIdentity] = useState(providers[0]?.identity);
   const provider = providers.find((entry) => entry.identity === identity) ?? providers[0];
   const [verb, setVerb] = useState<ManualVerb>('invoke');
-  const [capabilityName, setCapabilityName] = useState<string>();
+  // By position: two versions of one capability share a name (KCB §7.1).
+  const [chosen, setChosen] = useState(0);
   const capability =
-    provider?.capabilities.find((entry) => entry.name === capabilityName) ??
-    provider?.capabilities[0];
+    provider?.capabilities[chosen] ?? provider?.capabilities[0];
+  const position = capability === undefined ? 0 : (provider?.capabilities.indexOf(capability) ?? 0);
   const fields = useMemo(() => (capability === undefined ? [] : fieldsFor(capability)), [capability]);
   const [texts, setTexts] = useState<string[]>([]);
   const [budget, setBudget] = useState('');
@@ -97,6 +98,7 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
       standin: provider.standin,
       capability: capability.name,
       inputs: portValuesFrom(fields, texts),
+      ...(capability.tool === undefined ? {} : { options: { tool: capability.tool } }),
       ...(ceiling === '' ? {} : { budgetUnits: Number(ceiling) }),
     };
   };
@@ -126,7 +128,7 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
                 value={provider?.identity ?? ''}
                 onChange={(event) => {
                   setIdentity(event.target.value);
-                  setCapabilityName(undefined);
+                  setChosen(0);
                 }}
               >
                 {providers.map((entry) => (
@@ -158,14 +160,15 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
               <label>
                 capability{' '}
                 <select
-                  value={capability?.name ?? ''}
+                  value={position}
                   onChange={(event) => {
-                    setCapabilityName(event.target.value);
+                    setChosen(Number(event.target.value));
                   }}
                 >
-                  {provider?.capabilities.map((entry) => (
-                    <option key={entry.name} value={entry.name}>
-                      {entry.name}
+                  {provider?.capabilities.map((entry, index) => (
+                    <option key={index} value={index}>
+                      {[entry.name, entry.version].filter(Boolean).join(' ')}
+                      {entry.deprecated ? ' (deprecated)' : ''}
                     </option>
                   ))}
                 </select>

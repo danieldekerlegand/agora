@@ -15,7 +15,7 @@ import { SPEC_VERSIONS } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import type { HttpFetch, HttpRequestInit, HttpResponse } from './http.ts';
-import { NoAddressError, openLink, RefusedError } from './link.ts';
+import { AmbiguousCapabilityError, NoAddressError, openLink, RefusedError } from './link.ts';
 import { ObservationLog } from './log.ts';
 
 const IDENTITY = 'processor:agent:pipeline';
@@ -233,6 +233,40 @@ describe('invoke — opening the mcp/a2a wires a peer advertises (US-4)', () => 
     expect(log.entries().map((e) => e.direction)).toEqual([
       'request', 'response', 'request', 'response', 'request', 'response',
     ]);
+  });
+
+  it('calls the bound tool over mcp on a provider that also serves OpenAI (KCB §2.4)', async () => {
+    const twoMajors = {
+      kcb_version: SPEC_VERSIONS.kcb,
+      identity: 'orchestrator:agent:composer',
+      endpoints: { openai: 'https://c.example/v1', mcp: 'https://c.example/mcp' },
+      capabilities: [
+        { name: 'compose', version: '1.2.0', binding: { tool: 'compose' } },
+        { name: 'compose', version: '2.0.0', binding: { tool: 'compose_2' } },
+      ],
+    };
+    const sent: { method: string; params?: { name?: string } }[] = [];
+    const { fetch, calls } = scripted((_url, init) => {
+      const body = JSON.parse((init?.body ?? '{}') as string) as (typeof sent)[0] & { id: number };
+      sent.push(body);
+      const result = {
+        tools: [{ name: 'compose' }, { name: 'compose_2' }],
+        content: [{ type: 'text', text: 'ok' }],
+      };
+      return { body: { jsonrpc: '2.0', id: body.id, result } };
+    });
+    const { peer } = dialed(twoMajors, fetch);
+    const request = { step: 's', capability: 'compose', inputs: [] };
+
+    await peer.invoke({ ...request, options: { tool: 'compose_2' } });
+    expect(new Set(calls.map((call) => call.url))).toEqual(new Set(['https://c.example/mcp']));
+    expect(sent.at(-1)).toMatchObject({ method: 'tools/call', params: { name: 'compose_2' } });
+    expect(peer.note).toMatch(/over the mcp wire/);
+
+    // The name alone fits both, and the first is not a safe guess.
+    const before = calls.length;
+    await expect(peer.invoke({ ...request, options: {} })).rejects.toThrow(AmbiguousCapabilityError);
+    expect(calls).toHaveLength(before);
   });
 
   it('opens the a2a wire for an a2a-only provider and records every leg', async () => {

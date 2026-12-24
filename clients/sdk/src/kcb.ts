@@ -47,15 +47,21 @@ export function addressOf(manifest: CapabilityManifest): ProviderAddress {
 }
 
 /**
- * Where to dial one capability: the MCP endpoint its KCB §2.4 `binding` names, else its own
- * `endpoint`, otherwise the provider's preferred transport. Returns `undefined` when the provider published nothing
- * dialable — the caller must not invent an address.
+ * Where to dial one capability. An entry with a KCB §2.4 `binding` is an MCP tool, so it is dialed at
+ * the endpoint the binding names, else the provider's `mcp`, and nowhere else. Any other entry is
+ * dialed at its own `endpoint`, else the provider's preferred transport. Returns `undefined` when
+ * the provider published nothing dialable — the caller must not invent an address.
  */
 export function endpointFor(
   address: ProviderAddress,
   capability?: Pick<Capability, 'binding' | 'endpoint'>,
 ): string | undefined {
-  return capability?.binding?.endpoint ?? capability?.endpoint ?? address.endpoints.mcp ?? address.endpoints.a2a;
+  if (isBound(capability)) return capability?.binding?.endpoint ?? address.endpoints.mcp;
+  return capability?.endpoint ?? address.endpoints.mcp ?? address.endpoints.a2a;
+}
+
+function isBound(capability: Pick<Capability, 'binding'> | undefined): boolean {
+  return capability?.binding?.tool !== undefined || capability?.binding?.endpoint !== undefined;
 }
 
 /** The spec's named client transports — the protocol a wire opens against an address. */
@@ -70,7 +76,7 @@ const NAMED_TRANSPORTS: readonly Transport[] = ['openai', 'mcp', 'a2a'];
  * console's `wireFor` selection. Address-only, like everything here: it names a protocol, it
  * never opens one (ADR-0001 decisions 2-4).
  *
- * It honors `endpointFor`'s precedence: a `binding` endpoint first, which §2.4 defines as MCP;
+ * It honors `endpointFor`'s precedence: a `binding` first, which §2.4 defines as MCP;
  * then a capability's own `endpoint` — named by the
  * provider endpoint that hosts it (the same URL equal to, or under, `endpoints.openai`/`mcp`/
  * `a2a`) — then `endpoints.mcp`, then `endpoints.a2a`. Returns `undefined` when the address
@@ -81,7 +87,9 @@ export function transportOf(
   address: ProviderAddress,
   capability?: Pick<Capability, 'binding' | 'endpoint'>,
 ): Transport | undefined {
-  if (capability?.binding?.endpoint !== undefined) return 'mcp';
+  if (isBound(capability)) {
+    return endpointFor(address, capability) === undefined ? undefined : 'mcp';
+  }
   if (capability?.endpoint !== undefined) {
     return transportHosting(address.endpoints, capability.endpoint);
   }

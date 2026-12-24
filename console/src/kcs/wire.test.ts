@@ -166,7 +166,8 @@ describe('wireFor', () => {
   it('picks mcp for an entry bound to its own endpoint, whatever else is served', () => {
     const bound = { name: 'compose', binding: { endpoint: 'https://p/mcp/v2' } };
     expect(wireFor(MANIFEST, bound).name).toBe('mcp');
-    expect(wireFor(MANIFEST, { name: 'compose' }).name).toBe('openai');
+    const hosted = { name: 'compose', endpoint: `${MANIFEST.endpoints.openai ?? ''}/images` };
+    expect(wireFor(MANIFEST, hosted).name).toBe('openai');
   });
 
   it('refuses loudly when a provider advertises only a transport this build cannot speak', () => {

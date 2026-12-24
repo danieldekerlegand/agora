@@ -140,6 +140,31 @@ describe('binding shim', () => {
     expect(plan?.steps.map((step) => step.tool)).toEqual(['compose_2']);
   });
 
+  it.each([[{ mcp: 'http://p/mcp', a2a: 'http://p/a2a' }], [{ a2a: 'http://p/a2a' }]])(
+    'dials an entry bound only by tool as the fallback does, served at %j',
+    (endpoints) => {
+      const registry = createRegistry();
+      registry.register({
+        kcb_version: '0.5.9',
+        identity: 'sample:agent:composer',
+        endpoints,
+        capabilities: [
+          {
+            name: 'compose',
+            endpoint: 'http://p/v1',
+            binding: { tool: 'compose_2' },
+            inputs: [{ plane: 'knowledge' }],
+            outputs: [{ plane: 'media', media_types: ['audio/wav'] }],
+          },
+        ],
+      });
+      const query: PathQuery = { from: { plane: 'knowledge' }, to: { plane: 'media' } };
+      const plan = registry.path(query);
+      expect(plan).toEqual(findCapabilityPath(registry.list(), query));
+      expect(plan?.steps[0]?.endpoint).toBe('mcp' in endpoints ? endpoints.mcp : undefined);
+    },
+  );
+
   // CI builds the addon and sets the flag, so there the parity cases above are known to have run
   // against the Rust index rather than against the fallback standing in for it.
   it.runIf(process.env.AGORA_REQUIRE_NATIVE_INDEX === '1')('is served by the native index', () => {

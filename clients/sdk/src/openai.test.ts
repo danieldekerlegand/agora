@@ -118,6 +118,19 @@ describe('openAiConfigFor — an entry bound to an MCP tool', () => {
     expect(openAiConfigFor(provider, { capability: 'by-tool' })).toBeUndefined();
     expect(openAiConfigFor(provider, { capability: 'by-endpoint' })).toBeUndefined();
   });
+
+  it('finds the entry its base URL hosts when another of the same name is bound', () => {
+    const provider: CapabilityManifest = {
+      kcb_version: SPEC_VERSIONS.kcb,
+      identity: 'example:agent:composer',
+      endpoints: { openai: 'https://p.example/v1', mcp: 'https://p.example/mcp' },
+      capabilities: [
+        { name: 'compose', binding: { tool: 'compose_2' }, model: 'bound' },
+        { name: 'compose', endpoint: 'https://p.example/v1/chat/completions', model: 'hosted' },
+      ],
+    };
+    expect(openAiConfigFor(provider, { capability: 'compose' })?.model).toBe('hosted');
+  });
 });
 
 describe('openAiConfigFor — the spend ceiling', () => {

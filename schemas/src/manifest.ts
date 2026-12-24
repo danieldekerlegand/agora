@@ -14,8 +14,8 @@
  * until KCB `KCB_LEGACY_EXTENSION_URI_REMOVED_IN` (`agent-card.ts`); {@link parseManifestBody}
  * narrows a bare `params` body on its own.
  *
- * Both validate and *narrow* — they do not rebuild. A provider's manifest is authoritative
- * (§3); anything this version does not model — inside the `params` body or on the surrounding
+ * Both validate and *narrow*. A provider's manifest is authoritative (§3), so a field this build
+ * reads must be well formed or the manifest is refused by its path, and anything this version does not model — inside the `params` body or on the surrounding
  * card — must survive being read.
  */
 import {
@@ -258,11 +258,11 @@ export function unreadableKcbVersion(version: string): string {
 }
 
 /**
- * Validate an A2A AgentCard and narrow the KCB manifest out of its extension in place.
+ * Validate an A2A AgentCard and narrow the KCB manifest out of its extension.
  *
  * Locates the single `capabilities.extensions[]` entry whose `uri` names the KCB manifest
  * extension — either namespace root, per §2.3a — and validates its `params` as a
- * {@link CapabilityManifest} via {@link parseManifestBody}. The card itself is never rebuilt, so
+ * {@link CapabilityManifest} via {@link parseManifestBody}. The card itself is left as it was, and
  * fields this version does not model — on the card or inside the extension `params` — survive
  * (§3). Throws {@link ManifestError} naming the offending path if the extension is missing,
  * duplicated, or carries params that fail validation.
@@ -306,14 +306,16 @@ function withCardFacts(card: AgentCard, params: Record<string, unknown>): Record
  * address agora could dial, so it gets none.
  */
 function a2aAddress(card: AgentCard): unknown {
-  const interfaces = card.supported_interfaces ?? card.supportedInterfaces;
-  if (!Array.isArray(interfaces)) {
+  const interfaces = [card.supported_interfaces, card.supportedInterfaces].find(
+    (list) => Array.isArray(list) && list.length > 0,
+  );
+  if (interfaces === undefined) {
     return (card.preferredTransport ?? 'JSONRPC') === 'JSONRPC' ? card.url : undefined;
   }
   for (const entry of interfaces as unknown[]) {
     if (typeof entry !== 'object' || entry === null) continue;
     const { url, protocol_binding, protocolBinding } = entry as Record<string, unknown>;
-    if ((protocol_binding ?? protocolBinding) === 'JSONRPC' && typeof url === 'string') return url;
+    if ((protocol_binding ?? protocolBinding) === 'JSONRPC' && typeof url === 'string' && url) return url;
   }
   return undefined;
 }

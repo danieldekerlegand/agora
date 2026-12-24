@@ -369,17 +369,19 @@ fn glob_match(pattern: &str, text: &str) -> bool {
 
 // --- Address projection (kcb-client) -------------------------------------------------------
 
-/// Where to dial one capability (`@agora/kcb-client` endpointFor): its own `endpoint`, else the
-/// provider's preferred transport (`mcp`, then `a2a`). The engine reads the address the registry
+/// Where to dial one capability (`kcb.ts` endpointFor). An entry with a §2.4 binding is an MCP
+/// tool, at the binding's endpoint or the provider's `mcp`; any other is at its own `endpoint`,
+/// else the provider's preferred transport (`mcp`, then `a2a`). The engine reads the address the registry
 /// holds; it never invents one.
-fn endpoint_for(address: &ProviderAddress, capability_endpoint: Option<&str>) -> Option<String> {
-    if let Some(endpoint) = capability_endpoint {
-        return Some(endpoint.to_string());
+fn endpoint_for(address: &ProviderAddress, capability: &Capability) -> Option<String> {
+    let mcp = || address.endpoints.get("mcp").cloned();
+    if let Some(binding) = &capability.binding {
+        if binding.tool.is_some() || binding.endpoint.is_some() {
+            return binding.endpoint.clone().or_else(mcp);
+        }
     }
-    if let Some(endpoint) = address.endpoints.get("mcp") {
-        return Some(endpoint.clone());
-    }
-    address.endpoints.get("a2a").cloned()
+    let own = capability.endpoint.clone();
+    own.or_else(mcp).or_else(|| address.endpoints.get("a2a").cloned())
 }
 
 // --- Edge index (US-2) ---------------------------------------------------------------------
@@ -546,10 +548,7 @@ fn edges_of(registrations: &[Registration]) -> Vec<PathStep> {
     for registration in registrations {
         for capability in &registration.manifest.capabilities {
             let (units, unpriced) = cost_of(capability);
-            // §2.4: an entry's own binding is where it is dialed (`kcb.ts` endpointFor).
-            let bound = capability.binding.as_ref().and_then(|b| b.endpoint.as_deref());
-            let endpoint =
-                endpoint_for(&registration.address, bound.or(capability.endpoint.as_deref()));
+            let endpoint = endpoint_for(&registration.address, capability);
             for input in &capability.inputs {
                 for output in &capability.outputs {
                     edges.push(PathStep {

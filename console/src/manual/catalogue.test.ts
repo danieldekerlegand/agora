@@ -90,6 +90,7 @@ describe('the form a port schema generates', () => {
         outputs: [],
         planes: ['media', 'entity', 'knowledge'],
         unpriced: true,
+        deprecated: false,
       }).map((field) => field.entry),
     ).toEqual(['ref', 'ref', 'value']);
   });
