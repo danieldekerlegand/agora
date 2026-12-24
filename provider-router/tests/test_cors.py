@@ -1,5 +1,5 @@
-"""Which pages may call the router. The listed-origin bytes are pinned by the corpus's
-``browser`` environment; these are the answers it leaves out."""
+"""Which pages may read the router. A listed page's answers are pinned to exact bytes by the
+corpus's ``browser`` environment; these are the cases it leaves out."""
 
 from __future__ import annotations
 
@@ -16,38 +16,45 @@ PAGE = "http://localhost:5173"
 PREFLIGHT = {"Origin": PAGE, "Access-Control-Request-Method": "POST"}
 
 
-@pytest.fixture(autouse=True)
-def _clean_overrides() -> Iterator[None]:
-    yield
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    app.dependency_overrides[get_router] = lambda: router_for()
+    yield TestClient(app)
     app.dependency_overrides.clear()
 
 
-def client(listed: str | None) -> TestClient:
-    env = {} if listed is None else {ALLOWED_ORIGINS_ENV: listed}
-    app.dependency_overrides[get_router] = lambda: router_for(**env)
-    return TestClient(app)
-
-
-@pytest.mark.parametrize("listed", [None, "", "*", "http://localhost", "https://localhost:5173"])
-def test_an_origin_that_is_not_listed_exactly_gets_no_permission(listed: str | None) -> None:
-    router = client(listed)
-    preflight = router.options("/a2a", headers=PREFLIGHT)
+@pytest.mark.parametrize("listed", ["", "*", "http://localhost", "https://localhost:5173"])
+def test_an_origin_that_is_not_listed_exactly_gets_no_permission(
+    listed: str, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(ALLOWED_ORIGINS_ENV, listed)
+    preflight = client.options("/a2a", headers=PREFLIGHT)
     assert preflight.status_code == 405
-    for response in (preflight, router.get("/health", headers={"Origin": PAGE})):
+    for response in (preflight, client.get("/health", headers={"Origin": PAGE})):
         assert not [name for name in response.headers if name.startswith("access-control-")]
+        assert ("vary" in response.headers) == bool(listed)
 
 
-def test_a_stream_reaches_a_listed_page() -> None:
+def test_a_repeated_origin_is_not_the_listed_one(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(ALLOWED_ORIGINS_ENV, PAGE)
+    twice = [("Origin", PAGE), ("Origin", "https://other.example")]
+    assert "access-control-allow-origin" not in client.get("/health", headers=twice).headers
+
+
+def test_a_stream_reaches_a_listed_page(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(ALLOWED_ORIGINS_ENV, PAGE)
     body = {"messages": [{"role": "user", "content": "hi"}], "stream": True}
-    with client(PAGE).stream(
+    with client.stream(
         "POST", "/v1/chat/completions", json=body, headers={"Origin": PAGE}
     ) as response:
         assert response.headers["access-control-allow-origin"] == PAGE
         assert list(response.iter_lines())[-2:] == ["data: [DONE]", ""]
 
 
-def test_the_list_is_split_and_trimmed() -> None:
-    assert allowed_origins({ALLOWED_ORIGINS_ENV: f" {PAGE}/ ,, https://a.example"}) == {
-        PAGE,
-        "https://a.example",
-    }
+def test_the_list_is_split_and_trimmed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ALLOWED_ORIGINS_ENV, f" {PAGE}/ ,, https://a.example")
+    assert allowed_origins() == {PAGE, "https://a.example"}

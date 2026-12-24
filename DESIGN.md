@@ -65,7 +65,7 @@ byte:
   app itself (`test/apr_conformance_SUITE_data/python-surface.json`, regenerated with
   `capture_python_surface.py`) and asserts every answer is **the same bytes** — all five
   generation routes, `/health`, `/doctor`, `/v1/models`, `/v1/providers`, the AgentCard, and the
-  308 off the legacy manifest path, in both a bare and a keyed configuration.
+  308 off the legacy manifest path — under bare, keyed and browser-facing configurations.
 - It satisfies the same `console/src/fixtures/provider-router.session.json` capture the console
   replays, and pins its `kcb_version` to `schemas/src/versions.ts` the way the Python
   `test_skeleton.py` does.

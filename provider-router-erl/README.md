@@ -53,7 +53,7 @@ src/
   apr_assets.erl                the content-addressed store behind the fetch verb
   apr_translate.erl             the supervised port program over the Rust translator (agora:60)
   apr_transport.erl             the live dial — one TLS-verified POST, and nothing else
-  apr_cors.erl                  AGORA_ALLOWED_ORIGINS — which web pages may call this router
+  apr_cors.erl                  AGORA_ALLOWED_ORIGINS — which web pages may read this router's answers
   apr_health.erl                the byte-identical /health body
   apr_*_handler.erl             cowboy handlers: health, doctor, models, providers, manifest,
                                 redirect, generate, jsonrpc (MCP + A2A), subscribe (SSE), fetch
@@ -86,10 +86,10 @@ relayed upstream body must survive the round trip unchanged, and a digest is tak
 
 - `test/apr_conformance_SUITE_data/python-surface.json` is the corpus, captured from the Python
   app by `capture_python_surface.py` in the same directory (which carries its own regenerate
-  command). Two environments — **bare**, where every modality falls to the placeholder, and
-  **keyed**, where a ceiling of zero refuses the paid rung without dialing it — across the five
-  generation routes, the five reads, the 308 off the legacy manifest path and the refusal of an
-  unreadable ceiling. Nothing in the capture opens a socket to a vendor, so it is reproducible
+  command). Three environments — **bare**, where every modality falls to the placeholder;
+  **keyed**, where a ceiling of zero refuses the paid rung without dialing it; and **browser**,
+  where one web origin may read the answers. Between them they cover the five generation routes,
+  the five reads, the 308 off the legacy manifest path and the refusal of an unreadable ceiling. Nothing in the capture opens a socket to a vendor, so it is reproducible
   and free.
 - `console/src/fixtures/provider-router.session.json` is pinned separately: it is a *third*
   party's copy of the same exchange, replayed by the conformance console instead of opening a

@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T22:45:06+00:00",
+  "updated": "2026-12-24T22:52:01+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1159,7 +1159,24 @@
       "status": "in-progress",
       "category": "fix",
       "source": "critic round 1 on console-browser-build",
-      "note": "Done when: with one setting naming the page's origin, the console opened in a real browser runs the provider-router scenario to all-pass against the Erlang router and against the Python one; without the setting, both routers answer exactly as before; an origin not listed gets no permission; both routers behave the same, and the README says how to do it."
+      "note": "Done when: with one setting naming the page's origin, the console opened in a real browser runs the provider-router scenario to all-pass against the Erlang router and against the Python one; without the setting, both routers answer exactly as before; an origin not listed gets no permission; both routers behave the same, and the README says how to do it.",
+      "rounds": [
+        {
+          "at": "2026-12-24T22:52:01+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The docs said an unlisted page cannot spend the router's keys. It can, by sending a request it cannot read the answer to. The docs now say so, and closing that is its own item."
+        }
+      ]
+    },
+    {
+      "wave": 3,
+      "id": "router-origin-refusal",
+      "title": "Any web page can make a reachable router spend: both routers serve a POST whatever its Origin, and a browser sends a text/plain one without asking. MCP requires servers to validate Origin",
+      "status": "todo",
+      "category": "fix",
+      "source": "critic round 1 on console-live-router"
     }
   ],
   "loops": [
@@ -1170,9 +1187,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-24T22:45:06+00:00",
-      "summary": "Both routers can now be told which web pages may call them, and the console passes against each in a real browser; round 1 is with a fresh reviewer"
+      "round": 2,
+      "updatedAt": "2026-12-24T22:52:01+00:00",
+      "summary": "Round 1 scored 7: the docs overstated what the setting protects; fixed, and round 2 is with a fresh reviewer"
     }
   ]
 }

@@ -79,21 +79,13 @@ from .router import Router, TierRefusal
 from .streaming import SSE_MEDIA_TYPE, wants_stream
 
 app = FastAPI(title="agora provider-router", version=__version__)
+app.add_middleware(CorsMiddleware)
 
 
 @lru_cache(maxsize=1)
 def get_router() -> Router:
     """The process-wide router. Cached: the configuration is an environment snapshot."""
     return Router(RouterConfig.from_env())
-
-
-def _env() -> dict[str, str]:
-    """The serving router's environment, honouring a test's override as every route does."""
-    router: Router = app.dependency_overrides.get(get_router, get_router)()
-    return router.config.env
-
-
-app.add_middleware(CorsMiddleware, env=_env)
 
 
 #: The two things every route needs, as annotated types. Annotated rather than a default

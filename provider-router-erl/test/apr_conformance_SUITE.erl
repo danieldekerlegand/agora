@@ -8,9 +8,10 @@
 %%%
 %%% The corpus lives in `apr_conformance_SUITE_data/python-surface.json', captured from the
 %%% Python app itself (see `capture_python_surface.py' in the same directory, which carries
-%%% the regenerate command). It pins two environments — bare, where every modality falls to
-%%% the placeholder, and keyed, where a ceiling of zero refuses the paid rung without dialing
-%%% it — across all five generation routes, the five reads and the legacy manifest redirect.
+%%% the regenerate command). It pins three environments — bare, where every modality falls to
+%%% the placeholder; keyed, where a ceiling of zero refuses the paid rung without dialing it;
+%%% and browser, where one web origin may read the answers. Between them they cover all five
+%%% generation routes, the five reads and the legacy manifest redirect.
 %%%
 %%% The console's captured session
 %%% (`console/src/fixtures/provider-router.session.json') is pinned separately, because it is

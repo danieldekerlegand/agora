@@ -173,8 +173,7 @@ CEILINGS = [
     ("POST", "/v1/chat/completions", {**CONSOLE_REQUEST, "budget_units": -5}, {}),
 ]
 
-#: A page's requests: one from the origin this environment lists, and one from an origin it does
-#: not. The refusal of an unlisted preflight is absent, because its body is the framework's own.
+#: A page's requests, from the origin this environment lists and from ones it does not.
 PAGE = "http://localhost:5173"
 BROWSER_ENV = {**BARE_ENV, "AGORA_ALLOWED_ORIGINS": f"https://console.example, {PAGE}/"}
 PREFLIGHT = {"Origin": PAGE, "Access-Control-Request-Method": "POST"}
@@ -183,6 +182,8 @@ BROWSER = [
     ("GET", "/.well-known/agent-card.json", None, {"Origin": "http://localhost:5174"}),
     ("GET", "/health", None, {}),
     ("OPTIONS", "/a2a", None, PREFLIGHT),
+    ("OPTIONS", "/a2a", None, {**PREFLIGHT, "Origin": "null"}),
+    ("GET", "/health", None, {"Origin": f"{PAGE}, https://other.example"}),
     ("OPTIONS", "/mcp", None, {**PREFLIGHT, "Access-Control-Request-Headers": "content-type"}),
     ("POST", "/a2a", send("what is the agora commons?"), {"Origin": PAGE}),
     ("POST", "/v1/chat/completions", CONSOLE_REQUEST, {"Origin": PAGE}),

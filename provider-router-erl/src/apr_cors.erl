@@ -1,37 +1,43 @@
-%%% @doc Letting a page on another origin call this router, when the operator lists that origin —
+%%% @doc Letting a page on another origin read this router's answers, when the operator lists it —
 %%% the Erlang mirror of `cors.py', run as cowboy middleware ahead of the routes.
 %%%
-%%% A browser keeps a page from reading another origin's answers unless the server agrees. This
-%%% router agrees to nothing by default: it may hold vendor keys, and a page that can reach it
-%%% can spend them. `AGORA_ALLOWED_ORIGINS' lists the origins to trust, comma-separated and
-%%% exact. There is no wildcard. With it unset, every answer is what it was before this module
-%%% existed.
+%%% A browser keeps a page from reading another origin's answers unless the server agrees. By
+%%% default this router agrees to nothing. `AGORA_ALLOWED_ORIGINS' lists the origins that may,
+%%% comma-separated and exact, with no wildcard. A listed page can do whatever any other caller
+%%% can, spending included.
+%%%
+%%% This is not a guard on the router's keys. A page that is not listed still cannot read an
+%%% answer, but a browser will send some requests without asking first, and the router serves them.
+%%%
+%%% The setting comes from the process environment and not the env file, so no request reads a file
+%%% for it.
 -module(apr_cors).
 -behaviour(cowboy_middleware).
 
 -export([execute/2, allowed_origins/1]).
 
--define(ALLOWED_ORIGINS_ENV, "AGORA_ALLOWED_ORIGINS").
-
 -spec execute(cowboy_req:req(), cowboy_middleware:env()) ->
           {ok, cowboy_req:req(), cowboy_middleware:env()} | {stop, cowboy_req:req()}.
 execute(Req, Env) ->
-    case cowboy_req:header(<<"origin">>, Req) of
-        undefined ->
+    case allowed_origins(os:getenv("AGORA_ALLOWED_ORIGINS", "")) of
+        [] ->
             {ok, Req, Env};
-        Origin ->
-            case lists:member(Origin, allowed_origins(apr_config:ladder_env(apr_config:from_env()))) of
-                false -> {ok, Req, Env};
-                true -> granted(cowboy_req:set_resp_headers(grant(Origin), Req), Env)
+        Origins ->
+            %% Every answer varies, so a cache never gives a listed page one that lacks permission.
+            Varied = cowboy_req:set_resp_header(<<"vary">>, <<"Origin">>, Req),
+            Origin = cowboy_req:header(<<"origin">>, Req),
+            case lists:member(Origin, Origins) of
+                false -> {ok, Varied, Env};
+                true -> granted(cowboy_req:set_resp_headers(grant(Origin), Varied), Env)
             end
     end.
 
-%% @doc The origins the environment lists. A trailing slash is dropped, since no browser sends one.
--spec allowed_origins(#{string() => string()}) -> [binary()].
-allowed_origins(Env) ->
-    Listed = string:split(maps:get(?ALLOWED_ORIGINS_ENV, Env, ""), ",", all),
+%% @doc The listed origins. A trailing slash is dropped, since no browser sends one.
+-spec allowed_origins(string()) -> [binary()].
+allowed_origins(Listed) ->
     [unicode:characters_to_binary(Item)
-     || Raw <- Listed, Item <- [string:trim(string:trim(Raw), trailing, "/")], Item =/= ""].
+     || Raw <- string:split(Listed, ",", all),
+        Item <- [string:trim(string:trim(Raw), trailing, "/")], Item =/= ""].
 
 granted(Req, Env) ->
     Asked = cowboy_req:header(<<"access-control-request-method">>, Req),
@@ -44,13 +50,12 @@ granted(Req, Env) ->
 
 preflight(Req) ->
     Allowed = #{<<"access-control-allow-methods">> => <<"GET, POST">>},
-    case cowboy_req:header(<<"access-control-request-headers">>, Req) of
-        undefined -> Allowed;
+    case cowboy_req:header(<<"access-control-request-headers">>, Req, <<>>) of
+        <<>> -> Allowed;
         Headers -> Allowed#{<<"access-control-allow-headers">> => Headers}
     end.
 
-%% The headers that let `Origin' read an answer, the `X-Agora-*' ones included.
+%% The second one covers the `X-Agora-*' headers.
 grant(Origin) ->
     #{<<"access-control-allow-origin">> => Origin,
-      <<"access-control-expose-headers">> => <<"*">>,
-      <<"vary">> => <<"Origin">>}.
+      <<"access-control-expose-headers">> => <<"*">>}.
