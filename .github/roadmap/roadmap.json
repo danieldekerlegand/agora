@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T19:54:00+00:00",
+  "updated": "2026-12-24T20:04:40+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -378,6 +378,13 @@
           "blockers": 1,
           "majors": 2,
           "note": "Token Bank charges a default rate for unknown models; the archived keep-list still repeated retracted claims"
+        },
+        {
+          "at": "2026-12-24T20:04:40+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "TrustGate's key-group budget also refuses unpriced models; LiteLLM's Replicate and MiniMax reach was out of date"
         }
       ]
     },
@@ -605,6 +612,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "Studio marks koine's own example invalid; binding.tool is dropped by the registry, paths and console"
+        },
+        {
+          "at": "2026-12-24T19:59:16+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "An entry bound only by tool is not treated as MCP; the console cannot tell two entries with one name apart"
         }
       ]
     },
@@ -875,6 +889,13 @@
           "blockers": 0,
           "majors": 3,
           "note": "Standalone test script fails without the extra; Runway bound lost when the price map loads first; Replicate ignores a configured address"
+        },
+        {
+          "at": "2026-12-24T20:04:40+00:00",
+          "score": 4,
+          "blockers": 1,
+          "majors": 1,
+          "note": "A caller's api_base sent the operator's vendor key to a host of their choice; Anthropic's configured address was dialed with /v1 twice"
         }
       ]
     },
@@ -882,7 +903,7 @@
       "wave": 2,
       "id": "ci-skip-check-test",
       "title": "Test check-no-skips.mjs against one line per skip form; add a scheduled CI run so koine moving turns main red by itself",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "ci-gates-for-real round 5",
       "note": "Done when: each skip form the script claims to catch has a test that fails without it, and main is checked daily without a push.",
@@ -900,8 +921,16 @@
           "blockers": 0,
           "majors": 0,
           "note": "28 of 32 mutations caught, every skip form among them"
+        },
+        {
+          "at": "2026-12-24T20:04:40+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Second pass in a row"
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T20:04:40+00:00"
     },
     {
       "wave": 5,
@@ -944,9 +973,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 2,
-      "updatedAt": "2026-12-24T19:54:00+00:00",
-      "summary": "Round 1 review found Studio marking koine's own card invalid and the bound MCP tool dropped; both fixed. Seven items await the operator."
+      "round": 3,
+      "updatedAt": "2026-12-24T20:04:40+00:00",
+      "summary": "Review found a caller could redirect the operator's vendor key through the optional LiteLLM adapter; fixed. Seven items await the operator."
     }
   ]
 }
