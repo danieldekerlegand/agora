@@ -153,11 +153,10 @@ describe('the drift gate can actually go red', () => {
   });
 
   it('fails end to end when koine moves past a row, naming spec, both versions and the fix', () => {
-    // Which red branch the CLI can reach depends on the register it is compiled against, and
-    // since 2026-09-12 every row is HELD, so the reachable one is the stale declaration —
-    // exactly the failure this tree hit when koine published six specs in a day. The undeclared
-    // branch is proved below, where the lag set is injectable; between them both messages a
-    // reader could meet are covered.
+    // Which red branch the CLI can reach depends on the register it is compiled against. This
+    // moves the first HELD row, so the branch is the stale declaration — exactly the failure this
+    // tree hit when koine published six specs in a day. The undeclared branch is proved below,
+    // where the lag set is injectable; between them both messages a reader could meet are covered.
     const spec = Object.keys(DECLARED_LAGS)[0] as SpecKey;
     const moved = `${IN_SYNC[spec]}-moved`;
     const { code, err } = runCli(['--specs', fakeKoineSpecs({ ...IN_SYNC, [spec]: moved })]);
@@ -294,7 +293,7 @@ describe('a deliberate lag is declared, dated, and expires on its own (versions.
   });
 
   it('still fails an UNdeclared lag, naming both versions, the file to edit and the register', () => {
-    // The branch the CLI test above can no longer reach while every row is declared. It is the
+    // The branch the CLI test above does not reach, because it moves a declared row. It is the
     // first thing a reader meets when koine moves and nobody has written anything down, so it
     // keeps its full message here rather than only its existence.
     const drift = specPinDrift(KOINE, PINS, NO_LAGS);

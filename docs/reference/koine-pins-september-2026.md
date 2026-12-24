@@ -4,7 +4,7 @@
 
 The record as it stood on 2026-09-13, moved here from ROADMAP.md so that row can state only the
 current position. Counts and tenses are that day's: three rows were held then (KINP, KMI, KCB), and
-KGP 0.7.0 did not exist. For today's position read `DECLARED_LAGS` in `schemas/src/versions.ts`.
+KGP 0.7.0 did not exist; "this row" is ROADMAP's koine-pins row. For today's position read `DECLARED_LAGS` in `schemas/src/versions.ts`.
 
 On one day koine published a revision of every spec this tree pins — KINP 0.5.0 (the run-activity
 fold), KGP 0.6.0 (the argument-type fold), KMI 0.3.6/0.3.7/0.3.8, KFT 0.8.0
