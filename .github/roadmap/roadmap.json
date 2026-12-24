@@ -1,0 +1,456 @@
+{
+  "schemaVersion": "chief.readme-tracker/v0",
+  "project": "agora",
+  "title": "agora — roadmap and loop tracker",
+  "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
+  "updated": "2026-12-23T23:30:00-06:00",
+  "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
+  "waves": [
+    {
+      "id": 0,
+      "theme": "Shipped",
+      "focus": "The last tasklists merged, kept as the record"
+    },
+    {
+      "id": 1,
+      "theme": "Decisions owed",
+      "focus": "Operator calls that gate later waves"
+    },
+    {
+      "id": 2,
+      "theme": "Truth and green",
+      "focus": "Main red against koine HEAD; stale rows; Studio bugs filed as issues"
+    },
+    {
+      "id": 3,
+      "theme": "koine catch-up",
+      "focus": "Close the pins agora declares as lags"
+    },
+    {
+      "id": 4,
+      "theme": "Replace hand-rolled parts",
+      "focus": "rosetta's adopt list: Hono, zod, OTP json, axum, csv"
+    },
+    {
+      "id": 5,
+      "theme": "Trainer and router depth",
+      "focus": "The engine-gap page and the codec breadth"
+    },
+    {
+      "id": 6,
+      "theme": "UI gauntlet",
+      "focus": "Studio and the console, iterated until a blind judge is wowed"
+    },
+    {
+      "id": 7,
+      "theme": "Later",
+      "focus": "Triggers and long-horizon rows"
+    }
+  ],
+  "items": [
+    {
+      "wave": 0,
+      "id": "local-tier-demand",
+      "title": "A request can demand a local tier and is refused rather than downgraded",
+      "status": "done",
+      "category": "feature",
+      "source": "tasks/chief/completed/87",
+      "doneAt": "2026-09-23"
+    },
+    {
+      "wave": 0,
+      "id": "router-streams",
+      "title": "The router streams an OpenAI-shaped SSE completion",
+      "status": "done",
+      "category": "feature",
+      "source": "completed/86-the-router-streams-a-completion",
+      "doneAt": "2026-09-20"
+    },
+    {
+      "wave": 0,
+      "id": "kcs-encodings-910",
+      "title": "DR-7/DR-8/DR-14 encodings; KCS 0.4.0 exchange and evidence; KFT 0.8.0 / KGP 0.6.0 pins",
+      "status": "done",
+      "category": "unblock",
+      "source": "completed/910",
+      "doneAt": "2026-09-12"
+    },
+    {
+      "wave": 0,
+      "id": "reference-dpo-engine",
+      "title": "A small job gets a real out-of-process DPO engine",
+      "status": "done",
+      "category": "feature",
+      "source": "completed/85"
+    },
+    {
+      "wave": 0,
+      "id": "studio-60-66",
+      "title": "Studio: shell, topology, health, animated messages, analytics, spec viewer, examples",
+      "status": "done",
+      "category": "feature",
+      "source": "completed/60–66"
+    },
+    {
+      "wave": 1,
+      "id": "licence-reconcile",
+      "title": "Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI)",
+      "status": "decision",
+      "category": "fix",
+      "source": "rosetta DECISIONS (agora); verified in tree"
+    },
+    {
+      "wave": 1,
+      "id": "req-llm-breadth-call",
+      "title": "Adopt req_llm or keep hand-written codecs: record the breadth decision",
+      "status": "decision",
+      "category": "replace",
+      "source": "ROADMAP Phase B"
+    },
+    {
+      "wave": 1,
+      "id": "gpu-trainer-funding",
+      "title": "Fund a GPU deployment for the large-scale trainer tier, or defer it for good",
+      "status": "decision",
+      "category": "unblock",
+      "source": "ROADMAP Phase A"
+    },
+    {
+      "wave": 1,
+      "id": "koine-proposals-handoff",
+      "title": "Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine",
+      "status": "decision",
+      "category": "unblock",
+      "source": "docs/reference/uncontracted-surfaces.md, kft-findings-for-koine.md"
+    },
+    {
+      "wave": 1,
+      "id": "studio-console-merge",
+      "title": "Keep Studio and the console separate, or merge them into one shell",
+      "status": "decision",
+      "category": "feature",
+      "source": "backlog scan 2026-12-23"
+    },
+    {
+      "wave": 1,
+      "id": "adopt-replace-list",
+      "title": "Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)",
+      "status": "decision",
+      "category": "replace",
+      "source": "rosetta DECISIONS (agora)"
+    },
+    {
+      "wave": 2,
+      "id": "merge-koine-catchup",
+      "title": "Merge feat/pl-agora-koine-catchup: provenance re-copy, KGP held 0.6.0, KCB declared 0.5.9",
+      "status": "in-progress",
+      "category": "fix",
+      "source": "origin/feat/pl-agora-koine-catchup",
+      "note": "make check is red on main against koine 5909ce9 until this lands"
+    },
+    {
+      "wave": 2,
+      "id": "ci-gates-for-real",
+      "title": "Hosted CI runs the real gates (24/24 runs failed; OTP missing in CI)",
+      "status": "todo",
+      "category": "fix",
+      "source": "rosetta gauntlet-loops/agora.md"
+    },
+    {
+      "wave": 2,
+      "id": "roadmap-reconcile",
+      "title": "Mark the 87 row done; record counts 42→45; dates",
+      "status": "todo",
+      "category": "fix",
+      "source": "ROADMAP.md"
+    },
+    {
+      "wave": 2,
+      "id": "readme-status-stale",
+      "title": "README Status still calls the telemetry reader provisional; console README lists spans.ts as proposed",
+      "status": "todo",
+      "category": "fix",
+      "source": "README.md, console/README.md"
+    },
+    {
+      "wave": 2,
+      "id": "claude-md-coauthor",
+      "title": "CLAUDE.md commit co-author line is stale",
+      "status": "todo",
+      "category": "fix",
+      "source": "CLAUDE.md"
+    },
+    {
+      "wave": 2,
+      "id": "prior-art-reverify",
+      "title": "90-day prior-art re-check (due 2026-11-11); triage the 11 watched gateways",
+      "status": "todo",
+      "category": "fix",
+      "source": "ROADMAP Ongoing; rosetta COMPETITORS",
+      "note": "Newest: NeuralTrust/TrustGate (2026-12-22). Emphasise budget semantics, KCS and KINP over routing."
+    },
+    {
+      "wave": 2,
+      "id": "studio-endpoint-transports",
+      "title": "Studio: endpointFor sees only mcp/a2a, so other transports read 'unwatchable'",
+      "status": "todo",
+      "category": "fix",
+      "source": "issue #1"
+    },
+    {
+      "wave": 2,
+      "id": "studio-outage-reclassified",
+      "title": "Studio: a peer that goes down becomes 'unknown' after re-discovery and leaves no trace",
+      "status": "todo",
+      "category": "fix",
+      "source": "issue #2"
+    },
+    {
+      "wave": 2,
+      "id": "studio-link-vs-callee",
+      "title": "Studio: a connection reads 'up' when only the callee answers",
+      "status": "todo",
+      "category": "fix",
+      "source": "issue #3"
+    },
+    {
+      "wave": 2,
+      "id": "studio-visibility-vocab",
+      "title": "Studio: tell a deliberately closed peer from one that is down",
+      "status": "todo",
+      "category": "feature",
+      "source": "issue #4"
+    },
+    {
+      "wave": 3,
+      "id": "kgp-0-7-licence-classes",
+      "title": "KGP 0.7: multi-class licence classifier and kgp:holdsLicenseClass (TS + Python)",
+      "status": "todo",
+      "category": "unblock",
+      "source": "koine INT-8"
+    },
+    {
+      "wave": 3,
+      "id": "kinp-0-5-activity-kind",
+      "title": "KINP 0.5: add the activity kind; stop minting run/ spellings",
+      "status": "todo",
+      "category": "unblock",
+      "source": "schemas/src/versions.ts DECLARED_LAGS"
+    },
+    {
+      "wave": 3,
+      "id": "kmi-0-3-8",
+      "title": "KMI 0.3.6–0.3.8: activity spelling, §7.1(f) carrier, most-restrictive pair",
+      "status": "todo",
+      "category": "unblock",
+      "source": "ROADMAP koine-pins row"
+    },
+    {
+      "wave": 3,
+      "id": "kcb-0-5-reader",
+      "title": "KCB 0.5.x reader: migrate 0.4.x fixtures, then 0.5.1–0.5.9",
+      "status": "todo",
+      "category": "unblock",
+      "source": "ROADMAP; koine AG-1/AG-2",
+      "note": "Oldest lag; tessera cannot be indexed until this lands"
+    },
+    {
+      "wave": 3,
+      "id": "kcb-agentcard-crawl",
+      "title": "Registry crawls the AgentCard extension, not the removed standalone manifest",
+      "status": "todo",
+      "category": "replace",
+      "source": "koine AG-1"
+    },
+    {
+      "wave": 3,
+      "id": "kcb-version-schema-id",
+      "title": "Carry capability version and port schema_id in the registry",
+      "status": "todo",
+      "category": "unblock",
+      "source": "koine AG-2"
+    },
+    {
+      "wave": 3,
+      "id": "kcb-invocation-context",
+      "title": "KCB §4.6 invocation context carriers (a home for accept_tiers?)",
+      "status": "todo",
+      "category": "feature",
+      "source": "koine KCB 0.5.9"
+    },
+    {
+      "wave": 3,
+      "id": "worlds-to-fabric-legs",
+      "title": "Extend kcs:worlds-to-fabric for arg_types, reproduction and multi-class legs",
+      "status": "todo",
+      "category": "unblock",
+      "source": "ROADMAP"
+    },
+    {
+      "wave": 3,
+      "id": "kcs-structure-matches",
+      "title": "Close DR-10: name the structure_matches predicate",
+      "status": "todo",
+      "category": "fix",
+      "source": "koine promotability"
+    },
+    {
+      "wave": 3,
+      "id": "kcs-live-run",
+      "title": "KCS live run past 27/48 and a first release (0 tags; @agora/sdk not on npm)",
+      "status": "todo",
+      "category": "feature",
+      "source": "rosetta gauntlet-loops/agora.md"
+    },
+    {
+      "wave": 4,
+      "id": "hono-http",
+      "title": "Replace the three hand-rolled node:http servers with Hono",
+      "status": "todo",
+      "category": "replace",
+      "source": "rosetta DECISIONS"
+    },
+    {
+      "wave": 4,
+      "id": "zod-validators",
+      "title": "Collapse hand validators that duplicate ajv into zod",
+      "status": "todo",
+      "category": "replace",
+      "source": "rosetta DECISIONS"
+    },
+    {
+      "wave": 4,
+      "id": "otp-json",
+      "title": "Replace apr_json.erl with OTP 27 json",
+      "status": "todo",
+      "category": "replace",
+      "source": "rosetta DECISIONS"
+    },
+    {
+      "wave": 4,
+      "id": "axum-translation-service",
+      "title": "Translation service: raw TcpListener → axum/hyper",
+      "status": "todo",
+      "category": "replace",
+      "source": "rosetta DECISIONS"
+    },
+    {
+      "wave": 4,
+      "id": "one-path-search",
+      "title": "Keep one path search; drop the Rust registry/path-index duplicate",
+      "status": "todo",
+      "category": "replace",
+      "source": "rosetta DECISIONS"
+    },
+    {
+      "wave": 4,
+      "id": "csv-crate",
+      "title": "Swap the hand TSV codecs for the csv crate",
+      "status": "todo",
+      "category": "replace",
+      "source": "rosetta DECISIONS"
+    },
+    {
+      "wave": 4,
+      "id": "front-litellm",
+      "title": "Front LiteLLM at the adapter layer inside the router",
+      "status": "todo",
+      "category": "replace",
+      "source": "rosetta build-vs-adopt; ADR-0004"
+    },
+    {
+      "wave": 5,
+      "id": "trainer-resume",
+      "title": "Trainer: checkpoint publication and a resume path (KFT §3.4)",
+      "status": "todo",
+      "category": "feature",
+      "source": "engine-gap gap 6"
+    },
+    {
+      "wave": 5,
+      "id": "trainer-eval",
+      "title": "Trainer: read eval[] after the terminal event",
+      "status": "todo",
+      "category": "feature",
+      "source": "engine-gap gap 7"
+    },
+    {
+      "wave": 5,
+      "id": "trainer-metering",
+      "title": "Trainer: meter spent_units against the ceiling",
+      "status": "todo",
+      "category": "feature",
+      "source": "engine-gap gap 8"
+    },
+    {
+      "wave": 5,
+      "id": "trainer-large-scale",
+      "title": "Training image, transformer-scale config, FT-J placement",
+      "status": "blocked",
+      "category": "feature",
+      "source": "ROADMAP Phase A",
+      "note": "Waits on gpu-trainer-funding"
+    },
+    {
+      "wave": 5,
+      "id": "wire-codec-breadth",
+      "title": "Widen the wire codec past 16 pairs (or adopt req_llm)",
+      "status": "todo",
+      "category": "feature",
+      "source": "ROADMAP Ongoing"
+    },
+    {
+      "wave": 5,
+      "id": "reprove-dispatch-guards",
+      "title": "Re-assert resolve_all / unpriced guards on each new rung",
+      "status": "todo",
+      "category": "fix",
+      "source": "ROADMAP wishlist"
+    },
+    {
+      "id": "studio-demo-build",
+      "title": "Studio gets a build script, a populated demo page and README screenshots",
+      "status": "todo",
+      "category": "feature",
+      "source": "studio/package.json",
+      "note": "The gauntlet needs a real page to judge: today Studio ships empty and configs are pasted by hand.",
+      "target": 9,
+      "wave": 6
+    },
+    {
+      "id": "studio-wow",
+      "title": "Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed",
+      "status": "todo",
+      "category": "feature",
+      "source": "owner request 2026-12-23",
+      "target": 9,
+      "wave": 6
+    },
+    {
+      "id": "console-wow",
+      "title": "Console UI gauntlet: scenarios, explorer and monitor, until the judge is wowed",
+      "status": "todo",
+      "category": "feature",
+      "source": "owner request 2026-12-23",
+      "target": 9,
+      "wave": 6
+    },
+    {
+      "wave": 7,
+      "id": "python-router-retirement",
+      "title": "Retire the Python router once Phase E preconditions 1–3 hold",
+      "status": "parked",
+      "category": "replace",
+      "source": "ROADMAP Phase E"
+    },
+    {
+      "wave": 7,
+      "id": "knowledge-volume",
+      "title": "Declare §4.2 volume on knowledge subscribe ports",
+      "status": "parked",
+      "category": "feature",
+      "source": "versions.ts KCB row"
+    }
+  ],
+  "loops": []
+}

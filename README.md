@@ -4,6 +4,97 @@
 > gateway, a service-discovery registry, an identity resolver, a data translator, and a
 > conformance tester.
 
+<!-- roadmap:start -->
+<!-- Rendered from .github/roadmap/roadmap.json by scripts/roadmap-tracker.mjs; do not edit by hand. -->
+## agora — roadmap and loop tracker
+
+The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
+
+**5 of 49 items done** — 34 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-23 23:30.*
+
+<img src=".github/roadmap/overall.svg" width="640" alt="5 of 49 items done">
+
+*One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
+
+### Where things stand
+
+*No loop is running on this repo.* Next up: merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.
+
+**Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
+
+**Recently done:** `local-tier-demand` (2026-09-23) · `router-streams` (2026-09-20) · `kcs-encodings-910` (2026-09-12)
+
+| Wave | Theme | Focus | Progress |
+|---|---|---|---|
+| 0 | Shipped | The last tasklists merged, kept as the record | <img src=".github/roadmap/wave-0.svg" width="220" alt="5 of 5"> 5 / 5 |
+| 1 | Decisions owed | Operator calls that gate later waves | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
+| 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="0 of 10"> 0 / 10 |
+| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="0 of 10"> 0 / 10 |
+| 4 | Replace hand-rolled parts | rosetta's adopt list: Hono, zod, OTP json, axum, csv | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 7"> 0 / 7 |
+| 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 6"> 0 / 6 |
+| 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 3"> 0 / 3 |
+| 7 | Later | Triggers and long-horizon rows | <img src=".github/roadmap/wave-7.svg" width="220" alt="0 of 2"> 0 / 2 |
+
+<details><summary><b>Every item, by wave</b></summary>
+
+| Wave | Item | What | Status | Category | Comes from |
+|---|---|---|---|---|---|
+| 0 | `local-tier-demand` | A request can demand a local tier and is refused rather than downgraded | done | feature | tasks/chief/completed/87 |
+| 0 | `router-streams` | The router streams an OpenAI-shaped SSE completion | done | feature | completed/86-the-router-streams-a-completion |
+| 0 | `kcs-encodings-910` | DR-7/DR-8/DR-14 encodings; KCS 0.4.0 exchange and evidence; KFT 0.8.0 / KGP 0.6.0 pins | done | unblock | completed/910 |
+| 0 | `reference-dpo-engine` | A small job gets a real out-of-process DPO engine | done | feature | completed/85 |
+| 0 | `studio-60-66` | Studio: shell, topology, health, animated messages, analytics, spec viewer, examples | done | feature | completed/60–66 |
+| 1 | `licence-reconcile` | Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) | decision | fix | rosetta DECISIONS (agora); verified in tree |
+| 1 | `req-llm-breadth-call` | Adopt req_llm or keep hand-written codecs: record the breadth decision | decision | replace | ROADMAP Phase B |
+| 1 | `gpu-trainer-funding` | Fund a GPU deployment for the large-scale trainer tier, or defer it for good | decision | unblock | ROADMAP Phase A |
+| 1 | `koine-proposals-handoff` | Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine | decision | unblock | docs/reference/uncontracted-surfaces.md, kft-findings-for-koine.md |
+| 1 | `studio-console-merge` | Keep Studio and the console separate, or merge them into one shell | decision | feature | backlog scan 2026-12-23 |
+| 1 | `adopt-replace-list` | Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search) | decision | replace | rosetta DECISIONS (agora) |
+| 2 | `merge-koine-catchup` | Merge feat/pl-agora-koine-catchup: provenance re-copy, KGP held 0.6.0, KCB declared 0.5.9<br>*make check is red on main against koine 5909ce9 until this lands* | in-progress | fix | origin/feat/pl-agora-koine-catchup |
+| 2 | `ci-gates-for-real` | Hosted CI runs the real gates (24/24 runs failed; OTP missing in CI) | todo | fix | rosetta gauntlet-loops/agora.md |
+| 2 | `roadmap-reconcile` | Mark the 87 row done; record counts 42→45; dates | todo | fix | ROADMAP.md |
+| 2 | `readme-status-stale` | README Status still calls the telemetry reader provisional; console README lists spans.ts as proposed | todo | fix | README.md, console/README.md |
+| 2 | `claude-md-coauthor` | CLAUDE.md commit co-author line is stale | todo | fix | CLAUDE.md |
+| 2 | `prior-art-reverify` | 90-day prior-art re-check (due 2026-11-11); triage the 11 watched gateways<br>*Newest: NeuralTrust/TrustGate (2026-12-22). Emphasise budget semantics, KCS and KINP over routing.* | todo | fix | ROADMAP Ongoing; rosetta COMPETITORS |
+| 2 | `studio-endpoint-transports` | Studio: endpointFor sees only mcp/a2a, so other transports read 'unwatchable' | todo | fix | issue #1 |
+| 2 | `studio-outage-reclassified` | Studio: a peer that goes down becomes 'unknown' after re-discovery and leaves no trace | todo | fix | issue #2 |
+| 2 | `studio-link-vs-callee` | Studio: a connection reads 'up' when only the callee answers | todo | fix | issue #3 |
+| 2 | `studio-visibility-vocab` | Studio: tell a deliberately closed peer from one that is down | todo | feature | issue #4 |
+| 3 | `kgp-0-7-licence-classes` | KGP 0.7: multi-class licence classifier and kgp:holdsLicenseClass (TS + Python) | todo | unblock | koine INT-8 |
+| 3 | `kinp-0-5-activity-kind` | KINP 0.5: add the activity kind; stop minting run/ spellings | todo | unblock | schemas/src/versions.ts DECLARED_LAGS |
+| 3 | `kmi-0-3-8` | KMI 0.3.6–0.3.8: activity spelling, §7.1(f) carrier, most-restrictive pair | todo | unblock | ROADMAP koine-pins row |
+| 3 | `kcb-0-5-reader` | KCB 0.5.x reader: migrate 0.4.x fixtures, then 0.5.1–0.5.9<br>*Oldest lag; tessera cannot be indexed until this lands* | todo | unblock | ROADMAP; koine AG-1/AG-2 |
+| 3 | `kcb-agentcard-crawl` | Registry crawls the AgentCard extension, not the removed standalone manifest | todo | replace | koine AG-1 |
+| 3 | `kcb-version-schema-id` | Carry capability version and port schema_id in the registry | todo | unblock | koine AG-2 |
+| 3 | `kcb-invocation-context` | KCB §4.6 invocation context carriers (a home for accept_tiers?) | todo | feature | koine KCB 0.5.9 |
+| 3 | `worlds-to-fabric-legs` | Extend kcs:worlds-to-fabric for arg_types, reproduction and multi-class legs | todo | unblock | ROADMAP |
+| 3 | `kcs-structure-matches` | Close DR-10: name the structure_matches predicate | todo | fix | koine promotability |
+| 3 | `kcs-live-run` | KCS live run past 27/48 and a first release (0 tags; @agora/sdk not on npm) | todo | feature | rosetta gauntlet-loops/agora.md |
+| 4 | `hono-http` | Replace the three hand-rolled node:http servers with Hono | todo | replace | rosetta DECISIONS |
+| 4 | `zod-validators` | Collapse hand validators that duplicate ajv into zod | todo | replace | rosetta DECISIONS |
+| 4 | `otp-json` | Replace apr_json.erl with OTP 27 json | todo | replace | rosetta DECISIONS |
+| 4 | `axum-translation-service` | Translation service: raw TcpListener → axum/hyper | todo | replace | rosetta DECISIONS |
+| 4 | `one-path-search` | Keep one path search; drop the Rust registry/path-index duplicate | todo | replace | rosetta DECISIONS |
+| 4 | `csv-crate` | Swap the hand TSV codecs for the csv crate | todo | replace | rosetta DECISIONS |
+| 4 | `front-litellm` | Front LiteLLM at the adapter layer inside the router | todo | replace | rosetta build-vs-adopt; ADR-0004 |
+| 5 | `trainer-resume` | Trainer: checkpoint publication and a resume path (KFT §3.4) | todo | feature | engine-gap gap 6 |
+| 5 | `trainer-eval` | Trainer: read eval[] after the terminal event | todo | feature | engine-gap gap 7 |
+| 5 | `trainer-metering` | Trainer: meter spent_units against the ceiling | todo | feature | engine-gap gap 8 |
+| 5 | `trainer-large-scale` | Training image, transformer-scale config, FT-J placement<br>*Waits on gpu-trainer-funding* | blocked | feature | ROADMAP Phase A |
+| 5 | `wire-codec-breadth` | Widen the wire codec past 16 pairs (or adopt req_llm) | todo | feature | ROADMAP Ongoing |
+| 5 | `reprove-dispatch-guards` | Re-assert resolve_all / unpriced guards on each new rung | todo | fix | ROADMAP wishlist |
+| 6 | `studio-demo-build` | Studio gets a build script, a populated demo page and README screenshots<br>*The gauntlet needs a real page to judge: today Studio ships empty and configs are pasted by hand.* | todo | feature | studio/package.json |
+| 6 | `studio-wow` | Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed | todo | feature | owner request 2026-12-23 |
+| 6 | `console-wow` | Console UI gauntlet: scenarios, explorer and monitor, until the judge is wowed | todo | feature | owner request 2026-12-23 |
+| 7 | `python-router-retirement` | Retire the Python router once Phase E preconditions 1–3 hold | parked | replace | ROADMAP Phase E |
+| 7 | `knowledge-volume` | Declare §4.2 volume on knowledge subscribe ports | parked | feature | versions.ts KCB row |
+
+</details>
+
+*Loops: update `.github/roadmap/roadmap.json` with `node scripts/roadmap-tracker.mjs set|round|loop …`, re-render, and commit the state, the SVGs and this README together. `--check` fails when this section is stale.*
+<!-- roadmap:end -->
+
+
 agora is a collection of small, self-contained services that let separate AI systems find and
 call each other over the network without hand-wiring a bridge between every pair. It is for anyone
 building services that need to talk to models and to each other — start by running the pieces you
