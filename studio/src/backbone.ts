@@ -37,7 +37,23 @@ export interface Participant {
    * handed in, never fetched.
    */
   manifest?: unknown;
+  /** Whether connections *to* it are meant to be watchable from here. See {@link Expectation}. */
+  expected?: Expectation;
+  /**
+   * Why the host could not read this participant the last time it looked, in the error's own
+   * words. With no address to dial, that failure is the observation: the link reads `down`.
+   */
+  problem?: string;
 }
+
+/**
+ * Whether the operator expects to be able to watch something from where Studio runs.
+ *
+ * Only ever the operator's own statement. `unwatchable` is a peer closed by design: it is not
+ * dialed, and reads `closed` rather than `unknown`. `watchable` is the default, worth writing
+ * on a connection to override what its far end says.
+ */
+export type Expectation = 'watchable' | 'unwatchable';
 
 /** A link between two participants. Observed, not owned: the traffic is theirs, not Studio's. */
 export interface Connection {
@@ -47,6 +63,8 @@ export interface Connection {
   to: string;
   /** How they speak, when known — `a2a`, `mcp`, whatever the pair advertised. */
   transport?: string;
+  /** Overrides the far end's own {@link Participant.expected} for this one link. */
+  expected?: Expectation;
 }
 
 /** The whole runtime picture. Everything a view draws comes from one of these. */

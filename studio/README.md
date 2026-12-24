@@ -32,19 +32,25 @@ unrecognized one is refused rather than guessed at — and draws exactly the fab
       "capabilities": ["<name>"],
       "endpoints": { "a2a": "<url>", "mcp": "<url>" },
       "manifest": { "<the KCB manifest body you read for it>": "…" },
-      "card": { "<the AgentCard you read at its own address>": "…" }
+      "card": { "<the AgentCard you read at its own address>": "…" },
+      "expected": "watchable | unwatchable"
     }
   ],
   "connections": [{ "from": "<identity>", "to": "<identity>", "transport": "a2a" }]
 }
 ```
 
-Identity is the only required field on a participant. The last three are what make a described
-fabric *watchable* rather than merely drawn: `endpoints` is where a **peer** dials, so a host with
+Identity is the only required field on a participant. `endpoints`, `manifest` and `card` make a
+described fabric *watchable* rather than merely drawn: `endpoints` is where a **peer** dials, so a host with
 a probe can observe the real link and the health panel reports something; `manifest` and `card`
 are the participant's own documents, so the spec viewer has its own words to render and its
 checker something to rule on. All three are your copies of somebody else's bytes — you read them,
 Studio does not, and it validates them where it shows them rather than trusting the file.
+
+`expected` is your own word on whether a peer can be watched from where Studio runs. Mark a peer
+that is closed on purpose `unwatchable` and connections to it read `closed` (*unwatchable by
+design*) and are never dialed, so `unknown` is left for the ones worth looking into. The same field
+on a connection overrides its far end's. Studio never infers it.
 
 That file **lives with you**, in the project whose fabric it describes; nothing like it ships
 here, and Studio never goes and fetches one. The host hands the contents in — the browser entry
@@ -76,7 +82,7 @@ keeps them examples, which is that with no config Studio is still empty.
 | `src/backbone.ts` | the runtime picture — participants, connections, and the normalizer over whatever the caller handed in (defaults to empty) |
 | `src/Stage.tsx` | what the stage shows: the empty first-run state, else the graph (discovery's answer when there is one, else the configured cast projected into the same shape) with the connection health panel and the spec viewer beneath it |
 | `src/TopologyGraph.tsx` | the graph itself, drawn: nodes with what discovery knows about them, edges with their transport, scope, capability and plane |
-| `src/connection.ts` | per-connection health: where a *peer* dials each link, the probe seam, and the status one observation implies (`up` / `degraded` / `down` / `unknown`) |
+| `src/connection.ts` | per-connection health: where a *peer* dials each link, the probe seam, and the status one observation implies (`up` / `degraded` / `down` / `unknown` / `closed`) |
 | `src/history.ts` | the connection log — the pure fold that turns a sequence of passes into uptime and a bounded list of recent failures |
 | `src/useConnections.ts` | `useConnections` — one monitoring pass per graph, folded into that log; the health half of the churn seam |
 | `src/Connections.tsx` | the health panel: one row per connection, with its status, its uptime and what the far end said when it broke |
@@ -139,6 +145,18 @@ unhappy the answer, so a refusal or a 5xx (or a JSON-RPC `error` at HTTP 200, wh
 refuses) is `degraded` and only silence is `down`. A connection nobody probed is `unknown` — a
 reading, never a default. A monitor that reported silence as health would be worse than no
 monitor at all.
+
+Three limits of that reading are stated rather than hidden:
+
+- **It is about the far end.** The probe dials `to`, so the panel says *far end up*. It cannot say
+  whether the near end is running.
+- **Watching is not invoking.** A provider that publishes neither `mcp` nor `a2a` is watched with a
+  GET of another address it does publish (its `manifest` first), and the row names which. Peers
+  still invoke over MCP or A2A only.
+- **An address that disappears is an outage.** A far end that was dialed before and now publishes no
+  address reads `down` and keeps its history; only one that never published an address is `unknown`.
+  A host that knows why it could not read a peer passes the error as that participant's `problem`,
+  and the row shows it.
 
 `trackConnections` folds the passes into the two things a moment cannot carry: **uptime**, timed
 from the first reading that saw the current status and reset the instant it changes, and the

@@ -21,6 +21,9 @@
  * 2. **A connection that leaves the graph takes its history with it.** Records are keyed off
  *    the edges of the pass that just landed, so a link that is no longer on the fabric has no
  *    row, exactly as `discoverTopology` keeps no departed node. There is nothing to reap.
+ * 3. **An address that went away is an outage.** A far end that was dialed on an earlier pass and
+ *    publishes no address on this one has been observed, and what was observed is bad news. Only
+ *    the log can tell it from a peer that never published one, so the log is where it is ruled.
  */
 import type { MonitoredEdge, MonitoredTopology } from './connection.ts';
 import type { TopologyEdge } from './topology.ts';
@@ -63,6 +66,7 @@ const RECENT = 5;
 /** What a failure is called when the reading carried no words of the far end's own. */
 const SILENT_FAILURE = 'no answer';
 const UNSTATED_FAILURE = 'answered with an error';
+const WITHDRAWN = 'the far end no longer publishes the address it was dialed at';
 
 /**
  * What identifies a connection across passes — two ends, plus whatever distinguishes parallel
@@ -81,7 +85,8 @@ export function connectionKey(
  * Every connection on the new pass gets a record; connections that were on the previous one
  * carry their clock and their failures forward. A status that is unchanged keeps its `since`,
  * so uptime accumulates across passes; a status that moved starts a new clock, because that is
- * precisely the moment being timed.
+ * precisely the moment being timed. {@link MonitoredEdge.link} is carried forward too: it is how
+ * the next pass knows this far end has been dialed before.
  */
 export function trackConnections(
   previous: readonly ConnectionRecord[] | null | undefined,
@@ -92,9 +97,12 @@ export function trackConnections(
   const keep = options.keep ?? RECENT;
   const before = new Map((previous ?? []).map((record) => [record.key, record]));
 
-  return monitored.edges.map((edge) => {
+  const claimed = new Set(monitored.edges.map(connectionKey));
+
+  return monitored.edges.map((reading) => {
+    const prior = before.get(connectionKey(reading)) ?? orphanedBy(reading, before, claimed);
+    const edge = withdrawn(reading, prior);
     const key = connectionKey(edge);
-    const prior = before.get(key);
     const at = edge.health.at ?? now();
     const unchanged = prior !== undefined && prior.health.status === edge.health.status;
     const held = unchanged ? prior.since : at;
@@ -106,9 +114,44 @@ export function trackConnections(
       errors: foldError(prior?.errors ?? [], edge, at, keep),
     };
     // An unobserved connection has nothing to time: no reading ever placed it in this state.
-    if (edge.health.status !== 'unknown') record.heldMs = Math.max(0, at - held);
+    if (edge.health.unwatched === undefined) record.heldMs = Math.max(0, at - held);
+    const link = edge.link ?? prior?.link;
+    if (link) record.link = link;
     return record;
   });
+}
+
+/**
+ * The record of a connection whose key moved because the far end's address went away.
+ *
+ * An edge nobody stated a transport for is named by the address its far end publishes, so losing
+ * the address renames it, and its history would be orphaned at the moment it matters most.
+ */
+function orphanedBy(
+  edge: MonitoredEdge,
+  before: ReadonlyMap<string, ConnectionRecord>,
+  claimed: Set<string>,
+): ConnectionRecord | undefined {
+  if (edge.transport !== undefined || edge.link) return undefined;
+  for (const record of before.values()) {
+    const same =
+      record.from === edge.from &&
+      record.to === edge.to &&
+      record.capability === edge.capability;
+    if (!same || !record.link || claimed.has(record.key)) continue;
+    claimed.add(record.key);
+    return record;
+  }
+  return undefined;
+}
+
+/** The edge as the log reads it: a far end that lost its address keeps its name and is `down`. */
+function withdrawn(edge: MonitoredEdge, prior: ConnectionRecord | undefined): MonitoredEdge {
+  if (!prior?.link) return edge;
+  const named: MonitoredEdge =
+    prior.transport === undefined ? edge : { ...edge, transport: prior.transport };
+  if (edge.health.unwatched !== 'no-address') return named;
+  return { ...named, health: { status: 'down', detail: WITHDRAWN } };
 }
 
 /** A connection's uptime — how long it has been up, and `undefined` when it is not up. */

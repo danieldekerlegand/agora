@@ -113,7 +113,11 @@ describe('a status is what came back', () => {
   it('reads no observation as unknown, and says so rather than assuming health', () => {
     expect(statusOf()).toBe('unknown');
     expect(statusOf(null)).toBe('unknown');
-    expect(healthOf()).toEqual({ status: 'unknown', detail: 'not probed' });
+    expect(healthOf()).toEqual({
+        status: 'unknown',
+        detail: 'not probed',
+        unwatched: 'not-probed',
+      });
   });
 
   it('carries the far end’s own words and the round trip into the reading', () => {
@@ -234,7 +238,11 @@ describe('monitoring a graph of reachable and unreachable connections', () => {
     const monitored = await monitorConnections(fabric());
     expect(monitored.edges).toHaveLength(3);
     for (const edge of monitored.edges) {
-      expect(edge.health).toEqual({ status: 'unknown', detail: 'not probed' });
+      expect(edge.health).toEqual({
+        status: 'unknown',
+        detail: 'not probed',
+        unwatched: 'not-probed',
+      });
     }
   });
 
@@ -298,5 +306,89 @@ describe('a monitor observes; it never relays', () => {
       expect(Object.values(edge).some((value) => typeof value === 'function')).toBe(false);
       expect(Object.values(edge.health).some((value) => typeof value === 'function')).toBe(false);
     }
+  });
+});
+
+describe('a provider that serves neither MCP nor A2A', () => {
+  const http = (endpoints: Record<string, string>) =>
+    topologyOf({
+      nodes: [CARD, { ...SILENT, address: { identity: SILENT.identity, endpoints } }],
+      observed: { connections: [{ from: CARD.identity, to: SILENT.identity }] },
+    });
+
+  it('is watched at an address it did publish, instead of being reported as having none', async () => {
+    const manifest = 'https://plain.example/.well-known/kcb-manifest.json';
+    const fetch = fetching({ [manifest]: answers(200, {}) });
+    const graph = http({ http: 'https://plain.example', manifest });
+
+    const { edges } = await monitorConnections(graph, { probe: httpProbe(fetch) });
+
+    // The manifest first: a base URL may well 404, and that would read as an unwell service.
+    expect(fetch.dialed.map(({ url }) => url)).toEqual([manifest]);
+    expect(edges[0]?.health.status).toBe('up');
+    expect(edges[0]?.link?.transport).toBe('manifest');
+    // Watching it is not a claim that a peer could invoke it, so the edge gains no transport.
+    expect(edges[0]?.transport).toBeUndefined();
+  });
+
+  it('falls back to whatever single address there is', () => {
+    const graph = http({ http: 'https://plain.example' });
+    expect(directLink(graph.edges[0]!, graph.nodes)).toEqual({
+      identity: SILENT.identity,
+      endpoint: 'https://plain.example',
+      transport: 'http',
+    });
+  });
+});
+
+describe('what only the host can say about a far end', () => {
+  const linked = (peer: TopologyNode, expected?: 'watchable' | 'unwatchable') =>
+    topologyOf({
+      nodes: [CARD, peer],
+      observed: {
+        connections: [{ from: CARD.identity, to: peer.identity, ...(expected && { expected }) }],
+      },
+    });
+
+  it('reads a peer the operator marked unwatchable as closed, and does not dial it', async () => {
+    const fetch = fetching({});
+    const probe = httpProbe(fetch);
+    const { edges } = await monitorConnections(linked({ ...SERVER, expected: 'unwatchable' }), {
+      probe,
+    });
+
+    expect(edges[0]?.health).toEqual({
+      status: 'closed',
+      detail: 'unwatchable by design',
+      unwatched: 'by-design',
+    });
+    expect(fetch.dialed).toEqual([]);
+  });
+
+  it('lets one connection override what its far end says', async () => {
+    const probe = () => ({ answered: true, status: 200 });
+    const closed = { ...SERVER, expected: 'unwatchable' as const };
+
+    const open = await monitorConnections(linked(closed, 'watchable'), { probe });
+    const shut = await monitorConnections(linked(SERVER, 'unwatchable'), { probe });
+    expect(open.edges[0]?.health.status).toBe('up');
+    expect(shut.edges[0]?.health.status).toBe('closed');
+  });
+
+  it('reads an address the host failed to learn as down, in the words of the failure', async () => {
+    const { edges } = await monitorConnections(linked({ ...SILENT, problem: 'fetch failed' }), {
+      probe: httpProbe(fetching({})),
+    });
+    expect(edges[0]?.health).toEqual({ status: 'down', detail: 'fetch failed' });
+  });
+
+  it('reaches a peer discovery already answered with', () => {
+    const { nodes } = topologyOf({
+      nodes: [SERVER],
+      observed: {
+        participants: [{ identity: SERVER.identity, expected: 'unwatchable', problem: 'refused' }],
+      },
+    });
+    expect(nodes).toEqual([{ ...SERVER, expected: 'unwatchable', problem: 'refused' }]);
   });
 });

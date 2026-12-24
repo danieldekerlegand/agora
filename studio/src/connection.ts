@@ -28,6 +28,8 @@
  * 3. **Unobserved is a status, not a default.** A connection nobody probed reads `unknown`,
  *    never `up`. A monitor that reported silence as health would be the one thing worse than
  *    no monitor: the empty stage is honest, and so is an unprobed edge.
+ * 4. **A reading is about the far end.** The probe dials `to`, from here. It cannot say whether
+ *    `from` is running, so nothing in this area may present `up` as "this link carries traffic".
  */
 import { endpointFor, transportOf, type ProviderAddress } from '@agora/sdk';
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/sdk/types.js';
@@ -40,9 +42,13 @@ import type { Topology, TopologyEdge, TopologyNode } from './topology.ts';
  * `up` — the far end answered its own opening leg cleanly. `degraded` — it answered, but with
  * a refusal, an error status or a protocol-level error: the link carried a round trip, so it
  * is the service that is unwell rather than the connection. `down` — nothing came back at all.
- * `unknown` — nobody looked, or there was no address to look at.
+ * `unknown` — nobody looked, or there was no address to look at. `closed` — the operator said it
+ * is not watchable from here, so nobody was meant to look.
  */
-export type ConnectionStatus = 'up' | 'degraded' | 'down' | 'unknown';
+export type ConnectionStatus = 'up' | 'degraded' | 'down' | 'unknown' | 'closed';
+
+/** Why there is no reading. Kept apart from the prose, because the log treats them differently. */
+export type Unwatched = 'not-probed' | 'no-address' | 'no-reading' | 'by-design';
 
 /** What one direct dial of a peer's own published address returned. */
 export interface Observation {
@@ -67,11 +73,15 @@ export interface ConnectionHealth {
   latencyMs?: number;
   /** When the reading was taken (epoch ms). */
   at?: number;
+  /** Set when nobody looked, and says why not. */
+  unwatched?: Unwatched;
 }
 
 /** An edge, plus how the connection it describes is doing. */
 export interface MonitoredEdge extends TopologyEdge {
   health: ConnectionHealth;
+  /** Where the far end was dialed for this reading. Absent when it was not dialed. */
+  link?: DirectLink;
 }
 
 /** The graph with every connection's health attached. Same nodes, same edge order. */
@@ -92,7 +102,7 @@ export interface DirectLink {
   identity: string;
   /** The address it published for this transport. Verbatim; nothing is invented. */
   endpoint: string;
-  /** How it is dialed — `mcp`, `a2a`, whatever the pair advertised. */
+  /** The name it was published under — `mcp`, `a2a`, or whatever else the provider serves. */
   transport?: string;
 }
 
@@ -117,6 +127,7 @@ export interface MonitorOptions {
 const UNPROBED = 'not probed';
 const NO_ADDRESS = 'the far end publishes no address to dial';
 const NO_READING = 'the probe returned no reading';
+const BY_DESIGN = 'unwatchable by design';
 
 /**
  * The status one observation implies.
@@ -137,7 +148,7 @@ export function statusOf(observation?: Observation | null): ConnectionStatus {
 
 /** One observation as a health reading — the status it implies, plus what it reported. */
 export function healthOf(observation?: Observation | null): ConnectionHealth {
-  if (!observation) return { status: 'unknown', detail: UNPROBED };
+  if (!observation) return { status: 'unknown', detail: UNPROBED, unwatched: 'not-probed' };
 
   const health: ConnectionHealth = { status: statusOf(observation) };
   const detail = detailOf(observation);
@@ -152,8 +163,12 @@ export function healthOf(observation?: Observation | null): ConnectionHealth {
  *
  * The edge's own transport wins when the far end published an address for it — that is the
  * link the two participants actually hold. Otherwise the SDK's preference order decides, and
- * every address the KINP resolver folded into this node is tried before giving up. Returning
- * `undefined` is the honest answer for a peer that is on the graph but published nothing: the
+ * every address the KINP resolver folded into this node is tried before giving up.
+ *
+ * Last comes any other address the provider published. `endpointFor` rightly ignores those,
+ * because it answers where to *invoke* and KCB's verbs run over MCP or A2A. Watching asks less:
+ * a provider serving only `http` is one GET away from saying it is there. `manifest` is tried
+ * first, being a document that a plain GET is meant to fetch. Returning `undefined` is the honest answer for a peer that is on the graph but published nothing: the
  * monitor reports `unknown` for it rather than inventing a URL to fail against.
  */
 export function directLink(
@@ -179,7 +194,28 @@ export function directLink(
       ? { identity: node.identity, endpoint }
       : { identity: node.identity, endpoint, transport };
   }
+  for (const { endpoints } of addresses) {
+    const published = Object.entries(endpoints).filter(([, url]) => Boolean(url));
+    const [transport, endpoint] =
+      published.find(([name]) => name === 'manifest') ?? published[0] ?? [];
+    if (transport && endpoint) return { identity: node.identity, endpoint, transport };
+  }
   return undefined;
+}
+
+/** The reading for an edge that is not dialed at all, or `undefined` when it should be. */
+function undialed(
+  edge: TopologyEdge,
+  link: DirectLink | undefined,
+  node: TopologyNode | undefined,
+): ConnectionHealth | undefined {
+  if ((edge.expected ?? node?.expected) === 'unwatchable') {
+    return { status: 'closed', detail: BY_DESIGN, unwatched: 'by-design' };
+  }
+  if (link) return undefined;
+  // Somebody did look, and what they learned is that it could not be read.
+  if (node?.problem) return { status: 'down', detail: node.problem };
+  return { status: 'unknown', detail: NO_ADDRESS, unwatched: 'no-address' };
 }
 
 /**
@@ -206,7 +242,12 @@ export async function monitorConnections(
   const edges = await Promise.all(
     topology.edges.map(async (edge): Promise<MonitoredEdge> => {
       const link = directLink(edge, nodes);
-      if (!link) return { ...edge, health: { status: 'unknown', detail: NO_ADDRESS } };
+      const unlooked = undialed(
+        edge,
+        link,
+        nodes.find((node) => node.identity === edge.to),
+      );
+      if (unlooked || !link) return { ...edge, health: unlooked ?? healthOf() };
 
       let observation: Observation | undefined;
       try {
@@ -214,8 +255,11 @@ export async function monitorConnections(
       } catch (error) {
         observation = { answered: false, reason: reasonOf(error) };
       }
-      if (!observation) return { ...edge, health: { status: 'unknown', detail: NO_READING } };
-      return { ...edge, health: healthOf(observation) };
+      if (!observation) {
+        const health = { status: 'unknown', detail: NO_READING, unwatched: 'no-reading' } as const;
+        return { ...edge, health };
+      }
+      return { ...edge, link, health: healthOf(observation) };
     }),
   );
 
@@ -235,7 +279,7 @@ export function unwatchedConnections(topology: Topology): MonitoredTopology {
     nodes: [...topology.nodes],
     edges: topology.edges.map((edge) => ({
       ...edge,
-      health: { status: 'unknown' as const, detail: UNPROBED },
+      health: healthOf(),
     })),
   };
 }

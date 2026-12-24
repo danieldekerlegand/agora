@@ -341,6 +341,7 @@ export function edgesOf(
 
     const transport = link.transport?.trim() || transportAt(target);
     if (transport) edge.transport = transport;
+    if (link.expected) edge.expected = link.expected;
     if (link.capability) edge.capability = link.capability;
     if (link.plane) edge.plane = link.plane;
     if (link.crossPlane) edge.crossPlane = true;
@@ -418,6 +419,9 @@ export interface TopologyInput {
  * unwatchable, and one whose describer wrote down its manifest carries that too. Neither makes
  * it discovered — nobody indexed it — and a participant described without either still draws.
  *
+ * For a participant discovery *did* answer with, the host's description adds only what no index
+ * can know: whether the operator expects to watch it, and why the host last failed to read it.
+ *
  * Discovery's ranking survives into the node order, and the observed extras follow it.
  */
 export function topologyOf(input?: TopologyInput | null): Topology {
@@ -436,7 +440,12 @@ export function topologyOf(input?: TopologyInput | null): Topology {
     const watched = participant?.identity?.trim();
     if (!watched) continue;
     const identity = canonical.get(watched) ?? watched;
-    if (placed.has(identity)) continue;
+    if (placed.has(identity)) {
+      const at = nodes.findIndex((node) => node.identity === identity);
+      const node = nodes[at];
+      if (node) nodes[at] = withHostWords(node, participant);
+      continue;
+    }
     placed.add(identity);
 
     // The address and the manifest are the same two facts a discovery answer carries, from a
@@ -499,6 +508,14 @@ export async function discoverTopology(options: TopologyQuery): Promise<Topology
   }
 
   return topologyOf({ nodes, observed: options.observed ?? null, paths });
+}
+
+/** A node plus what only the host can say about it. What is already on the node stands. */
+function withHostWords(node: TopologyNode, said: Participant): TopologyNode {
+  const expected = node.expected ?? said.expected;
+  const problem = node.problem ?? said.problem;
+  if (expected === node.expected && problem === node.problem) return node;
+  return { ...node, ...(expected && { expected }), ...(problem && { problem }) };
 }
 
 /** Every identity that points at a node — its own, plus whatever merged into it. */

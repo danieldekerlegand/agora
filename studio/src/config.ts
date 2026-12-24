@@ -21,7 +21,8 @@
  *       "capabilities": ["<name>"],
  *       "endpoints": { "a2a": "<url>", "mcp": "<url>" },
  *       "manifest": { "<the KCB manifest body you read for it>": "…" },
- *       "card": { "<the AgentCard you read at its own address>": "…" }
+ *       "card": { "<the AgentCard you read at its own address>": "…" },
+ *       "expected": "watchable | unwatchable"
  *     }
  *   ],
  *   "connections": [{ "from": "<identity>", "to": "<identity>", "transport": "a2a" }]
@@ -33,8 +34,10 @@
  * Nothing is ever thrown: whatever could not be understood comes back as a `problems` line, so
  * a typo costs the user that one entry and an explanation rather than a blank screen.
  *
- * The last three fields are what make a described fabric *watchable* rather than merely drawn:
- * `endpoints` is where a peer dials, so the health panel can observe the real link; `manifest`
+ * `expected` is the operator's own word on whether a peer can be watched from here at all, on a
+ * participant or on one connection; `unwatchable` keeps a peer that is closed by design apart
+ * from one that is not running. `endpoints`, `manifest` and `card` are what make a described
+ * fabric *watchable* rather than merely drawn: `endpoints` is where a peer dials, so the health panel can observe the real link; `manifest`
  * and `card` are the participant's own documents, so the spec viewer has something to read. All
  * three arrive the way everything here does — the host read them and wrote them down, and Studio
  * fetched none of them (ADR-0001 decisions 3 and 7). They are the user's copies of somebody
@@ -47,6 +50,7 @@ import {
   EMPTY_BACKBONE,
   type Backbone,
   type Connection,
+  type Expectation,
   type Participant,
 } from './backbone.ts';
 
@@ -136,6 +140,19 @@ function endpointsAt(
   return Object.keys(endpoints).length ? endpoints : undefined;
 }
 
+/** What the operator said about watching this entry, or a line saying it was not understood. */
+function expectedAt(
+  entry: Record<string, Json>,
+  where: string,
+  problems: string[],
+): Expectation | undefined {
+  const value = entry.expected;
+  if (value === undefined || value === null) return undefined;
+  if (value === 'watchable' || value === 'unwatchable') return value;
+  problems.push(`${where}.expected is neither watchable nor unwatchable`);
+  return undefined;
+}
+
 /**
  * Turn a user's config into a backbone.
  *
@@ -207,6 +224,8 @@ export function readStudioConfig(source?: unknown): StudioConfigReading {
 
     const endpoints = endpointsAt(entry, where, problems);
     if (endpoints) participant.endpoints = endpoints;
+    const expected = expectedAt(entry, where, problems);
+    if (expected) participant.expected = expected;
     // The two documents ride through untouched: they are the participant's bytes as the host
     // copied them down, and reading them here would be this module ruling on a document it is
     // only carrying. `null` is a document as much as an object is — the checker says so.
@@ -237,6 +256,8 @@ export function readStudioConfig(source?: unknown): StudioConfigReading {
     const connection: Connection = { from, to };
     const transport = text(entry.transport);
     if (transport) connection.transport = transport;
+    const expected = expectedAt(entry, where, problems);
+    if (expected) connection.expected = expected;
     connections.push(connection);
   });
 

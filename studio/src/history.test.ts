@@ -188,3 +188,67 @@ describe('the log claims nothing it did not observe', () => {
     expect(connectionKey(edge)).toBe(connectionKey(reScoped));
   });
 });
+
+describe('a far end whose address goes away', () => {
+  /** The same peer after the host re-read its card and got nothing: no address left to dial. */
+  const GONE: TopologyNode = {
+    ...PEER,
+    address: { identity: PEER.identity, endpoints: {} },
+    reachable: false,
+  };
+  const up = { answered: true, status: 200 };
+
+  it('reads down and keeps the history the connection had, rather than turning unknown', async () => {
+    const before = await pass(null, fabric(PEER), 1_000, up);
+    const clocked = { now: () => 61_000 };
+    const lost = only(
+      trackConnections(before, await monitorConnections(fabric(GONE), { probe: () => up }), clocked),
+    );
+
+    expect(lost.key).toBe(only(before).key);
+    expect(lost.transport).toBe('mcp');
+    expect(lost.health.status).toBe('down');
+    expect(lost.errors[0]?.detail).toMatch(/no longer publishes the address/);
+
+    const later = only(
+      trackConnections([lost], await monitorConnections(fabric(GONE), { probe: () => up }), {
+        now: () => 91_000,
+      }),
+    );
+    expect(later.heldMs).toBe(30_000);
+    expect(later.errors).toHaveLength(1);
+    expect(later.errors[0]?.count).toBe(2);
+
+    // It comes back under the name it always had, with what went wrong still on the row.
+    const back = only(await pass([later], fabric(PEER), 121_000, up));
+    expect(back.health.status).toBe('up');
+    expect(back.errors).toHaveLength(1);
+  });
+
+  it('stays unknown for a peer that never published one', async () => {
+    const once = trackConnections(null, await monitorConnections(fabric(GONE), { probe: () => up }));
+    const twice = trackConnections(once, await monitorConnections(fabric(GONE), { probe: () => up }));
+    expect(only(twice).health.status).toBe('unknown');
+    expect(only(twice).heldMs).toBeUndefined();
+  });
+
+  it('is not claimed by a connection that stated its own transport', async () => {
+    const graph = (node: TopologyNode): Topology =>
+      topologyOf({
+        nodes: [CALLER, node],
+        observed: {
+          connections: [
+            { from: CALLER.identity, to: PEER.identity, transport: 'a2a' },
+            { from: CALLER.identity, to: PEER.identity },
+          ],
+        },
+      });
+    const before = await pass(null, graph(PEER), 1_000, up);
+    const after = trackConnections(
+      before,
+      await monitorConnections(graph(GONE), { probe: () => up }),
+    );
+    expect(after.map((record) => record.key)).toEqual(before.map((record) => record.key));
+    expect(after.map((record) => record.health.status)).toEqual(['down', 'down']);
+  });
+});

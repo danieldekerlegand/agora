@@ -26,6 +26,12 @@ export function Connections({ connections }: ConnectionsProps) {
   return (
     <section className="studio-health">
       <h2 id="studio-connection-health">connection health</h2>
+      {connections.length > 0 ? (
+        <p className="studio-note">
+          each reading is the far end answering studio directly; it does not say whether the near
+          end is running
+        </p>
+      ) : null}
       {connections.length === 0 ? (
         <p className="studio-none">no connections to watch</p>
       ) : (
@@ -51,17 +57,25 @@ export function Connections({ connections }: ConnectionsProps) {
  * how long it has been that way and what it said, because that is the question an unhealthy
  * one raises. `unknown` shows neither and says why it has nothing to show — the reading is
  * "nobody looked", and dressing it as either health or failure would be a lie in one direction.
+ *
+ * The status is labelled as the far end's, because that is who was dialed: a green row whose
+ * caller was never started says something true about the callee and nothing about the link.
+ * When the address dialed was not the connection's own transport, the row says which it was.
  */
 function ConnectionRow({ connection }: { connection: ConnectionRecord }) {
   const { health, errors } = connection;
   const uptime = uptimeOf(connection);
+  const dialed = health.unwatched === undefined ? connection.link?.transport : undefined;
+  const probed = dialed === connection.transport ? undefined : dialed;
 
   return (
     <>
       <span className="identity">{connection.from}</span> →{' '}
       <span className="identity">{connection.to}</span>
       {connection.transport ? <span className="transport"> {connection.transport}</span> : null}
+      <span className="subject"> far end</span>
       <span className="status"> {health.status}</span>
+      {probed !== undefined ? <span className="probed"> at its {probed} address</span> : null}
       {uptime !== undefined ? <span className="uptime"> up {elapsed(uptime)}</span> : null}
       {uptime === undefined && connection.heldMs !== undefined ? (
         <span className="held"> for {elapsed(connection.heldMs)}</span>
@@ -69,7 +83,7 @@ function ConnectionRow({ connection }: { connection: ConnectionRecord }) {
       {health.latencyMs !== undefined ? (
         <span className="latency"> {Math.round(health.latencyMs)}ms</span>
       ) : null}
-      {health.status === 'unknown' && health.detail ? (
+      {health.unwatched !== undefined && health.detail ? (
         <span className="unwatched"> {health.detail}</span>
       ) : null}
       {errors.length > 0 ? (

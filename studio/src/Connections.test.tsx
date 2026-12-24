@@ -80,8 +80,10 @@ describe('a connection that is working', () => {
     const [link] = rows();
     expect(link).toContain(PEER.identity);
     expect(link).toContain('mcp');
-    expect(link).toContain('up');
+    // The far end is who was dialed, so `up` is said of it and never of the link.
+    expect(link).toContain('far end up');
     expect(link).toContain('up 2m 0s');
+    expect(screen.getByText(/does not say whether the near end is running/)).toBeTruthy();
     expect(link).not.toContain('degraded');
     expect(screen.queryByText(/no answer/)).toBeNull();
   });
@@ -137,6 +139,31 @@ describe('a connection nobody watched', () => {
     expect(link).toContain('unknown');
     expect(link).toContain('not probed');
     expect(link).not.toContain('up ');
+  });
+});
+
+describe('a far end watched some other way, or not meant to be', () => {
+  /** The panel after one pass over a link to `peer`. */
+  async function panelFor(peer: Partial<TopologyNode>): Promise<string | undefined> {
+    const graph = topologyOf({
+      nodes: [CALLER, { ...PEER, ...peer }],
+      observed: { connections: [{ from: CALLER.identity, to: PEER.identity }] },
+    });
+    const probe = () => ({ answered: true, status: 200 });
+    render(<Connections connections={trackConnections(null, await monitorConnections(graph, { probe }))} />);
+    return rows()[0];
+  }
+
+  it('names the address dialed when it was not one the connection runs over', async () => {
+    const endpoints = { http: 'https://peer.example' };
+    const link = await panelFor({ address: { identity: PEER.identity, endpoints } });
+    expect(link).toContain('far end up at its http address');
+  });
+
+  it('says a peer is closed by design rather than unknown', async () => {
+    const link = await panelFor({ expected: 'unwatchable' });
+    expect(link).toContain('closed unwatchable by design');
+    expect(link).not.toContain('unknown');
   });
 });
 

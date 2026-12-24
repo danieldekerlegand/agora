@@ -374,12 +374,20 @@
 .studio-health .transport,
 .studio-health .uptime,
 .studio-health .held,
-.studio-health .latency {
+.studio-health .latency,
+.studio-health .probed {
   color: #666;
   font-family: ui-monospace, SFMono-Regular, monospace;
   font-size: 0.8rem;
 }
 
+.studio-health .studio-note {
+  margin: 0 0 0.4rem;
+  color: #666;
+  font-size: 0.8rem;
+}
+
+.studio-health .subject,
 .studio-health .status,
 .studio-health .unwatched,
 .studio-health .error-status {
@@ -389,8 +397,8 @@
   color: #777;
 }
 
-/* Up is quiet, degraded and down are not, and unknown is neither: nobody looked, which is a
-   reading of the monitor rather than of the connection. */
+/* Up is quiet, degraded and down are not, and unknown and closed are neither: nobody looked, which
+   is a reading of the monitor rather than of the connection. */
 .studio-connection-up .status {
   color: #2f6f3e;
 }

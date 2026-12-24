@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T18:16:17+00:00",
+  "updated": "2026-12-24T18:20:22+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -288,33 +288,37 @@
       "wave": 2,
       "id": "studio-endpoint-transports",
       "title": "Studio: endpointFor sees only mcp/a2a, so other transports read 'unwatchable'",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "issue #1"
+      "source": "issue #1",
+      "note": "Done when: a provider publishing only other addresses is watched at one of them, and the row says which."
     },
     {
       "wave": 2,
       "id": "studio-outage-reclassified",
       "title": "Studio: a peer that goes down becomes 'unknown' after re-discovery and leaves no trace",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "issue #2"
+      "source": "issue #2",
+      "note": "Done when: a peer that was dialed and then loses its address reads down, with its duration and error history intact, whichever way the host re-reads it."
     },
     {
       "wave": 2,
       "id": "studio-link-vs-callee",
       "title": "Studio: a connection reads 'up' when only the callee answers",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "issue #3"
+      "source": "issue #3",
+      "note": "Done when: no row's status can be read as a claim about the dialer or the link."
     },
     {
       "wave": 2,
       "id": "studio-visibility-vocab",
       "title": "Studio: tell a deliberately closed peer from one that is down",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "issue #4"
+      "source": "issue #4",
+      "note": "Done when: config can mark a participant or connection unwatchable, and its row says so instead of unknown."
     },
     {
       "wave": 3,

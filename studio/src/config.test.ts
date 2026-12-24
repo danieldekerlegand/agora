@@ -234,3 +234,25 @@ describe('the config lives with the user, not in this package', () => {
     expect(describeStudio().configFormat).toBe(STUDIO_CONFIG_FORMAT);
   });
 });
+
+describe('what the operator expects to be able to watch', () => {
+  it('is read off a participant and off a connection', () => {
+    const { backbone, problems } = readStudioConfig({
+      format: STUDIO_CONFIG_FORMAT,
+      participants: [{ identity: 'sample:agent:a' }, { identity: 'sample:agent:b', expected: 'unwatchable' }],
+      connections: [{ from: 'sample:agent:a', to: 'sample:agent:b', expected: 'watchable' }],
+    });
+    expect(problems).toEqual([]);
+    expect(backbone.participants[1]?.expected).toBe('unwatchable');
+    expect(backbone.connections[0]?.expected).toBe('watchable');
+  });
+
+  it('is dropped with a line about it when it is neither word', () => {
+    const { backbone, problems } = readStudioConfig({
+      format: STUDIO_CONFIG_FORMAT,
+      participants: [{ identity: 'sample:agent:a', expected: 'private' }],
+    });
+    expect(problems).toEqual(['participants[0].expected is neither watchable nor unwatchable']);
+    expect(backbone.participants[0]?.expected).toBeUndefined();
+  });
+});

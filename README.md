@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**5 of 52 items done** — 34 todo · 2 in-progress · 2 review · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-24 18:16.*
+**5 of 52 items done** — 30 todo · 6 in-progress · 2 review · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-24 18:20.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="5 of 52 items done">
 
@@ -58,10 +58,10 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 2 | `readme-status-stale` | README Status still calls the telemetry reader provisional; console README lists spans.ts as proposed<br>*Done when: no README or on-screen text calls the ratified exchange record provisional, proposed or un-ratified, or names spans.ts as a live file.* · rounds 6 | in-progress | fix | README.md, console/README.md |
 | 2 | `claude-md-coauthor` | CLAUDE.md commit co-author line is stale | todo | fix | CLAUDE.md |
 | 2 | `prior-art-reverify` | 90-day prior-art re-check (due 2026-11-11); triage the 11 watched gateways<br>*Newest: NeuralTrust/TrustGate (2026-12-22). Emphasise budget semantics, KCS and KINP over routing.* | todo | fix | ROADMAP Ongoing; rosetta COMPETITORS |
-| 2 | `studio-endpoint-transports` | Studio: endpointFor sees only mcp/a2a, so other transports read 'unwatchable' | todo | fix | issue #1 |
-| 2 | `studio-outage-reclassified` | Studio: a peer that goes down becomes 'unknown' after re-discovery and leaves no trace | todo | fix | issue #2 |
-| 2 | `studio-link-vs-callee` | Studio: a connection reads 'up' when only the callee answers | todo | fix | issue #3 |
-| 2 | `studio-visibility-vocab` | Studio: tell a deliberately closed peer from one that is down | todo | feature | issue #4 |
+| 2 | `studio-endpoint-transports` | Studio: endpointFor sees only mcp/a2a, so other transports read 'unwatchable'<br>*Done when: a provider publishing only other addresses is watched at one of them, and the row says which.* | in-progress | fix | issue #1 |
+| 2 | `studio-outage-reclassified` | Studio: a peer that goes down becomes 'unknown' after re-discovery and leaves no trace<br>*Done when: a peer that was dialed and then loses its address reads down, with its duration and error history intact, whichever way the host re-reads it.* | in-progress | fix | issue #2 |
+| 2 | `studio-link-vs-callee` | Studio: a connection reads 'up' when only the callee answers<br>*Done when: no row's status can be read as a claim about the dialer or the link.* | in-progress | fix | issue #3 |
+| 2 | `studio-visibility-vocab` | Studio: tell a deliberately closed peer from one that is down<br>*Done when: config can mark a participant or connection unwatchable, and its row says so instead of unknown.* | in-progress | feature | issue #4 |
 | 2 | `trainer-unlabelled-input` | Trainer: an unlabelled base, pack or media input is skipped by the licence union, and all-unlabelled reads as public-domain | todo | fix | found by agora-main (resolve.py union_license, licensing.py union_class) |
 | 2 | `litellm-extra-in-ci` | Run the Python router's 20 [litellm] tests somewhere: no gate installs the extra, so they always skip | todo | fix | found by agora-main |
 | 2 | `ci-skip-check-test` | Test check-no-skips.mjs against one line per skip form; add a scheduled CI run so koine moving turns main red by itself | todo | fix | ci-gates-for-real round 5 |

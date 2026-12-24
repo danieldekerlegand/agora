@@ -85,6 +85,7 @@ export {
   type ProbeFetch,
   type ProbeRequestInit,
   type ProbeResponse,
+  type Unwatched,
 } from './connection.ts';
 export {
   connectionKey,
@@ -123,6 +124,7 @@ export {
   labelOf,
   type Backbone,
   type Connection,
+  type Expectation,
   type Participant,
 } from './backbone.ts';
 
