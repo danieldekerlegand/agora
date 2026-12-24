@@ -175,6 +175,7 @@ describe('where a connection is dialed is the far end’s own address', () => {
       identity: merged.identity,
       endpoint: 'https://b.example/mcp',
       transport: 'mcp',
+      publishedAs: 'sample:agent:silent-b',
     });
   });
 });

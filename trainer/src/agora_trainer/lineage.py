@@ -250,7 +250,7 @@ def _matrix_entry(artifact: str) -> tuple[str, str]:
 
 
 def union_license(resolved: ResolvedInputs) -> tuple[str, ...]:
-    """The §5.4 union license across ``{data ∪ base}`` — sorted and de-duplicated.
+    """The §5.4 union license across every input — sorted and de-duplicated.
 
     A downstream consumer admits or rejects the *model* with the same class-based allowlist it
     applies to a pack (KGP §7.1): a non-commercial base makes the model non-commercial regardless

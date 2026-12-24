@@ -13,7 +13,7 @@ from agora_trainer.licensing import (
     classify,
     union_class,
 )
-from agora_trainer.lineage import union_license
+from agora_trainer.lineage import _used_refs, union_license
 from agora_trainer.manifest import INVOKE_PATH
 from agora_trainer.resolve import RecordFacts, ResolvedInputs, default_resolver, static_resolver
 from conftest import exhaust_header, exhaust_job, valid_text_job
@@ -127,6 +127,17 @@ class TestTheAdmissionPosture:
         policy = LicensePolicy(allowlist=("permissive",))
         admission = admit(job, licenses=policy, resolver=static_resolver(known))
         assert [problem.path for problem in admission.report.problems] == ["/resume/checkpoint"]
+
+    def test_a_resumed_leg_carries_its_checkpoints_egress_and_names_it_as_used(self) -> None:
+        """§4.2/§5.2: a local-only corpus does not leave by way of a checkpoint of it."""
+        checkpoint = RecordFacts(ref="mediastore:asset:blake3-ck", egress="local-only")
+        resolved = ResolvedInputs(base=RecordFacts(ref="b"), checkpoint=checkpoint)
+        assert resolved.effective_egress == "local-only"
+        job = valid_text_job()
+        job["compute"] = {**job.get("compute", {}), "egress": "exportable"}
+        admission = admit(job, resolver=static_resolver(resolved))
+        assert [problem.code for problem in admission.report.problems] == ["egress-assertion"]
+        assert _used_refs(resolved) == ("b", checkpoint.ref)
 
     @pytest.mark.parametrize("license_id", ["CC-BY-NC-4.0", "CC-BY-SA-4.0"])
     def test_an_allowed_proprietary_input_does_not_hide_a_refused_one(

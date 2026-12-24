@@ -14,13 +14,14 @@ it applies to a pack (KGP §7.1). So :data:`DEFAULT_POLICY` admits every class �
 shipped one caller's allowlist as its default would be encoding somebody else's policy — and a
 deployment that *does* have one passes it in.
 
-A base, pack or media asset with **no license at all** is counted as :data:`NO_ASSERTION`, never
-left out. Leaving it out would let the inputs that *are* labelled answer for it, and §5.4 would then
-publish a model under a license nobody granted. The default admits such a job, because a resolver
-may simply not know; an allowlist refuses it unless it admits ``proprietary``. Admission judges
-each input on its own class, so an allowed one never speaks for a refused one. A ``records[]`` file
-has no such excuse, since its header is where the class is declared: :func:`check_dataset
-<agora_trainer.records.check_dataset>` refuses one that omits it, whatever the policy.
+A base, pack, media asset or resume checkpoint with **no license at all** is counted as
+:data:`NO_ASSERTION`, never left out. Leaving it out would let the inputs that *are* labelled answer
+for it, and §5.4 would then publish a model under a license nobody granted. The default admits such
+a job, because a resolver may simply not know; an allowlist refuses it unless it admits
+``proprietary``. Admission judges each input on its own class, so an allowed one never speaks for a
+refused one. A ``records[]`` file has no such excuse, since its header is where the class is
+declared: :func:`check_dataset <agora_trainer.records.check_dataset>` refuses one that omits it,
+whatever the policy.
 
 The classification table is a **default**, not the contract: koine names
 ``policy/license-classes.json`` as the authority, so a deployment whose licenses this table has

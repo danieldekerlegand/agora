@@ -7,12 +7,12 @@ structured :class:`~agora_trainer.validate.Report` so a caller gets one verdict 
 2. **the by-reference dataset** — :func:`~agora_trainer.records.check_dataset` (§4.1,
    FT-M/FT-N/FT-O): one ``dataset-jsonl-header`` per referenced record file, a readable egress
    class and a declared license on each, and no rows smuggled into the manifest;
-3. **the egress gate** — the §4.2 effective egress over ``{data ∪ base}`` (FT-B), resolved by
+3. **the egress gate** — the §4.2 effective egress over every input (FT-B, §3.4), resolved by
    :mod:`agora_trainer.resolve` and reduced by :mod:`agora_trainer.egress`; an explicit
    ``compute.egress: exportable`` that the data contradicts is rejected here;
-4. **the license union** — the §4.3/§5.4 class the output inherits, checked against the
-   deployment's :class:`~agora_trainer.licensing.LicensePolicy` (which admits everything by
-   default — KFT records the class, it does not gate on it here);
+4. **the licenses** — each input's own class, checked against the deployment's
+   :class:`~agora_trainer.licensing.LicensePolicy` (which admits everything by default); the
+   §4.3/§5.4 union is what the output inherits, and is recorded rather than gated on;
 5. **SkyPilot placement** under the egress gate — :func:`~agora_trainer.placement.select_placement`
    (§4.2 cross-boundary rejection, FT-J unsatisfiable-pin rejection);
 6. **the spend ceiling** — the §7 gpu-seconds estimate (:mod:`agora_trainer.cost`), computed
@@ -20,8 +20,8 @@ structured :class:`~agora_trainer.validate.Report` so a caller gets one verdict 
    (FT-P) — and checked against the grant (:mod:`agora_trainer.grant`, FT-E).
 
 It returns an :class:`Admission`: an OK report plus the resolved :class:`AdmissionPlan` (effective
-egress, placement, estimate, cardinality) when admitted, or an INVALID report carrying the one
-specific problem when rejected — never a partial commit, never a silent downgrade.
+egress, placement, estimate, cardinality) when admitted, or an INVALID report carrying what
+is wrong when rejected — never a partial commit, never a silent downgrade.
 """
 
 from __future__ import annotations

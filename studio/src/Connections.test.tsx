@@ -315,11 +315,19 @@ describe('the panel follows the statuses as they change', () => {
     await waitFor(() => expect(rows()[0]).toContain('far end up'));
   });
 
-  it('does not call a peer down because the resolver could not answer', async () => {
-    const old = 'sample:agent:server-old';
+  // The entity's own id may be the indexed one, the one the host states, or a third.
+  const old = 'sample:agent:server-old';
+  it.each([
+    SERVER.identity,
+    old,
+    'sample:agent:server-canonical',
+  ])('does not call a peer down because the resolver could not answer (%s)', async (canonical) => {
     const knowing: IdentityResolver = {
       resolve: ({ id }) =>
-        ({ id: id === old ? SERVER.identity : id, sameAs: [] }) as unknown as ResolvedIdentity,
+        ({
+          id: id === old || id === SERVER.identity ? canonical : id,
+          sameAs: [],
+        }) as unknown as ResolvedIdentity,
     };
     const failing: IdentityResolver = {
       resolve: () => {

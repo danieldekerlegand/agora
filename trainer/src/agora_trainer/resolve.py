@@ -107,7 +107,7 @@ class ResolvedInputs:
         return sum(r.samples for r in self.data)
 
     def union_license(self, policy: LicensePolicy = DEFAULT_POLICY) -> str:
-        """The §4.3/§5.4 union license class over ``{data ∪ base}`` (FT-B).
+        """The §4.3/§5.4 union license class over every input (FT-B, §3.4).
 
         Most restrictive wins: a non-commercial base makes the model non-commercial however
         permissive the corpus. An input that declares no license is most restrictive too: nobody
@@ -117,7 +117,8 @@ class ResolvedInputs:
 
 
 #: A resolver maps a job to its resolved inputs — the injection seam for a live `fetch:asset`
-#: path (KMI §7) or a test's explicit facts.
+#: path (KMI §7) or a test's explicit facts. It MUST return every input the job names, a
+#: ``resume.checkpoint`` included: the gates judge what it returns and cannot see what it left out.
 Resolver = Callable[[dict[str, Any]], ResolvedInputs]
 
 

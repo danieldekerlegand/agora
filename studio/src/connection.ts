@@ -108,6 +108,8 @@ export interface DirectLink {
   endpoint: string;
   /** The name it was published under — `mcp`, `a2a`, or whatever else the provider serves. */
   transport?: string;
+  /** The identity that address was published under, where the resolver has since renamed it. */
+  publishedAs?: string;
 }
 
 /**
@@ -168,8 +170,7 @@ export function healthOf(observation?: Observation | null): ConnectionHealth {
  *
  * The edge's own transport wins when it is one Studio speaks and the far end published an address
  * for it — that is the link the two participants actually hold. Otherwise the SDK's preference
- * order decides, and
- * every address the KINP resolver folded into this node is tried before giving up.
+ * order decides, and every address the KINP resolver folded into this node is tried before giving up.
  *
  * Last comes any other address the provider published. `endpointFor` rightly ignores
  * those, because it answers where to *invoke* and KCB's verbs run over MCP or A2A. Watching asks
@@ -200,28 +201,30 @@ export function directLink(
       ),
     }),
   );
+  const at = (address: ProviderAddress, endpoint: string, transport?: string): DirectLink => ({
+    identity: node.identity,
+    endpoint,
+    ...(transport !== undefined && { transport }),
+    ...(address.identity !== node.identity && { publishedAs: address.identity }),
+  });
   if (isSpoken(spoken)) {
     for (const address of addresses) {
       const named = address.endpoints[spoken];
-      if (named) return { identity: node.identity, endpoint: named, transport: spoken };
+      if (named) return at(address, named, spoken);
     }
   }
   for (const address of addresses) {
     const endpoint = endpointFor(address);
-    if (endpoint === undefined) continue;
-    const transport = transportOf(address);
-    return transport === undefined
-      ? { identity: node.identity, endpoint }
-      : { identity: node.identity, endpoint, transport };
+    if (endpoint !== undefined) return at(address, endpoint, transportOf(address));
   }
-  for (const { endpoints } of addresses) {
-    const published = Object.entries(endpoints);
+  for (const address of addresses) {
+    const published = Object.entries(address.endpoints);
     const [transport, endpoint] =
       published.find(([name]) => name === 'manifest') ??
       published.find(([name]) => name === spoken) ??
       published[0] ??
       [];
-    if (transport && endpoint) return { identity: node.identity, endpoint, transport };
+    if (transport && endpoint) return at(address, endpoint, transport);
   }
   if (edge.endpoint !== undefined && isWeb(edge.endpoint)) {
     return { identity: node.identity, endpoint: edge.endpoint };

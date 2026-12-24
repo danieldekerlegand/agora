@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T18:54:12+00:00",
+  "updated": "2026-12-24T18:59:26+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -344,10 +344,10 @@
       "wave": 2,
       "id": "studio-endpoint-transports",
       "title": "Studio: endpointFor sees only mcp/a2a, so other transports read 'unwatchable'",
-      "status": "in-progress",
+      "status": "review",
       "category": "fix",
       "source": "issue #1",
-      "note": "Done when: a provider publishing only other addresses is watched at one of them, and the row says which.",
+      "note": "Five rounds, last 8 with no majors. Meets its done-when. Open minor: endpoints given in config are ignored for a peer the index holds without any.",
       "rounds": [
         {
           "at": "2026-12-24T18:26:25+00:00",
@@ -376,6 +376,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "A streaming address never ends its body, so one peer froze every reading"
+        },
+        {
+          "at": "2026-12-24T18:59:26+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Watched at whatever it publishes, and the row says where"
         }
       ]
     },
@@ -383,10 +390,10 @@
       "wave": 2,
       "id": "studio-outage-reclassified",
       "title": "Studio: a peer that goes down becomes 'unknown' after re-discovery and leaves no trace",
-      "status": "in-progress",
+      "status": "review",
       "category": "fix",
       "source": "issue #2",
-      "note": "Done when: a peer that was dialed and then loses its address reads down, with its duration and error history intact, whichever way the host re-reads it.",
+      "note": "Five rounds, last 6 with one major, fixed after the round and not re-judged: a failed resolver no longer reads as an outage whatever the canonical id. Open minor: two links that came apart can show the same text.",
       "rounds": [
         {
           "at": "2026-12-24T18:26:25+00:00",
@@ -415,6 +422,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "History lost when a planned peer re-registers; a resolver failure for one pass invents an outage"
+        },
+        {
+          "at": "2026-12-24T18:59:26+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A resolver failure still read as an outage when the peer's canonical id is not the indexed one; fixed after the round"
         }
       ]
     },
@@ -422,7 +436,7 @@
       "wave": 2,
       "id": "studio-link-vs-callee",
       "title": "Studio: a connection reads 'up' when only the callee answers",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "issue #3",
       "note": "Done when: no row's status can be read as a claim about the dialer or the link.",
@@ -454,17 +468,25 @@
           "blockers": 0,
           "majors": 0,
           "note": "Every dialed status names the far end; only code comments left"
+        },
+        {
+          "at": "2026-12-24T18:59:26+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Second 9 in a row, no findings"
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T18:59:26+00:00"
     },
     {
       "wave": 2,
       "id": "studio-visibility-vocab",
       "title": "Studio: tell a deliberately closed peer from one that is down",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "issue #4",
-      "note": "Done when: config can mark a participant or connection unwatchable, and its row says so instead of unknown.",
+      "note": "Five rounds, last 9 with nothing left to fix; it came one round too late for two in a row.",
       "rounds": [
         {
           "at": "2026-12-24T18:26:25+00:00",
@@ -493,6 +515,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "A mark given under an alias was missed when no connection used that name"
+        },
+        {
+          "at": "2026-12-24T18:59:26+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Marks work on every path, aliases included"
         }
       ]
     },
@@ -755,6 +784,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Every input judged and named; a resume checkpoint still sat outside the union"
+        },
+        {
+          "at": "2026-12-24T18:58:24+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Met on every path; two checkpoint behaviours lacked tests and some prose lagged"
         }
       ]
     },
@@ -787,13 +823,13 @@
     {
       "id": "agora-main",
       "status": "active",
-      "item": "studio-outage-reclassified",
+      "item": "trainer-unlabelled-input",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
       "round": 5,
-      "updatedAt": "2026-12-24T18:52:47+00:00",
-      "summary": "Studio is on its fifth and last round; trainer licences on round 3. Four items await the operator: merge-koine-catchup, ci-gates-for-real, roadmap-reconcile, readme-status-stale."
+      "updatedAt": "2026-12-24T18:59:26+00:00",
+      "summary": "Studio issue 3 done; issues 1, 2 and 4 join the four items awaiting the operator. Trainer licences go to a fifth and last round after a 9."
     }
   ]
 }

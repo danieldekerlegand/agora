@@ -160,10 +160,11 @@ function withdrawn(
   const transport = edge.transport ?? prior.transport;
   const named: MonitoredEdge = transport === undefined ? edge : { ...edge, transport };
   if (edge.health.unwatched !== 'no-address' || !prior.link) return named;
-  const { identity, endpoint } = prior.link;
-  const dialed = nodes.find((node) => node.identity === identity);
-  const published = dialed ? [dialed.address, ...(dialed.alsoAt ?? [])] : [];
-  if (published.some(({ endpoints }) => Object.values(endpoints).includes(endpoint))) return named;
+  const { identity, publishedAs = identity, endpoint } = prior.link;
+  const stillThere = nodes
+    .flatMap((node) => [node.address, ...(node.alsoAt ?? [])])
+    .some((at) => at.identity === publishedAs && Object.values(at.endpoints).includes(endpoint));
+  if (stillThere) return named;
   return { ...named, health: { status: 'down', detail: WITHDRAWN } };
 }
 

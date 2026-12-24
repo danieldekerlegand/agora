@@ -185,7 +185,9 @@ LicensesDep = Annotated[LicensePolicy, Depends(get_license_policy)]
 def get_resolver() -> Resolver:
     """What both intakes learn a job's inputs from — a deployment's `fetch:asset` path (§4.1).
 
-    The default is the offline stand-in, which knows no base's, pack's or asset's license.
+    The default is the offline stand-in, which knows no base's, pack's, asset's or checkpoint's
+    license. An override owes an answer for every input the job names (see
+    :data:`~agora_trainer.resolve.Resolver`).
     """
     return default_resolver
 

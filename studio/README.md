@@ -182,7 +182,9 @@ its history with it; there is no stale row to reap.
 
 Without a `monitor`, no connection on the panel is green: each reports as unwatched, or as whatever
 the host itself said of it (`expected`, `problem`). A dial that gets no answer is given up after ten
-seconds (`httpProbe(fetch, { timeoutMs })`), so one silent peer cannot hold up the rest.
+seconds (`httpProbe(fetch, { timeoutMs })`), so one silent peer delays
+the rest by no more than that. Leave longer than the timeout between ticks: a new pass replaces one
+still running.
 
 ## Drawing it, and keeping it true
 
