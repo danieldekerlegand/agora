@@ -188,9 +188,9 @@ export const GATE_DECLARATIONS: GateDeclaration[] = [
     verdict: 'ratified',
     note:
       'KMI §4.3 delta I specifies the asset-id ↔ resolved-path media map; the console’s ' +
-      '`media_map_complete` predicate reads exactly that. (The predicate’s NAME is separate ' +
-      'uncontracted ground — KCS §5 does not list it. That is DR-10, tracked in ' +
-      'docs/reference/uncontracted-surfaces.md, not by this row.)',
+      '`media_map_complete` predicate reads exactly that. (KCS §5 does not ' +
+      'list the predicate, so the console declares it an extension: ' +
+      'docs/reference/uncontracted-surfaces.md §3.)',
   },
   {
     tasklist: '72-kcb-extension-uri-migration',

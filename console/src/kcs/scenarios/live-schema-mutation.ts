@@ -59,9 +59,9 @@
  * of F1–F13 it stands behind:
  *
  * * **F9's `structure_matches(a, b)`.** koine's table names that §5 predicate for this row and
- *   this build cannot use it. KCS's own blocking delta **R** records that `structure_matches` is
+ *   this build cannot evaluate it. KCS's own blocking delta **R** records that `structure_matches` is
  *   admitted to the fixed core *"with only a negative constraint: its comparison basis is fixed
- *   nowhere"*, and DR-10 records that agora's §5 list omits it. Implementing it would mean agora
+ *   nowhere"*, so asserting it reports pending. Evaluating it would mean agora
  *   inventing R's basis — re-specifying a candidate spec, which ADR-0001 forbids. The row's
  *   **property** is asserted instead, from what §7.1 step 5 does fix: a port declaring no
  *   `payload_schema_id` carries a bare (⇒ `kcb1`) prefix and an unmoved digest across the

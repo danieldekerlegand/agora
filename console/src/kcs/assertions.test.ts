@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   ASSERTION_NAMES,
-  ASSERTION_PLANES,
   evaluateAssertion,
   isImplemented,
+  UNEVALUABLE,
   type AssertionContext,
 } from './assertions.ts';
 import { noFacts, readFacts } from './facts.ts';
@@ -83,15 +83,6 @@ function completion(overrides: Partial<StepOutcome> = {}): StepOutcome {
 }
 
 describe('the KCS §5 vocabulary', () => {
-  it('pins the declared vocabulary, grouped by plane (DR-10: it is not quite the spec’s)', () => {
-    expect(ASSERTION_PLANES.identity).toContain('firewall_holds');
-    expect(ASSERTION_PLANES.knowledge).toContain('claims_converge');
-    expect(ASSERTION_PLANES.media).toContain('source_world_is');
-    expect(ASSERTION_PLANES.control).toContain('dangling_ref_tolerated');
-    expect(ASSERTION_NAMES).toHaveLength(18);
-    expect(ASSERTION_PLANES.media).toContain('media_map_complete');
-  });
-
   it('keeps the console extensions out of it', () => {
     // ADR-0001 puts the contract in koine: the §5 list above is a
     // citation, not a place to add to. The escape hatch KCS §7 open question 1 leans toward
@@ -111,16 +102,28 @@ describe('the KCS §5 vocabulary', () => {
     }
   });
 
-  it('implements every one of them', () => {
-    expect(ASSERTION_NAMES.filter((predicate) => !isImplemented(predicate))).toEqual([]);
+  it('implements every one of them, except those with a stated reason', () => {
+    expect(ASSERTION_NAMES.filter((predicate) => !isImplemented(predicate))).toEqual(
+      Object.keys(UNEVALUABLE),
+    );
+  });
+
+  it('leaves structure_matches pending, whatever it is asked to compare', () => {
+    // §5 fixes no comparison basis (koine's delta R), so not even one asset against itself passes.
+    const asset = { id: 'processor:asset:blake3-render', attaches_to: [ITEM], source_world: null };
+    const verdict = evaluateAssertion(
+      'structure_matches',
+      [asset.id, asset.id],
+      observing({ assets: [asset] }),
+    );
+    expect(verdict).toMatchObject({ ok: false, pending: true });
+    expect(verdict.detail).toMatch(/delta R/);
   });
 
   it('fails an unknown predicate and leaves a declared-but-unimplemented one PENDING', async () => {
-    // The two halves of the rule the escape hatch is held to, proved rather than asserted:
-    // the hatch widens what can be SAID, never what can quietly PASS. Both branches are
-    // unreachable with the vocabulary this build ships — every §5 name and every extension
-    // has an evaluator — so the extension list is stubbed for the length of this test, which
-    // is the only way to exercise a gap that must stay possible to detect.
+    // The two halves of the rule the escape hatch is held to: the hatch widens what can be SAID,
+    // never what can quietly PASS. Every extension this build ships has an evaluator, so the
+    // list is stubbed for the length of this test to exercise a gap that must stay detectable.
     vi.resetModules();
     vi.doMock('./extensions.ts', async () => {
       const actual = await vi.importActual<typeof extensions>('./extensions.ts');
@@ -157,8 +160,7 @@ describe('the KCS §5 vocabulary', () => {
 
   it('never passes a predicate it cannot evaluate', () => {
     // The whole point: a scenario asserting `firewall_holds` must not go green on a
-    // console that has never checked a firewall. Declared-but-pending is not a pass. The
-    // list is empty today; the guard stays for the next predicate KCS adds.
+    // console that has never checked a firewall. Declared-but-pending is not a pass.
     for (const name of ASSERTION_NAMES.filter((predicate) => !isImplemented(predicate))) {
       const verdict = evaluateAssertion(name, [], context());
       expect(verdict.ok).toBe(false);

@@ -235,20 +235,13 @@ Every §3 step kind executes (`fetch` = CAS GET by asset id, `subscribe` reads a
 adopted the bus, indexing any carried `manifest` into a **scenario-local** index thrown away with
 the run (writing it into the registry would hand out an address nobody serves). A live registration
 always wins over a fixture, so adoption deletes fixtures rather than rewriting a scenario. Every
-predicate declared in `console/src/kcs/assertions.ts` has an evaluator, but koine's §5 also names
-`structure_matches`, which is not declared there yet (koine's DR-10): asserting it fails as an
-unknown predicate, so a gap never counts as a pass. Assertions are evaluated over
+predicate declared in `console/src/kcs/assertions.ts` has an evaluator except `structure_matches`:
+koine's §5 says it is not byte equality and not what it does compare (KCS delta R), so asserting it
+reports pending, which never counts as a pass. Assertions are evaluated over
 **plane-typed observations, never generated text** (§7 Q2): a claim counts when a peer stated it as
 a KGP assertion, not when a model described it.
 
-One known gap is KCS's, not this console's: KMI delta I gives every NLE projection an
-asset-id ↔ path media map, and §5 names no predicate that reads one. agora implements it anyway —
-`media_map_complete` is in `ASSERTION_PLANES` and reads exactly KMI §4.3's map — so what is still
-owed is the *reconciliation*: either §5 adopts the name or agora demotes it to a declared console
-extension. That is koine's finding DR-10, registered in
-[`docs/reference/uncontracted-surfaces.md`](docs/reference/uncontracted-surfaces.md) §1.3 and
-unowned in both repos.
-
-> **Correction (2026-09-03) — this paragraph called the predicate "the koine follow-up".** It was
-> written before `chief/56` built it; the predicate has shipped since, and only the vocabulary
-> question is still open.
+The declared vocabulary is koine's §5 name for name, and `vocabulary.test.ts` fails when the two
+differ. What §5 has no predicate for is a console extension (`console/src/kcs/extensions.ts`).
+`media_map_complete`, which reads KMI §4.3's asset-id ↔ path media map, was listed as §5 vocabulary
+until koine's finding DR-10; it is an extension now.

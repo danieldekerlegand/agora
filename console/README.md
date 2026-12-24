@@ -19,7 +19,8 @@ neither does anything else, because the console only ever dials on its own behal
 | `src/kcs/facts.ts` | reading KGP claims / KMI assets / KINP links off a response |
 | `src/kcs/exchange.ts` | strict reader for the exchange record a participant emits, as koine ratified it (KCS 0.4.0 §9) |
 | `src/kcs/evidence.ts` | what a record is worth against an outcome the runner saw itself (KCS §5.1) |
-| `src/kcs/assertions.ts` | the §5 cross-plane vocabulary, all but `structure_matches` (koine's DR-10), which is refused as unknown; nothing unimplemented is ever a pass |
+| `src/kcs/assertions.ts` | the §5 cross-plane vocabulary, compared with koine's text by the gate; `structure_matches` reports pending until koine says what it compares (KCS delta R), and pending is never a pass |
+| `src/kcs/extensions.ts` | the predicates §5 has no name for, one chapter per koine finding |
 | `src/kcs/log.ts` | the observation log — ids, summaries and plane-typed facts, never bytes |
 | `src/kcs/bindings.ts` | `${step.path}` (delta M) |
 | `src/kcs/outcome.ts` | step outcomes and the conformance report |

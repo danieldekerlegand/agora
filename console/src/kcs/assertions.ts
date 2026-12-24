@@ -9,11 +9,10 @@
  * scenario asserting `firewall_holds` would go green on a console that has never checked a
  * firewall — the same failure mode as the registry reading an unpriced route as free. So
  * the vocabulary is a closed list, an unimplemented name is pending rather than absent,
- * and the report shows it. Every name declared below has an evaluator; the mechanism stays
- * because a future KCS revision that adds one must land as a visible gap, not a silence.
+ * and the report shows it: a name KCS adds must land as a visible gap, not a silence.
  *
- * The list differs from koine's §5 in two names, which koine records as **DR-10**: it lacks
- * `structure_matches`, and it carries `media_map_complete`, which §5 does not name.
+ * `structure_matches` is that gap today ({@link UNEVALUABLE}). The list is koine's §5, name for
+ * name: `vocabulary.test.ts` reads koine's text and fails when the two differ.
  *
  * Evaluators read the **observation log** (§4.3), not the runner's internals and never a
  * model's prose: §7 Q2 says a scenario asserts structure and invariants, so a verdict here
@@ -56,19 +55,13 @@ export interface AssertionVerdict {
 export type Evaluator = (args: Json[], context: AssertionContext) => AssertionVerdict;
 
 /**
- * The §5 vocabulary, by plane — less `structure_matches`, plus `media_map_complete` (DR-10, above).
- * The test suite pins its length and spot-checks names; it does not read koine's §5, so a
- * predicate koine adds has to be noticed by whoever moves the KCS pin.
+ * The §5 vocabulary, under §5's own groups. A citation of koine, never a place to add to: what §5
+ * cannot say belongs in `./extensions.ts`.
  */
 export const ASSERTION_PLANES: Record<string, readonly string[]> = {
   identity: ['no_sameas_across_worlds', 'based_on_exists', 'resolves_to', 'firewall_holds'],
   knowledge: ['claim_in_world', 'claims_converge', 'provenance_present'],
-  media: [
-    'asset_attaches_to',
-    'source_world_is',
-    'analysis_attributed_to_constituent',
-    'media_map_complete',
-  ],
+  media: ['asset_attaches_to', 'source_world_is', 'analysis_attributed_to_constituent'],
   control: [
     'capability_path_exists',
     'cost_within_ceiling',
@@ -77,10 +70,24 @@ export const ASSERTION_PLANES: Record<string, readonly string[]> = {
     'refused',
   ],
   liveness: ['completes', 'always_completes'],
+  determinism: ['structure_matches'],
 };
 
 /** Every name declared above, in declaration order. */
 export const ASSERTION_NAMES: readonly string[] = Object.values(ASSERTION_PLANES).flat();
+
+/**
+ * §5 names this build declares and cannot evaluate, each with the reason a report gives.
+ *
+ * §5 says `structure_matches` is not byte equality and does not say what it does compare, so two
+ * conformant consoles could answer one document differently (koine's blocking delta **R**, in
+ * `scenarios/kcs-format-stress.md`). Choosing a basis here would be agora specifying koine's
+ * predicate. When koine closes R, write the evaluator and delete the entry.
+ */
+export const UNEVALUABLE: Record<string, string> = {
+  structure_matches:
+    'koine has not said which invariants it compares, only that it is not byte equality (KCS delta R)',
+};
 
 const EVALUATORS: Record<string, Evaluator> = {
   completes(args, context) {
@@ -512,36 +519,6 @@ const EVALUATORS: Record<string, Evaluator> = {
     };
   },
 
-  /** KMI delta I: every asset referenced by an NLE projection must resolve to a path. */
-  media_map_complete(args, context) {
-    const [id] = args;
-    const seen = assetsWithId(id, context);
-    if (seen.length === 0) return unseen('asset', id, context);
-    const incomplete = seen.flatMap((sighting) => {
-      const mediaMap = sighting.value.media_map;
-      if (mediaMap === undefined || mediaMap.length === 0) {
-        return [{ sighting, reason: 'has no media_map' }];
-      }
-      return mediaMap
-        .filter(
-          (entry) =>
-            typeof entry.asset !== 'string' ||
-            entry.asset.length === 0 ||
-            typeof entry.path !== 'string' ||
-            entry.path.length === 0,
-        )
-        .map((entry) => ({ sighting, reason: `${String(entry.asset)} has no path` }));
-    });
-    return {
-      ok: incomplete.length === 0,
-      detail:
-        incomplete.length === 0
-          ? `${String(id)} media_map resolves every projected asset to a path`
-          : `${String(id)} media_map is incomplete: ${incomplete.map((item) => item.reason).join(', ')}`,
-      support: support(incomplete.length === 0 ? seen : incomplete.map((item) => item.sighting)),
-    };
-  },
-
   /**
    * KCB delta L: a reference may arrive before its bytes propagate, so a consumer must
    * `fetch` lazily and *tolerate* the miss. Tolerance is only demonstrated by a run that
@@ -603,7 +580,7 @@ const EVALUATORS: Record<string, Evaluator> = {
  *
  * Three tiers, in this order and no other:
  *
- * 1. **KCS §5 vocabulary** — the closed eighteen above (see DR-10 for where they differ from the spec).
+ * 1. **KCS §5 vocabulary** — the closed list above, which is koine's.
  * 2. **Console extensions** (`./extensions.ts`) — the escape hatch KCS §7 open question 1
  *    leans toward, holding only what §5 provably cannot say (finding V-8 of
  *    `koine/scenarios/e2e-live-schema-mutation.md`). §5 is consulted first so an extension
@@ -624,7 +601,9 @@ export function evaluateAssertion(
       ok: false,
       pending: true,
       detail: ASSERTION_NAMES.includes(predicate)
-        ? `${predicate} is KCS §5 vocabulary this build cannot evaluate yet`
+        ? `${predicate} is KCS §5 vocabulary this build cannot evaluate: ${
+            UNEVALUABLE[predicate] ?? 'no evaluator is written'
+          }`
         : `${predicate} is a declared console extension this build cannot evaluate yet`,
       support: [],
     };

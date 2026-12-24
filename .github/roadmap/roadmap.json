@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T21:15:10+00:00",
+  "updated": "2026-12-24T21:20:45+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -719,9 +719,10 @@
       "wave": 3,
       "id": "kcs-structure-matches",
       "title": "Close DR-10: name the structure_matches predicate",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "koine promotability"
+      "source": "koine promotability",
+      "note": "Done when: the console's KCS §5 vocabulary is exactly koine's, name for name and group for group, and a gate that reads koine's §5 fails when they differ; structure_matches is declared and reports pending, never a pass, because koine has not said what it compares (delta R); media_map_complete works as before but is declared a console extension; the docs say so."
     },
     {
       "wave": 3,
@@ -1057,8 +1058,8 @@
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
       "round": 1,
-      "updatedAt": "2026-12-24T21:15:10+00:00",
-      "summary": "The agent card crawl is done after two passing reviews; next is naming the structure_matches predicate"
+      "updatedAt": "2026-12-24T21:20:45+00:00",
+      "summary": "The console's assertion list is now koine's, checked against koine's own text; round 1 is with a fresh reviewer"
     }
   ]
 }

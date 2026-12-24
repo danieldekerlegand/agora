@@ -20,10 +20,10 @@
  * So these are the escape hatch again, and `./versioning.ts`'s reasoning applies unchanged:
  *
  * * §5's vocabulary is a **closed list**, cited to koine and asserted against it by
- *   `assertions.test.ts`. Adding a predicate to it here would be agora re-specifying a
+ *   `vocabulary.test.ts`. Adding a predicate to it here would be agora re-specifying a
  *   ratified contract, which ADR-0001 puts in koine and not in a runtime.
  * * These names are **console extensions**, reported as such (`./extensions.ts` is what
- *   merges the four chapters into the one list `assertions.ts` consults).
+ *   merges the chapters into the one list `assertions.ts` consults).
  * * An unknown predicate still **fails**, and a declared-but-unimplemented extension is still
  *   **pending**. The escape hatch widens what can be said; never what can quietly pass.
  *

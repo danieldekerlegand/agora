@@ -21,8 +21,8 @@ difference between a surface that was examined and one that was missed.
 A second axis matters as much as the verdict, and is carried in its own column below:
 
 **Does anything outside agora already read it?** A shape koine's own gate cites is a live contract
-change; a shape nothing external reads is a proposal that can be argued at leisure. Two
-entries are in the first class today, §1.2 and §1.3.
+change; a shape nothing external reads is a proposal that can be argued at leisure. One
+entry is in the first class today, §1.2.
 
 ---
 
@@ -32,7 +32,7 @@ entries are in the first class today, §1.2 and §1.3.
 |---|---|---|---|
 | 1 | ~~The emitted-exchange (span) vocabulary~~ — **CLOSED 2026-09-12**: koine folded it as KCS 0.4.0 §9 + §5.1, and the surface was rewritten against the ratified text | was `console/src/kcs/spans.ts`; now `console/src/kcs/exchange.ts` + `console/src/kcs/evidence.ts` | No — and there is nothing left to read that koine does not specify |
 | 2 | The KCS run-evidence document and its content address | `console/evidence/kcs-live-run.json`, `console/src/live/evidence.ts`, `console/src/kcs/archive.ts` | **YES — koine's ratification gate cites the path and quotes the `sha256-…`** |
-| 3 | The §5 vocabulary drift: `media_map_complete` in, `structure_matches` out | `console/src/kcs/assertions.ts:63` | **YES — koine wrote it down as finding DR-10 and named the fix as downstream work** |
+| 3 | ~~The §5 vocabulary drift: `media_map_complete` in, `structure_matches` out~~ — **CLOSED 2026-12-24**: the list is koine's §5, and a gate compares them | `console/src/kcs/assertions.ts`, `console/src/kcs/vocabulary.test.ts` | koine's finding DR-10 cites it, and still reads as open there |
 | 4 | How a spend ceiling travels, and how spend is reported back | `clients/sdk/src/openai.ts:40`, `schemas/src/manifest.ts:160`, `provider-router/src/agora_provider_router/router.py:209` | Exported on the one publishable SDK surface; no known external consumer |
 | 5 | The minted-grant wire document | `grants/src/grant.ts:219` | No — the three relying parties are all agora's |
 | 6 | Which key identifies a **provenance** record in a KGP §2 pack | `schemas/src/axes.ts` (`PACK_ID_KEYS.provenance`), `knowledge/src/pack.ts` (`PackAgent.id`) | No known external reader — but any peer's pack is read through it |
@@ -159,24 +159,23 @@ citation would not resolve against it. **This is the entry that cannot wait**, a
 question KCS §7 open question 3 already carries (*"a report-shape question as much as a
 payload-retention one"*) — so koine has the slot open.
 
-### 1.3 The §5 vocabulary drift
+### 1.3 The §5 vocabulary drift — closed 2026-12-24
 
-`ASSERTION_PLANES` (`assertions.ts:63`) declares `media_map_complete`, which KCS §5 names nowhere,
-and omits `structure_matches`, which is what KCS 0.3.0's determinism fold *is*. `assertions.test.ts:91`
-guards the list with `toHaveLength(18)` — and eighteen is coincidentally the size of both lists, so
-the guard passes on a vocabulary that has drifted in two directions at once, while every encoded
-document declares the pinned `kcs_version` (0.3.0 when this was found, 0.4.0 now).
+`ASSERTION_PLANES` declared `media_map_complete`, which KCS §5 names nowhere, and omitted
+`structure_matches`, which is what KCS 0.3.0's determinism fold *is*. The guard was a count of
+eighteen, and both lists held eighteen names. koine recorded it as **DR-10**
+(`koine/scenarios/kcs-format-stress.md`), graded it **High**, and named the repair as downstream
+work: a drift gate against koine's §5.
 
-This is not a discovery. koine already recorded it as **DR-10**
-(`koine/scenarios/kcs-format-stress.md:195`, restated in `conformance-scenario.md:310`), graded it
-**High**, and named the repair: *"Fixing the count gate into a drift gate against koine's §5 is
-downstream work (ADR-0001); unowned today."*
+agora now conforms to §5 as published. `media_map_complete` is a console extension (`media.ts`, §3
+below), `structure_matches` is declared, and `console/src/kcs/vocabulary.test.ts` compares the list
+with koine's text, name for name and group for group. koine may still adopt `media_map_complete`;
+the gate goes red if it does, and the chapter goes.
 
-Listed as BELONGS IN KOINE because the *reconciliation* is koine's call, and there are two
-directions it could go: §5 adopts `media_map_complete`, or agora demotes it to a declared console
-extension beside the four in §3 below and implements `structure_matches`. Either way the count gate
-becomes a drift gate against koine's text — the same shape as `check-koine-pins`. **Unowned here
-too**: this register does not claim it, and no story in this tasklist fixes it.
+One thing is still koine's. §5 says `structure_matches` is not byte equality and does not say what it
+compares (KCS's blocking delta **R**). An evaluator here would have to invent that, so the predicate
+reports **pending**, which never passes, and no encoded scenario asserts it. koine's own documents
+still describe DR-10 as open.
 
 ### 1.4 How a ceiling travels, and how spend comes back
 
@@ -329,7 +328,7 @@ how to be agora.
 
 ## 3. SELF-DECLARED EXTENSION
 
-Four console extension chapters, merged by `console/src/kcs/extensions.ts`. Every one is a
+Five console extension chapters, merged by `console/src/kcs/extensions.ts`. Every one is a
 predicate KCS §5 provably cannot express, each mapped to the koine finding it discharges, each
 filed as **evidence for KCS §7 open question 1** (*"fixed core + an escape hatch"*) rather than as a
 demand on ratified text. §5 stays a closed citation; a name in both lists fails
@@ -342,14 +341,15 @@ pending.
 | `authority.ts` | KCB §3.1 / KMI §7.1 authority boundary | `e2e-multi-authority.md` **MA-11** |
 | `flow.ts` | KCB §4.2 subscription flow | `kcb-subscription-firehose.md` **BP-6** |
 | `posture.ts` | KCB §4.3 autonomy posture | `kcb-cross-owner-posture.md` **AP-1 / AP-7** |
+| `media.ts` | KMI §4.3 NLE media map | `e2e-media-transform.md` delta **I**, `kcs-format-stress.md` **DR-10** |
 
 This is the governed shape, and it is what §1.1 was missing. koine's own §7 open question 1 records
 the mechanism working: *"both sets were built as declared console extensions and reported as such
 rather than smuggled into §5 … that is the leaning working, produced by construction rather than by
 argument."*
 
-**Note the asymmetry that makes §1.3 a real finding:** the extension chapters are scrupulous about
-not touching §5, while §5's own list has quietly gained a name and lost one.
+`media.ts` is the one chapter that began as a drift: its predicate sat in the §5 list until §1.3
+closed.
 
 ---
 
@@ -371,7 +371,7 @@ Named so a reader does not have to wonder whether they were missed:
 ## What this register does and does not commit to
 
 It commits to a verdict per surface, and to the urgency ordering: **§1.2 first** (koine already
-depends on it), then §1.3 to §1.7 at leisure.
+depends on it), then §1.4 to §1.7 at leisure.
 
 It does **not** fix anything. §1.1 closed on 2026-09-12, when koine ratified
 [agora's proposal](koine-adr-kcs-emitted-telemetry.md) as KCS 0.4.0 §9 and §5.1 and the surface was

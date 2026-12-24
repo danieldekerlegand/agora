@@ -1,5 +1,5 @@
 /**
- * The console extensions, in one list — KCS §7 open question 1's escape hatch, all four chapters.
+ * The console extensions, in one list — KCS §7 open question 1's escape hatch, all five chapters.
  *
  * `assertions.ts` needs a single vocabulary to look a predicate up in, and the escape hatch
  * has grown chapters, so the merge lives here rather than in any one of them or in
@@ -19,13 +19,15 @@
  *   `kcb-cross-owner-posture.md` findings **AP-1/AP-7** are the record for. §5's
  *   control-plane group is about spend and reachability, which AP-1 is precisely the axis
  *   the fabric already expressed.
+ * * `./media.ts` — **KMI §4.3**, the NLE media map `e2e-media-transform.md` delta **I**
+ *   requires. §5's media group has no predicate that reads one.
  *
- * All four file their gap the same way — as *evidence for* KCS open question 1 (*"fixed
+ * All five file their gap the same way — as *evidence for* KCS open question 1 (*"fixed
  * core + an escape hatch"*), never as a demand on the spec — and all are held to the
  * same three rules, which is the whole reason they are extensions and not additions:
  *
- * 1. §5's vocabulary stays a **closed list**, cited to koine (`assertions.ts` says where the two
- *    differ). Extending it here would be agora re-specifying a contract
+ * 1. §5's vocabulary stays a **closed list**, cited to koine and compared with it
+ *    (`vocabulary.test.ts`). Extending it here would be agora re-specifying a contract
  *    ADR-0001 puts in koine and not in a runtime.
  * 2. These names are reported **as extensions**, so a reader of a report can see that a
  *    scenario asserted something §5 cannot say.
@@ -42,6 +44,7 @@ import {
 } from './authority.ts';
 import type { Evaluator } from './assertions.ts';
 import { FLOW_ASSERTIONS, FLOW_EVALUATORS, FLOW_NAMES } from './flow.ts';
+import { MEDIA_ASSERTIONS, MEDIA_EVALUATORS, MEDIA_NAMES } from './media.ts';
 import { POSTURE_ASSERTIONS, POSTURE_EVALUATORS, POSTURE_NAMES } from './posture.ts';
 import {
   EXTENSION_ASSERTIONS as VERSIONING_ASSERTIONS,
@@ -55,6 +58,7 @@ export const EXTENSION_ASSERTIONS: Record<string, string> = {
   ...AUTHORITY_ASSERTIONS,
   ...FLOW_ASSERTIONS,
   ...POSTURE_ASSERTIONS,
+  ...MEDIA_ASSERTIONS,
 };
 
 /** Every extension predicate this build declares, chapter by chapter, in declaration order. */
@@ -63,6 +67,7 @@ export const EXTENSION_NAMES: readonly string[] = [
   ...AUTHORITY_NAMES,
   ...FLOW_NAMES,
   ...POSTURE_NAMES,
+  ...MEDIA_NAMES,
 ];
 
 export const EXTENSION_EVALUATORS: Record<string, Evaluator> = {
@@ -70,6 +75,7 @@ export const EXTENSION_EVALUATORS: Record<string, Evaluator> = {
   ...AUTHORITY_EVALUATORS,
   ...FLOW_EVALUATORS,
   ...POSTURE_EVALUATORS,
+  ...MEDIA_EVALUATORS,
 };
 
 /** True when `predicate` is a console extension rather than KCS §5 vocabulary. */
