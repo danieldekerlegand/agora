@@ -22,8 +22,7 @@
  *
  * Every row below names the version in koine's spec header **today**, whatever that spec's status
  * is — or, where it cannot honestly, HOLDS with a declaration that names both versions (see
- * `DECLARED_LAGS`; on 2026-09-12 koine published a revision of all six specs in one day and
- * every row is currently held). All six are **Candidate** — KINP joined at its 0.3.0, KCS at its own,
+ * `DECLARED_LAGS`, whose keys are the rows held today). All six are **Candidate** — KINP joined at its 0.3.0, KCS at its own,
  * and KGP, the last **Ratified** row, at its 0.6.0, which narrowed conformance — and the rule was
  * written to be indifferent to that: a ratified row would be pinned exactly as these are.
  * The rule is uniform on purpose — a mixed table (one row current, another held at its last
