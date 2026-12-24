@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T09:32:53+00:00",
+  "updated": "2026-12-24T09:37:27+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -154,6 +154,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "Gate green incl. Erlang; the KGP lag entry omitted the unlisted-id MUST, and versions.ts still said every row is held"
+        },
+        {
+          "at": "2026-12-24T09:35:13+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done-when met; minors: the trainer's blank-license gap was understated, a test fixture was off-schema, the pins row buried its current state"
         }
       ]
     },
@@ -459,6 +466,14 @@
       "status": "parked",
       "category": "feature",
       "source": "versions.ts KCB row"
+    },
+    {
+      "wave": 2,
+      "id": "trainer-unlabelled-input",
+      "title": "Trainer: an unlabelled base, pack or media input is skipped by the licence union, and all-unlabelled reads as public-domain",
+      "status": "todo",
+      "category": "fix",
+      "source": "found by agora-main (resolve.py union_license, licensing.py union_class)"
     }
   ],
   "loops": [
@@ -469,9 +484,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 2,
-      "updatedAt": "2026-12-24T09:32:53+00:00",
-      "summary": "Round 1: 7/10, 0 blockers, 2 majors, all fixed. Round 2 critic running."
+      "round": 3,
+      "updatedAt": "2026-12-24T09:37:27+00:00",
+      "summary": "Rounds: 7, 8. All five round 2 minors fixed; round 3 critic running."
     }
   ]
 }
