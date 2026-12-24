@@ -69,4 +69,10 @@ describe('binding shim', () => {
     expect(answer).toBeUndefined();
     expect(typeof isNativeIndexActive()).toBe('boolean');
   });
+
+  // CI builds the addon and sets the flag, so there the parity cases above are known to have run
+  // against the Rust index rather than against the fallback standing in for it.
+  it.runIf(process.env.AGORA_REQUIRE_NATIVE_INDEX === '1')('is served by the native index', () => {
+    expect(isNativeIndexActive()).toBe(true);
+  });
 });

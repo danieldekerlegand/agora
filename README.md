@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**5 of 51 items done** — 35 todo · 1 in-progress · 1 review · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-24 17:33.*
+**5 of 51 items done** — 35 todo · 1 in-progress · 1 review · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-24 17:42.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="5 of 51 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `ci-gates-for-real` | 1 | claude-code · cloud session | 2026-12-24 17:33 | First green hosted run (51634439787): koine enforced, Erlang, wasm and PyO3 all ran. Added check-path-index to make check; round 1 critic next. |
+| Backlog waves 2–4, then the UI track | ▶ active | `ci-gates-for-real` | 2 | claude-code · cloud session | 2026-12-24 17:42 | Round 1: 7/10, all seven minors fixed; hosted run and round 2 critic next. merge-koine-catchup awaits the operator. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -53,7 +53,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 1 | `studio-console-merge` | Keep Studio and the console separate, or merge them into one shell | decision | feature | backlog scan 2026-12-23 |
 | 1 | `adopt-replace-list` | Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search) | decision | replace | rosetta DECISIONS (agora) |
 | 2 | `merge-koine-catchup` | Merge feat/pl-agora-koine-catchup: provenance re-copy, KGP held 0.6.0, KCB declared 0.5.9<br>*Merged, gate green, done-when met. Five rounds: 7, 8, 8, 8, 8; no blocker, no major since round 1. Round 5's three minors were fixed after scoring. Operator decides.* · rounds 7 → 8 → 8 → 8 → 8 | review | fix | origin/feat/pl-agora-koine-catchup |
-| 2 | `ci-gates-for-real` | Hosted CI runs the real gates (24/24 runs failed; OTP missing in CI)<br>*Done when: a hosted run on this branch passes make check with a koine checkout beside agora, the Erlang, wasm and PyO3 gates actually run, and CI fails instead of skipping when a toolchain or koine is missing.* | in-progress | fix | rosetta gauntlet-loops/agora.md |
+| 2 | `ci-gates-for-real` | Hosted CI runs the real gates (24/24 runs failed; OTP missing in CI)<br>*Done when: a hosted run on this branch passes make check with a koine checkout beside agora, the Erlang, wasm and PyO3 gates actually run, and CI fails instead of skipping when a toolchain or koine is missing.* · rounds 7 | in-progress | fix | rosetta gauntlet-loops/agora.md |
 | 2 | `roadmap-reconcile` | Mark the 87 row done; record counts 42→45; dates | todo | fix | ROADMAP.md |
 | 2 | `readme-status-stale` | README Status still calls the telemetry reader provisional; console README lists spans.ts as proposed | todo | fix | README.md, console/README.md |
 | 2 | `claude-md-coauthor` | CLAUDE.md commit co-author line is stale | todo | fix | CLAUDE.md |
@@ -163,7 +163,7 @@ Otherwise, clone the repo and install every area's dependencies:
 
 ```sh
 make install    # uv sync + npm install (the Erlang toolchain is optional; its gate skips cleanly)
-make check      # run every area's quality gate — this is what CI runs
+make check      # run every area's quality gate; CI runs this with every toolchain present
 make help       # list all targets — the authoritative list; `make build` produces the SDK +
                 # schemas dists, the console bundle, and the router + trainer wheels
 ```
@@ -278,8 +278,9 @@ there is no public file to link). The engineering reasoning is in [`DESIGN.md`](
 
 ## Status
 
-Every component above is implemented and gated — `make check` runs each area's quality gate and is
-what CI runs — but a few edges are honestly still in progress: the conformance console's
+Every component above is implemented and gated — `make check` runs each area's quality gate. CI
+runs it too, after the roadmap and doc-link checks, with every toolchain and a koine checkout in
+place, and fails where a laptop missing one would skip — but a few edges are honestly still in progress: the conformance console's
 control-plane telemetry reader is provisional, so a conformance predicate that needs emitted
 telemetry currently reports `pending` rather than passing; the trainer implements everything KFT
 asks of a `finetune` provider and now **trains the small end** — one `modality × method` pair
