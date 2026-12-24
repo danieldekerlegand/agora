@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T18:13:44+00:00",
+  "updated": "2026-12-24T18:16:17+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -238,7 +238,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "ROADMAP.md",
-      "note": "Done when: every count, date and phase status in ROADMAP.md matches tasks/chief/completed and git."
+      "note": "Done when: every count, date and phase status in ROADMAP.md matches tasks/chief/completed and git.",
+      "rounds": [
+        {
+          "at": "2026-12-24T18:15:27+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 4,
+          "note": "Counts right; legend, version policy and four finished phases still described the old state as current"
+        }
+      ]
     },
     {
       "wave": 2,
@@ -247,7 +256,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "README.md, console/README.md",
-      "note": "Done when: no README or on-screen text calls the ratified exchange record provisional, proposed or un-ratified, or names spans.ts as a live file."
+      "note": "Done when: no README or on-screen text calls the ratified exchange record provisional, proposed or un-ratified, or names spans.ts as a live file.",
+      "rounds": [
+        {
+          "at": "2026-12-24T18:15:27+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "README overclaimed: structure_matches (koine DR-10) is not implemented; docs index and ADR banner still said proposed"
+        }
+      ]
     },
     {
       "wave": 2,
@@ -561,9 +579,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-24T18:10:38+00:00",
-      "summary": "ci-gates-for-real: 7, 8, 8, 8, 9, in review. Both it and merge-koine-catchup await the operator before the UI track opens. Now the roadmap and README truth rows."
+      "round": 2,
+      "updatedAt": "2026-12-24T18:16:17+00:00",
+      "summary": "Truth rows round 1: roadmap 5, READMEs 6; all 6 majors and the minors fixed, round 2 critic next. merge-koine-catchup (8s) and ci-gates-for-real (last 9) await the operator."
     }
   ]
 }

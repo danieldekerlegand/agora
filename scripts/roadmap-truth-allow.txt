@@ -29,18 +29,9 @@
 # records `req_llm` as unevaluated.
 75-encode-scenarios-as-kcs
 
-# KCS observability. Both tasklists MERGED — `55` shipped the `ObservedSpan` shape
-# and the §5 control-plane vocabulary, `82` sorted the uncontracted surfaces, took
-# the vocabulary back to koine as a draft ADR, and made the gated-ship report name
-# it on every run. The row's own last sentence states what remains: "Closes when
-# koine folds the clause and `spans.ts` is rewritten against it." No ratified KCS
-# emitted-telemetry extension exists, and folding one is not this repo's act.
-55-kcs-observability-rewrite
-
-# The same koine fold, plus the standing *Gate-declaration tracking* row, which
-# names `82` as the tasklist that built the reporting and stays open because the
-# watch itself is ongoing: every tasklist that says it is gated on koine gets a
-# verdict once it ships. A watch closes when there is nothing left to watch.
+# The standing *Gate-declaration tracking* row names `82` as the tasklist that built the
+# reporting, and stays open because the watch itself is ongoing: every tasklist that
+# says it is gated on koine gets a verdict once it ships.
 82-take-the-span-vocabulary-back-to-koine
 
 # Phase E — retire the Python router. The tasklist merged and answered precondition
@@ -52,9 +43,7 @@
 
 # Added 2026-09-15, verified by reading the row it exempts.
 
-# The koine pins — three HELD, three CLOSED. `910` closed three of the six (the KCS
-# §9 exchange record, KFT 0.8.0's audio token, KGP 0.6.0's arg_types fold), and the
-# row says so. What remains is the other three — KINP 0.5.0, KMI 0.3.6…0.3.8 and KCB
-# 0.5.x — each a dated DECLARED_LAGS entry the row itself names as unowned and
-# needing a tasklist. The row tracks the pins, not the tasklist that closed half.
+# The koine pins — four HELD, two current. `910` closed KCS 0.4.0, KFT 0.8.0 and
+# KGP 0.6.0; KGP has since moved again. What remains is KINP, KGP, KMI and KCB, each a
+# dated DECLARED_LAGS entry. The row tracks the pins, not the tasklist that closed some.
 910-extend-the-two-encodings-that-predate-their-folds

@@ -148,7 +148,7 @@ function SpecPanel({ view }: { view: SpecView }) {
  * The two versions sit side by side rather than being reconciled — a participant on a spec
  * this build does not speak is a real and ordinary state of a fabric, and where `@agora/schemas`
  * states no rule to settle it the verdict says `unjudged` and leaves the judging to the reader.
- * A contract this build pins no version for (KMI) shows the blank it actually has.
+ * A contract advertised without a version (usually KMI) shows the blank it actually has.
  */
 function ContractRow({ contract, check }: { contract: SpecAdvertisement; check: ContractCheck | undefined }) {
   return (

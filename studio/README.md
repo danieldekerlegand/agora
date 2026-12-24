@@ -202,8 +202,8 @@ they populate everything else here — they describe a fabric, and every view re
 > the files are `src/messages.ts` + `src/MessageViewer.tsx` and `src/analytics.ts` +
 > `src/Analytics.tsx`, and all four were also missing from the module table above. (The
 > section then said the telemetry shape was un-ratified, which stopped being true on 2026-09-12.)
-> `README.md` carried the same stale "planned" reading of Studio as a whole
-> and is corrected in the same change.
+> `README.md` carried the same stale "planned" reading of Studio as a whole and is corrected in the
+> same change.
 
 ## What a participant says it is
 
@@ -231,8 +231,9 @@ cache (KCB §3):
 
 The version a participant declares and the version this build pins sit side by side rather than
 being reconciled — a peer on a spec this build does not speak is an ordinary state of a real
-fabric, and it is the reader's to judge. This build pins no KMI version at all
-(`schemas/src/versions.ts`), and the viewer shows that blank as a blank.
+fabric, and it is the reader's to judge. A participant that
+advertises a contract without stating a version (KMI, usually, by the plane it types its ports with)
+shows a blank beside this build's pin.
 
 ### …and whether it holds up
 

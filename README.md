@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**5 of 52 items done** — 34 todo · 2 in-progress · 2 review · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-24 18:13.*
+**5 of 52 items done** — 34 todo · 2 in-progress · 2 review · 6 decision owed · 1 blocked · 2 parked · 5 done. *Updated 2026-12-24 18:16.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="5 of 52 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `roadmap-reconcile` | 1 | claude-code · cloud session | 2026-12-24 18:10 | ci-gates-for-real: 7, 8, 8, 8, 9, in review. Both it and merge-koine-catchup await the operator before the UI track opens. Now the roadmap and README truth rows. |
+| Backlog waves 2–4, then the UI track | ▶ active | `roadmap-reconcile` | 2 | claude-code · cloud session | 2026-12-24 18:16 | Truth rows round 1: roadmap 5, READMEs 6; all 6 majors and the minors fixed, round 2 critic next. merge-koine-catchup (8s) and ci-gates-for-real (last 9) await the operator. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -54,8 +54,8 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 1 | `adopt-replace-list` | Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search) | decision | replace | rosetta DECISIONS (agora) |
 | 2 | `merge-koine-catchup` | Merge feat/pl-agora-koine-catchup: provenance re-copy, KGP held 0.6.0, KCB declared 0.5.9<br>*Merged, gate green, done-when met. Five rounds: 7, 8, 8, 8, 8; no blocker, no major since round 1. Round 5's three minors were fixed after scoring. Operator decides.* · rounds 7 → 8 → 8 → 8 → 8 | review | fix | origin/feat/pl-agora-koine-catchup |
 | 2 | `ci-gates-for-real` | Hosted CI runs the real gates (24/24 runs failed; OTP missing in CI)<br>*Hosted CI is green with koine, Erlang, wasm and PyO3 all run, and fails when anything skips. Five rounds: 7, 8, 8, 8, 9; one 9 where two in a row are needed. Operator decides.* · rounds 7 → 8 → 8 → 8 → 9 | review | fix | rosetta gauntlet-loops/agora.md |
-| 2 | `roadmap-reconcile` | Mark the 87 row done; record counts 42→45; dates<br>*Done when: every count, date and phase status in ROADMAP.md matches tasks/chief/completed and git.* | in-progress | fix | ROADMAP.md |
-| 2 | `readme-status-stale` | README Status still calls the telemetry reader provisional; console README lists spans.ts as proposed<br>*Done when: no README or on-screen text calls the ratified exchange record provisional, proposed or un-ratified, or names spans.ts as a live file.* | in-progress | fix | README.md, console/README.md |
+| 2 | `roadmap-reconcile` | Mark the 87 row done; record counts 42→45; dates<br>*Done when: every count, date and phase status in ROADMAP.md matches tasks/chief/completed and git.* · rounds 5 | in-progress | fix | ROADMAP.md |
+| 2 | `readme-status-stale` | README Status still calls the telemetry reader provisional; console README lists spans.ts as proposed<br>*Done when: no README or on-screen text calls the ratified exchange record provisional, proposed or un-ratified, or names spans.ts as a live file.* · rounds 6 | in-progress | fix | README.md, console/README.md |
 | 2 | `claude-md-coauthor` | CLAUDE.md commit co-author line is stale | todo | fix | CLAUDE.md |
 | 2 | `prior-art-reverify` | 90-day prior-art re-check (due 2026-11-11); triage the 11 watched gateways<br>*Newest: NeuralTrust/TrustGate (2026-12-22). Emphasise budget semantics, KCS and KINP over routing.* | todo | fix | ROADMAP Ongoing; rosetta COMPETITORS |
 | 2 | `studio-endpoint-transports` | Studio: endpointFor sees only mcp/a2a, so other transports read 'unwatchable' | todo | fix | issue #1 |
@@ -242,7 +242,7 @@ Each component is an independent service you can run on its own.
 | **translation engine** | [`translation/`](translation/README.md) | Translates knowledge and media between a canonical graph shape and the formats on either side of a bridge. One core, several front-ends (WebAssembly, native Python binding, HTTP service). |
 | **conformance console** | [`console/`](console/README.md) | A scenario runner + UI that drives real connections between services and asserts the guarantees held. An observer, not a hub. |
 | **Studio** | [`studio/`](studio/README.md) | The topology/observability UI shell: a live graph of participants and their MCP/A2A connections, per-connection health, a spec viewer, an animated message viewer and analytics dashboards. Ships with **no** cast — you hand it a config. An observer, not a hub. |
-| **trainer** | [`trainer/`](trainer/README.md) | The general-purpose model fine-tuning capability: KFT admission, the egress/license gates, placement, spend metering, telemetry, lineage and registration — **but no training engine**. agora imports no training framework and runs one out of process behind a configured launcher ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md)); with none configured it advertises every modality as `unavailable` and refuses jobs in the KFT §8.1 vocabulary rather than pretending to train. Specialized, corpus-specific finetuners run as their own services. |
+| **trainer** | [`trainer/`](trainer/README.md) | The general-purpose model fine-tuning capability: KFT admission, the egress/license gates, placement, spend metering, telemetry, lineage and registration. It imports no training framework: an engine runs out of process behind a configured launcher ([ADR-0001](docs/decisions/adr-0001-trainer-engine-out-of-process.md)), and the reference one trains small `text-generation` × `dpo` jobs. With none configured it advertises every modality as `unavailable` and refuses jobs in the KFT §8.1 vocabulary rather than pretending to train. Specialized, corpus-specific finetuners run as their own services. |
 | **client SDK** | [`clients/sdk/`](clients/sdk/README.md) | `@agora/sdk` — one install for a participant: serve an AgentCard carrying a KCB manifest, find a peer, get an **address** you dial yourself. |
 | **schemas** | [`schemas/`](schemas/README.md) | `@agora/schemas` — the shared manifest schemas and protocol types every area (and the SDK) is built on. |
 
@@ -284,8 +284,9 @@ runs it too, after the roadmap and doc-link checks, with every toolchain and a k
 place, and fails where a laptop missing one would skip. A few edges are still in progress:
 
 - **Conformance console.** It reads the exchange record koine ratified (KCS 0.4.0 §9) and
-  evaluates every KCS §5 predicate. A call between two other peers is still visible only when the
-  serving provider emits a record of it.
+  evaluates every KCS §5 predicate except `structure_matches`, which it does not implement yet
+  (koine's DR-10). A call between two other peers is visible only when one of them emits a record
+  of it on a stream the console watches.
 - **Trainer.** It implements everything KFT asks of a `finetune` provider and **trains the small
   end**: one `modality × method` pair (`text-generation` × `dpo`) runs on a bound engine out of
   process, inside an envelope the manifest publishes. Every job outside that pair or past that

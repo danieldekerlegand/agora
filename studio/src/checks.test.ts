@@ -135,8 +135,8 @@ describe('a document that does not conform', () => {
 
 describe('what nobody stated a rule for', () => {
   it('is unjudged rather than passed, where the schemas package states no version rule', () => {
-    // The participant types its ports with a plane, which is how it advertises KMI — and this
-    // build pins no KMI version, so there is nothing to check it against and nothing is claimed.
+    // The participant types its ports with a plane, which is how it advertises KMI — and states
+    // no version, so there is nothing to check and nothing is claimed.
     const kmi = checkContract({ spec: 'kmi', evidence: ['manifest.produces[0].plane'] });
     expect(kmi.verdict).toBe('unjudged');
     expect(kmi.reasons.join(' ')).toContain('no version declared');

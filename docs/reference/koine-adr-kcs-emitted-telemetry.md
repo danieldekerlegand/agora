@@ -1,6 +1,8 @@
 # The emitted-exchange record — a draft ADR proposed to koine
 
-> **Status:** Proposed (a draft **for koine**, not filed there) · **Updated:** 2026-08-26 · **Owner:** agora
+> **Status:** **Ratified by koine 2026-09-12** as KCS 0.4.0 §9 (the exchange record) and §5.1
+> (evidence precedence). Below is the proposal as written on 2026-08-26, kept as the record; agora
+> now reads koine's text (`console/src/kcs/exchange.ts`), not this one · **Owner:** agora
 
 **What this is.** The contract half that
 [the sorted register](uncontracted-surfaces.md) §1.1 found missing: agora ships an observability

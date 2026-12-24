@@ -17,10 +17,8 @@
 > now fails when a merged tasklist is unnamed here or shown as open; the counts and prose above are
 > still checked by hand.
 
-This is the single canonical roadmap for agora. It is the first consolidated roadmap for the
-repo, synthesized from the README, `DESIGN.md`, `CLAUDE.md`, the `docs/` decision records, and the
-four completed Chief tasklists. Component-level detail stays in each area's `README.md` and in the
-reference docs linked below.
+This is the single canonical roadmap for agora: the plan and what each piece of it delivered.
+Component-level detail stays in each area's `README.md` and in the reference docs linked below.
 
 ---
 
@@ -72,12 +70,18 @@ into `make check` (what CI runs):
   real MCP/A2A links; content-addressed, archivable reports.
 - **trainer** (`trainer/`, Python) — the **general** KFT `finetune` capability (specialized
   finetuners run as their own services; the registry disambiguates).
-- **client SDK + starter** (`clients/sdk/` + `examples/participant-starter/`, TS) — `@agora/sdk`,
-  the one publishable surface, plus the ~20-line copy-and-run participant.
+- **grant issuer** (`grants/`, TS) — mints, signs and publishes the KCB §5 capability grants;
+  relying parties enforce them.
+- **Agora Studio** (`studio/`, TS + React) — the topology/observability UI shell. Ships with no
+  cast.
+- **client SDK + examples** (`clients/sdk/` + `examples/`, TS) — `@agora/sdk`, the one publishable
+  surface, plus the ~20-line copy-and-run participant and the thin local-inference cast.
+- **service plumbing** (`service-http/`, TS) — the four control-plane services' shared `node:http`
+  helpers. Private; transport only.
 - **schemas** (`schemas/`, TS) — `@agora/schemas`, shared manifest schemas / protocol types; the
   koine spec versions are pinned once here and asserted across every language gate.
 
-**Chief program:** 45 records — **44 merged**, **1 retired** (`57`), **0 active** (measured 2026-12-24). The US-AG1–4 bootstrap and bands `10`–`40` built the core; `41`–`87` are the second act below; `900`/`901` are the dead-code and docs sweeps, and `910` closed the September koine pins. ~~4/4 built-program tasklists merged (`10`, `20`, `30`, `40`); 19 proposed forward tasklists authored (`tasks/chief/*.json`, `passes:false`, unrun) — pending a run, not merged, of which 1 parked.~~ *(stale since 2026-08-25 — every one of them ran.)*
+**Chief program:** 45 records — **44 merged**, **1 retired** (`57`), **0 active** (measured 2026-12-24). The US-AG1–4 bootstrap and bands `10`–`40` built the core; `41`–`87` are the second act below; `900`/`901` are the dead-code and docs sweeps, and `910` closed the September koine pins.
 
 ---
 
@@ -86,19 +90,17 @@ into `make check` (what CI runs):
 One list, everything: shipped, in-progress, and planned. Two axes run through agora — a
 **contract-coverage** axis (a running surface for each koine spec) and a **build-vs-adopt /
 platform** axis (the Chief-driven work that stands those surfaces on established tools) — so the
-shipped work is shown as those two tracks; the mined-but-unbuilt "second act" follows as Phases
+first shipped work is shown as those two tracks; the "second act", which has since run, follows as Phases
 `A`–`H`, and the **Ongoing** and **Loose wishlist** blocks close it out. Status legend:
 **✅ complete/merged · 🚧 partial / in-progress / cutover-blocked · ⬜ planned**. The Tasklist column
 is the Chief tasklist that delivered a row (✅ merged), the pre-Chief bootstrap program that did
-(US-AG1–4), or the *(proposed)* tasklist that would.
+(US-AG1–4), or "—" where none owns it.
 
-> The completed Chief bands are `10`–`40` (4/4 merged); the router/registry/resolver surfaces
-> predate that program and were built by the **US-AG1–4 bootstrap** (see `progress.txt`), which
-> has no completed `NN-*.json` record of its own. Proposed second-act tasklists are numbered
-> `chief/41`, `chief/50`–`57` (Phases A–F; `58` retired as subsumed by `70`), `chief/60`–`66` (Phase G — Agora Studio),
-> `chief/67`–`68` (Phase H — trust & hardening), and `chief/69`–`72` (Phase B correction + Phase B2
-> verified-defect closure), chosen to not collide with the merged bands or the cross-repo
-> `agora:80`/`agora:90` references in `CLAUDE.md` / `trainer/README.md`.
+> The router/registry/resolver surfaces predate the Chief program and were built by the
+> **US-AG1–4 bootstrap** (see `progress.txt`), which has no completed `NN-*.json` record of its own.
+> The bands that followed: `10`–`40` (the build program), `41` and `50`–`57` (Phases A–F; `57`
+> retired, `58` subsumed by `70`), `60`–`66` (Phase G), `67`–`68` (Phase H), `69`–`72` (Phases B and
+> B2), `73`–`87` and `910` (named in the rows they delivered), `900`/`901` (sweeps).
 
 ### Chief build program (bands 10–40) — ✅ complete (4/4 merged)
 
@@ -222,8 +224,8 @@ something sends it* — `52` is breadth **on top of** a transport, never instead
 > supervised OS process: a *port, not a NIF*, so no third-party wire code can take down the node).
 > LiteLLM lives only in the **superseded Python router**, behind `AGORA_LITELLM=1`, where it makes
 > **3 of 7** vendors dialable (2 when this note was written; `chief/51` US-1 added runway video).
-> So the canonical path is **ahead** of the borrowed one — 8
-> `(vendor,modality)` pairs to 3 — and `chief/52`, not `chief/51`, is the vendor-breadth path of
+> So the canonical path is **ahead** of the borrowed one — 16
+> `(vendor,modality)` pairs since `chief/52`, 8 when this note was written — and `chief/52`, not `chief/51`, is the vendor-breadth path of
 > record. **The code is right**: LiteLLM cannot embed in the BEAM without a Python sidecar or a
 > NIF, and either costs a differentiator — and **LiteLLM 1.82.7/1.82.8 were backdoored on PyPI in
 > March 2026**, which is why the optional extra stays optional, pinned, and off. `chief/69` lands
@@ -270,25 +272,24 @@ thing.
 | ✅ | **Hard budget ceilings are no longer a differentiator** — LiteLLM now ships dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`, so the N4 finding is superseded. Re-date it rather than delete it, and restate the four claims that **do** survive: the **`unpriced`-never-passes-a-ceiling rule** (LiteLLM's `cost_per_token` returns `(0,0)` for an unmapped model — *free* where it means *unknown*, i.e. fail-**open**), **`budget_units` denomination**, **non-text `measure()`**, and the **always-completes terminal rung** (no surveyed gateway has one) · S | `chief/71-budget-differentiator-honesty` *(merged `5c9886c`)* |
 | ✅ | **KCB extension URI migration** — `https://koine.dev` is **unregistered** (verified 2026-08-11) and is the manifest extension URI; koine moves it to `w3id.org/koine/…` with a dual-accept window. agora pins the old string in **six** places, including the **byte-for-byte conformance corpus** that must be regenerated, not hand-edited · M, cross-repo | `chief/72-kcb-extension-uri-migration` *(merged `9d3d07e`, after `koine:75`)* |
 
-*Depends on:* `72` is parked on `koine:75-w3id-namespace-migration` (migrating to a guessed URI would be a second defect) — *unparked and done: `koine:75` merged `dcc0ec3`, `72` merged `9d3d07e`.* `70` subsumed `chief/58`, which is now **retired** (file removed). `70` and `72` both move pinned constants across all three languages, so they share a conflict domain and must not co-schedule. Source: the 2026-08 prior-art sweep's *Verified defects* table.
+*Depends on:* `72` waited on `koine:75-w3id-namespace-migration` (merged `dcc0ec3`), because migrating to a guessed URI would have been a second defect; it merged `9d3d07e`. `70` subsumed `chief/58`, which is now **retired** (file removed). `70` and `72` both move pinned constants across all three languages, so they share a conflict domain and must not co-schedule. Source: the 2026-08 prior-art sweep's *Verified defects* table.
 
 ### Phase C — KCB endpoint surface (MCP / A2A) — ✅ complete, 1/1 (scale: M)
 
-The router manifest advertises **no** `mcp`/`a2a` keys "until they exist" (an advertised address is
-a promise a peer will dial directly, ADR-0001 §3). Stand up the MCP/A2A server endpoints **and**
-advertise them **atomically** — `test_manifest.py` pins the endpoint key set precisely so a future
-story must add the server and the advertisement together.
+The router serves MCP and A2A endpoints and its manifest advertises both. They landed in one change,
+because an advertised address is a promise a peer will dial directly (ADR-0001 §3);
+`test_manifest.py` pins the endpoint key set so the server and the advertisement move together.
 
 | Status | Milestone | Tasklist |
 |---|---|---|
 | ✅ | Serve MCP/A2A endpoints on the provider-router and add them to the KCB manifest in the same change, re-pinning the manifest key set · M | `chief/54-mcp-a2a-endpoint-surface` *(merged `33c9b33`)* |
 
-> ⚠️ **Name the target revisions before building this.** **MCP's 2026-07-28 revision is a breaking
+> **Written before the build, kept as the reason `54` names its target revisions.** **MCP's 2026-07-28 revision is a breaking
 > change** — stateless core (no `initialize`, no session id, per-request `_meta`) plus a mandatory
 > **`server/discover`** — and MCP's own suite treats the two wires as non-interchangeable. Likewise
 > **A2A v1.0** replaced the v0.x top-level `"url"` with **`supported_interfaces[]`**
-> (`AgentInterface{url, protocol_binding}`). Both belong in `chief/54`'s acceptance criteria as an
-> explicit target revision, not an implicit one; koine's contract-side pin table is
+> (`AgentInterface{url, protocol_binding}`). `chief/54` was to
+> name both as explicit targets; koine's contract-side pin table is
 > `koine:76-upstream-standards-pins`.
 
 *Depends on:* none in-repo. Source: `progress.txt` US-AG3.
@@ -325,9 +326,9 @@ and both routers stay green.
 
 This phase was scoped to one lagging pin (`SPEC_VERSIONS.kgp` at `0.4.0` vs koine's `0.5.0`). The
 2026-08 sweep found **four** lagging pins plus a missing sixth spec, and — the real hole — that no
-gate anywhere compares agora's pins to **koine**; the three language constants are asserted only
-against each other, so they can agree perfectly on a version koine left behind. All of it is
-`chief/70`'s work; nothing is left in this phase of its own.
+gate compared agora's pins to **koine**: the three language constants were asserted only against
+each other, so they could agree perfectly on a version koine had left behind. `chief/70` closed all
+of it, and `make check-koine-pins` is that gate.
 
 | Status | Milestone | Tasklist |
 |---|---|---|
@@ -336,9 +337,9 @@ against each other, so they can agree perfectly on a version koine left behind. 
 
 **The candidate-version policy — track-current, ratified or candidate alike.** Stated in full next
 to the pins (`schemas/src/versions.ts`), summarized here because it governs every future row of this
-phase: each pin names the version in koine's spec header **today**, whatever that spec's status is —
-four of six are Candidate and are pinned exactly as the two Ratified ones are. A mixed table would
-state no rule at all, leaving nobody able to tell a decision from an oversight. The reasoning: koine
+phase: each pin names the version in koine's spec header, whatever that spec's status is (all six are
+Candidate today), or **holds** with a `DECLARED_LAGS` entry saying what is missing — four do. A
+table pinned by status would state no rule at all, leaving nobody able to tell a decision from an oversight. The reasoning: koine
 publishes exactly one text per spec (a hold-at-ratified pin names a document no reader can
 retrieve); each candidate spec's re-ratification path *is* runtime work, so a commons that waits for
 ratification blocks the ratification waiting on it; and candidate means "not yet re-validated", not
@@ -348,9 +349,9 @@ four languages plus fixtures — is accepted, and the drift gate is what makes i
 everything but a different major (`resolver/src/grounding.ts`), so a producer that moved first is
 never rejected; KCB manifests and KCS scenarios refuse a different pre-1.0 *minor*
 (`isCompatibleKcbVersion` / `isCompatibleKcsVersion`), so those rows move their fixtures in the same
-change; KINP/KMI/KFT have no predicate at all, so their pins govern what agora emits. One deliberate
-deviation is on the register: agora still emits the legacy KCB extension-URI root, ending when
-`chief/72` lands and no later than KCB 0.6.0.
+change; KINP/KMI/KFT have no predicate at all, so their pins govern what agora emits. agora emits
+the `w3id.org` KCB extension URI (`chief/72`) and still accepts the legacy one, as KCB §2.3
+requires until 0.6.0.
 
 *Depends on:* nothing — KGP re-ratification is explicitly *not* a precondition under the policy
 above. Sources: `progress.txt` US-1/US-2, the 2026-08 prior-art sweep's *Verified defects* table.
@@ -373,22 +374,20 @@ inventing a new control plane.
 | ✅ | UI shell / backbone — the app scaffold with **no preconfigured apps/services/connections**; participants come only from the user's own config (rosetta is the internal dogfood, per rosetta's roadmap); source-first TS + React alongside `console/` · M | `chief/60-studio-ui-backbone` *(merged `e9ac708`)* |
 | ✅ | Live topology graph — nodes = AI apps/services, edges = MCP/A2A connections (internal + external), discovered via the KCB `registry/` (addresses, cross-plane paths) and `resolver/` KINP identities · L | `chief/61-studio-topology-graph` *(merged `e3ce875`)* |
 | ✅ | Connection monitoring — per-connection health/status, uptime, and error surfaces over the real MCP/A2A links (never relayed) · M | `chief/62-studio-connection-monitoring` *(merged `bc9b9d7`)* |
-| ✅ | On-the-wire message viewer **with animation** — messages flowing between services animated along the graph edges in real time, with payload inspection, read from the `console/src/kcs/exchange.ts` exchange-record reader — **after `chief/55`** (Phase D), so the viewer is built on the ratified emitted-telemetry shape, not the provisional `ObservedSpan` shape Phase D replaces · L — *built on `55`'s `ObservedSpan`, which is agora's own shape, not a ratified one (see Phase D)* | `chief/63-studio-message-viewer-animated` *(merged `e8ee2ca`)* |
-| ✅ | Analytics & reporting dashboards — traffic, latency, cost (router cost-estimation), and capability-usage across the network — **after `chief/55`** (Phase D), same rationale as the message viewer · M — *same caveat as the viewer* | `chief/64-studio-analytics-dashboards` *(merged `55bc456`)* |
+| ✅ | On-the-wire message viewer **with animation** — messages flowing between services animated along the graph edges in real time, with payload inspection, read from the `console/src/kcs/exchange.ts` exchange-record reader — **after `chief/55`** (Phase D), · L — *built on `55`'s `ObservedSpan`; since `910` it reads KCS §9's ratified record (see Phase D)* | `chief/63-studio-message-viewer-animated` *(merged `e8ee2ca`)* |
+| ✅ | Analytics & reporting dashboards — traffic, latency, cost (router cost-estimation), and capability-usage across the network — **after `chief/55`** (Phase D) · M — *same change of record as the viewer* | `chief/64-studio-analytics-dashboards` *(merged `55bc456`)* |
 | ✅ | Spec-definition viewer — render the koine contracts each participant advertises (KINP/KGP/KCB/KMI/KCS/KFT) plus its AgentCard/manifest, validated by `@agora/schemas` · M | `chief/65-studio-spec-viewer` *(merged `47da5cc`)* |
 | ✅ | Runnable example setups — several example topologies with *thin* AI app/service examples (barely more than local-inference wrappers) so a user sees Studio populated without wiring their own; consumes the published `@agora/sdk`, never imported by it · M | `chief/66-studio-example-setups` *(merged `9042002`)* |
 
-*Depends on:* rosetta (the internal/proprietary test setup that dogfoods this UI — see rosetta's roadmap) and koine specs (the KINP/KGP/KCB/KMI/KCS/KFT contracts the spec-definition viewer renders). The telemetry-reading rows (`63`, `64`) additionally depend on `chief/55-kcs-observability-rewrite` (Phase D) so Studio never ships on a provisional shape — which is now true rather than pending: it reads KCS 0.4.0 §9's `ExchangeRecord`. Reads existing surfaces: `registry/`, `resolver/`, `console/src/kcs/exchange.ts`, `schemas/`.
+*Depends on:* rosetta (the internal/proprietary test setup that dogfoods this UI — see rosetta's roadmap) and koine specs (the KINP/KGP/KCB/KMI/KCS/KFT contracts the spec-definition viewer renders). The telemetry-reading rows (`63`, `64`) read KCS 0.4.0 §9's `ExchangeRecord`. Reads existing surfaces: `registry/`, `resolver/`, `console/src/kcs/exchange.ts`, `schemas/`.
 
 ### Phase H — Control-plane trust & local-tier hardening — ✅ complete, 2/2 (scale: M)
 
-Two runtime-commons gaps promoted from prose. The **grant issuer** is the missing service half of
-koine KCB §5: agora holds the relying-party half everywhere (`apr_grant.erl`, the trainer's
-`Grant`, the `grants_required` manifest shape) while issuance/rotation/ceiling policy — which KCB
-places in "the control-plane host's infra" — has no reference runtime anywhere; downstream
-enforcement (`pinakes:111-grant-enforcement-and-budget-ceilings`) explicitly waits on it. The
-**local-backend hardening** row is the wishlist's Ollama-default item made executable — it touches
-the always-completes ladder's correctness, so it re-proves the §2.3 guards on every path it touches.
+Two runtime-commons gaps promoted from prose. The **grant issuer** (`grants/`) is the service half of
+koine KCB §5: agora already held the relying-party half (`apr_grant.erl`, the trainer's `Grant`, the
+`grants_required` manifest shape), and issuance, rotation and ceiling policy had no reference
+runtime until `67`. The **local-backend hardening** row was the wishlist's Ollama-default item — it
+touches the always-completes ladder's correctness, so it re-proved the §2.3 guards on every path.
 
 | Status | Milestone | Tasklist |
 |---|---|---|
@@ -416,7 +415,7 @@ every repo in this ecosystem is currently measured NOT to do. The stream belongs
 | Status | Milestone | Tasklist |
 |---|---|---|
 | 🚧 | **Cutover readiness watch** — both routers stay byte-identical green (a change to the router's external contract lands in both or neither) and the conformance corpus stays *live*, until Phase E's four preconditions trigger. The preconditions' state is read from [`§5`](docs/archive/router-hand-built-behaviours.md), never restated here — **one of the four (#4, the wire-reachable sidecar) is now MET by measurement rather than by waiting, as of 2026-09-10; the other three are not, so the watch continues unchanged** | — |
-| 🚧 | **Vendor/adapter breadth** — keep widening the canonical Rust `wire` codec, or adopt `req_llm` instead if the Phase B evaluation (`chief/75`) says the maintained 21-provider tree beats hand-writing the eighth codec; either way the differentiators stay hand-built (feeds Phase B). *(2026-09-11: that evaluation was never authored — see Phase B; `52` took the hand-written road to 16 pairs without it)* | — |
+| 🚧 | **Vendor/adapter breadth** — keep widening the canonical Rust `wire` codec, or adopt `req_llm` instead if the Phase B evaluation says the maintained 21-provider tree beats hand-writing more; either way the differentiators stay hand-built (feeds Phase B). *(2026-09-11: that evaluation was never authored — see Phase B; `52` took the hand-written road to 16 pairs without it)* | — |
 | 🚧 | **Re-verify the competitive claims** — every dated comparison in `docs/explanation/prior-art.md`, `docs/explanation/spike-litellm-leaf.md` and `docs/archive/router-hand-built-behaviours.md` is re-checked **every 90 days, and before any tasklist that cites one** (last sweep 2026-08-11 → **next due 2026-11-11**), and each claim is then **re-dated or retired** — an undated comparison in those three docs is a defect. The LiteLLM budget claim already went stale once (Phase B2 `chief/71`). The outward-facing twin of *Contract-version tracking* below: that row tracks the contracts agora implements, this one tracks the field agora measures itself against, and both fail the same way — silently, by a fact moving while the prose sits still | — |
 | 🚧 | **Contract-version tracking** — as koine specs revise, bump `schemas/src/versions.ts` and keep every language gate asserting against it in lockstep (feeds Phase F). Paired with *Re-verify the competitive claims* above; the difference is that this one is **gated** (`make check-koine-pins` fails on a lagging row) where the comparisons are re-checked on a cadence, because no gate can read somebody else's release notes | — |
 | 🚧 | **Gate-declaration tracking** — every tasklist that says it is gated on koine gets a verdict once it ships, in `GATE_DECLARATIONS` (`schemas/src/conformance/gated-ship-report.ts`, `make check-gated-ships`): RATIFIED, SHIPPED AHEAD (reported loudly, never blocked — with the proposal that closes it), or NOT A SURFACE GATE. The third member of the family above: *Contract-version tracking* watches a **version** that outran koine, this one watches a **clause that was never written** — agora:55 declared its gate and shipped `ObservedSpan` anyway, unnoticed for weeks (`docs/reference/uncontracted-surfaces.md` §1.1) | `chief/82-take-the-span-vocabulary-back-to-koine` |
@@ -434,37 +433,16 @@ Smaller open threads noted across the docs, each with a known site, none big eno
 ## Chief Tasklist Status
 
 - **Measured 2026-12-24, not carried forward.** [`tasks/chief/completed/`](tasks/chief/completed/) holds **45** records: **44 merged**, every `mergedToMain` an ancestor of `main` — bands `10`–`40` (4), `41`, `50`–`56`, `60`–`87` (29; two are numbered `86`), `900`, `901`, `910` — and **1 retired**, `57-python-router-retirement` (2026-09-10, no `mergedToMain`, superseded by §5 of the preconditions doc, the Phase E trigger-watch and `86`). `tasks/chief/` holds **0** active, **0** parked. Named nowhere else on this page: `900-dead-code-paydown` (`d3e17c7`) and `901-docs-tell-the-truth` (`673d6f8`). The one row this page had ticked without a tasklist behind it is Phase B's `req_llm` evaluation — the stem `75` it cited belongs to `75-encode-scenarios-as-kcs`.
-- ~~**4/4 built-program tasklists merged**; 22 proposed forward tasklists authored (`tasks/chief/*.json`, `passes:false`, unrun) — pending a run, not merged, of which **0 are now parked**~~ *(stale — superseded by the line above)* — this line claimed 2 and both halves had gone stale. `72-kcb-extension-uri-migration` MERGED at `9d3d07e`, and `57-python-router-retirement` was **retired 2026-09-10** as a duplicate of the Phase-E preconditions doc, its one answerable story split out as `86-the-proxy-question` (runnable). Re-measured with `chief status`, not carried forward; `58-kgp-version-pin-advance` was **retired as subsumed** by `70` and its file removed. Records live in **[CORRECTED 2026-08-25 — these merged; see the reconciliation block at the top of this file.]**
-  [`tasks/chief/completed/`](tasks/chief/completed/): `10-litellm-leaf-gateway`,
-  `20-client-sdk-and-starter`, `30-translation-otio`, `40-fabric-data-plane-bridges` — each with a
-  `mergedToMain` commit and all user stories `passes: true`.
-- Two tasklists carried cross-repo `dependsOn` into koine (`koine:10-kmi-adopt-otio`,
-  `koine:40-fabric-producer-contracts`); both dependencies were satisfied before the agora work
-  merged.
-- **22 proposed tasklists** (`chief/41`, `chief/50`–`57`, `chief/60`–`66`, `chief/67`–`68`,
-  `chief/69`–`72`) back the planned Phases A–H above — ~~**now authored** (`tasks/chief/*.json`,
-  `passes: false`, unrun)~~ *(2026-09-11: 21 merged; `57` retired)*; they are numbered to not collide with the merged bands or the cross-repo
-  `agora:80`/`agora:90` references. `chief/50` additionally encodes its now-merged cross-repo closure deps
-  (`cuneiform:90-finetune-client`, `lugh:30-kft-provider-manifest`), and `chief/63`/`64` depend on
-  `chief/55` so Studio is never built on the provisional telemetry shape.
-- **`chief/69`–`72` are the 2026-08 prior-art sweep's verified-defect closure**, not speculative
-  breadth work: the LiteLLM-vs-Rust dispatch record correction (`69`), the six-spec repin + koine
-  drift gate (`70`, which subsumed and retired `58`), the budget-differentiator restatement (`71`), and the
-  cross-repo KCB extension-URI migration (`72`, parked on `koine:75`). Each was found by direct
-  inspection of this tree — `grep -ril litellm provider-router-erl/` returning nothing, four stale
-  pins in `schemas/src/versions.ts`, and an unresolvable `koine.dev` — and each has a checkable
-  fix rather than a judgement call.
-- No open *autonomous* work remains in this repo. The second-act phases are cutover/follow-up and
-  breadth work; several rows are cross-repo (`koine`, the orchestrator, `pinakes`) or gated on
-  external preconditions (Phase E), so they are proposals, not queued tasklists.
+- No Chief tasklist is queued. Open work is on the tracker in
+  [`README.md`](README.md) (its data is [`.github/roadmap/`](.github/roadmap/LOOP.md)): the held koine
+  pins, the replacements, the Studio issues and the UI track. Several rows here are cross-repo
+  (`koine`, the orchestrator, `pinakes`) or wait on outside facts (Phase E).
 
 ---
 
 ## Related Docs
 
-There are **no superseded roadmap documents** — this is agora's first canonical roadmap, so
-`docs/roadmap/` is intentionally empty. All of agora's forward-looking and reference material lives
-in well-integrated docs kept in place:
+There are no superseded roadmap documents. The reference material lives in these docs:
 
 **Architecture & decision records** (living reference):
 - [`DESIGN.md`](DESIGN.md) — the architecture and the *why*: the always-completes supervision tree,
@@ -483,7 +461,7 @@ in well-integrated docs kept in place:
 
 **Contracts (in koine, the source of truth):**
 [koine](https://github.com/danieldekerlegand/koine) specs — Identity (KINP), Grounding-Pack (KGP),
-Capability-Bus (KCB), Media-Interchange (KMI), Conformance-Scenario (KCS) — and
+Capability-Bus (KCB), Media-Interchange (KMI), Conformance-Scenario (KCS), Finetune (KFT) — and
 [ADR-0001](https://github.com/danieldekerlegand/koine/blob/main/decisions/ADR-0001-control-plane-topology.md),
 the control-plane-topology decision that created this repo. The deployment-history ADRs
 (ADR-0002/0003/0004, incl. the Erlang router) live in the private integration repo.
