@@ -14,7 +14,7 @@
  *    capability whose provider could not price it ranks after every priced one, or an
  *    unknown cost would masquerade as the cheapest route.
  */
-import { addressOf, endpointFor, type ProviderAddress } from '@agora/sdk';
+import { addressOf, boundTool, endpointFor, type ProviderAddress } from '@agora/sdk';
 import {
   parseManifestBody,
   type Capability,
@@ -78,7 +78,7 @@ export interface MatchedCapability {
   name: string;
   /** The address to connect to directly — never a route through the registry. */
   endpoint?: string | undefined;
-  /** The MCP tool to call there, when the entry's `binding` names one other than `name` (§2.4). */
+  /** The MCP tool to call there, for an entry with a `binding` (§2.4). Absent for any other. */
   tool?: string | undefined;
   estUnits: number;
   unpriced: boolean;
@@ -285,7 +285,7 @@ function matchingCapabilities(
       return {
         name: capability.name,
         endpoint: endpointFor(address, capability),
-        tool: capability.binding?.tool,
+        tool: boundTool(capability),
         estUnits: units,
         unpriced,
         tier: capability.cost?.tier,

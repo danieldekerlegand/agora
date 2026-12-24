@@ -447,6 +447,11 @@ describe('a card written to KCB §2', () => {
     );
   });
 
+  it('still reads a card whose version is not semver, as it did before 0.5', () => {
+    const card = manifest({ capabilities: [{ name: 'compose', version: 'v1' }] });
+    expect(parseManifest(card).capabilities?.[0]?.version).toBe('v1');
+  });
+
   it('refuses a card with no KINP identity anywhere', () => {
     expect(() => parseManifest({ ...koineExample(), name: 'Composer' })).toThrow(
       /manifest.identity/,
@@ -454,9 +459,8 @@ describe('a card written to KCB §2', () => {
   });
 
   it.each([
-    [{ version: '1.2' }, 'version'],
     [{ version: 2 }, 'version'],
-    [{ removal_version: 'next' }, 'removal_version'],
+    [{ removal_version: 3 }, 'removal_version'],
     [{ deprecated: 'false' }, 'deprecated'],
     [{ binding: 'compose_2' }, 'binding'],
     [{ binding: { tool: 7 } }, 'binding.tool'],

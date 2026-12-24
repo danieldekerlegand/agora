@@ -60,6 +60,14 @@ export function endpointFor(
   return capability?.endpoint ?? address.endpoints.mcp ?? address.endpoints.a2a;
 }
 
+/**
+ * The MCP tool a KCB §2.4 `binding` makes a capability invocable at: the one it names, or the
+ * capability's own name where it gives only an endpoint. `undefined` for an entry with no binding.
+ */
+export function boundTool(capability: Pick<Capability, 'binding' | 'name'>): string | undefined {
+  return capability.binding?.tool ?? (isBound(capability) ? capability.name : undefined);
+}
+
 function isBound(capability: Pick<Capability, 'binding'> | undefined): boolean {
   return capability?.binding?.tool !== undefined || capability?.binding?.endpoint !== undefined;
 }

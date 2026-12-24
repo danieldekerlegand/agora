@@ -17,6 +17,7 @@
  */
 import type { Json, JsonObject } from '@agora/schemas';
 import { isJsonObject } from '@agora/schemas';
+import { boundTool } from '@agora/sdk';
 import {
   isJSONRPCErrorResponse,
   isJSONRPCResponse,
@@ -158,7 +159,7 @@ function resultOrRefuse(envelope: JsonObject, step: string): JsonObject {
 /** An explicit `options.tool`, else the tool the entry's `binding` names (§2.4), else its name. */
 function selectTool(context: WireContext): string {
   const named = context.options.tool;
-  return typeof named === 'string' ? named : (context.capability.binding?.tool ?? context.capability.name);
+  return typeof named === 'string' ? named : (boundTool(context.capability) ?? context.capability.name);
 }
 
 /** The names a `tools/list` result advertised. */

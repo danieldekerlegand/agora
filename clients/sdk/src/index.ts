@@ -22,6 +22,7 @@
  */
 export {
   addressOf,
+  boundTool,
   endpointFor,
   isDialable,
   KCB_CLIENT_VERSION,
@@ -115,6 +116,7 @@ export const SDK_API = {
    */
   discover: [
     'addressOf',
+    'boundTool',
     'endpointFor',
     'isDialable',
     'transportOf',

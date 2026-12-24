@@ -183,7 +183,8 @@ export function nodesOf(matches?: readonly Match[] | null): TopologyNode[] {
     const node: TopologyNode = {
       identity,
       address,
-      reachable: isDialable(address),
+      // A provider can publish addresses on its entries alone (KCB §2.4).
+      reachable: isDialable(address) || (match.capabilities ?? []).some((entry) => entry?.endpoint),
       discovered: true,
     };
     // The manifest rides along because discovery already answered with it — the registration
@@ -316,6 +317,7 @@ export async function resolveNodes(
 
     for (const member of members) {
       discovered = discovered || member.discovered;
+      reachable = reachable || member.reachable;
       for (const name of [member.identity, ...(member.aliases ?? [])]) {
         if (name !== identity && !aliases.includes(name)) aliases.push(name);
       }
@@ -441,10 +443,13 @@ export function pathEdges(path?: CapabilityPath | null): TopologyEdge[] {
     };
     // Named before the transport goes on: the plan states the hop, the address implies the rest.
     edge.statedAs = [statedName(edge)];
-    const transport =
-      consumer.endpoint === undefined
-        ? transportOf(consumer.address)
-        : transportOf(consumer.address, { endpoint: consumer.endpoint });
+    // A step with a tool came from a `binding`, which is MCP wherever it is served (KCB §2.4).
+    const { tool } = consumer;
+    const own = consumer.endpoint === undefined ? {} : { endpoint: consumer.endpoint };
+    const transport = transportOf(
+      consumer.address,
+      tool === undefined ? own : { binding: { tool, ...own } },
+    );
     if (transport) edge.transport = transport;
     if (consumer.endpoint !== undefined) edge.endpoint = consumer.endpoint;
     if (consumer.input.plane !== consumer.output.plane) edge.crossPlane = true;

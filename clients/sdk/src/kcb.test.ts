@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { SPEC_VERSIONS, type CapabilityManifest } from '@agora/schemas';
 
-import { addressOf, endpointFor, isDialable, KCB_CLIENT_VERSION, transportOf } from './kcb.ts';
+import { addressOf, boundTool, endpointFor, isDialable, KCB_CLIENT_VERSION, transportOf } from './kcb.ts';
 
 const ROUTER: CapabilityManifest = {
   kcb_version: SPEC_VERSIONS.kcb,
@@ -84,6 +84,13 @@ describe('@agora/sdk — KCB addressing', () => {
     };
     expect(endpointFor(address, successor)).toBe('http://y/mcp/v2');
     expect(transportOf(address, successor)).toBe('mcp');
+  });
+
+  it('names the tool a binding means, and none for an entry without one', () => {
+    expect(boundTool({ name: 'c', binding: { tool: 'c_2' } })).toBe('c_2');
+    expect(boundTool({ name: 'c', binding: { endpoint: 'http://y/v2' } })).toBe('c');
+    expect(boundTool({ name: 'c', binding: {} })).toBeUndefined();
+    expect(boundTool({ name: 'c' })).toBeUndefined();
   });
 
   it('dials an entry bound only by tool at the provider’s MCP address or not at all', () => {

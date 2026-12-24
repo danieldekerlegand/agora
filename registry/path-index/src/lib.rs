@@ -191,7 +191,7 @@ pub struct PathStep {
     pub address: ProviderAddress,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<String>,
-    /// The MCP tool to call there, when it is not `capability`.
+    /// The MCP tool to call there, for an entry with a binding (`kcb.ts` boundTool).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool: Option<String>,
     pub input: Port,
@@ -369,16 +369,22 @@ fn glob_match(pattern: &str, text: &str) -> bool {
 
 // --- Address projection (kcb-client) -------------------------------------------------------
 
+/// The MCP tool an entry's binding names, which is its own name where the binding only gives an
+/// endpoint (`kcb.ts` boundTool).
+fn bound_tool(capability: &Capability) -> Option<String> {
+    let binding = capability.binding.as_ref()?;
+    let named = binding.tool.clone();
+    named.or_else(|| binding.endpoint.as_ref().map(|_| capability.name.clone()))
+}
+
 /// Where to dial one capability (`kcb.ts` endpointFor). An entry with a §2.4 binding is an MCP
 /// tool, at the binding's endpoint or the provider's `mcp`; any other is at its own `endpoint`,
 /// else the provider's preferred transport (`mcp`, then `a2a`). The engine reads the address the registry
 /// holds; it never invents one.
 fn endpoint_for(address: &ProviderAddress, capability: &Capability) -> Option<String> {
     let mcp = || address.endpoints.get("mcp").cloned();
-    if let Some(binding) = &capability.binding {
-        if binding.tool.is_some() || binding.endpoint.is_some() {
-            return binding.endpoint.clone().or_else(mcp);
-        }
+    if bound_tool(capability).is_some() {
+        return capability.binding.as_ref().and_then(|b| b.endpoint.clone()).or_else(mcp);
     }
     let own = capability.endpoint.clone();
     own.or_else(mcp).or_else(|| address.endpoints.get("a2a").cloned())
@@ -556,7 +562,7 @@ fn edges_of(registrations: &[Registration]) -> Vec<PathStep> {
                         capability: capability.name.clone(),
                         address: registration.address.clone(),
                         endpoint: endpoint.clone(),
-                        tool: capability.binding.as_ref().and_then(|b| b.tool.clone()),
+                        tool: bound_tool(capability),
                         input: input.clone(),
                         output: output.clone(),
                         est_units: units,

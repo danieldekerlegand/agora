@@ -12,6 +12,7 @@
  * hand-written form per capability would drift from the manifest the moment a provider
  * changed one — and the operator would find out by sending the wrong thing.
  */
+import type { JsonObject } from '@agora/schemas';
 import { useEffect, useMemo, useState } from 'react';
 
 import {
@@ -98,7 +99,9 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
       standin: provider.standin,
       capability: capability.name,
       inputs: portValuesFrom(fields, texts),
-      ...(capability.tool === undefined ? {} : { options: { tool: capability.tool } }),
+      ...(provider.capabilities.filter((entry) => entry.name === capability.name).length > 1
+        ? { options: selectorFor(capability) }
+        : {}),
       ...(ceiling === '' ? {} : { budgetUnits: Number(ceiling) }),
     };
   };
@@ -249,6 +252,14 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
       )}
     </section>
   );
+}
+
+/** The step options that tell `Link.capability` which of several same-named entries is meant. */
+function selectorFor(entry: CataloguedCapability): JsonObject {
+  return {
+    tool: entry.tool ?? entry.name,
+    ...(entry.version === undefined ? {} : { capability_version: entry.version }),
+  };
 }
 
 /** What the provider published about itself — including what it will demand of a caller. */

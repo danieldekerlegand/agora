@@ -135,7 +135,7 @@ export interface Capability {
   name: string;
   /**
    * Semver, and never part of `name`: `(name, version)` is what is discovered, granted and pinned
-   * (§7.1). Absent reads as `0.0.0`-unknown.
+   * (§7.1). Absent, or not semver, reads as `0.0.0`-unknown.
    */
   version?: string;
   /**
@@ -447,8 +447,9 @@ function capabilities(value: unknown): void {
     const at = `manifest.capabilities[${index}]`;
     const capability = object(entry, at);
     string(capability.name, `${at}.name`);
-    semver(capability.version, `${at}.version`);
-    semver(capability.removal_version, `${at}.removal_version`);
+    // koine says these SHOULD be semver, so one that is not leaves the entry readable.
+    optionalString(capability.version, `${at}.version`);
+    optionalString(capability.removal_version, `${at}.removal_version`);
     if (capability.deprecated !== undefined && typeof capability.deprecated !== 'boolean') {
       throw new ManifestError(
         `${at}.deprecated must be a boolean, got ${show(capability.deprecated)}`,
@@ -524,15 +525,6 @@ function string(value: unknown, at: string): string {
 
 function optionalString(value: unknown, at: string): void {
   if (value !== undefined) string(value, at);
-}
-
-const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[\w.-]+)?(?:\+[\w.-]+)?$/;
-
-function semver(value: unknown, at: string): void {
-  if (value === undefined) return;
-  if (!SEMVER.test(string(value, at))) {
-    throw new ManifestError(`${at} must be a semver, got ${show(value)}`);
-  }
 }
 
 function show(value: unknown): string {

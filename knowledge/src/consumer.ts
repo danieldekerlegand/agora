@@ -11,7 +11,7 @@
  * The interface is deliberately one method wide. A consumer that also wanted to be asked
  * questions would be a *port*, not a delivery target, and belongs behind its own capability.
  */
-import { addressOf, endpointFor, isDialable, type Capability, type CapabilityManifest } from '@agora/sdk';
+import { addressOf, endpointFor, type Capability, type CapabilityManifest } from '@agora/sdk';
 
 import type { GroundingPack } from './pack.ts';
 
@@ -133,9 +133,6 @@ export function consumerFromManifest(
     );
   }
   const address = addressOf(manifest);
-  if (!isDialable(address)) {
-    throw new ConsumerError(`${manifest.identity} published no dialable endpoint`);
-  }
   const endpoint = endpointFor(address, capability);
   if (endpoint === undefined) {
     throw new ConsumerError(

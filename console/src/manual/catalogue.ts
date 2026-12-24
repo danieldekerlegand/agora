@@ -14,7 +14,7 @@
  * ships it. {@link CataloguedProvider.standin} carries the fixture path so the UI can say
  * "this is a fixture" everywhere it says the capability's name (KCS delta N).
  */
-import { addressOf, endpointFor } from '@agora/sdk';
+import { addressOf, boundTool, endpointFor } from '@agora/sdk';
 import type { CapabilityRegistry } from '@agora/registry';
 import {
   parseManifestBody,
@@ -174,7 +174,7 @@ function describeCapability(
     name: capability.name,
     version: capability.version,
     deprecated: capability.deprecated === true,
-    tool: capability.binding?.tool,
+    tool: boundTool(capability),
     endpoint: endpointFor(addressOf(manifest), capability),
     inputs,
     outputs,

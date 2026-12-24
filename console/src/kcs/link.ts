@@ -10,7 +10,7 @@
  * "was correctly refused" an assertable property, so {@link RefusedError} carries the
  * status and the provider's own reason into the report.
  */
-import { endpointFor, type ProviderAddress } from '@agora/sdk';
+import { boundTool, endpointFor, type ProviderAddress } from '@agora/sdk';
 import type { Registration } from '@agora/registry';
 import type { Capability, Json, JsonObject, Plane } from '@agora/schemas';
 import { isJsonObject } from '@agora/schemas';
@@ -46,11 +46,11 @@ export class UnknownCapabilityError extends Error {
 export class AmbiguousCapabilityError extends Error {
   constructor(identity: string, name: string, entries: readonly Capability[]) {
     const offered = entries.map(
-      (entry) => `${entry.version ?? 'unversioned'} (tool ${entry.binding?.tool ?? name})`,
+      (entry) => `${entry.version ?? 'unversioned'} (tool ${boundTool(entry) ?? name})`,
     );
     super(
       `${identity} serves ${name} more than once: ${offered.join(', ')}. ` +
-        'Name one with the step option `tool`',
+        'Name one with the step options `capability_version` and `tool`',
     );
     this.name = 'AmbiguousCapabilityError';
   }
@@ -205,19 +205,26 @@ export class Link implements Peer {
   /**
    * The capability as its provider declares it — the manifest is authoritative (KCB §3).
    *
-   * Two entries may share a name and be served at different tools or addresses (§2.4). `tool`
-   * says which is meant; without it the call is refused rather than sent to whichever is first.
+   * Two entries may share a name and be served at different tools or addresses (§2.4). The step
+   * options `capability_version` and `tool` say which is meant; where they leave more than one
+   * place to dial, the call is refused rather than sent to whichever is first.
    */
-  capability(name: string, tool?: unknown): Capability {
+  capability(name: string, options: JsonObject = {}): Capability {
+    const { capability_version: version, tool } = options;
     const declared = this.registration.manifest.capabilities ?? [];
     const named = declared.filter((entry) => entry.name === name);
-    const bound = named.filter((entry) => tool !== undefined && entry.binding?.tool === tool);
-    const candidates = bound.length > 0 ? bound : named;
+    const versioned = named.filter((entry) => version === undefined || entry.version === version);
+    const matching = versioned.filter((entry) => (boundTool(entry) ?? entry.name) === tool);
+    // A tool no entry names is an override of the tool to call, not a choice between entries.
+    const candidates = matching.length > 0 ? matching : versioned;
     const [found] = candidates;
-    if (found === undefined) throw new UnknownCapabilityError(this.identity, name);
+    if (found === undefined) {
+      const wanted = version === undefined ? name : `${name} at version ${JSON.stringify(version)}`;
+      throw new UnknownCapabilityError(this.identity, wanted);
+    }
     const places = new Set(
       candidates.map((entry) =>
-        JSON.stringify([entry.binding?.tool ?? name, endpointFor(this.address, entry)]),
+        JSON.stringify([boundTool(entry) ?? name, endpointFor(this.address, entry)]),
       ),
     );
     if (places.size > 1) throw new AmbiguousCapabilityError(this.identity, name, candidates);
@@ -225,7 +232,7 @@ export class Link implements Peer {
   }
 
   async invoke(request: InvokeRequest): Promise<InvocationResult> {
-    const capability = this.capability(request.capability, request.options.tool);
+    const capability = this.capability(request.capability, request.options);
     const endpoint = endpointFor(this.address, capability);
     if (endpoint === undefined) {
       throw new NoAddressError(this.identity, 'invoke', request.capability);
@@ -233,6 +240,10 @@ export class Link implements Peer {
     // Refused rather than absent when the transport is unknown (US-AG5): the day a peer
     // advertises `mcp`, the report says which wire to write instead of mis-dialing it.
     const wire = wireFor(this.registration.manifest, capability);
+    // What picked the entry is the console's business; only MCP has a tool to be told about.
+    const options = { ...request.options };
+    delete options.capability_version;
+    if (wire.name !== 'mcp') delete options.tool;
     const plane = request.inputs[0]?.plane;
     const io = this.exchangeSeam(request.step, plane, request.signal);
     // The wire owns its protocol — one round-trip for openai, a handshake for MCP/A2A —
@@ -243,7 +254,7 @@ export class Link implements Peer {
         capability,
         endpoint,
         inputs: request.inputs,
-        options: request.options,
+        options,
         budgetUnits: request.budgetUnits,
       },
       io,

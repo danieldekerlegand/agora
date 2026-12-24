@@ -43,6 +43,8 @@ Everything below is exported from the package root (`@agora/sdk`) and enumerated
   `binding` is an MCP tool (KCB §2.4): the binding's `endpoint`, else the address's `mcp`. Any other:
   its own `endpoint` if it declares one, else the address's `mcp`, else its `a2a`. `undefined`
   rather than a guess when the provider published nothing.
+- `boundTool(capability): string | undefined` — the MCP tool to call there, for a capability with a
+  `binding`.
 - `transportOf(address, capability?): Transport | undefined` — names the transport `endpointFor`
   resolves over: `mcp` for a bound capability, else precedence `openai` → `mcp` → `a2a`. It names a protocol; it never opens one.
 - `KCB_CLIENT_VERSION` — the KCB version this build speaks, pinned to `SPEC_VERSIONS.kcb`.

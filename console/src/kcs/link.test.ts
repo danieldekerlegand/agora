@@ -269,6 +269,40 @@ describe('invoke — opening the mcp/a2a wires a peer advertises (US-4)', () => 
     expect(calls).toHaveLength(before);
   });
 
+  it.each([
+    [{ tool: 'compose' }, 'https://c.example/mcp', 'compose'],
+    [{ capability_version: '1.2.0' }, 'https://c.example/mcp', 'compose'],
+    [{ capability_version: '2.0.0' }, 'https://c.example/mcp/v2', 'compose'],
+    [{ capability_version: '3.0.0' }, 'https://c.example/mcp/v3', 'compose_n'],
+    [{ capability_version: '4.0.0', tool: 'compose_n' }, 'https://c.example/mcp/v4', 'compose_n'],
+  ])('reaches the version %j picks', async (options, url, tool) => {
+    const at = (path: string) => `https://c.example/mcp${path}`;
+    const provider = {
+      kcb_version: SPEC_VERSIONS.kcb,
+      identity: 'orchestrator:agent:composer',
+      endpoints: { mcp: at('') },
+      capabilities: [
+        // As first published, before there was a second major to bind (KCB §2.4).
+        { name: 'compose', version: '1.2.0' },
+        ...('capability_version' in options
+          ? [{ name: 'compose', version: '2.0.0', binding: { endpoint: at('/v2') } }]
+          : []),
+        { name: 'compose', version: '3.0.0', binding: { tool: 'compose_n', endpoint: at('/v3') } },
+        { name: 'compose', version: '4.0.0', binding: { tool: 'compose_n', endpoint: at('/v4') } },
+      ],
+    };
+    const { fetch, calls } = scripted((_url, init) => {
+      const { id } = JSON.parse((init?.body ?? '{}') as string) as { id: number };
+      const tools = [{ name: 'compose' }, { name: 'compose_n' }];
+      return { body: { jsonrpc: '2.0', id, result: { tools, content: [] } } };
+    });
+    const { peer } = dialed(provider, fetch);
+    await peer.invoke({ step: 's', capability: 'compose', inputs: [], options });
+    expect(new Set(calls.map((call) => call.url))).toEqual(new Set([url]));
+    const sent = JSON.parse((calls.at(-1)?.init?.body ?? '{}') as string) as { params: unknown };
+    expect(sent.params).toEqual({ name: tool, arguments: {} });
+  });
+
   it('opens the a2a wire for an a2a-only provider and records every leg', async () => {
     // A fake A2A host: a GET serves the card, a POST answers message/send with a completed Task.
     const { fetch } = scripted((_url, init) => {

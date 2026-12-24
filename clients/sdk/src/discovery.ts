@@ -99,7 +99,7 @@ export interface DiscoveredCapability {
   name: string;
   /** Where this capability is dialed, when it names its own endpoint. */
   endpoint?: string | undefined;
-  /** The MCP tool to call there, when it is not `name` (§2.4). */
+  /** The MCP tool to call there, for an entry with a `binding` (§2.4). Absent for any other. */
   tool?: string | undefined;
   estUnits: number;
   /** True when the provider could not price it — ranked last, never read as free (§3 delta K). */

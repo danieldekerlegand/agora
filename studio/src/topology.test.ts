@@ -399,6 +399,21 @@ describe('a cross-plane route is the registry path-finding, drawn', () => {
     expect(topology.edges).toEqual([]);
   });
 
+  it('names mcp for a step bound to a tool, wherever it is served (KCB §2.4)', () => {
+    const path = indexed(FREE).path({
+      from: { plane: 'media', mediaType: 'audio/midi' },
+      to: { plane: 'media', mediaType: 'audio/wav' },
+    });
+    const [first] = path?.steps ?? [];
+    if (!path || !first) throw new Error('the fixture plans one hop');
+    const address = { identity: 'x:agent:y', endpoints: { openai: 'http://y/v1', a2a: 'http://y/a2a' } };
+    const edgeTo = (over: object) =>
+      pathEdges({ ...path, steps: [first, { ...first, address, endpoint: undefined, ...over }] })[0];
+    expect(edgeTo({ tool: 'c', endpoint: 'http://z/mcp' })?.transport).toBe('mcp');
+    expect(edgeTo({ tool: 'c' })?.transport).toBeUndefined();
+    expect(edgeTo({ endpoint: 'http://y/a2a' })?.transport).toBe('a2a');
+  });
+
   it('draws no edge for a single-provider plan: one hop is not a connection', () => {
     const registry = indexed(FREE);
     const path = registry.path({

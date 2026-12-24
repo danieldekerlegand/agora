@@ -43,6 +43,6 @@ it('offers two versions of one capability, and sends the one that was picked', (
   expect(screen.getByRole('textbox', { name: /shape score/ })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'send' }));
   expect(onSend).toHaveBeenCalledWith(
-    expect.objectContaining({ capability: 'compose', options: { tool: 'compose_2' } }),
+    expect.objectContaining({ capability: 'compose', options: { tool: 'compose_2', capability_version: '2.0.0' } }),
   );
 });
