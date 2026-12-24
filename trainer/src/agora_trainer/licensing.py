@@ -12,9 +12,12 @@ Note what KFT does **not** ask: the license is *not* an admission gate at the pr
 records it; the *downstream consumer* admits or rejects the model with the class-based allowlist
 it applies to a pack (KGP §7.1). So :data:`DEFAULT_POLICY` admits every class — a commons that
 shipped one caller's allowlist as its default would be encoding somebody else's policy — and a
-deployment that *does* have one passes it in. What the default still refuses is a training input
-with **no license class at all**: the union is then unanswerable, and §5.4's inheritance would
-silently publish bytes nobody classified.
+deployment that *does* have one passes it in.
+
+An input that declares **no license at all** is counted as :data:`NO_ASSERTION`, never left out.
+Leaving it out would let the inputs that *are* labelled answer for it, and §5.4 would then publish
+a model under a license nobody granted. The default admits such a job, because a resolver may simply
+not know; any allowlist refuses it unless it admits ``proprietary``.
 
 The classification table is a **default**, not the contract: koine names
 ``policy/license-classes.json`` as the authority, so a deployment whose licenses this table has
@@ -44,6 +47,11 @@ LICENSE_CLASSES: tuple[str, ...] = (
 
 #: The most restrictive class — where an unclassifiable id lands (fail closed).
 MOST_RESTRICTIVE = LICENSE_CLASSES[-1]
+
+#: SPDX's own token for "nobody said": what an input with no declared license puts in the union.
+#: No policy lists it, so it classifies as :data:`MOST_RESTRICTIVE` here and at any consumer that
+#: fails closed on an unknown id, as KGP §7.1 has it do.
+NO_ASSERTION = "NOASSERTION"
 
 #: SPDX ids and the ecosystem pseudo-ids KGP §7.1 names, keyed uppercase.
 _CLASSIFICATION: dict[str, str] = {
@@ -83,11 +91,14 @@ def classify(license_id: str, classifier: Classifier | None = None) -> str:
 def union_class(classes: Iterable[str]) -> str:
     """The union of ``classes`` — the most restrictive present (KFT §4.3/§5.4).
 
-    An empty set is vacuously ``public-domain``: nothing restricts it. Callers never reach that
-    case through :class:`LicensePolicy`, which refuses an unlicensed input first.
+    An empty set is vacuously ``public-domain``: nothing restricts it. No job reaches that case,
+    since every job has a base. A name that is not a §7.1 class — a deployment's own classifier may
+    return one — counts as the most restrictive.
     """
-    ranked = [LICENSE_CLASSES.index(c) for c in classes if c in LICENSE_CLASSES]
-    return LICENSE_CLASSES[max(ranked)] if ranked else LICENSE_CLASSES[0]
+    ranked = [
+        LICENSE_CLASSES.index(c if c in LICENSE_CLASSES else MOST_RESTRICTIVE) for c in classes
+    ]
+    return LICENSE_CLASSES[max(ranked, default=0)]
 
 
 @dataclass(frozen=True)

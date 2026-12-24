@@ -148,7 +148,8 @@ class TestTheHappyPath:
         assert result.ok
         assert result.plan is not None
         assert result.plan.effective_egress == "exportable"
-        assert result.plan.union_license == "attribution"
+        # Nobody resolved the base, so its license is unknown and the union says so (§4.3).
+        assert result.plan.union_license == "proprietary"
         assert result.plan.cardinality == 42
 
     def test_the_job_spec_the_registry_is_asked_carries_the_ft_k_facets(self) -> None:

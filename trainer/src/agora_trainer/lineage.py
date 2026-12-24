@@ -250,14 +250,14 @@ def _matrix_entry(artifact: str) -> tuple[str, str]:
 
 
 def union_license(resolved: ResolvedInputs) -> tuple[str, ...]:
-    """The §5.4 union license across ``{data ∪ base}`` — sorted, de-duplicated, ``None`` dropped.
+    """The §5.4 union license across ``{data ∪ base}`` — sorted and de-duplicated.
 
     A downstream consumer admits or rejects the *model* with the same class-based allowlist it
     applies to a pack (KGP §7.1): a non-commercial base makes the model non-commercial regardless
-    of the data, because its class is in this union.
+    of the data, because its class is in this union. An input that declared none is in it as
+    ``NOASSERTION``, so that a consumer cannot mistake "unknown" for "unrestricted".
     """
-    licenses = {r.license for r in resolved.all_inputs if r.license is not None and r.license != ""}
-    return tuple(sorted(licenses))
+    return tuple(sorted({r.license_id for r in resolved.all_inputs}))
 
 
 def _used_refs(resolved: ResolvedInputs) -> tuple[str, ...]:

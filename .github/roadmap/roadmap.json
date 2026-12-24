@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T18:37:46+00:00",
+  "updated": "2026-12-24T18:39:45+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -674,9 +674,10 @@
       "wave": 2,
       "id": "trainer-unlabelled-input",
       "title": "Trainer: an unlabelled base, pack or media input is skipped by the licence union, and all-unlabelled reads as public-domain",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "found by agora-main (resolve.py union_license, licensing.py union_class)"
+      "source": "found by agora-main (resolve.py union_license, licensing.py union_class)",
+      "note": "Done when: an input with no licence counts as the most restrictive class at admission, a deployment's allowlist refuses it by name, and the model's lineage says a licence was missing instead of omitting it."
     },
     {
       "wave": 2,

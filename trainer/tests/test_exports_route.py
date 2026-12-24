@@ -110,10 +110,11 @@ class TestTheExportMatrix:
         """§5.4/FT-A: inheritance travels with the bytes, answerable without the corpus."""
         body = _run(client)
         assert body["model"]["egress"] == "exportable"
-        assert body["model"]["license"] == ["CC-BY-4.0"]
+        # The base's license was never resolved, which the model says rather than hides.
+        assert body["model"]["license"] == ["CC-BY-4.0", "NOASSERTION"]
         for export in body["exports"]:
             assert export["egress"] == "exportable"
-            assert export["license"] == ["CC-BY-4.0"]
+            assert export["license"] == ["CC-BY-4.0", "NOASSERTION"]
 
     def test_a_local_only_corpus_stamps_local_only_on_the_whole_matrix(
         self, client: TestClient

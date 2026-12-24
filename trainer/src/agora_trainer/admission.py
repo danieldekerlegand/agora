@@ -138,6 +138,12 @@ def admit(
                     "{data ∪ base}, FT-B) is outside this deployment's allowlist "
                     f"{licenses.describe()['allowlist']}; the finetuned model would inherit it "
                     "(§5.4), so the job is refused before any compute is committed"
+                    + (
+                        f"; no license is declared for {', '.join(resolved.unlicensed)}, which "
+                        "counts as the most restrictive class"
+                        if resolved.unlicensed
+                        else ""
+                    )
                 ),
             )
         )

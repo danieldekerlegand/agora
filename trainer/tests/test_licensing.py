@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from agora_trainer.admission import admit
 from agora_trainer.licensing import (
     DEFAULT_POLICY,
@@ -9,6 +11,7 @@ from agora_trainer.licensing import (
     classify,
     union_class,
 )
+from agora_trainer.lineage import union_license
 from agora_trainer.resolve import RecordFacts, ResolvedInputs, static_resolver
 from conftest import exhaust_header, exhaust_job
 
@@ -43,9 +46,25 @@ class TestTheUnion:
         )
         assert resolved.union_license() == "non-commercial"
 
-    def test_an_input_this_build_could_not_describe_is_skipped(self) -> None:
-        resolved = ResolvedInputs(base=RecordFacts(ref="refkb:model:qwen"))
-        assert resolved.union_license() == "public-domain"
+    @pytest.mark.parametrize("undeclared", [None, "", "  "])
+    def test_an_input_that_declares_no_license_is_most_restrictive(
+        self, undeclared: str | None
+    ) -> None:
+        """The labelled inputs cannot answer for it, whichever input it is."""
+        silent = RecordFacts(ref="kgp:pack:sha256-1", license=undeclared)
+        open_ = RecordFacts(ref="refkb:model:qwen", license="Apache-2.0")
+        for resolved in (
+            ResolvedInputs(base=silent),
+            ResolvedInputs(base=silent, knowledge=(open_,)),
+            ResolvedInputs(base=open_, knowledge=(silent,)),
+            ResolvedInputs(base=open_, media=(silent,)),
+        ):
+            assert resolved.union_license() == "proprietary"
+            assert resolved.unlicensed == (silent.ref,)
+            assert "NOASSERTION" in union_license(resolved)
+
+    def test_a_class_nobody_defined_fails_closed(self) -> None:
+        assert union_class(["permissive", "house-rules"]) == "proprietary"
 
 
 class TestTheAdmissionPosture:
@@ -64,6 +83,19 @@ class TestTheAdmissionPosture:
         assert problem.code == "license-refused"
         assert "proprietary" in problem.message
         assert "§5.4" in problem.message  # names what the output would have inherited
+
+    def test_the_refusal_names_the_input_that_declared_no_license(self) -> None:
+        policy = LicensePolicy(allowlist=("public-domain", "permissive"))
+        resolver = static_resolver(
+            ResolvedInputs(
+                base=RecordFacts(ref="refkb:model:qwen"),
+                records=(RecordFacts(ref="mediastore:asset:blake3-e9d7a1", license="MIT"),),
+            )
+        )
+        admission = admit(exhaust_job(), licenses=policy, resolver=resolver)
+        problem = admission.report.problems[0]
+        assert problem.code == "license-refused"
+        assert "no license is declared for refkb:model:qwen" in problem.message
 
     def test_an_admitted_corpus_under_the_same_allowlist_passes(self) -> None:
         policy = LicensePolicy(allowlist=("public-domain", "permissive", "attribution"))
