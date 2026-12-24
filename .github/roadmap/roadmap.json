@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T22:18:43+00:00",
+  "updated": "2026-12-24T22:31:31+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1133,7 +1133,24 @@
       "status": "in-progress",
       "category": "fix",
       "source": "found while screenshotting console-extension-label; on main since 2026-07-23 (afdf29c)",
-      "note": "Done when: the console opens in a real browser with nothing stubbed, from both the dev server and a production build, and runs a scenario to a verdict; no Node module or Node global is reached from the page; the registry still uses its Rust index under Node; and a gate step builds the page and opens it, so this cannot come back unnoticed."
+      "note": "Done when: the console opens in a real browser with nothing stubbed, from both the dev server and a production build, and runs a scenario to a verdict; no Node module or Node global is reached from the page; the registry still uses its Rust index under Node; and a gate step builds the page and opens it, so this cannot come back unnoticed.",
+      "rounds": [
+        {
+          "at": "2026-12-24T22:31:31+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Pass 1 of 2. The gate opened one of three panels and could be affected by a program on port 8000; both fixed."
+        }
+      ]
+    },
+    {
+      "wave": 3,
+      "id": "console-live-router",
+      "title": "The console page cannot reach a running router: the browser blocks the request, because no router sends Access-Control-Allow-Origin, so the README's live run shows four failures",
+      "status": "todo",
+      "category": "fix",
+      "source": "critic round 1 on console-browser-build"
     }
   ],
   "loops": [
@@ -1144,9 +1161,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-24T22:18:43+00:00",
-      "summary": "The console opens in a real browser again, and the gate now opens both pages; round 1 is with a fresh reviewer"
+      "round": 2,
+      "updatedAt": "2026-12-24T22:31:31+00:00",
+      "summary": "Round 1 scored 9 with no majors, the first pass; round 2 is the confirming review"
     }
   ]
 }

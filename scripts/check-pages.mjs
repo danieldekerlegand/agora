@@ -21,8 +21,14 @@ import { build, createServer, preview } from 'vite';
 const PAGES = [
   {
     name: 'console',
-    /** A recorded scenario runs to a verdict, which needs no participant to be listening. */
+    /** All three panels open, and a scenario replays to a verdict. */
     works: async (page) => {
+      const panel = (name) => page.getByRole('navigation').getByRole('button', { name }).click();
+      await panel('fabric monitor');
+      await page.getByRole('region', { name: 'fabric monitor' }).waitFor();
+      await panel('capability explorer');
+      await page.getByRole('region', { name: 'capability explorer' }).waitFor();
+      await panel('scenario library');
       await page.getByRole('listitem').filter({ hasText: 'kcs:multi-authority' }).getByRole('button').first().click();
       const rows = page.getByRole('list', { name: 'assertions' }).getByRole('listitem');
       await rows.first().waitFor();
@@ -58,6 +64,12 @@ async function open(browser, { name, works }, server, url) {
   page.setDefaultTimeout(20_000);
   const thrown = [];
   page.on('pageerror', (error) => thrown.push(error.message));
+  // Nothing beyond the page itself is reachable, so a participant running here changes nothing.
+  const { origin } = new URL(url);
+  await page.route(
+    (target) => target.origin !== origin,
+    (route) => route.abort(),
+  );
   try {
     await page.goto(url);
     await works(page);

@@ -83,7 +83,7 @@ npm run dev -w @agora/console     # against a live provider-router on 127.0.0.1:
 make check-console                # lint + typecheck + tests, then opens the page in Chrome
 ```
 
-The tests open no sockets. They replay `src/fixtures/provider-router.session.json` — a
+The tests need no router. They replay `src/fixtures/provider-router.session.json` — a
 **capture** of the real zero-spend router, which `provider-router/tests/test_conformance_fixture.py`
 asserts is still current. The replay refuses any request the capture does not cover, so the
 console has to build the request the router was actually asked; regenerate the capture with

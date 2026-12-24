@@ -30,7 +30,8 @@ let native: NativeIndex | null | undefined;
  * Load the addon once, memoizing both success and absence. Any load failure is a clean fallback.
  *
  * Node is reached through `process` rather than an import, because a browser page imports this
- * module too: there, no `process` is one more way for the addon to be absent.
+ * module too: there, no `process` is one more way for the addon to be absent. Node before 22.3
+ * has no `getBuiltinModule`, and is another.
  */
 function loadNative(): NativeIndex | null {
   if (native !== undefined) return native;

@@ -10,9 +10,9 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**12 of 59 items done** — 27 todo · 1 in-progress · 10 review · 6 decision owed · 1 blocked · 2 parked · 12 done. *Updated 2026-12-24 22:18.*
+**12 of 60 items done** — 28 todo · 1 in-progress · 10 review · 6 decision owed · 1 blocked · 2 parked · 12 done. *Updated 2026-12-24 22:31.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="12 of 59 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="12 of 60 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `console-browser-build` | 1 | claude-code · cloud session | 2026-12-24 22:18 | The console opens in a real browser again, and the gate now opens both pages; round 1 is with a fresh reviewer |
+| Backlog waves 2–4, then the UI track | ▶ active | `console-browser-build` | 2 | claude-code · cloud session | 2026-12-24 22:31 | Round 1 scored 9 with no majors, the first pass; round 2 is the confirming review |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -31,7 +31,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 0 | Shipped | The last tasklists merged, kept as the record | <img src=".github/roadmap/wave-0.svg" width="220" alt="5 of 5"> 5 / 5 |
 | 1 | Decisions owed | Operator calls that gate later waves | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
 | 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="4 of 13"> 4 / 13 |
-| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="3 of 16"> 3 / 16 |
+| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="3 of 17"> 3 / 17 |
 | 4 | Replace hand-rolled parts | rosetta's adopt list: Hono, zod, OTP json, axum, csv | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 3"> 0 / 3 |
@@ -80,7 +80,8 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `kcb-0-5-pin` | Move the KCB pin and the version agora emits to 0.5.x, and delete the declared lag | todo | unblock | schemas/src/versions.ts DECLARED_LAGS; after the other kcb items |
 | 3 | `knowledge-deliver-over-mcp` | Deliver a grounding pack to a provider whose knowledge sink is an MCP tool<br>*An entry with no binding is the MCP tool of its own name at params.mcp (KCB §2.4), but the knowledge bridge posts the bare pack to that address. Done when: a sink served over MCP gets the pack through tools/call, or is refused by name, bound or not; a test drives a real MCP handshake; a sink with its own endpoint still gets the plain POST.* | todo | unblock | KCB §2.4; fifth review of kcb-0-5-reader |
 | 3 | `console-extension-label` | Show in the console report and UI which assertions are console extensions, not KCS §5<br>*Each assertion in a report names the clause its console extension covers; the page marks it beside the predicate and KCS §5 rows show nothing extra. Archives carry it and report ids are unchanged.* · rounds 8 → 8 → 9 → 9 | done | fix | found while closing DR-10: the docs say extensions are reported as such, and nothing does |
-| 3 | `console-browser-build` | The console does not load in a browser: @agora/registry pulls Node modules into its bundle, and no gate builds or opens it<br>*Done when: the console opens in a real browser with nothing stubbed, from both the dev server and a production build, and runs a scenario to a verdict; no Node module or Node global is reached from the page; the registry still uses its Rust index under Node; and a gate step builds the page and opens it, so this cannot come back unnoticed.* | in-progress | fix | found while screenshotting console-extension-label; on main since 2026-07-23 (afdf29c) |
+| 3 | `console-browser-build` | The console does not load in a browser: @agora/registry pulls Node modules into its bundle, and no gate builds or opens it<br>*Done when: the console opens in a real browser with nothing stubbed, from both the dev server and a production build, and runs a scenario to a verdict; no Node module or Node global is reached from the page; the registry still uses its Rust index under Node; and a gate step builds the page and opens it, so this cannot come back unnoticed.* · rounds 9 | in-progress | fix | found while screenshotting console-extension-label; on main since 2026-07-23 (afdf29c) |
+| 3 | `console-live-router` | The console page cannot reach a running router: the browser blocks the request, because no router sends Access-Control-Allow-Origin, so the README's live run shows four failures | todo | fix | critic round 1 on console-browser-build |
 | 4 | `hono-http` | Replace the three hand-rolled node:http servers with Hono | todo | replace | rosetta DECISIONS |
 | 4 | `zod-validators` | Collapse hand validators that duplicate ajv into zod | todo | replace | rosetta DECISIONS |
 | 4 | `otp-json` | Replace apr_json.erl with OTP 27 json | todo | replace | rosetta DECISIONS |
