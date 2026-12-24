@@ -2,11 +2,9 @@
 
 > **Status:** Current · **Updated:** 2026-12-24 · **Owner:** agora
 
-**Status:** complete, with **one finding superseded** — see the N4 banner below.
+**Status:** complete. Re-checked 2026-12-24; see the corrections below.
 **Subject:** `litellm==1.95.0` (MIT), evaluated **2026-08-02**. Every verdict here is a reading
-of *that* version on *that* date and is only as fresh as its date; N4 has since been overtaken
-(2026-08-11) and is re-dated in place rather than deleted, because a tested claim that was later
-overtaken is evidence and an undated one is a liability.
+of *that* version on *that* date and is only as fresh as its date.
 **Evidence:** `docs/reference/spikes/litellm-leaf/spike_litellm.py`, run with
 `./docs/reference/spikes/litellm-leaf/run.sh`. Full transcript in the appendix; every verdict below
 cites an experiment number from it. Nothing here was migrated — no production code changed
@@ -15,17 +13,20 @@ and `make check-provider-router` / `make check-router-erl` stay green.
 [ROADMAP.md](../../ROADMAP.md) re-checks them **every 90 days, and before any tasklist that cites
 one** — next due **2027-03-24** — re-dating or retiring each one.
 
-> **Corrected 2026-12-24.** Three readings below were wrong or have moved; each stays as written, with
-> this note as the correction. [`prior-art.md`](prior-art.md) is the current comparison.
+> **Corrected 2026-12-24.** These readings were wrong or have moved. [`prior-art.md`](prior-art.md) is the current comparison.
 >
-> - **N4 is not superseded.** `fail_closed_budget_enforcement` was already in 1.95.0, and only decides
->   what happens when the spend store cannot be reached. The budgets LiteLLM checks before a call are
+> - **N4 stands.** From 2026-08-11 until this correction, this document said LiteLLM had overtaken
+>   it. That was a misreading: `fail_closed_budget_enforcement` was already in 1.95.0, and
+>   decides what happens when the spend behind a budget cannot be verified. The budgets LiteLLM checks before a call are
 >   cumulative. It still has no ceiling a caller can put on one request.
 > - **N5's `(0, 0)` is narrower than stated.** `cost_per_token` answers that for an Ollama model, which
 >   is what experiment 6 asked it. For most other unmapped models it raises. Since 1.99.0 the proxy can
 >   also refuse unpriced models, if the operator sets `block_requests_for_models_without_pricing`.
 > - **N6:** LiteLLM's proxy does serve A2A cards for the agents registered with it. It still publishes
 >   none for its own models.
+> - **LiteLLM does not only price tokens.** It prices images, characters and seconds too, after the
+>   call. What it lacks is a projection that can refuse such a request before it.
+> - **Runway is in LiteLLM** as `runwayml`, 1.95.0 included. The table in §2 says it is not.
 
 The question this spike answers is narrow and it is not "is LiteLLM good". It is: **which of
 the provider-router's behaviours are commodity** — already solved by an off-the-shelf
@@ -48,7 +49,7 @@ carries a second date; N4 is the only one that does.
 | N1 | Always-completes deterministic **placeholder** bottom rung, zero spend | **COVERED-WITH-A-THIN-SHIM** (mechanism) / **NOT COVERED** (invariant) | A `litellm.CustomLLM` in `litellm.custom_provider_map` + `litellm.utils.custom_llm_setup()` serves it offline (exp 2), and a `Router` fallback chain reaches it when the rung above errors (exp 3). But LiteLLM has no *terminal-rung* concept: the chain terminates only because agora's last entry cannot fail. The guarantee stays agora's either way. |
 | N2 | **mlx-serve** tier | **COVERED** | `openai/<model>` + `api_base` — mlx-serve serves the OpenAI wire natively, so it needs no adapter (exp 4). Identical to what `backends.py` already does. |
 | N3 | **Local / Ollama** tier | **COVERED** | `ollama_chat/<model>` is a first-class provider with a configurable `api_base` (exp 5). |
-| N4 | **Per-request budget ceiling** that skips an over-ceiling tier *without dialing it* | **NOT COVERED (2026-08-02) — SUPERSEDED 2026-08-11** | *As measured against `litellm==1.95.0`:* no per-request ceiling parameter anywhere on the call surface (exp 7); the budget primitives were cumulative and **aborted** rather than falling through (exp 7), and the cost strategy **ranked** deployments but never refused one (exp 8). *Overtaken:* LiteLLM now ships **dollar-denominated pre-call budget enforcement, with `fail_closed_budget_enforcement`** — so "no gateway refuses a rung before dialing it" is no longer true as a category claim. What the experiments still show is narrower: the filter agora runs is its own ~10 lines *above the transport boundary* (exp 8 — over-ceiling rung dialed **0 times**), and it is N5's `unpriced` rule, not the ceiling, that keeps it fail-**closed**. See §3 N4. |
+| N4 | **Per-request budget ceiling** that skips an over-ceiling tier *without dialing it* | **NOT COVERED** (2026-08-02, confirmed 2026-12-24) | *As measured against `litellm==1.95.0`:* no per-request ceiling parameter anywhere on the call surface (exp 7); the budget primitives were cumulative and **aborted** rather than falling through (exp 7), and the cost strategy **ranked** deployments but never refused one (exp 8). The budgets it checks before a call are cumulative. What the experiments show is that the filter agora runs is its own ~10 lines *above the transport boundary* (exp 8 — over-ceiling rung dialed **0 times**), and it is N5's `unpriced` rule, not the ceiling, that keeps it fail-**closed**. See §3 N4. |
 | N5 | **Cost estimation** per tier/modality | **COVERED-WITH-A-THIN-SHIM** for text pricing / **NOT COVERED** for the two safety rules | `token_counter` + `cost_per_token` project a text request before dispatch, off a 2985-model built-in price map (exp 6). But an **unmapped** model prices as `(0, 0)` — LiteLLM's estimator says *free* where it means *unknown* (exp 6) — and it prices in **USD**, not KCB `budget_units`. Non-text quantities (seconds of video, characters of speech, `n` images) have no LiteLLM equivalent. |
 | N6 | Exposure as a **KCB capability** (AgentCard + manifest extension) | **NOT COVERED** | LiteLLM's A2A support is a *client*: `litellm/a2a_protocol/card_resolver.py` **fetches** other agents' cards. Nothing publishes one for itself, and there is no notion of a KCB manifest extension. `manifest.py` stays exactly as it is. |
 | N7 | The five modalities the router ladders | **PARTIAL** | text / image / speech / video have LiteLLM surfaces; **music has none at all** (exp 9). `/v1/audio/music-generations` is agora's own route over its own vendors. |
@@ -57,12 +58,10 @@ The headline **as of 2026-08-02** was that two of the three differentiators the 
 must-survive (the zero-spend always-completes bottom rung, and per-request ceilings that skip
 without dialing) were not things LiteLLM did, and the third (KCB exposure) was not either.
 
-**Re-stated 2026-08-11:** the middle one no longer holds as written. A hard pre-dial budget
-ceiling is a commodity — LiteLLM ships dollar-denominated pre-call budgets with
-`fail_closed_budget_enforcement`. The always-completes terminal rung (N1) and KCB exposure (N6)
-stand as found; what survives of N4/N5 is **not** "we have a ceiling" but the three rules the
-ceiling is enforced *under* — `unpriced` never passes one, the denomination is the caller's
-`budget_units` rather than an assumed currency, and `measure()` sizes non-text modalities.
+**Re-stated 2026-12-24:** all three still hold, but checking *a* budget before a call is a commodity,
+so the claim is about the rules agora's ceiling is enforced *under*: a caller sets it for one
+request, `unpriced` never passes it, its unit is the caller's `budget_units`, and `measure()` sizes
+non-text modalities.
 `docs/explanation/prior-art.md` carries the restatement and names the assertion behind each claim.
 
 ---
@@ -86,7 +85,7 @@ have moved since):
 | replicate | yes | `chat` (40) — **not** the image/music modes agora routes it for |
 | elevenlabs | yes | `audio_speech`, `audio_transcription` |
 | minimax | yes | `chat`, `audio_speech` — **not** video |
-| runway | **no** | — |
+| runway | **no** (wrong: it is there as `runwayml`) | — |
 | luma | **no** | — |
 
 So the honest upside is: **Anthropic, Gemini and ElevenLabs become dialable rungs for text
@@ -136,19 +135,9 @@ whatever happens to be listening on the box. That default must be overridden, no
 
 ### N4 — the per-request ceiling (exp 7, exp 8)
 
-> **SUPERSEDED 2026-08-11 — kept, not deleted.** Everything below is an accurate reading of
-> `litellm==1.95.0` on **2026-08-02**, and it is why the ceiling was hand-built. It is no longer
-> a *competitive* finding: LiteLLM now ships **dollar-denominated pre-call budget enforcement
-> with `fail_closed_budget_enforcement`**, i.e. a budget consulted *before* the call rather than
-> a cumulative counter that aborts afterwards. A hard pre-dial ceiling is therefore a commodity,
-> and no doc in this repo should sell it as agora's own. The finding stays here with both dates
-> attached because a claim that was tested and later overtaken is evidence; the same claim
-> undated is a liability. What survives is restated at the end of this section and, with its
-> assertions named, in [`prior-art.md`](prior-art.md).
->
-> Not re-run: this is a change in the surveyed landscape recorded by the 2026-08-11 prior-art
-> sweep, not a re-execution of `spike_litellm.py`. Re-running the spike against a current
-> LiteLLM is the standing item in ROADMAP's *Ongoing* block.
+> **Confirmed 2026-12-24** against 1.115.0, by reading its source; `spike_litellm.py` was not re-run.
+> Between 2026-08-11 and then this section carried a banner calling the finding superseded, on a
+> misreading of `fail_closed_budget_enforcement`.
 
 As measured on 2026-08-02 this was the load-bearing gap. LiteLLM had four budget-shaped things
 and none of them was the one KCB §5 describes:
@@ -171,7 +160,7 @@ ten lines over LiteLLM's own primitives and proves the paid rung is dialed zero 
 is the point: **the filter is agora's, and it works just as well above LiteLLM as above
 `httpx`.** `cost.py` and the `within` / `refusal` / `Attempt.dialed` machinery stay.
 
-**What survives the supersession (2026-08-11).** Not the ceiling — that is now table stakes.
+**What agora claims (2026-12-24).** Not that a budget is checked before the call — that is table stakes.
 Three things about *how* agora enforces one, each a property of N5's cost model rather than of
 the ceiling itself, plus one property of the ladder the refusal falls through:
 
@@ -203,7 +192,7 @@ price map far larger and better maintained than `prices.toml`. Three things do n
   billing account; agora's sheet is anchored at 1 unit = US$0.00001. A conversion is trivial;
   a *silent* one is a mispriced ceiling.
 * **Non-text quantity has no equivalent.** `measure()` sizes seconds of video, characters of
-  speech and `n` images, each erring high on purpose. LiteLLM prices tokens.
+  speech and `n` images before the call, each erring high on purpose. LiteLLM prices those after it.
 
 Verdict: LiteLLM's map is a good **source of rates** to layer under `AGORA_PRICE_TABLE`. It is
 not a replacement for `cost.py`.
@@ -236,8 +225,7 @@ Its gate reads: *proceed only if the spike cleared the placeholder, mlx-serve, l
 budget-ceiling and cost-estimation needs; if any was NOT COVERED, this story instead lands the
 documented shim/keep-decision for that need and says so in its commit.*
 
-N4 (budget ceiling) was NOT COVERED on 2026-08-02 — superseded 2026-08-11, see the banner above;
-the *keep* decision is unaffected, only the claim that nobody else has one — and N5 (cost
+N4 (budget ceiling) is NOT COVERED, and N5 (cost
 estimation) is NOT COVERED for its two safety rules, so **US-2 proceeds in its
 documented-keep-decision form**, which is the same shape of
 work either way:

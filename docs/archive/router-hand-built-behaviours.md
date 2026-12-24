@@ -11,24 +11,15 @@ still run, and this story added the guard that keeps that true.
 adapter](litellm-dispatch-adapter.md) (what US-2 actually borrowed), and
 `../koine/decisions/ADR-0004` (why the Erlang router is canonical).
 
-> **One comparison in here has gone stale, and is marked where it appears (2026-08-11).** Every
-> "LiteLLM does not do X" below is a reading of `litellm==1.95.0` on **2026-08-02**. One of them
-> — that no caller-supplied ceiling refuses a rung before dialing it — no longer holds:
-> LiteLLM ships **dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`**, so
-> a hard budget ceiling is a commodity and not an agora differentiator. **This changes nothing on
-> the keep-list.** Every row below is still hand-built, still asserted by the tests named in its
-> row, and the reasons in §1 (Erlang canonical, byte-identical corpus, more than a model gateway)
-> are untouched — what changed is a claim about the field, not a claim about this code. The
-> narrower claims that *do* survive are in [`prior-art.md`](../explanation/prior-art.md). Re-checking
-> every dated comparison in here is a standing item in the *Ongoing* block of
-> [ROADMAP.md](../../ROADMAP.md) — **every 90 days, and before any tasklist that cites one**, next
-> due **2027-03-24** — which is the discipline this document went without for nine days.
-
-> **Corrected 2026-12-24.** The paragraph above misread `fail_closed_budget_enforcement`: it covers an
-> unreachable spend store, not a request's ceiling, and was already in 1.95.0. LiteLLM's pre-call
-> budgets are cumulative, so N4 stands for a caller's ceiling on one request. The `(0, 0)` answer in
-> §2.2 is what `cost_per_token` gives for an Ollama model; most other unmapped models raise. Nothing
-> on the keep-list changes. Precondition 3 in §5 does: see the note there.
+> **Re-checked 2026-12-24.** Every "LiteLLM does not do X" below was first read from `litellm==1.95.0`
+> on 2026-08-02. From 2026-08-11 until this re-check, this document said one had been overtaken: that
+> no ceiling a caller supplies can refuse a rung before dialing it. That was a misreading of
+> `fail_closed_budget_enforcement`, which is about spend that cannot be verified. LiteLLM's pre-call
+> budgets are cumulative, so the finding stands. The `(0, 0)` answer in §2.2 is what `cost_per_token`
+> gives for an Ollama model; most other unmapped models raise. Nothing on the keep-list changes, and
+> preconditions 2 and 3 in §5 carry their own notes. The current comparison is
+> [`prior-art.md`](../explanation/prior-art.md), re-checked **every 90 days, and before any tasklist
+> that cites one**, next due **2027-03-24**.
 
 US-3's own gate is conditional:
 
@@ -59,9 +50,8 @@ the equality the suite exists to assert. This is why US-2's adapter is off by de
 them.** `python-surface.json` records two environments: **bare**, where every one of the five
 modalities falls to the placeholder, and **keyed**, where a ceiling of zero refuses the paid rung
 *without dialing it*. Those are needs N1 and N4 from the spike. N1 was NOT COVERED and still is.
-N4 was NOT COVERED on 2026-08-02 and is **superseded as of 2026-08-11** — LiteLLM's pre-call
-budgets with `fail_closed_budget_enforcement` mean a hard ceiling is no longer a gap in the
-field. The argument here is unaffected, because it was never "only we can do this": a
+N4 was NOT COVERED on 2026-08-02 and still is
+(2026-12-24). The argument here was never "only we can do this": a
 LiteLLM-backed path would still have to reproduce *these exact* semantics — the caller's
 `budget_units`, the fall-through rather than the abort, `Attempt.dialed` — from agora code, so the
 corpus would be asserting agora's logic either way. Retiring the internals would not shrink the
@@ -90,8 +80,8 @@ supersession note in each; they remain must-survive **behaviours** of this route
 |---|---|---|---|---|
 | The **terminal placeholder rung** — deterministic, offline, free, appended to every modality and not a configurable ladder token | N1 **NOT COVERED** | `placeholder.py`, `ladder.py` (`PLACEHOLDER`) | `apr_placeholder`, `apr_placeholder_worker` | `tests/test_zero_spend.py`, `apr_zero_spend_SUITE`, the corpus' bare environment |
 | **`complete` never raises on runtime state** — a keyless install answers every request | N1 **NOT COVERED** (LiteLLM's chain terminates only because agora's last entry cannot fail) | `router.py` | `apr_router`, `apr_ladder_sup` | `tests/test_zero_spend.py`, `tests/test_fallthrough.py`, `apr_zero_spend_SUITE` |
-| The **per-request ceiling** (`budget_units` in the body, `X-Agora-Budget-Units` in a header) supplied by the caller, not the deployment | N4 **NOT COVERED (2026-08-02) — SUPERSEDED 2026-08-11**: LiteLLM's four budget primitives *were* cumulative and aborting; it now ships dollar-denominated pre-call budgets with `fail_closed_budget_enforcement`. **Not a differentiator** — kept because it is this router's wire contract, in the caller's `budget_units`, not because nobody else has one | `cost.py`, `app.py` | `apr_cost`, `apr_generate_handler` | `tests/test_budget.py`, `apr_budget_SUITE`, the corpus' keyed + ceiling exchanges |
-| **Skip without dialing** — an over-ceiling rung is refused before it is contacted, and `Attempt.dialed` makes that auditable | N4 **NOT COVERED (2026-08-02) — SUPERSEDED 2026-08-11** alongside the row above. What is still load-bearing is *where* the refusal sits: above the injected transport boundary, so the caller's unit and an `unpriced` rung are both still visible to it, and the fall-through reaches a cheaper rung instead of aborting | `router.py`, `cost.py` | `apr_router`, `apr_rung_worker` | `tests/test_budget.py`, `apr_budget_SUITE`, `tests/test_conformance_fixture.py` |
+| The **per-request ceiling** (`budget_units` in the body, `X-Agora-Budget-Units` in a header) supplied by the caller, not the deployment | N4 **NOT COVERED** (2026-12-24): LiteLLM's budgets are cumulative. Kept because it is this router's wire contract, in the caller's `budget_units`, whoever else has one | `cost.py`, `app.py` | `apr_cost`, `apr_generate_handler` | `tests/test_budget.py`, `apr_budget_SUITE`, the corpus' keyed + ceiling exchanges |
+| **Skip without dialing** — an over-ceiling rung is refused before it is contacted, and `Attempt.dialed` makes that auditable | N4 **NOT COVERED** (2026-12-24), like the row above. What is load-bearing is *where* the refusal sits: above the injected transport boundary, so the caller's unit and an `unpriced` rung are both still visible to it, and the fall-through reaches a cheaper rung instead of aborting | `router.py`, `cost.py` | `apr_router`, `apr_rung_worker` | `tests/test_budget.py`, `apr_budget_SUITE`, `tests/test_conformance_fixture.py` |
 | **KCB exposure** — the AgentCard, the KCB manifest extension, the resolved-tier `cost` block the registry prefers zero-cost routes by | N6 **NOT COVERED** (LiteLLM's A2A support is a client; it publishes nothing about itself) | `manifest.py` | `apr_manifest`, `apr_manifest_handler`, `apr_redirect_handler` | `tests/test_manifest.py`, `schemas/`, the corpus' two well-known reads |
 | **The `invoke` verb on its own transports** — an MCP tool call and an A2A task at the addresses the manifest advertises, each landing on the same ladder as `/v1` | N6 **NOT COVERED** (a client resolves other agents' cards; it serves neither surface) | `invoke.py`, `mcp.py`, `a2a.py` | `apr_invoke`, `apr_mcp`, `apr_a2a`, `apr_jsonrpc_handler` | `tests/test_mcp.py`, `tests/test_a2a.py`, `apr_invoke_SUITE`, the corpus' invoke exchanges |
 
@@ -105,7 +95,7 @@ that re-check.
 |---|---|---|
 | **`unpriced` never passes a ceiling** | N5 **NOT COVERED** | `litellm.cost_per_token` returns `(0, 0)` for an unmapped model — *free* where it means *unknown*. Inheriting that makes an unknown vendor the cheapest route in the ladder. |
 | **Denomination in KCB `budget_units`**, anchored at 1 unit = US$0.00001 | N5 **NOT COVERED** | A ceiling travels between projects with no shared billing account, so it cannot be USD. A conversion is trivial; a *silent* one is a mispriced ceiling. |
-| **Non-text `measure()`** — seconds of video, characters of speech, `n` images, each erring high on purpose | N5 **NOT COVERED** | LiteLLM prices tokens. |
+| **Non-text `measure()`** — seconds of video, characters of speech, `n` images, each erring high on purpose | N5 **NOT COVERED** | LiteLLM prices these after the call and projects none of them before it. |
 | **`AGORA_PRICE_TABLE` / `AGORA_PRICE_<MODALITY>_<PROVIDER>` overrides** over the shipped `prices.toml` | — | The sheet is data with a documented anchor; LiteLLM's map is a *source* of rates layered underneath (below), never a replacement for the rules above. |
 
 Sites: `cost.py` + `prices.toml` / `apr_cost`; asserted by `tests/test_cost.py`,
@@ -181,7 +171,7 @@ vendors — 8 `(vendor,modality)` pairs — through agora's **own** Rust codec
 `translation/crates/wire`, run as a supervised OS port by `apr_translate` (a port, not a NIF, so
 a fault in wire-format code cannot take the node down; that module's own doc is the record), and
 it **sends** them over its own `apr_transport` (`chief/73` US-1, 2026-08-18). Delegation is
-therefore the *superseded* side's story, and the canonical side is ahead of it 8 pairs to 3
+therefore the *superseded* side's story, and the canonical side is ahead of it 16 pairs to 6
 (counted 2026-08-11, restated 2026-08-18 when the Runway rung landed).
 
 Those are two claims, not one. Wire coverage was 8 for two tasklists while dispatch was zero —
@@ -267,7 +257,8 @@ facts from a change of mood:
    The pre-dial half was already met by `fail_closed_budget_enforcement`. The **fall-through half
    is now met too**: Budget Fallbacks reroute to the first fallback still within budget instead of
    failing the request. What remains unmet is the denomination — the caps are money, not the
-   caller's `budget_units`.
+   caller's `budget_units`. **Corrected 2026-12-24:** the caller-supplied half is unmet too. These
+   budgets are cumulative and the deployment's; nothing lets a caller cap one request.
 3. **Unknown ≠ free.** An unmapped model must be refusable rather than priced at zero. **Unmet
    as of the 2026-09-10 re-check**, and now with an upstream tracking issue rather than only our
    observation: `get_model_info()` / `_get_model_info_helper()` still default a missing

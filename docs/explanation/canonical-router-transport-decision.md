@@ -84,8 +84,8 @@ independent of the recovered reason do.**
    nothing in the BEAM can make an HTTP request. A self-hosted LiteLLM proxy is reached by
    making an HTTP request. The re-frame saves **none** of US-1's work; it only changes the URL
    the transport dials. What a gateway could genuinely save is *vendor breadth* — and that half
-   is already built and is ahead: the Rust codec covers **8 `(vendor,modality)` pairs across all
-   seven native-wire vendors**, against the 2 the Python-side LiteLLM borrow makes dialable
+   is already built and is ahead: the Rust codec covers **16 `(vendor,modality)` pairs across all
+   seven native-wire vendors**, against the 6 the Python-side LiteLLM borrow makes dialable
    ([`prior-art.md`](prior-art.md)).
 2. **It reverses a cutover that is mid-flight.** ADR-0004 moved the canonical router *off*
    Python; `provider-router/` is retained as the byte-for-byte executable specification, not as a

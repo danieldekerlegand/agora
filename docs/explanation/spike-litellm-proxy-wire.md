@@ -1,6 +1,6 @@
 # Spike — are preconditions 1-3 reachable through LiteLLM's PROXY?
 
-> **Status:** Current · **Updated:** 2026-09-10 · **Owner:** agora
+> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** agora
 
 **Subject:** `litellm[proxy]==1.100.1` (the PyPI stable on the day), retrieved and measured
 **2026-09-10**, on CPython 3.12 under macOS 15. Every verdict here is a reading of *that* version
@@ -15,6 +15,12 @@ committed beside it as
 exchange below is quoted from that file — and a second run through the committed `run.sh`
 reproduced it line for line, differing only in the loopback ports, the request ids and the
 timings. Nothing in production changed and nothing here runs under `make check`.
+
+> **Corrected 2026-12-24.** 1.100.1 *can* refuse a model it has no price for. Its proxy answers 403
+> before the call when the operator sets `block_requests_for_models_without_pricing`, which shipped in
+> 1.99.0 and is off by default. The probe never set it, so everything W4 shows is the default
+> behaviour. Re-run it with the flag on before relying on the answer to precondition 3. Separately,
+> `fail_closed_budget_enforcement` in row 2 concerns spend that cannot be verified, not a ceiling.
 
 **Reads with:** [the leaf spike](spike-litellm-leaf.md) (which asked the same questions of the
 *library*), [the transport decision](canonical-router-transport-decision.md) §"What would re-open
@@ -46,7 +52,7 @@ does not expose on the wire is `unreachable`, which decays when it grows an endp
 |---|---|---|---|
 | **1 — the terminal rung** that cannot fail | **`not-implemented-upstream`.** There is no terminal-rung concept; a chain that exhausts raises. | **REACHABLE, BUT NOT LITELLM'S.** A never-fails rung mounted through the config (`custom_provider_map`) answers over `/v1/chat/completions`, and a broken rung above it falls through to it — but the rung is agora's ~20 lines running inside the sidecar. | W1, W2 |
 | **2 — the per-request, caller-supplied ceiling** | **Split.** The *deployment*-scoped ceiling exists (key / team / user / tag budgets, dollar-denominated, pre-call, `fail_closed_budget_enforcement`). The *caller-supplied, per-request* one does not. | **UNREACHABLE either way, for two different reasons.** The per-request form is not there to reach: three spellings of a ceiling in the request were accepted with `HTTP 200` and **silently ignored** — the call was made and charged. The deployment-scoped form is gated behind a database the probe did not stand up. | W3 |
-| **3 — unknown ≠ free** | **`not-implemented-upstream`** — and implemented as the opposite: an unmapped model prices at zero. | **REACHABLE, AND FAIL-OPEN.** The wire says an unmapped model cost `0.0` and accrued `0.0` spend, and `/model/info` publishes `input_cost_per_token: 0` for it. The only wire-level trace of *unknown* is a header that is **absent** rather than a refusal — and it arrives after the call. | W4 |
+| **3 — unknown ≠ free** | **Off by default, and not tried** (corrected 2026-12-24). By default an unmapped model prices at zero. | **REACHABLE, AND FAIL-OPEN.** The wire says an unmapped model cost `0.0` and accrued `0.0` spend, and `/model/info` publishes `input_cost_per_token: 0` for it. The only wire-level trace of *unknown* is a header that is **absent** rather than a refusal — and it arrives after the call. | W4 |
 
 **The answer to the question as posed: nothing that preconditions 1-3 ask for is available to a
 library caller and withheld from the wire.** What 1 and 3 want is absent on both sides; what 2
@@ -537,7 +543,7 @@ proxy is not one.
 
 **It unparks nothing.** Precondition 4 is necessary and not sufficient, and preconditions 1 and 3
 are UNMET as of the same date (1: an exhausted chain raises, W1; 3: an unmapped model prices at
-zero, W4), with 2 advanced but unmet in its denomination. The verdict of record lives in
+zero by default, W4), with 2 advanced but unmet in its denomination. The verdict of record lives in
 [`§5`](../archive/router-hand-built-behaviours.md), not here.
 
 **And it is re-runnable.** `./docs/reference/spikes/litellm-proxy-wire/run.sh` against a newer

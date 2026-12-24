@@ -7,6 +7,10 @@ for this story was *GO, NARROWED*. **Code:**
 `provider-router/src/agora_provider_router/litellm_dispatch.py`.
 **Tests:** `provider-router/tests/test_litellm_dispatch.py`.
 
+> **Corrected 2026-12-24.** This document says `fail_closed_budget_enforcement` made a hard ceiling a
+> commodity, and that `cost_per_token` answers `(0, 0)` for every unmapped model. Both were misread;
+> [`spike-litellm-leaf.md`](../explanation/spike-litellm-leaf.md) has the correction.
+
 > ## ⚠️ Scope correction — 2026-08-11
 >
 > **This adapter is scoped to the superseded Python router only. The canonical router contains
@@ -125,10 +129,6 @@ router routes each vendor for** (`PAID_PROVIDERS`), and on that test three survi
 > for, and three pairs LiteLLM could serve went unnoticed because no gate installed the extra, so
 > the check above always skipped. It runs now; the current table is the docstring of
 > `provider-router/src/agora_provider_router/litellm_dispatch.py`.
->
-> What this document says elsewhere about `fail_closed_budget_enforcement` and about `(0, 0)` for
-> every unmapped model was misread; [`spike-litellm-leaf.md`](../explanation/spike-litellm-leaf.md)
-> carries the correction.
 
 | vendor | agora routes it for | outcome |
 |---|---|---|

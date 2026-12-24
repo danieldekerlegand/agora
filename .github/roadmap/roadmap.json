@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T19:25:50+00:00",
+  "updated": "2026-12-24T19:31:56+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -330,7 +330,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "CLAUDE.md",
-      "note": "Done when: no instruction names a model version for the commit trailer."
+      "note": "Done when: no instruction names a model version for the commit trailer.",
+      "rounds": [
+        {
+          "at": "2026-12-24T19:29:41+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No findings"
+        }
+      ]
     },
     {
       "wave": 2,
@@ -339,7 +348,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "ROADMAP Ongoing; rosetta COMPETITORS",
-      "note": "Done when: every dated claim in the three docs is re-dated, reworded or retired against primary sources, and the watched gateways are triaged. 12 checked, TrustGate included."
+      "note": "Done when: every dated claim in the three docs is re-dated, reworded or retired against primary sources, and the watched gateways are triaged. 12 checked, TrustGate included.",
+      "rounds": [
+        {
+          "at": "2026-12-24T19:31:20+00:00",
+          "score": 5,
+          "blockers": 3,
+          "majors": 6,
+          "note": "GoModel can refuse unpriced models, Squirrel sizes an image request to rank, and older docs still held the August misreading"
+        }
+      ]
     },
     {
       "wave": 2,
@@ -810,7 +828,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "found by agora-main",
-      "note": "Done when: the 20 tests run in the gate everywhere, none skips, and whatever they catch is fixed."
+      "note": "Done when: the 20 tests run in the gate everywhere, none skips, and whatever they catch is fixed.",
+      "rounds": [
+        {
+          "at": "2026-12-24T19:29:41+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 3,
+          "note": "Replicate dialed huggingface.co, a stuck Runway image outlived the timeout, and five statements were stale"
+        }
+      ]
     },
     {
       "wave": 2,
@@ -819,7 +846,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "ci-gates-for-real round 5",
-      "note": "Done when: each skip form the script claims to catch has a test that fails without it, and main is checked daily without a push."
+      "note": "Done when: each skip form the script claims to catch has a test that fails without it, and main is checked daily without a push.",
+      "rounds": [
+        {
+          "at": "2026-12-24T19:29:41+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "31 mutations, 25 caught; one skip form was only caught by its count"
+        }
+      ]
     },
     {
       "wave": 5,
@@ -828,6 +864,14 @@
       "status": "todo",
       "category": "feature",
       "source": "found by agora-main (runner.py reference_ladder defaults to no_records)"
+    },
+    {
+      "wave": 2,
+      "id": "erlang-tests-dial-out",
+      "title": "The router gate dials api.openai.com twice from a test that should not",
+      "status": "todo",
+      "category": "fix",
+      "source": "every local gate run, blocked by the sandbox proxy"
     }
   ],
   "loops": [
