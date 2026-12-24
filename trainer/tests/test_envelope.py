@@ -32,10 +32,10 @@ from fastapi.testclient import TestClient
 
 from agora_trainer.app import app, get_ladder
 from agora_trainer.engine import REFUSAL_GRADE
-from agora_trainer.manifest import EXPORTS_PATH, INVOKE_PATH, MANIFEST_PATH, STATE_PARTIAL
+from agora_trainer.manifest import EXPORTS_PATH, INVOKE_PATH, STATE_PARTIAL
 from agora_trainer.preference import PreferenceAdapter
 from agora_trainer.scale import SMALL_JOB
-from conftest import preference_job, shipped_ladder, valid_text_job
+from conftest import preference_job, served_manifest, shipped_ladder, valid_text_job
 
 client = TestClient(app)
 
@@ -61,7 +61,7 @@ def shipped() -> Iterator[None]:
 
 def envelope_for(modality: str = MODALITY) -> list[dict[str, Any]]:
     """The published per-method envelope, read the way a caller reads it: off the manifest."""
-    manifest = client.get(MANIFEST_PATH).json()
+    manifest = served_manifest(client)
     entry = next(c for c in manifest["capabilities"] if c["modality"] == modality)
     rows: list[dict[str, Any]] = entry["envelope"]
     return rows
@@ -84,7 +84,7 @@ class TestTheEnvelopeIsPublishedPerMethod:
 
     def test_it_is_partial_rather_than_available_or_unavailable(self, shipped: None) -> None:
         """Neither summary would be true: one method runs and four refuse (KFT §2)."""
-        manifest = client.get(MANIFEST_PATH).json()
+        manifest = served_manifest(client)
         entry = next(c for c in manifest["capabilities"] if c["modality"] == MODALITY)
         assert entry["state"] == STATE_PARTIAL
         assert entry["unavailable"]["methods"] == ["sft", "lora", "qlora", "full"]

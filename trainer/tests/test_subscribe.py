@@ -18,7 +18,7 @@ from agora_trainer.app import app, get_runs
 from agora_trainer.journal import RunJournal, RunRegistry
 from agora_trainer.manifest import SUBSCRIBE_PATH
 from agora_trainer.telemetry import TelemetryEvent
-from conftest import valid_text_job
+from conftest import served_manifest, valid_text_job
 
 JOB = "orchestrator:activity:ft-run/9f2a"
 
@@ -180,5 +180,5 @@ class TestSubscribeVerb:
     def test_the_manifest_advertises_the_subscribe_endpoint_it_serves(
         self, client: TestClient
     ) -> None:
-        manifest = client.get("/.well-known/kcb-manifest.json").json()
+        manifest = served_manifest(client)
         assert manifest["endpoints"]["subscribe"].endswith(SUBSCRIBE_PATH)

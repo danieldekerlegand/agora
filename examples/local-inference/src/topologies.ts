@@ -5,8 +5,8 @@
  * A topology here is only three things: which of the thin participants are running, which of
  * them dial which, and — because a peer that cannot be dialed cannot be watched — where each
  * one publishes. That last part is what turns a picture into an observation: the config carries
- * every participant's endpoint map and the documents it serves (its KCB manifest, and its
- * AgentCard where it serves A2A), so Studio draws the graph, has a real address to observe each
+ * every participant's endpoint map and the document it serves (its AgentCard, and the KCB manifest
+ * on it), so Studio draws the graph, has a real address to observe each
  * link at, and has the participants' own words to render in the spec viewer. Nothing is relayed
  * and nothing is registered: the config is a description, and whoever reads it dials directly
  * (ADR-0001 decisions 2-4).
@@ -59,9 +59,9 @@ export interface StudioConfigParticipant {
   capabilities: string[];
   /** The KCB endpoint map it advertises — where a *peer* dials it (KCB §2). */
   endpoints?: Record<string, string>;
-  /** Its KCB manifest body, as the manifest route serves it. */
+  /** Its KCB manifest, as its card carries it. */
   manifest?: unknown;
-  /** Its A2A AgentCard, carrying that manifest — present for the peers that serve A2A. */
+  /** Its A2A AgentCard, carrying that manifest. An outsider's is unknown, so absent. */
   card?: unknown;
 }
 
@@ -162,8 +162,8 @@ export function urlsOf(started: readonly StartedApp[]): Record<string, string> {
 /**
  * Write a topology down as a Studio config.
  *
- * Each participant carries what it publishes — its endpoint map, its manifest, and its card
- * where it serves one — read off the participant's own definition at the URL it is running on.
+ * Each participant carries what it publishes — its endpoint map, its card and the manifest on
+ * it — read off the participant's own definition at the URL it is running on.
  * Pass the URLs {@link startApps} bound (via {@link urlsOf}) for a cast on ephemeral ports;
  * without them every peer is described at the port it binds by default, which is what the
  * checked-in `../configs/*.studio.json` say.
@@ -179,18 +179,14 @@ export function studioConfigOf(
   const participants: StudioConfigParticipant[] = topology.apps.map((app) => {
     const baseUrl = urls[app.identity] ?? `http://127.0.0.1:${String(app.port)}`;
     const manifest = appManifest(app, baseUrl);
-    const participant: StudioConfigParticipant = {
+    return {
       identity: app.identity,
       label: app.label,
       capabilities: [app.capability],
       endpoints: { ...manifest.endpoints },
       manifest,
+      card: appCard(app, baseUrl),
     };
-    // Only the A2A peers publish a card; an MCP-only peer serves the bare manifest and says so
-    // with a 404 at the card route, so writing one down for it would describe a route nobody
-    // answers (`wire.ts`).
-    if (app.transports.includes('a2a')) participant.card = appCard(app, baseUrl);
-    return participant;
   });
 
   for (const outsider of topology.outsiders ?? []) {

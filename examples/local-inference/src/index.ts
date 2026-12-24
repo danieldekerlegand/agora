@@ -30,7 +30,6 @@ export {
   appManifest,
   A2A_PATH,
   CARD_PATH,
-  MANIFEST_PATH,
   MCP_PATH,
   MCP_PROTOCOL_VERSION,
   mcpAnswer,

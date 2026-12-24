@@ -33,7 +33,6 @@ import {
   CARD_PATH,
   DEFAULT_PORT,
   IDENTITY,
-  MANIFEST_PATH,
   participantManifest,
   summarize,
 } from './participant.ts';
@@ -69,12 +68,10 @@ describe('docs/tutorials/quickstart.md', () => {
     expect(quickstart).toContain(IDENTITY);
     expect(quickstart).toContain(CAPABILITY);
     expect(quickstart).toContain(`${DOC_BASE}${CARD_PATH}`);
-    expect(quickstart).toContain(MANIFEST_PATH);
     // The card excerpt is a real card: the KCB extension URI and the pinned spec version.
     expect(quickstart).toContain(KCB_MANIFEST_EXTENSION_URI);
     expect(quickstart).toContain(`"kcb_version": "${SPEC_VERSIONS.kcb}"`);
     expect(quickstart).toContain(`"a2a": "${manifest.endpoints.a2a}"`);
-    expect(quickstart).toContain(`"manifest": "${manifest.endpoints.manifest}"`);
   });
 
   it('shows the answer the starter really gives to the prompt it really sends', () => {

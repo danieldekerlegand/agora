@@ -55,7 +55,6 @@ npm start -w @agora/grants          # 127.0.0.1:8791
 | `GET /keys` | the public material to verify with, so a relying party polls instead of dialing per request |
 | `GET /describe` | what this is, what it will not do, and the ceiling policy it applies |
 | `GET /.well-known/agent-card.json` | the A2A card carrying this issuer's KCB manifest |
-| `GET /.well-known/kcb-manifest.json` | that manifest bare, which is what a registry crawl pulls |
 
 Configured entirely from the environment:
 

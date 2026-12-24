@@ -9,7 +9,7 @@
  * `kcs/scenarios/*.test.ts` replay the encoded documents against bundled fixtures with the
  * network nailed shut. That proves the encoding is well-formed. These tests take the **same**
  * documents, unedited, and run them against a participant that is actually listening: a real
- * `/.well-known/kcb-manifest.json` crawl, a real MCP `initialize` → `tools/list` →
+ * `/.well-known/agent-card.json` crawl, a real MCP `initialize` → `tools/list` →
  * `tools/call` handshake (and a real A2A agent-card → `message/send` one), a real refusal at
  * a real HTTP status.
  *
@@ -29,7 +29,7 @@ import {
   UnreachableParticipantError,
   type LiveScenarioResult,
 } from './run.ts';
-import { CARD_PATH, startPeer, type LiveTransport } from './peer.ts';
+import { startPeer, type LiveTransport } from './peer.ts';
 import { bundledStandins } from '../fixtures/standins.ts';
 import { parseFixture, type StandinFixture } from '../kcs/standin.ts';
 
@@ -124,12 +124,24 @@ describe('the same document over a real A2A connection', () => {
   });
 });
 
+it('names no A2A address on the card of a peer that answers only MCP', async () => {
+  const peer = await startPeer({ identity: ANALYZER, fixture: fixtureAt(FORMAT_STRESS_ANALYZER) });
+  try {
+    const card = (await (await fetch(peer.cardUrl)).json()) as { url?: string };
+    expect(card.url).toBeUndefined();
+    expect(Object.keys(parseManifest(card).endpoints)).toContain('mcp');
+    expect(parseManifest(card).endpoints.a2a).toBeUndefined();
+  } finally {
+    await peer.close();
+  }
+});
+
 it('answers a task sent to the address its card states', async () => {
   const peer = await startPeer({
     identity: ANALYZER, fixture: fixtureAt(FORMAT_STRESS_ANALYZER), transport: 'a2a',
   });
   try {
-    const card = parseManifest(await (await fetch(peer.manifestUrl.replace(/\/\.well-known.*/, CARD_PATH))).json());
+    const card = parseManifest(await (await fetch(peer.cardUrl)).json());
     const params = { message: { role: 'user', parts: [{ kind: 'text', text: 'x' }], messageId: 'm' } };
     const response = await fetch(card.endpoints.a2a ?? '', {
       method: 'POST',
@@ -170,7 +182,7 @@ describe('a live run that cannot reach a participant', () => {
     expect(failure).toBeInstanceOf(UnreachableParticipantError);
     expect((failure as UnreachableParticipantError).identity).toBe(ANALYZER);
     expect((failure as Error).message).toContain(ANALYZER);
-    expect((failure as Error).message).toContain(peer.manifestUrl);
+    expect((failure as Error).message).toContain(peer.cardUrl);
   });
 
   it('will not fall back to the recording even if something asks for it', async () => {

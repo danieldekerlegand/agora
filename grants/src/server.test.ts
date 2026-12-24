@@ -1,11 +1,12 @@
+import { createRegistry, registerFromWellKnown } from '@agora/registry';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { parseGrant, permits, type IssuedGrant } from './grant.ts';
-import { createGrantIssuer } from './issuer.ts';
+import { createGrantIssuer, GRANT_ISSUER_IDENTITY } from './issuer.ts';
 import { createSigningKey, publicKeyFrom, type PublishedKey } from './keys.ts';
 import { createGrantVerifier } from './verify.ts';
 import { verifyGrantSignature } from './verify.ts';
-import { grantIssuerManifest, AGENT_CARD_PATH, KCB_MANIFEST_PATH } from './manifest.ts';
+import { AGENT_CARD_PATH, grantIssuerManifest } from './manifest.ts';
 import {
   createGrantServer,
   describeGrantIssuer,
@@ -157,9 +158,11 @@ describe('POST /grants/derive', () => {
   });
 });
 
-describe('the well-known documents a registry crawls', () => {
-  it('serves the KCB manifest and the AgentCard carrying it', async () => {
-    const manifest = await (await fetch(`${base}${KCB_MANIFEST_PATH}`)).json();
+describe('the AgentCard a registry crawls', () => {
+  it('is all a crawl of the running service needs to index it', async () => {
+    const registry = createRegistry();
+    await registerFromWellKnown(registry, base);
+    const { manifest } = registry.get(GRANT_ISSUER_IDENTITY) ?? {};
     expect(manifest).toEqual(grantIssuerManifest(base));
 
     const card = (await (await fetch(`${base}${AGENT_CARD_PATH}`)).json()) as {

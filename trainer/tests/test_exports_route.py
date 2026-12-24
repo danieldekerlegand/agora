@@ -24,7 +24,7 @@ from agora_trainer.lineage import (
 )
 from agora_trainer.manifest import EXPORTS_PATH
 from agora_trainer.telemetry import TelemetryEvent
-from conftest import exhaust_job, valid_text_job
+from conftest import exhaust_job, served_manifest, valid_text_job
 
 JOB = "orchestrator:activity:ft-run/9f2a"
 BASE = "pinakes:model:qwen2.5-3b-instruct"
@@ -149,5 +149,5 @@ class TestRefusals:
     def test_the_manifest_advertises_the_exports_endpoint_it_serves(
         self, client: TestClient
     ) -> None:
-        manifest = client.get("/.well-known/kcb-manifest.json").json()
+        manifest = served_manifest(client)
         assert manifest["endpoints"]["exports"].endswith(EXPORTS_PATH)

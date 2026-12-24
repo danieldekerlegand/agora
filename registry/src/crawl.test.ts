@@ -1,16 +1,19 @@
+import { embedManifest, KCB_MANIFEST_EXTENSION_URI, parseManifestBody, SPEC_VERSIONS } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import {
+  AGENT_CARD_PATH,
+  agentCardUrl,
   CrawlError,
   createRegistry,
-  KCB_MANIFEST_PATH,
-  manifestUrl,
   PROVIDER_ROUTER_IDENTITY,
+  registerFromWellKnown,
   registerProviderRouter,
   type ManifestFetch,
 } from './index.ts';
 import { COMPOSER } from './fixtures/providers.ts';
 import ROUTER_MANIFEST from './fixtures/provider-router.manifest.json';
+import TRANSLATION_CARD from './fixtures/translation.card.json';
 
 /**
  * `provider-router.manifest.json` is the manifest the real service publishes with no keys
@@ -18,6 +21,14 @@ import ROUTER_MANIFEST from './fixtures/provider-router.manifest.json';
  * `provider-router/tests/test_manifest.py`. So these tests index the router the registry
  * will actually meet, not a hand-written idea of it.
  */
+/** The crawled document: a card carrying `manifest`, as KCB §2 has a provider publish it. */
+function cardFor(manifest: unknown): unknown {
+  const parsed = parseManifestBody(manifest);
+  return embedManifest({ name: parsed.identity }, parsed);
+}
+
+const ROUTER_CARD = cardFor(ROUTER_MANIFEST);
+
 function serving(body: unknown, { ok = true, status = 200 } = {}): [ManifestFetch, string[]] {
   const urls: string[] = [];
   const fetch: ManifestFetch = (url) => {
@@ -27,10 +38,10 @@ function serving(body: unknown, { ok = true, status = 200 } = {}): [ManifestFetc
   return [fetch, urls];
 }
 
-describe('crawling a provider’s well-known manifest (KCB §3 pull)', () => {
+describe('crawling a provider’s AgentCard (KCB §3 pull)', () => {
   it('indexes the provider-router as the registry’s first entry', async () => {
     const registry = createRegistry();
-    const [fetch] = serving(ROUTER_MANIFEST);
+    const [fetch] = serving(ROUTER_CARD);
     const registration = await registerProviderRouter(registry, 'https://router.example', {
       fetch,
     });
@@ -40,26 +51,58 @@ describe('crawling a provider’s well-known manifest (KCB §3 pull)', () => {
     expect(registry.list().map((r) => r.identity)).toEqual([PROVIDER_ROUTER_IDENTITY]);
   });
 
-  it('reads the manifest from the well-known path, trailing slash or not', async () => {
-    const [fetch, urls] = serving(ROUTER_MANIFEST);
+  it('makes one fetch, of the well-known card, trailing slash or not', async () => {
+    const [fetch, urls] = serving(ROUTER_CARD);
     await registerProviderRouter(createRegistry(), 'https://router.example/', { fetch });
-    expect(urls).toEqual([`https://router.example${KCB_MANIFEST_PATH}`]);
-    expect(manifestUrl('https://router.example')).toBe(urls[0]);
+    expect(urls).toEqual([`https://router.example${AGENT_CARD_PATH}`]);
+    expect(agentCardUrl('https://router.example')).toBe(urls[0]);
   });
 
   it('defaults to the router’s own bind address', async () => {
-    const [fetch, urls] = serving(ROUTER_MANIFEST);
+    const [fetch, urls] = serving(ROUTER_CARD);
     await registerProviderRouter(createRegistry(), undefined, { fetch });
-    expect(urls[0]).toBe(`http://127.0.0.1:8000${KCB_MANIFEST_PATH}`);
+    expect(urls[0]).toBe(`http://127.0.0.1:8000${AGENT_CARD_PATH}`);
   });
 
   it('refuses — and does not index — a different provider at the router’s address', async () => {
     const registry = createRegistry();
-    const [fetch] = serving(COMPOSER);
+    const [fetch] = serving(cardFor(COMPOSER));
     await expect(registerProviderRouter(registry, 'https://router.example', { fetch })).rejects.toThrow(
       CrawlError,
     );
     expect(registry.list()).toEqual([]);
+  });
+
+  it('keeps the right entry for a provider the wrong address answers for', async () => {
+    const registry = createRegistry();
+    const composer = registry.register(COMPOSER);
+    const [fetch] = serving(cardFor(COMPOSER));
+    await expect(
+      registerProviderRouter(registry, 'https://router.example', { fetch }),
+    ).rejects.toThrow(COMPOSER.identity);
+    expect(registry.list()).toEqual([composer]);
+  });
+
+  it('indexes agora’s translation service off the card it really serves', async () => {
+    const registry = createRegistry();
+    const [fetch] = serving(TRANSLATION_CARD);
+    await registerFromWellKnown(registry, 'http://127.0.0.1:8790', { fetch });
+    expect(registry.list()[0]?.manifest.kcb_version).toBe(SPEC_VERSIONS.kcb);
+    const [match] = registry.find({ capability: 'transform' });
+    expect(match?.identity).toBe('agora:agent:translation');
+    expect(match?.capabilities[0]?.endpoint).toBe('http://127.0.0.1:8790/transform');
+  });
+
+  it('takes the identity and address off the card when the manifest omits them (§2)', async () => {
+    const registry = createRegistry();
+    const { identity, kcb_version, capabilities } = ROUTER_MANIFEST;
+    const [fetch] = serving({
+      name: identity,
+      supported_interfaces: [{ url: 'https://router.example/a2a', protocol_binding: 'JSONRPC' }],
+      capabilities: { extensions: [{ uri: KCB_MANIFEST_EXTENSION_URI, params: { kcb_version, capabilities } }] },
+    });
+    const { address } = await registerFromWellKnown(registry, 'https://router.example', { fetch });
+    expect(address).toEqual({ identity, endpoints: { a2a: 'https://router.example/a2a' } });
   });
 
   it('surfaces a failed fetch as a CrawlError naming the url', async () => {
@@ -69,18 +112,37 @@ describe('crawling a provider’s well-known manifest (KCB §3 pull)', () => {
     ).rejects.toThrow(/503/);
   });
 
-  it('rejects a body that is not a KCB manifest', async () => {
-    const [fetch] = serving({ hello: 'world' });
-    await expect(
-      registerProviderRouter(createRegistry(), 'https://router.example', { fetch }),
-    ).rejects.toThrow(/kcb_version/);
+  it('surfaces an unreachable provider, and a body that is not JSON, the same way', async () => {
+    const down: ManifestFetch = () => Promise.reject(new TypeError('connection refused'));
+    const html: ManifestFetch = () =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError('<!')) });
+    for (const fetch of [down, html]) {
+      const failure: unknown = await registerFromWellKnown(createRegistry(), 'https://peer.example', {
+        fetch,
+      }).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(CrawlError);
+      expect((failure as CrawlError).url).toBe(`https://peer.example${AGENT_CARD_PATH}`);
+    }
+  });
+
+  it('refuses a card with no KCB extension, and the bare manifest KCB 0.5.0 removed', async () => {
+    for (const body of [{ name: 'example:agent:plain-a2a' }, ROUTER_MANIFEST]) {
+      const registry = createRegistry();
+      const [fetch] = serving(body);
+      const failure: unknown = await registerFromWellKnown(registry, 'https://peer.example', {
+        fetch,
+      }).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(CrawlError);
+      expect((failure as Error).message).toMatch(/must carry the KCB manifest extension/);
+      expect(registry.list()).toEqual([]);
+    }
   });
 });
 
 describe('the indexed provider-router', () => {
   async function routerIndex() {
     const registry = createRegistry();
-    const [fetch] = serving(ROUTER_MANIFEST);
+    const [fetch] = serving(ROUTER_CARD);
     await registerProviderRouter(registry, 'https://router.example', { fetch });
     return registry;
   }

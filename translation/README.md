@@ -148,8 +148,8 @@ sorts its keys and would quietly reorder a relayed response.
 
 ## The transform service
 
-`translation-service` publishes a KCB capability manifest at
-`/.well-known/kcb-manifest.json` (capability-bus.md §2) naming a single `transform`
+`translation-service` publishes a KCB capability manifest on its A2A AgentCard,
+`/.well-known/agent-card.json` (capability-bus.md §2), naming a single `transform`
 capability whose ports are plane-typed (KCB §2.1 / KMI §6): a knowledge-plane canonical
 graph in, the target dialect out. `POST /transform` with `{"format": "...", "graph":
 {...}}` returns the translation; `GET /` returns the ADR-0001 self-description.

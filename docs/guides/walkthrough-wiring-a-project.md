@@ -98,7 +98,7 @@ the match:
 import { createRegistry, registerProviderRouter } from '@agora/registry';
 
 const registry = createRegistry();
-await registerProviderRouter(registry, 'http://127.0.0.1:8000');   // crawls the router's published manifest
+await registerProviderRouter(registry, 'http://127.0.0.1:8000');   // crawls the router's AgentCard
 
 const [match] = registry.find({ capability: 'generate.text' });    // ranked cheapest-first
 // match.address is the whole point — dial it directly (it is the http://…/v1 base from Step 1).

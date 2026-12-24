@@ -47,10 +47,11 @@ Re-exported from `src/index.ts`.
 - `selectFinetune(job): ProviderSelection` — disambiguates multiple `finetune` providers (prefer
   the more **specialized**, then cheaper; a genuine tie is surfaced, never broken by order).
 
-**Pull-population** (`crawl.ts`) — fetch a peer's well-known manifest and index it:
+**Pull-population** (`crawl.ts`) — fetch a peer's A2A AgentCard and index the KCB manifest it
+carries. KCB 0.5.0 removed the standalone manifest file, so a peer serving only that must push:
 `registerFromWellKnown(registry, baseUrl)`, plus the two named convenience crawlers
 `registerProviderRouter(registry, baseUrl?)` and `registerTrainer(registry, baseUrl?)`. Constants:
-`KCB_MANIFEST_PATH = '/.well-known/kcb-manifest.json'`, `PROVIDER_ROUTER_BASE_URL =
+`AGENT_CARD_PATH = '/.well-known/agent-card.json'`, `PROVIDER_ROUTER_BASE_URL =
 'http://127.0.0.1:8000'`, `TRAINER_BASE_URL = 'http://127.0.0.1:8001'`, and their identities.
 
 **Standalone service** — `createRegistryServer(options?)` (routes: `POST /register`, `/crawl`,
@@ -77,7 +78,7 @@ AGORA_REGISTRY_PEERS   comma-separated peer registries to replicate with
 import { createRegistry, registerProviderRouter, type Match } from '@agora/registry';
 
 const registry = createRegistry();                    // route-by-lookup, never proxies
-await registerProviderRouter(registry);               // pull the router's well-known manifest (:8000)
+await registerProviderRouter(registry);               // pull the router's AgentCard (:8000)
 
 const matches: Match[] = registry.find({ capability: 'generate.text' });
 for (const m of matches) {

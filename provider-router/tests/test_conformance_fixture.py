@@ -1,7 +1,7 @@
 """The console's conformance fixture is a *capture* of this router, and this pins it.
 
 US-AG5's console runs one KCS scenario against the provider-router. Its gate must not
-open a socket, so the console replays a captured session — the manifest it crawls and the
+open a socket, so the console replays a captured session — the agent card it crawls and the
 one exchange it dials — from
 ``console/src/fixtures/provider-router.session.json``.
 
@@ -24,7 +24,7 @@ from fastapi.testclient import TestClient
 
 from agora_provider_router.app import app, get_router
 from agora_provider_router.config import RouterConfig
-from agora_provider_router.manifest import manifest_body
+from agora_provider_router.manifest import capability_manifest
 from agora_provider_router.router import Router
 
 FIXTURE = (
@@ -54,7 +54,7 @@ def zero_spend_router() -> Router:
 
 
 def captured_session() -> dict[str, Any]:
-    """The session the console replays: the crawled manifest plus the one exchange."""
+    """The session the console replays: the crawled agent card plus the one exchange."""
     router = zero_spend_router()
     app.dependency_overrides[get_router] = zero_spend_router
     try:
@@ -63,9 +63,8 @@ def captured_session() -> dict[str, Any]:
         app.dependency_overrides.pop(get_router, None)
     return {
         "captured_from": "http://127.0.0.1:8000",
-        # The console replays the crawled KCB manifest *body* (its runner reads a bare body,
-        # not the AgentCard wrapper — the card migration of the console is a separate story).
-        "manifest": manifest_body(router),
+        # The document the crawl fetches: the AgentCard, KCB manifest inside (KCB §3).
+        "card": capability_manifest(router),
         "exchange": {
             "method": "POST",
             "path": PATH,

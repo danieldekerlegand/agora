@@ -10,14 +10,14 @@
         "notes.compose"
       ],
       "endpoints": {
-        "manifest": "http://127.0.0.1:8791/.well-known/kcb-manifest.json",
+        "manifest": "http://127.0.0.1:8791/.well-known/agent-card.json",
         "a2a": "http://127.0.0.1:8791/.well-known/agent-card.json"
       },
       "manifest": {
         "kcb_version": "0.4.9",
         "identity": "example:agent:notes-app",
         "endpoints": {
-          "manifest": "http://127.0.0.1:8791/.well-known/kcb-manifest.json",
+          "manifest": "http://127.0.0.1:8791/.well-known/agent-card.json",
           "a2a": "http://127.0.0.1:8791/.well-known/agent-card.json"
         },
         "capabilities": [
@@ -55,7 +55,7 @@
                 "kcb_version": "0.4.9",
                 "identity": "example:agent:notes-app",
                 "endpoints": {
-                  "manifest": "http://127.0.0.1:8791/.well-known/kcb-manifest.json",
+                  "manifest": "http://127.0.0.1:8791/.well-known/agent-card.json",
                   "a2a": "http://127.0.0.1:8791/.well-known/agent-card.json"
                 },
                 "capabilities": [
@@ -91,14 +91,14 @@
         "extract.keywords"
       ],
       "endpoints": {
-        "manifest": "http://127.0.0.1:8792/.well-known/kcb-manifest.json",
+        "manifest": "http://127.0.0.1:8792/.well-known/agent-card.json",
         "a2a": "http://127.0.0.1:8792/.well-known/agent-card.json"
       },
       "manifest": {
         "kcb_version": "0.4.9",
         "identity": "example:agent:keywords",
         "endpoints": {
-          "manifest": "http://127.0.0.1:8792/.well-known/kcb-manifest.json",
+          "manifest": "http://127.0.0.1:8792/.well-known/agent-card.json",
           "a2a": "http://127.0.0.1:8792/.well-known/agent-card.json"
         },
         "capabilities": [
@@ -136,7 +136,7 @@
                 "kcb_version": "0.4.9",
                 "identity": "example:agent:keywords",
                 "endpoints": {
-                  "manifest": "http://127.0.0.1:8792/.well-known/kcb-manifest.json",
+                  "manifest": "http://127.0.0.1:8792/.well-known/agent-card.json",
                   "a2a": "http://127.0.0.1:8792/.well-known/agent-card.json"
                 },
                 "capabilities": [
@@ -172,7 +172,7 @@
         "embed.text"
       ],
       "endpoints": {
-        "manifest": "http://127.0.0.1:8794/.well-known/kcb-manifest.json",
+        "manifest": "http://127.0.0.1:8794/.well-known/agent-card.json",
         "a2a": "http://127.0.0.1:8794/.well-known/agent-card.json",
         "mcp": "http://127.0.0.1:8794/mcp"
       },
@@ -180,7 +180,7 @@
         "kcb_version": "0.4.9",
         "identity": "example:agent:embeddings",
         "endpoints": {
-          "manifest": "http://127.0.0.1:8794/.well-known/kcb-manifest.json",
+          "manifest": "http://127.0.0.1:8794/.well-known/agent-card.json",
           "a2a": "http://127.0.0.1:8794/.well-known/agent-card.json",
           "mcp": "http://127.0.0.1:8794/mcp"
         },
@@ -219,7 +219,7 @@
                 "kcb_version": "0.4.9",
                 "identity": "example:agent:embeddings",
                 "endpoints": {
-                  "manifest": "http://127.0.0.1:8794/.well-known/kcb-manifest.json",
+                  "manifest": "http://127.0.0.1:8794/.well-known/agent-card.json",
                   "a2a": "http://127.0.0.1:8794/.well-known/agent-card.json",
                   "mcp": "http://127.0.0.1:8794/mcp"
                 },

@@ -16,13 +16,13 @@ from agora_trainer.manifest import (
     AGENT_CARD_PATH,
     CAPABILITY_NAME,
     INVOKE_PATH,
-    MANIFEST_PATH,
     NO_ENGINE_REASON,
     PARTIAL_REASON,
     STATE_AVAILABLE,
     STATE_PARTIAL,
     STATE_UNAVAILABLE,
     WEIGHTS_MEDIA_TYPES,
+    agent_card,
     capability_manifest,
 )
 from agora_trainer.modality import MODALITIES
@@ -55,6 +55,14 @@ class TestShape:
         assert manifest["identity"] == TRAINER_IDENTITY
         assert manifest["identity"].startswith("agora:agent:")
 
+    def test_the_card_a_registry_crawls_is_this_provider_and_carries_the_manifest(self) -> None:
+        card = agent_card(config_for(), get_ladder())
+        assert card["name"] == TRAINER_IDENTITY
+        (extension,) = card["capabilities"]["extensions"]
+        assert extension["params"] == capability_manifest(config_for(), get_ladder())
+        # An A2A address would promise a `message/send` this service does not answer.
+        assert "url" not in card
+
     def test_one_finetune_capability_per_modality(self) -> None:
         manifest = manifest_for()
         assert {c["name"] for c in manifest["capabilities"]} == {CAPABILITY_NAME}
@@ -62,13 +70,11 @@ class TestShape:
 
     def test_endpoints_follow_the_configured_public_base_url(self) -> None:
         manifest = manifest_for(**{BASE_URL_ENV: "https://trainer.example/"})
-        assert manifest["endpoints"]["manifest"] == f"https://trainer.example{MANIFEST_PATH}"
-        assert manifest["endpoints"]["a2a"] == f"https://trainer.example{AGENT_CARD_PATH}"
+        assert manifest["endpoints"]["manifest"] == f"https://trainer.example{AGENT_CARD_PATH}"
 
     def test_it_advertises_no_endpoint_it_does_not_serve(self) -> None:
         """A manifest address is a promise a peer will dial directly (ADR-0001 decision 3)."""
         assert set(manifest_for()["endpoints"]) == {
-            "a2a",
             "invoke",
             "subscribe",
             "exports",

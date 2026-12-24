@@ -30,8 +30,7 @@ gate is `make check-examples`.
 
 | Route | What it is |
 |---|---|
-| `GET /.well-known/agent-card.json` | Your A2A AgentCard. Its single KCB extension (`params`) is your capability manifest: your KINP identity, your endpoints, and what you produce and consume, plane-typed. |
-| `GET /.well-known/kcb-manifest.json` | The same manifest as a bare body, which is what a registry crawl pulls (KCB §3). |
+| `GET /.well-known/agent-card.json` | Your A2A AgentCard, which is what a registry crawls (KCB §3). Its single KCB extension (`params`) is your capability manifest: your KINP identity, your endpoints, and what you produce and consume, plane-typed. |
 | `POST /` (the `url` your card names) | One A2A `message/send`. You return a completed Task carrying the answer. |
 
 Everything above the divider in `participant.ts` is yours to change; below it is A2A/JSON handling

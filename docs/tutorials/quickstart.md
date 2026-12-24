@@ -102,8 +102,7 @@ curl localhost:8790/.well-known/agent-card.json
           "kcb_version": "0.4.9",
           "identity": "example:agent:summarizer",
           "endpoints": {
-            "a2a": "http://localhost:8790/.well-known/agent-card.json",
-            "manifest": "http://localhost:8790/.well-known/kcb-manifest.json"
+            "a2a": "http://localhost:8790/.well-known/agent-card.json"
           },
           "capabilities": [
             {
@@ -130,9 +129,8 @@ your KCB manifest — who you are, where to dial you, and what you consume and p
 > because `koine.dev` was verified unregistered on 2026-08-11, and an identifying URI on an
 > unregistered host is squattable.
 
-The starter
-also serves the same manifest as a bare body at `/.well-known/kcb-manifest.json`, which is what a
-registry crawl pulls.
+This card is also all a registry crawl reads. KCB 0.5.0 removed the separate
+`/.well-known/kcb-manifest.json` file older peers served, so there is nothing else to publish.
 
 You can answer it straight away over the wire:
 
@@ -201,7 +199,7 @@ Everything below the divider is A2A/JSON handling a real deployment would take f
 library; it is spelled out so the starter depends on nothing beyond `@agora/sdk` and Node.
 
 Publishing the card is what makes you findable. A registry indexes what you said you can do and
-hands your **address** to callers — it never relays their traffic. It can *crawl* your manifest
+hands your **address** to callers — it never relays their traffic. It can *crawl* your card
 if it can reach you; if it cannot (you are behind a NAT, or you are a short-lived job), **push**
 it instead, with the SDK you already installed:
 

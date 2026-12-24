@@ -45,9 +45,9 @@ from fastapi.testclient import TestClient
 import agora_trainer
 from agora_trainer.app import app, get_ladder
 from agora_trainer.engine import REFUSAL_GRADE
-from agora_trainer.manifest import INVOKE_PATH, MANIFEST_PATH
+from agora_trainer.manifest import INVOKE_PATH
 from capture_lugh_refusals import lugh_src_dir
-from conftest import PREFERENCE_ASSET, preference_header, shipped_ladder
+from conftest import PREFERENCE_ASSET, preference_header, served_manifest, shipped_ladder
 
 client = TestClient(app)
 
@@ -230,7 +230,7 @@ class TestTheSplitSurvivesContactWithARealEngine:
         method it was refused on and learns the route is live *before* sending anything.
         """
         job = handoff(ROUND_TRIP)["job"]
-        manifest = client.get(MANIFEST_PATH).json()
+        manifest = served_manifest(client)
         entry = next(c for c in manifest["capabilities"] if c["modality"] == job["modality"])
         row = next(r for r in entry["envelope"] if r["method"] == job["method"])
         assert row["runs"] is True

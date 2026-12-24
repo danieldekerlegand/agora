@@ -1,13 +1,13 @@
 import { createRegistry } from '@agora/registry';
-import type { Json, Port } from '@agora/schemas';
+import { parseManifest, type Json, type Port } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
-import routerSession from '../fixtures/provider-router.session.json';
+import { CAPTURED_CARD } from '../fixtures/session.ts';
 import { bundledStandins } from '../fixtures/standins.ts';
 import { SAMPLE_PROVIDER } from '../fixtures/standins.ts';
 import { catalogue, describePort, fieldsFor } from './catalogue.ts';
 
-const ROUTER = (routerSession as { manifest: unknown }).manifest;
+const ROUTER = parseManifest(CAPTURED_CARD);
 
 function indexed(): ReturnType<typeof createRegistry> {
   const registry = createRegistry();

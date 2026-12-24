@@ -7,8 +7,8 @@
  * function that answers text with text *on this machine* — no model download, no vendor key, no
  * network call — standing in for the local model (llama.cpp, MLX, Ollama, a small transformer)
  * you would actually wrap. Publishing it is what makes it a participant (KCB §2/§6): an A2A
- * AgentCard carrying its manifest, that manifest as a bare body for the registry crawl (§3), and
- * an answer at the address the manifest advertises. Nothing registers with a bus and nothing
+ * AgentCard carrying its manifest, which is what a registry crawls (§3), and an answer at the
+ * address the manifest advertises. Nothing registers with a bus and nothing
  * routes through a hub — a peer reads the card, learns where to dial, and dials directly
  * (ADR-0001 decisions 2-4).
  *
@@ -35,9 +35,6 @@ import {
 
 /** Where A2A publishes an agent card — the address a peer discovers you at (KCB §2/§6). */
 export const CARD_PATH = '/.well-known/agent-card.json';
-
-/** Where the bare manifest body is published, for the registry crawl that pulls it in (KCB §3). */
-export const MANIFEST_PATH = '/.well-known/kcb-manifest.json';
 
 /** Where an A2A `message/send` is answered — the `url` the agent card names. */
 export const A2A_PATH = '/a2a';
@@ -88,7 +85,7 @@ const TEXT: KnowledgePort = { plane: 'knowledge', shape: 'text' };
 
 /** What an app can do and where to dial it for it — its KCB capability manifest (KCB §2). */
 export function appManifest(app: LocalInferenceApp, baseUrl: string): CapabilityManifest {
-  const endpoints: Record<string, string> = { manifest: `${baseUrl}${MANIFEST_PATH}` };
+  const endpoints: Record<string, string> = { manifest: `${baseUrl}${CARD_PATH}` };
   if (app.transports.includes('a2a')) endpoints.a2a = `${baseUrl}${CARD_PATH}`;
   if (app.transports.includes('mcp')) endpoints.mcp = `${baseUrl}${MCP_PATH}`;
 
@@ -109,17 +106,24 @@ export function appManifest(app: LocalInferenceApp, baseUrl: string): Capability
   };
 }
 
-/** The app's AgentCard — its manifest riding as the card's single extension (KCB §2/§6). */
+/**
+ * The app's AgentCard — its manifest riding as the card's single extension (KCB §2/§6). Every app
+ * serves one, because it is what a registry crawls; only an A2A peer's names a `url` to send to.
+ */
 export function appCard(app: LocalInferenceApp, baseUrl: string): AgentCard {
   return embedManifest(
-    { name: app.identity, description: app.description, url: `${baseUrl}${A2A_PATH}` },
+    {
+      name: app.identity,
+      description: app.description,
+      ...(app.transports.includes('a2a') ? { url: `${baseUrl}${A2A_PATH}` } : {}),
+    },
     appManifest(app, baseUrl),
   );
 }
 
 /** A bound, running example participant — what {@link startApp} resolves to. */
 export interface StartedApp {
-  /** The base URL a peer dials; the card is at `${url}${CARD_PATH}` when it serves A2A. */
+  /** The base URL a peer dials; the card is at `${url}${CARD_PATH}`. */
   url: string;
   app: LocalInferenceApp;
   server: Server;
@@ -154,7 +158,7 @@ export function startApp(
   });
 }
 
-/** Serve it: the card and the manifest at their well-known paths, the answers at the rest. */
+/** Serve it: the card at its well-known path, the answers at the rest. */
 async function handle(
   app: LocalInferenceApp,
   req: IncomingMessage,
@@ -164,8 +168,7 @@ async function handle(
   const path = (req.url ?? '/').split('?')[0];
   const serves = (transport: ExampleTransport): boolean => app.transports.includes(transport);
 
-  if (path === MANIFEST_PATH) return send(res, 200, appManifest(app, baseUrl));
-  if (path === CARD_PATH && serves('a2a')) return send(res, 200, appCard(app, baseUrl));
+  if (path === CARD_PATH) return send(res, 200, appCard(app, baseUrl));
   if (req.method === 'POST' && path === A2A_PATH && serves('a2a')) {
     return send(res, 200, a2aAnswer(app, await readJson(req)));
   }
@@ -319,7 +322,7 @@ export function runIfMain(moduleUrl: string, app: LocalInferenceApp): void {
   const port = Number(process.env.PORT ?? app.port);
   startApp(app, port)
     .then(({ url }) => {
-      console.log(`${app.identity} listening on ${url} — manifest at ${url}${MANIFEST_PATH}`);
+      console.log(`${app.identity} listening on ${url} — card at ${url}${CARD_PATH}`);
     })
     .catch((err: unknown) => {
       console.error(`${app.identity} failed to start:`, err);

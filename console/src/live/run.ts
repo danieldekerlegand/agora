@@ -7,7 +7,7 @@
  * opened — so a suite that only replays is a suite that has never been run.
  *
  * This is the other half. The **same** documents, unedited, against participants that are
- * really listening: discovery is a real crawl of a real `/.well-known/kcb-manifest.json`
+ * really listening: discovery is a real crawl of a real `/.well-known/agent-card.json`
  * (KCB §3), the dial is whatever wire that manifest advertises (`kcs/wire.ts` picks it, not
  * this module), and every leg crosses a socket. Participants that have not been stood up are
  * still driven from their delta-N stand-in recordings, and the result says which was which,
@@ -31,7 +31,7 @@
  * Everything else about the run is the ordinary runner — the console is a participant and an
  * observer, never a hub (ADR-0001 decision 7), and it dials on nobody's behalf but its own.
  */
-import { createRegistry, manifestUrl, registerFromWellKnown } from '@agora/registry';
+import { agentCardUrl, createRegistry, registerExpected, type Registration } from '@agora/registry';
 import { transportOf, type Transport } from '@agora/sdk';
 import type { Json, ScenarioDocument, Step } from '@agora/schemas';
 import type { Resolver } from '@agora/resolver';
@@ -143,28 +143,18 @@ export async function runLiveScenario(options: LiveRunOptions): Promise<LiveScen
   const dialled = new Map<string, { endpoint: string; transport?: Transport | undefined; dialMs: number }>();
   for (const peer of peers) {
     const startedAt = performance.now();
-    const address = manifestUrl(peer.url);
-    let identity: string;
+    const address = agentCardUrl(peer.url);
+    let registration: Registration;
     try {
-      // A real crawl of a real well-known manifest: the same discovery any stranger runs
-      // (KCB §3), over the same transport, with no shortcut past it.
-      identity = (await registerFromWellKnown(registry, peer.url, { fetch })).identity;
+      // A real crawl of a real AgentCard: the same discovery any stranger runs (KCB §3), over
+      // the same transport, with no shortcut past it.
+      registration = await registerExpected(registry, peer.identity, peer.url, { fetch });
     } catch (error) {
       throw new UnreachableParticipantError(peer.identity, address, message(error));
     }
-    if (identity !== peer.identity) {
-      registry.remove(identity);
-      throw new UnreachableParticipantError(
-        peer.identity,
-        address,
-        `the manifest served there is ${identity}`,
-      );
-    }
-    const registration = registry.get(identity);
-    const endpoint = registration === undefined ? peer.url : addressOf(registration.address.endpoints);
     dialled.set(peer.identity, {
-      endpoint,
-      transport: registration === undefined ? undefined : transportOf(registration.address),
+      endpoint: addressOf(registration.address.endpoints),
+      transport: transportOf(registration.address),
       dialMs: performance.now() - startedAt,
     });
   }

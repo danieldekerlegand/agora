@@ -3,7 +3,7 @@
  *
  * The console's gate must not open a socket, and a hand-written stub would only prove the
  * console agrees with itself. So `provider-router.session.json` is a *capture* of the real
- * zero-spend router — the manifest it publishes and the exact exchange this scenario
+ * zero-spend router — the agent card it publishes and the exact exchange this scenario
  * makes — and `provider-router/tests/test_conformance_fixture.py` asserts the capture is
  * still current. Same cross-language pin the registry's manifest fixture uses (US-AG4).
  *
@@ -12,6 +12,7 @@
  * this a round-trip proof rather than a canned response — the console has to build the
  * request the router was actually asked, or the scenario goes red.
  */
+import { agentCardUrl } from '@agora/registry';
 import { canonicalJson, type Json } from '@agora/schemas';
 
 import type { HttpFetch, HttpRequestInit, HttpResponse } from '../kcs/http.ts';
@@ -21,13 +22,13 @@ import session from './provider-router.session.json' with { type: 'json' };
 /** Where the capture was taken from — the router's own default bind address. */
 export const CAPTURED_FROM: string = session.captured_from;
 
-/** The manifest the registry crawls in the replay. */
-export const CAPTURED_MANIFEST: unknown = session.manifest;
+/** The AgentCard the registry crawls in the replay. */
+export const CAPTURED_CARD: unknown = session.card;
 
 /** The one exchange the scenario makes. */
 export const CAPTURED_EXCHANGE = session.exchange;
 
-const MANIFEST_URL = `${CAPTURED_FROM}/.well-known/kcb-manifest.json`;
+const CARD_URL = agentCardUrl(CAPTURED_FROM);
 const EXCHANGE_URL = `${CAPTURED_FROM}${CAPTURED_EXCHANGE.path}`;
 
 function respond(status: number, body: unknown): HttpResponse {
@@ -59,7 +60,7 @@ function sameRequest(body: string | undefined): boolean {
 export function replaySession(dialed: string[] = []): HttpFetch {
   return (url: string, init?: HttpRequestInit): Promise<HttpResponse> => {
     dialed.push(url);
-    if (url === MANIFEST_URL) return Promise.resolve(respond(200, CAPTURED_MANIFEST));
+    if (url === CARD_URL) return Promise.resolve(respond(200, CAPTURED_CARD));
     if (url === EXCHANGE_URL) {
       if (!sameRequest(init?.body)) {
         return Promise.resolve(

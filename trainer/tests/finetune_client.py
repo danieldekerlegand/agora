@@ -44,7 +44,7 @@ import httpx
 
 from agora_trainer.app import BUDGET_HEADER, FROM_STEP_QUERY
 from agora_trainer.cost import METER
-from agora_trainer.manifest import CAPABILITY_NAME
+from agora_trainer.manifest import CAPABILITY_NAME, KCB_MANIFEST_EXTENSION_URI
 
 #: The capability grant `invoke` requires — per-world, per-capability (KCB §5, KFT §7).
 GRANT_VERB = f"invoke:{CAPABILITY_NAME}"
@@ -225,7 +225,11 @@ class FinetuneClient:
         saying so here beats a 404 three verbs later.
         """
         card = self._json("discover", "GET", self._card_url)
-        manifest = self._json("discover", "GET", str(card["kcb_manifest"]))
+        manifest = next(
+            extension["params"]
+            for extension in card["capabilities"]["extensions"]
+            if extension["uri"] == KCB_MANIFEST_EXTENSION_URI
+        )
         auth = manifest.get("auth", {})
         grants = tuple(str(grant) for grant in auth.get("grants_required", ()))
         if self.grant.verb not in grants:

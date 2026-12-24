@@ -31,7 +31,6 @@ topology configs that arrange it are sample data too.
 ```sh
 node src/notes.ts                                        # PORT=8791 by default
 curl localhost:8791/.well-known/agent-card.json          # its card, KCB manifest inside
-curl localhost:8791/.well-known/kcb-manifest.json        # the same manifest, bare (KCB §3)
 curl -X POST localhost:8791/a2a -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"message/send","params":{"message":{"role":"user",
        "parts":[{"kind":"text","text":"We shipped the gate. Ana owns the rollout."}]}}}'
@@ -55,8 +54,7 @@ manifest, so that stays true.
 
 | Route | What it is |
 |---|---|
-| `GET /.well-known/kcb-manifest.json` | The KCB capability manifest, bare — what a registry crawl pulls (§3). Always served. |
-| `GET /.well-known/agent-card.json` | The A2A AgentCard carrying that manifest as its one extension (§2/§6). Served by the A2A peers. |
+| `GET /.well-known/agent-card.json` | The A2A AgentCard carrying the KCB capability manifest as its one extension (§2/§6) — what a registry crawls (§3). Always served; an MCP peer's names no A2A `url`. |
 | `POST /a2a` | One A2A `message/send` → one completed Task. |
 | `POST /mcp` | The MCP handshake and one tool call (§4). Served by the MCP peers. |
 

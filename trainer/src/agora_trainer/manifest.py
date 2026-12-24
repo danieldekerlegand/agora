@@ -67,12 +67,13 @@ from .modality import MODALITIES, Modality
 from .posture import EffectClass
 from .records import RECORDS_MEDIA_TYPE, RECORDS_SHAPE
 
-#: Where the manifest is served, and how a crawler finds it (KCB §3, pull population).
-MANIFEST_PATH = "/.well-known/kcb-manifest.json"
-
-#: Where the trainer's A2A agent card is served — the dialable address peers connect to for
-#: the `finetune` invoke / subscribe verbs (KCB §4), both served here.
+#: Where the agent card is served, and how a crawler finds it (KCB §3, pull population). The KCB
+#: manifest rides on it; KCB 0.5.0 removed the standalone file it used to have (§2.2).
 AGENT_CARD_PATH = "/.well-known/agent-card.json"
+
+#: Which entry of the card's ``capabilities.extensions[]`` is the KCB manifest. Mirrored from
+#: ``schemas/src/agent-card.ts``.
+KCB_MANIFEST_EXTENSION_URI = "https://w3id.org/koine/kcb/manifest/0.3"
 
 #: The invocable capability name every modality shares (KFT §2). Modality distinguishes them.
 CAPABILITY_NAME = "finetune"
@@ -407,13 +408,12 @@ def capability_manifest(
         # same claim as a card carrying an empty `admits`.
         **({"posture": standing.describe()} if standing is not None else {}),
         "endpoints": {
-            "a2a": f"{base}{AGENT_CARD_PATH}",
             "invoke": f"{base}{INVOKE_PATH}",
             "subscribe": f"{base}{SUBSCRIBE_PATH}",
             "exports": f"{base}{EXPORTS_PATH}",
             "register": f"{base}{REGISTER_PATH}",
             "health": f"{base}/health",
-            "manifest": f"{base}{MANIFEST_PATH}",
+            "manifest": f"{base}{AGENT_CARD_PATH}",
         },
         "produces": _unique(
             _each(MODALITIES, finetuned_model_port) + [weights_port()],
@@ -437,14 +437,25 @@ def capability_manifest(
     }
 
 
-def agent_card(config: TrainerConfig) -> dict[str, Any]:
-    """A minimal A2A agent card — identity plus a pointer to the KCB manifest (KCB §3)."""
-    base = config.base_url.rstrip("/")
+def agent_card(config: TrainerConfig, ladder: Iterable[EngineAdapter] = ()) -> dict[str, Any]:
+    """The A2A agent card, carrying the KCB manifest as its one extension (KCB §2).
+
+    It names no ``url``: the trainer's verbs are plain HTTP at the manifest's own ``endpoints``,
+    and an address here would promise an A2A ``message/send`` nothing answers.
+    """
     return {
-        "name": "agora-trainer",
-        "identity": config.identity,
+        "name": config.identity,
         "version": __version__,
-        "kcb_manifest": f"{base}{MANIFEST_PATH}",
+        "capabilities": {
+            "extensions": [
+                {
+                    "uri": KCB_MANIFEST_EXTENSION_URI,
+                    "description": "KCB capability manifest (koine capability-bus.md §2).",
+                    "required": False,
+                    "params": capability_manifest(config, ladder),
+                }
+            ]
+        },
     }
 
 

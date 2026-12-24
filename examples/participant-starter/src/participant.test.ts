@@ -16,7 +16,6 @@ import {
   CAPABILITY,
   CARD_PATH,
   IDENTITY,
-  MANIFEST_PATH,
   startParticipant,
   summarize,
   type StartedParticipant,
@@ -103,14 +102,13 @@ describe('the participant starter', () => {
     expect(summarize('')).toBe('nothing to summarize');
   });
 
-  it('is discoverable: a registry crawls its manifest and hands callers its address', async () => {
+  it('is discoverable: a registry crawls its card and hands callers its address', async () => {
     const registry = createRegistry();
-    await registerFromWellKnown(registry, peer.url); // a real GET of MANIFEST_PATH
+    await registerFromWellKnown(registry, peer.url); // a real GET of CARD_PATH
 
     const [match] = registry.find({ capability: CAPABILITY });
     expect(match?.identity).toBe(IDENTITY);
     // What discovery hands back is an ADDRESS. The caller dials it; the registry does not.
-    expect(match?.address.endpoints.manifest).toBe(`${peer.url}${MANIFEST_PATH}`);
     expect(match?.address.endpoints.a2a).toBe(`${peer.url}${CARD_PATH}`);
     expect(match?.estUnits).toBe(0);
   });

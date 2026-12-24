@@ -128,7 +128,7 @@ async function handle(
     } else if (err instanceof HttpError) {
       sendJson(res, err.status, { error: 'BadRequest', message: err.message });
     } else if (err instanceof CrawlError) {
-      // The upstream provider's well-known manifest could not be fetched/read.
+      // The upstream provider's AgentCard could not be fetched, or carries no readable manifest.
       sendJson(res, 502, { error: err.name, message: err.message, url: err.url });
     } else {
       const message = err instanceof Error ? err.message : String(err);
@@ -170,7 +170,7 @@ async function route(
     return sendJson(res, 201, registration);
   }
 
-  // The pull path: crawl a provider's well-known manifest (source:'pull'), never a payload.
+  // The pull path: crawl a provider's AgentCard (source:'pull'), never a payload.
   if (method === 'POST' && path === '/crawl') {
     const body = requireObject(await readJson(req));
     const baseUrl = body.baseUrl;

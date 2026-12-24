@@ -1,4 +1,4 @@
-import { parseManifestBody } from '@agora/schemas';
+import { embedManifest, parseManifestBody } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -21,6 +21,12 @@ import TRAINER_MANIFEST from './fixtures/trainer.manifest.json';
  * The trainer is agora's KFT `finetune` provider (KFT §2), a **distinct** leaf capability from
  * the provider-router (ADR-0001 decision 1): its own package, its own manifest, its own address.
  */
+/** The crawled document: a card carrying `manifest`, as KCB §2 has a provider publish it. */
+function cardFor(manifest: unknown): unknown {
+  const parsed = parseManifestBody(manifest);
+  return embedManifest({ name: parsed.identity }, parsed);
+}
+
 function serving(body: unknown, { ok = true, status = 200 } = {}): [ManifestFetch, string[]] {
   const urls: string[] = [];
   const fetch: ManifestFetch = (url) => {
@@ -49,10 +55,10 @@ describe('the trainer manifest is a valid KCB manifest (schemas narrower)', () =
   });
 });
 
-describe('crawling the trainer’s well-known manifest (KCB §3 pull)', () => {
+describe('crawling the trainer’s AgentCard (KCB §3 pull)', () => {
   it('indexes the trainer under its KINP identity', async () => {
     const registry = createRegistry();
-    const [fetch] = serving(TRAINER_MANIFEST);
+    const [fetch] = serving(cardFor(TRAINER_MANIFEST));
     const registration = await registerTrainer(registry, 'https://trainer.example', { fetch });
     expect(registration.identity).toBe(TRAINER_IDENTITY);
     expect(registration.source).toBe('pull');
@@ -60,14 +66,14 @@ describe('crawling the trainer’s well-known manifest (KCB §3 pull)', () => {
   });
 
   it('defaults to the trainer’s own bind address — one port above the router', async () => {
-    const [fetch, urls] = serving(TRAINER_MANIFEST);
+    const [fetch, urls] = serving(cardFor(TRAINER_MANIFEST));
     await registerTrainer(createRegistry(), undefined, { fetch });
-    expect(urls[0]).toBe('http://127.0.0.1:8001/.well-known/kcb-manifest.json');
+    expect(urls[0]).toBe('http://127.0.0.1:8001/.well-known/agent-card.json');
   });
 
   it('refuses — and does not index — a different provider at the trainer’s address', async () => {
     const registry = createRegistry();
-    const [fetch] = serving(ROUTER_MANIFEST);
+    const [fetch] = serving(cardFor(ROUTER_MANIFEST));
     await expect(
       registerTrainer(registry, 'https://trainer.example', { fetch }),
     ).rejects.toThrow(CrawlError);
@@ -78,7 +84,7 @@ describe('crawling the trainer’s well-known manifest (KCB §3 pull)', () => {
 describe('the indexed trainer', () => {
   async function trainerIndex() {
     const registry = createRegistry();
-    const [fetch] = serving(TRAINER_MANIFEST);
+    const [fetch] = serving(cardFor(TRAINER_MANIFEST));
     await registerTrainer(registry, 'https://trainer.example', { fetch });
     return registry;
   }
@@ -115,8 +121,8 @@ describe('the indexed trainer', () => {
 describe('the trainer and the provider-router are separate leaf capabilities (ADR-0001 §1)', () => {
   async function bothIndexed() {
     const registry = createRegistry();
-    const [routerFetch] = serving(ROUTER_MANIFEST);
-    const [trainerFetch] = serving(TRAINER_MANIFEST);
+    const [routerFetch] = serving(cardFor(ROUTER_MANIFEST));
+    const [trainerFetch] = serving(cardFor(TRAINER_MANIFEST));
     await registerProviderRouter(registry, 'https://router.example', { fetch: routerFetch });
     await registerTrainer(registry, 'https://trainer.example', { fetch: trainerFetch });
     return registry;

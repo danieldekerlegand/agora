@@ -91,7 +91,7 @@ to opt into a paid or local tier.
 | `GET /v1/providers` | the vendor vocabulary (preference order, wire format) |
 | `GET /doctor` | the resolved ladder per modality — dials nothing |
 | `GET /health` | liveness + identity |
-| `GET /.well-known/kcb-manifest.json` | the KCB capability manifest (KCB §2) |
+| `GET /.well-known/agent-card.json` | the A2A AgentCard, carrying the KCB capability manifest (KCB §2) |
 
 Every generation response is the backend's body **verbatim** plus an `agora` key — the resolved
 tier, provider, model, the rungs that were tried, and the projected/actual cost — mirrored into
@@ -244,8 +244,9 @@ non-text `measure()` all stay in `cost.py`.
 
 ## Capability manifest
 
-`GET /.well-known/kcb-manifest.json` is the router's KCB manifest (§2) — the first concrete one in
-the ecosystem, and what the registry (US-AG4) indexes. It declares the KINP identity, the
+The router's KCB manifest (§2) rides on its AgentCard, `GET /.well-known/agent-card.json`, which is
+what the registry crawls. (`/.well-known/kcb-manifest.json`, the file KCB 0.5.0 removed, redirects
+there.) It declares the KINP identity, the
 endpoints it serves, the ports it produces/consumes across planes (§2.1: text in, media out), and
 one invocable capability per modality carrying a `cost`.
 

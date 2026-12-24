@@ -11,7 +11,6 @@ import {
   grantIssuerCard,
   grantIssuerManifest,
   ISSUE_CAPABILITY,
-  KCB_MANIFEST_PATH,
 } from './manifest.ts';
 
 const BASE = 'http://127.0.0.1:8791';
@@ -90,10 +89,5 @@ describe('a registry can discover it, and hands back an address', () => {
     const byPort = registry.find({ produces: { plane: 'entity', entityType: 'capability-grant' } });
     expect(byPort.map((match) => match.identity)).toEqual([GRANT_ISSUER_IDENTITY]);
     expect(registry.find({ capability: DERIVE_CAPABILITY })).toHaveLength(1);
-  });
-
-  it('publishes the manifest at the path a crawl pulls', () => {
-    expect(KCB_MANIFEST_PATH).toBe('/.well-known/kcb-manifest.json');
-    expect(manifest.endpoints.manifest).toBe(`${BASE}${KCB_MANIFEST_PATH}`);
   });
 });

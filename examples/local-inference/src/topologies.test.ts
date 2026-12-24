@@ -32,7 +32,7 @@ import {
   type ExampleTopology,
   type StudioConfig,
 } from './topologies.ts';
-import { CARD_PATH, MANIFEST_PATH, type StartedApp } from './wire.ts';
+import { CARD_PATH, type StartedApp } from './wire.ts';
 
 const CONFIGS = new URL('../configs/', import.meta.url);
 
@@ -122,11 +122,9 @@ describe('what the config claims, `@agora/schemas` reads back', () => {
           participant.capabilities,
         );
 
-        // A card is present exactly for the peers that serve A2A, and the manifest riding
-        // inside it is the same document (KCB §2/§6).
-        const servesA2a = participant.endpoints?.a2a !== undefined;
-        expect(participant.card !== undefined).toBe(servesA2a);
-        if (servesA2a) expect(parseManifest(participant.card)).toEqual(manifest);
+        // Every one of them serves a card, and the manifest riding inside it is the same
+        // document (KCB §2/§6).
+        expect(parseManifest(participant.card)).toEqual(manifest);
       }
     },
   );
@@ -146,19 +144,10 @@ describe('the config is true of the cast it describes', () => {
         const one = started.get(participant.identity);
         if (!one) continue;
 
-        expect(participant.endpoints?.manifest).toBe(`${one.url}${MANIFEST_PATH}`);
-        const body: unknown = await (await fetch(`${one.url}${MANIFEST_PATH}`)).json();
-        expect(body).toEqual(participant.manifest);
-
-        const card = participant.endpoints?.a2a;
-        if (card === undefined) {
-          // An MCP-only peer publishes no card and answers none — describing one would be
-          // describing a route nobody serves.
-          expect((await fetch(`${one.url}${CARD_PATH}`)).status).toBe(404);
-          continue;
-        }
-        expect(card).toBe(`${one.url}${CARD_PATH}`);
-        expect(await (await fetch(card)).json()).toEqual(participant.card);
+        expect(participant.endpoints?.manifest).toBe(`${one.url}${CARD_PATH}`);
+        const card: unknown = await (await fetch(`${one.url}${CARD_PATH}`)).json();
+        expect(card).toEqual(participant.card);
+        expect(parseManifest(card)).toEqual(participant.manifest);
       }
     },
   );
@@ -197,7 +186,7 @@ describe('the checked-in configs are the ones this file generates', () => {
       );
       for (const app of topology.apps) {
         expect(described.get(app.identity)?.endpoints?.manifest).toBe(
-          `http://127.0.0.1:${String(app.port)}${MANIFEST_PATH}`,
+          `http://127.0.0.1:${String(app.port)}${CARD_PATH}`,
         );
       }
     }

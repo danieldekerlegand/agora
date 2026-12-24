@@ -36,7 +36,14 @@ pub const TRANSFORM_IDENTITY: &str = "agora:agent:translation";
 
 /// The KCB spec version this service publishes. Pinned to `schemas/src/versions.ts`
 /// (`SPEC_VERSIONS.kcb`) and `provider-router`'s `KCB_VERSION` — bump all together.
-pub const KCB_VERSION: &str = "0.2.0";
+pub const KCB_VERSION: &str = "0.4.9";
+
+/// Where the AgentCard carrying the manifest is served — what a registry crawls (KCB §3).
+pub const AGENT_CARD_PATH: &str = "/.well-known/agent-card.json";
+
+/// Which entry of the card's `capabilities.extensions[]` is the KCB manifest. Mirrored from
+/// `schemas/src/agent-card.ts`.
+pub const KCB_MANIFEST_EXTENSION_URI: &str = "https://w3id.org/koine/kcb/manifest/0.3";
 
 /// The one capability this leaf advertises.
 pub const TRANSFORM_CAPABILITY: &str = "transform";
@@ -151,8 +158,27 @@ pub fn describe_transform() -> TransformDescription {
     }
 }
 
-/// Build this service's KCB capability manifest (capability-bus.md §2, 0.2.0 standalone
-/// form — the shape the provider-router publishes and the registry indexes).
+/// The A2A AgentCard, carrying the KCB manifest as its one extension (capability-bus.md §2).
+///
+/// It names no `url`: this service answers plain HTTP at the manifest's `endpoints`, and an
+/// address here would promise an A2A `message/send` nothing answers.
+pub fn agent_card(base_url: &str) -> Value {
+    json!({
+        "name": TRANSFORM_IDENTITY,
+        "version": env!("CARGO_PKG_VERSION"),
+        "capabilities": {
+            "extensions": [{
+                "uri": KCB_MANIFEST_EXTENSION_URI,
+                "description": "KCB capability manifest (koine capability-bus.md §2).",
+                "required": false,
+                "params": manifest(base_url)
+            }]
+        }
+    })
+}
+
+/// Build this service's KCB capability manifest (capability-bus.md §2) — the card
+/// extension's `params`.
 ///
 /// The `transform` capability's ports are plane-typed (KCB §2.1 / KMI §6): a
 /// knowledge-plane canonical-graph input to the target-dialect output (knowledge for the
@@ -172,9 +198,8 @@ pub fn manifest(base_url: &str) -> Value {
         "identity": TRANSFORM_IDENTITY,
         "version": env!("CARGO_PKG_VERSION"),
         "endpoints": {
-            "a2a": base_url,
             "transform": format!("{base_url}/transform"),
-            "manifest": format!("{base_url}/.well-known/kcb-manifest.json"),
+            "manifest": format!("{base_url}{AGENT_CARD_PATH}"),
         },
         "produces": output_ports,
         "consumes": [
@@ -341,14 +366,14 @@ fn read_request(stream: &mut TcpStream) -> std::io::Result<Option<Request>> {
     }))
 }
 
-/// Route a request. The whole surface is: describe (`/`), the manifest, and the one
+/// Route a request. The whole surface is: describe (`/`), the agent card, and the one
 /// `POST /transform`. There is deliberately no `invoke`/`proxy`/`forward` route — an
 /// unknown path is a 404, so the traffic-hub shape ADR-0001 rejects cannot creep in.
 fn route(request: &Request, base: &str) -> Response {
     let path = request.path.split('?').next().unwrap_or(&request.path);
     match (request.method.as_str(), path) {
         ("GET", "/") => json_ok(&describe_transform()),
-        ("GET", "/.well-known/kcb-manifest.json") => json_ok(&manifest(base)),
+        ("GET", AGENT_CARD_PATH) => json_ok(&agent_card(base)),
         ("POST", "/transform") => handle_transform(&request.body),
         _ => Response {
             status: 404,

@@ -46,10 +46,11 @@ export {
 } from './select.ts';
 export {
   CrawlError,
-  KCB_MANIFEST_PATH,
-  manifestUrl,
+  AGENT_CARD_PATH,
+  agentCardUrl,
   PROVIDER_ROUTER_BASE_URL,
   PROVIDER_ROUTER_IDENTITY,
+  registerExpected,
   registerFromWellKnown,
   registerProviderRouter,
   registerTrainer,

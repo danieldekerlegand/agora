@@ -383,8 +383,8 @@ are on `PATH` unqualified.
 > been published: PyPI answers 404 and the repository carries 0 tags. Same defect, same day, as
 > `provider-router/README.md`'s.
 
-It serves `/health`, the A2A agent card at `/.well-known/agent-card.json`, the KCB manifest at
-`/.well-known/kcb-manifest.json`, and the `finetune` task surface at `/invoke` — exactly the
+It serves `/health`, the A2A agent card carrying the KCB manifest at
+`/.well-known/agent-card.json`, and the `finetune` task surface at `/invoke` — exactly the
 endpoints the manifest advertises, and only those (ADR-0001 decision 3). `POST /datasets` is the
 producer-facing dataset bridge above; it is a *caller* of `/invoke`, not an advertised capability
 endpoint of its own.

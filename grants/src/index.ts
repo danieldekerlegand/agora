@@ -92,7 +92,6 @@ export {
   grantIssuerCard,
   grantIssuerManifest,
   ISSUE_CAPABILITY,
-  KCB_MANIFEST_PATH,
 } from './manifest.ts';
 export {
   createGrantIssuer,

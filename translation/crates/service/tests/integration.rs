@@ -14,10 +14,17 @@ use std::net::{SocketAddr, TcpStream};
 
 use serde_json::Value;
 use translation_core as core;
-use translation_service::{translate, Format, TranslationService, TRANSFORM_IDENTITY};
+use translation_service::{
+    agent_card, translate, Format, TranslationService, AGENT_CARD_PATH, KCB_MANIFEST_EXTENSION_URI,
+    TRANSFORM_IDENTITY,
+};
 
 /// The shared canonical fixture — the same graph the US-1..5 goldens are captured from.
 const FIXTURE: &str = include_str!("../../core/fixtures/graph.json");
+
+/// This service's AgentCard as `registry/` crawls it in its own tests — so the two languages
+/// cannot disagree about whether a registry can index this service.
+const CARD_FIXTURE: &str = include_str!("../../../../registry/src/fixtures/translation.card.json");
 
 fn boot() -> TranslationService {
     TranslationService::bind("127.0.0.1:0").expect("bind ephemeral port")
@@ -88,13 +95,29 @@ fn transform_over_http_is_byte_identical_to_the_native_crate() {
 }
 
 #[test]
-fn served_manifest_validates_against_the_kcb_manifest_shape() {
-    let service = boot();
-    let (status, body) = request(service.local_addr(), "GET", "/.well-known/kcb-manifest.json", None);
-    assert_eq!(status, 200);
-    let manifest: Value = serde_json::from_str(&body).expect("manifest is JSON");
+fn the_card_a_registry_crawls_matches_the_copy_the_registry_is_tested_against() {
+    let captured: Value = serde_json::from_str(CARD_FIXTURE).expect("fixture is JSON");
+    assert_eq!(
+        agent_card("http://127.0.0.1:8790"),
+        captured,
+        "registry/src/fixtures/translation.card.json is stale: save what a running service \
+         answers at {AGENT_CARD_PATH}"
+    );
+}
 
-    assert_valid_kcb_manifest(&manifest);
+#[test]
+fn served_card_carries_a_manifest_of_the_kcb_shape() {
+    let service = boot();
+    let (status, body) = request(service.local_addr(), "GET", AGENT_CARD_PATH, None);
+    assert_eq!(status, 200);
+    let card: Value = serde_json::from_str(&body).expect("card is JSON");
+    assert_eq!(card["name"], TRANSFORM_IDENTITY);
+    let extensions = card["capabilities"]["extensions"].as_array().expect("extensions");
+    assert_eq!(extensions.len(), 1);
+    assert_eq!(extensions[0]["uri"], KCB_MANIFEST_EXTENSION_URI);
+    let manifest = &extensions[0]["params"];
+
+    assert_valid_kcb_manifest(manifest);
 
     // The transform capability is present, plane-typed, and gated on invoke:transform.
     let capability = manifest["capabilities"]

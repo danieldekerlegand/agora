@@ -1,0 +1,86 @@
+{
+  "capabilities": {
+    "extensions": [
+      {
+        "description": "KCB capability manifest (koine capability-bus.md §2).",
+        "params": {
+          "auth": {
+            "grants_required": [
+              "invoke:transform"
+            ],
+            "scheme": "capability-token"
+          },
+          "capabilities": [
+            {
+              "cost": {
+                "basis": "one canonical graph translated in-process",
+                "est_units": 0.0,
+                "quantity": 1.0,
+                "tier": "local",
+                "unit": "graph",
+                "unpriced": false
+              },
+              "endpoint": "http://127.0.0.1:8790/transform",
+              "inputs": [
+                {
+                  "plane": "knowledge",
+                  "shape": "canonical-graph"
+                }
+              ],
+              "name": "transform",
+              "outputs": [
+                {
+                  "dialect": "prolog|souffle-datalog|problog",
+                  "plane": "knowledge",
+                  "shape": "logic-program"
+                },
+                {
+                  "media_types": [
+                    "text/tab-separated-values",
+                    "text/csv",
+                    "application/x-cypher"
+                  ],
+                  "plane": "media",
+                  "world_pattern": "*"
+                }
+              ]
+            }
+          ],
+          "consumes": [
+            {
+              "plane": "knowledge",
+              "shape": "canonical-graph"
+            }
+          ],
+          "endpoints": {
+            "manifest": "http://127.0.0.1:8790/.well-known/agent-card.json",
+            "transform": "http://127.0.0.1:8790/transform"
+          },
+          "identity": "agora:agent:translation",
+          "kcb_version": "0.4.9",
+          "produces": [
+            {
+              "dialect": "prolog|souffle-datalog|problog",
+              "plane": "knowledge",
+              "shape": "logic-program"
+            },
+            {
+              "media_types": [
+                "text/tab-separated-values",
+                "text/csv",
+                "application/x-cypher"
+              ],
+              "plane": "media",
+              "world_pattern": "*"
+            }
+          ],
+          "version": "0.1.0"
+        },
+        "required": false,
+        "uri": "https://w3id.org/koine/kcb/manifest/0.3"
+      }
+    ]
+  },
+  "name": "agora:agent:translation",
+  "version": "0.1.0"
+}

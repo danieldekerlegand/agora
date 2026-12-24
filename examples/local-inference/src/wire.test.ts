@@ -7,7 +7,7 @@
  * it advertised — A2A's `message/send`, MCP's `initialize` → `tools/list` → `tools/call`, or
  * both. That is the entire contract an example is claiming to satisfy (ADR-0001 decisions 2-4).
  */
-import { parseManifest, parseManifestBody, SPEC_VERSIONS } from '@agora/schemas';
+import { parseManifest, SPEC_VERSIONS } from '@agora/schemas';
 import { addressOf, endpointFor, isDialable, transportOf } from '@agora/sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -15,7 +15,6 @@ import { closeApps, EXAMPLE_APPS, startApps } from './apps.ts';
 import {
   A2A_PATH,
   CARD_PATH,
-  MANIFEST_PATH,
   MCP_PATH,
   MCP_PROTOCOL_VERSION,
   type StartedApp,
@@ -60,7 +59,7 @@ describe.each(EXAMPLE_APPS.map((app) => [app.identity, app] as const))(
     };
 
     it('publishes a KCB manifest a registry crawl can read', async () => {
-      const manifest = parseManifestBody(await getJson(`${started().url}${MANIFEST_PATH}`));
+      const manifest = parseManifest(await getJson(`${started().url}${CARD_PATH}`));
 
       expect(manifest.identity).toBe(app.identity);
       expect(manifest.kcb_version).toBe(SPEC_VERSIONS.kcb);
@@ -74,7 +73,7 @@ describe.each(EXAMPLE_APPS.map((app) => [app.identity, app] as const))(
     });
 
     it('advertises the endpoints it actually serves, and no others', async () => {
-      const manifest = parseManifestBody(await getJson(`${started().url}${MANIFEST_PATH}`));
+      const manifest = parseManifest(await getJson(`${started().url}${CARD_PATH}`));
       const address = addressOf(manifest);
 
       expect(isDialable(address)).toBe(true);
@@ -88,11 +87,11 @@ describe.each(EXAMPLE_APPS.map((app) => [app.identity, app] as const))(
     it(
       app.transports.includes('a2a')
         ? 'serves an AgentCard carrying that manifest, and answers one A2A message/send'
-        : 'serves no AgentCard, because it published no A2A endpoint',
+        : 'names no A2A address on its card, because it answers no A2A',
       async () => {
         const url = started().url;
         if (!app.transports.includes('a2a')) {
-          expect((await fetch(`${url}${CARD_PATH}`)).status).toBe(404);
+          expect(await getJson(`${url}${CARD_PATH}`)).not.toHaveProperty('url');
           expect((await fetch(`${url}${A2A_PATH}`, { method: 'POST' })).status).toBe(404);
           return;
         }

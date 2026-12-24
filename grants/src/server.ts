@@ -33,8 +33,6 @@ import { GRANT_ISSUER_IDENTITY, type GrantIssuer } from './issuer.ts';
 import {
   AGENT_CARD_PATH,
   grantIssuerCard,
-  grantIssuerManifest,
-  KCB_MANIFEST_PATH,
 } from './manifest.ts';
 import type { CeilingPolicy } from './policy.ts';
 
@@ -100,7 +98,6 @@ export function describeGrantIssuer(issuer?: GrantIssuer): IssuerDescription {
       'POST /grants/derive',
       'GET /keys',
       `GET ${AGENT_CARD_PATH}`,
-      `GET ${KCB_MANIFEST_PATH}`,
     ],
   };
 }
@@ -138,15 +135,11 @@ async function handle(req: IncomingMessage, res: ServerResponse, issuer: GrantIs
     if (method === 'GET' && (path === '/' || path === '/describe')) {
       return sendJson(res, 200, describeGrantIssuer(issuer));
     }
-    if (method === 'GET' && (path === AGENT_CARD_PATH || path === KCB_MANIFEST_PATH)) {
-      // Discovery, not traffic: a registry crawls these and hands peers back the address it
+    if (method === 'GET' && path === AGENT_CARD_PATH) {
+      // Discovery, not traffic: a registry crawls this and hands peers back the address it
       // read here — the mint itself happens between the caller and this surface, directly.
       const baseUrl = `http://${req.headers.host ?? 'grants.local'}`;
-      return sendJson(
-        res,
-        200,
-        path === AGENT_CARD_PATH ? grantIssuerCard(baseUrl) : grantIssuerManifest(baseUrl),
-      );
+      return sendJson(res, 200, grantIssuerCard(baseUrl));
     }
     if (method === 'GET' && path === '/keys') {
       // The stable verification endpoint: `{keys: [{key_id, alg, public_key, not_after?}]}`, the

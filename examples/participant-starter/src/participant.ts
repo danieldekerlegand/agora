@@ -19,7 +19,6 @@
  * ```sh
  * node src/participant.ts                               # PORT=8790 by default
  * curl localhost:8790/.well-known/agent-card.json       # your card, KCB manifest inside
- * curl localhost:8790/.well-known/kcb-manifest.json     # the same manifest, bare
  * ```
  *
  * The identity and capability below are sample data — a made-up peer, not any real one.
@@ -39,9 +38,6 @@ import {
 /** Where A2A publishes an agent card — the address a peer discovers you at (KCB §2/§6). */
 export const CARD_PATH = '/.well-known/agent-card.json';
 
-/** Where the bare manifest body is published, for the registry crawl that pulls it in (KCB §3). */
-export const MANIFEST_PATH = '/.well-known/kcb-manifest.json';
-
 /** Who this peer is (a KINP id) and the one capability it offers. Sample data — change both. */
 export const IDENTITY = 'example:agent:summarizer';
 export const CAPABILITY = 'summarize.text';
@@ -56,7 +52,7 @@ export function participantManifest(baseUrl: string): CapabilityManifest {
   return {
     kcb_version: SPEC_VERSIONS.kcb,
     identity: IDENTITY,
-    endpoints: { a2a: `${baseUrl}${CARD_PATH}`, manifest: `${baseUrl}${MANIFEST_PATH}` },
+    endpoints: { a2a: `${baseUrl}${CARD_PATH}` },
     capabilities: [{ name: CAPABILITY, inputs: [TEXT], outputs: [TEXT], cost: { est_units: 0 } }],
   };
 }
@@ -72,11 +68,10 @@ export function summarize(text: string): string {
   return firstSentence.trim() || 'nothing to summarize';
 }
 
-/** Serve it: the card and the manifest at their well-known paths, your answer at the card's url. */
+/** Serve it: the card at its well-known path, your answer at the card's url. */
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const baseUrl = `http://${req.headers.host ?? '127.0.0.1'}`;
   if (req.url === CARD_PATH) return send(res, 200, participantCard(baseUrl));
-  if (req.url === MANIFEST_PATH) return send(res, 200, participantManifest(baseUrl));
   if (req.method === 'POST') return send(res, 200, answer(await readJson(req)));
   send(res, 404, { error: `no route for ${req.method ?? 'GET'} ${req.url ?? '/'}` });
 }

@@ -24,12 +24,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 from agora_trainer.app import app, get_ladder
 from agora_trainer.config import TrainerConfig
 from agora_trainer.diffusers import DiffusersAdapter, recorded_image_run
 from agora_trainer.engine import EngineAdapter
 from agora_trainer.llama_factory import LlamaFactoryAdapter, recorded_text_run
+from agora_trainer.manifest import AGENT_CARD_PATH, KCB_MANIFEST_EXTENSION_URI
 from agora_trainer.preference import RecordsFetch
 from agora_trainer.runner import LADDER, reference_ladder
 
@@ -42,6 +44,15 @@ PREFERENCE_RECORDS = Path(__file__).resolve().parent / "data" / "preference-pair
 #: this id and nothing else, so a job pointing somewhere else resolves to no rows — which is the
 #: refusal path, not a silent substitution.
 PREFERENCE_ASSET = "example:asset:blake3-pref0001"
+
+
+def served_manifest(client: TestClient) -> dict[str, Any]:
+    """The KCB manifest as a crawl reads it: off the agent card's one extension (KCB §3)."""
+    card = client.get(AGENT_CARD_PATH).json()
+    (extension,) = card["capabilities"]["extensions"]
+    assert extension["uri"] == KCB_MANIFEST_EXTENSION_URI
+    manifest: dict[str, Any] = extension["params"]
+    return manifest
 
 
 def recorded_ladder() -> tuple[EngineAdapter, ...]:

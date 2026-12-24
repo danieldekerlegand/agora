@@ -39,12 +39,12 @@ import { CAPABILITY, CARD_PATH, IDENTITY, startParticipant, type StartedParticip
 /** The repo root — `examples/participant-starter/src/` is three levels down from it. */
 const ROOT = new URL('../../../', import.meta.url);
 
-/** The captured session with the real router: its manifest, and the one exchange it answered. */
+/** The captured session with the real router: its card, and the one exchange it answered. */
 const SESSION = JSON.parse(
   readFileSync(new URL('console/src/fixtures/provider-router.session.json', ROOT), 'utf8'),
 ) as {
   captured_from: string;
-  manifest: { identity: string };
+  card: { name: string };
   exchange: {
     path: string;
     headers: Record<string, string>;
@@ -152,14 +152,14 @@ describe('a producer publishes itself and is dialed directly', () => {
 
 describe('a producer routes its model calls through the gateway it discovered', () => {
   beforeAll(async () => {
-    // The pull path, run by the registry itself against the replayed router's well-known
-    // manifest — the existing crawl, not a second implementation of one.
+    // The pull path, run by the registry itself against the replayed router's
+    // AgentCard — the existing crawl, not a second implementation of one.
     await registerProviderRouter(registry.registry, router.url);
   });
 
   it('finds the gateway by capability and configures an OpenAI client from its manifest', async () => {
     const found = await findOne('generate.text');
-    expect(found.identity).toBe(SESSION.manifest.identity);
+    expect(found.identity).toBe(SESSION.card.name);
 
     const config = openAiConfigFor(found.manifest, { capability: 'generate.text', budgetUnits: 0 });
 
@@ -196,9 +196,9 @@ describe('a producer routes its model calls through the gateway it discovered', 
     expect(openAiConfigFor(found.manifest, { capability: CAPABILITY })).toBeUndefined();
   });
 
-  it('was dialed only for its manifest and for the call the producer made', () => {
+  it('was dialed only for its card and for the call the producer made', () => {
     expect(router.served).toEqual([
-      'GET /.well-known/kcb-manifest.json', // the registry's crawl
+      'GET /.well-known/agent-card.json', // the registry's crawl
       `POST ${SESSION.exchange.path}`, // the producer's own call, straight at the gateway
     ]);
   });
@@ -223,18 +223,18 @@ interface StartedRouterReplay {
  * Serve the captured session at this process's own address.
  *
  * The capture was taken from `127.0.0.1:8000`; a deployed router publishes whatever
- * `AGORA_PUBLIC_BASE_URL` says, so re-pointing the captured manifest at the bound port is the
+ * `AGORA_PUBLIC_BASE_URL` says, so re-pointing the captured card at the bound port is the
  * substitution the router itself performs — every other byte of it is the router's.
  */
 async function startRouterReplay(): Promise<StartedRouterReplay> {
   const served: string[] = [];
   const server: Server = createServer((req, res) => {
-    void replay(req, res, served, () => manifest);
+    void replay(req, res, served, () => card);
   });
   const bound = await listen(server);
   const url = `http://127.0.0.1:${String(bound.port)}`;
-  const manifest: unknown = JSON.parse(
-    JSON.stringify(SESSION.manifest).split(SESSION.captured_from).join(url),
+  const card: unknown = JSON.parse(
+    JSON.stringify(SESSION.card).split(SESSION.captured_from).join(url),
   );
   return {
     url,
@@ -254,11 +254,11 @@ async function replay(
   req: IncomingMessage,
   res: ServerResponse,
   served: string[],
-  manifest: () => unknown,
+  card: () => unknown,
 ): Promise<void> {
   const path = req.url ?? '/';
   served.push(`${req.method ?? 'GET'} ${path}`);
-  if (path === '/.well-known/kcb-manifest.json') return json(res, 200, manifest());
+  if (path === '/.well-known/agent-card.json') return json(res, 200, card());
 
   if (req.method === 'POST' && path === SESSION.exchange.path) {
     const [header, expected] = Object.entries(SESSION.exchange.headers)[0] as [string, string];

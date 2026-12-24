@@ -144,14 +144,13 @@ the_console_captured_session_is_still_a_capture_of_this_router(Config) ->
         {ok, Path} ->
             apply_env(apr_json:get(<<"env">>, environment(<<"bare">>, ?config(surface, Config)))),
             Session = read_json(Path),
-            %% The console replays the crawled manifest *body* — the AgentCard's one
-            %% extension's params — and the one exchange it dials.
+            %% The console replays the crawled AgentCard and the one exchange it dials.
             %% Same declared-divergence rule as the corpus replay: the capture is of the
             %% Python router, whose card declares a stream this build does not serve.
-            Manifest = apr_json:encode(apr_manifest:body(apr_config:from_env())),
-            {Manifest, Substituted} =
+            Card = apr_json:encode(apr_manifest:agent_card(apr_config:from_env())),
+            {Card, Substituted} =
                 apr_routes:substitute(apr_manifest:manifest_path(),
-                                      apr_json:encode(apr_json:get(<<"manifest">>, Session))),
+                                      apr_json:encode(apr_json:get(<<"card">>, Session))),
             true = Substituted > 0,
             Captured = apr_json:get(<<"exchange">>, Session),
             {Status, _Headers, Body} = request(?config(port, Config), Captured),

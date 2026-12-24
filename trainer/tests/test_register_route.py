@@ -19,7 +19,7 @@ from agora_trainer.journal import RunRegistry
 from agora_trainer.manifest import REGISTER_PATH
 from agora_trainer.registration import Registrations
 from agora_trainer.telemetry import TelemetryEvent
-from conftest import exhaust_job, valid_text_job
+from conftest import exhaust_job, served_manifest, valid_text_job
 
 #: `valid_text_job` — an `exportable` corpus, so its model may cross the boundary (§5.4).
 EXPORTABLE_JOB = "orchestrator:activity:ft-run/9f2a"
@@ -151,5 +151,5 @@ class TestRefusals:
     def test_the_manifest_advertises_the_register_endpoint_it_serves(
         self, client: TestClient
     ) -> None:
-        manifest = client.get("/.well-known/kcb-manifest.json").json()
+        manifest = served_manifest(client)
         assert manifest["endpoints"]["register"].endswith(REGISTER_PATH)

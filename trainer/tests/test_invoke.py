@@ -9,8 +9,8 @@ import httpx
 from fastapi.testclient import TestClient
 
 from agora_trainer.app import app
-from agora_trainer.manifest import MANIFEST_PATH, STATE_UNAVAILABLE
-from conftest import valid_text_job
+from agora_trainer.manifest import STATE_UNAVAILABLE
+from conftest import served_manifest, valid_text_job
 
 client = TestClient(app)
 
@@ -149,7 +149,7 @@ class TestNoEngineConfigured:
         Per method, and per method it is the *same string*: the envelope row for the job below
         carries `engine-not-configured`, and that is what `invoke` answers with.
         """
-        manifest = client.get(MANIFEST_PATH).json()
+        manifest = served_manifest(client)
         for entry in manifest["capabilities"]:
             assert entry["state"] == STATE_UNAVAILABLE, entry["modality"]
             assert not any(row["runs"] for row in entry["envelope"]), entry["modality"]
@@ -166,7 +166,7 @@ class TestNoEngineConfigured:
         The recorded ladder runs three of `text-generation`'s five methods, so the modality is
         `partial` and the envelope names the three; the job below is one of them, and it streams.
         """
-        manifest = client.get(MANIFEST_PATH).json()
+        manifest = served_manifest(client)
         text = next(c for c in manifest["capabilities"] if c["modality"] == "text-generation")
         assert text["state"] == "partial"
         assert text["engine"] == "llama-factory"

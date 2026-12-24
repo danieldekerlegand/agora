@@ -25,7 +25,7 @@ function ticking(): () => number {
 }
 
 const ENDPOINT = `${CAPTURED_FROM}${CAPTURED_EXCHANGE.path}`;
-const MANIFEST = `${CAPTURED_FROM}/.well-known/kcb-manifest.json`;
+const CARD = `${CAPTURED_FROM}/.well-known/agent-card.json`;
 
 async function replay(
   scenario: ScenarioDocument = PROVIDER_ROUTER_ROUNDTRIP,
@@ -75,7 +75,7 @@ describe('kcs:provider-router-roundtrip', () => {
     const { dialed, discovery } = await replay();
     // Exactly two connections: one crawl of the manifest, one call at the address the
     // capability advertised. No third party in the path (ADR-0001 decisions 3 and 7).
-    expect(dialed).toEqual([MANIFEST, ENDPOINT]);
+    expect(dialed).toEqual([CARD, ENDPOINT]);
     expect(discovery.providers).toEqual(['agora:agent:provider-router']);
     expect(discovery.problems).toEqual([]);
     expect(describeRegistry().proxiesTraffic).toBe(false);
@@ -191,7 +191,7 @@ describe('the execution model', () => {
 
   it('fails a step that blows its liveness bound rather than hanging (delta P)', async () => {
     const hang: HttpFetch = (url) =>
-      url === MANIFEST ? replaySession()(url) : new Promise(() => undefined);
+      url === CARD ? replaySession()(url) : new Promise(() => undefined);
     const scenario = variant([
       {
         id: 'completion',

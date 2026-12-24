@@ -29,11 +29,8 @@ import {
 
 import { GRANT_ISSUER_IDENTITY } from './issuer.ts';
 
-/** Where an A2A peer publishes its card — the address a host discovers this issuer at. */
+/** Where the card carrying this issuer's manifest is published — what a registry crawls (§3). */
 export const AGENT_CARD_PATH = '/.well-known/agent-card.json';
-
-/** Where the bare manifest body is published, for the registry crawl that pulls it in (§3). */
-export const KCB_MANIFEST_PATH = '/.well-known/kcb-manifest.json';
 
 /** Minting a grant for a principal the host names. */
 export const ISSUE_CAPABILITY = 'grant.issue';
@@ -63,7 +60,6 @@ export function grantIssuerManifest(baseUrl: string): CapabilityManifest {
       grants: `${base}/grants`,
       keys: `${base}/keys`,
       a2a: `${base}${AGENT_CARD_PATH}`,
-      manifest: `${base}${KCB_MANIFEST_PATH}`,
     },
     produces: [GRANT],
     consumes: [PRINCIPAL],

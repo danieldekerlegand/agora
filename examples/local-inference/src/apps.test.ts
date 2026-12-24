@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { parseManifest } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import { EXAMPLE_APPS, exampleApp } from './apps.ts';
@@ -20,7 +21,7 @@ import { embedText, DIMENSIONS } from './embeddings.ts';
 import { extractKeywords } from './keywords.ts';
 import { composeNotes } from './notes.ts';
 import { classifySentiment } from './sentiment.ts';
-import { MANIFEST_PATH } from './wire.ts';
+import { CARD_PATH } from './wire.ts';
 
 const PACKAGE = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
@@ -119,9 +120,7 @@ describe('what this directory promises the rest of the tree', () => {
         child.on('exit', (code) => reject(new Error(`exited with ${String(code)}: ${errors}`)));
       });
 
-      const manifest = (await (await fetch(`${url}${MANIFEST_PATH}`)).json()) as {
-        identity: string;
-      };
+      const manifest = parseManifest(await (await fetch(`${url}${CARD_PATH}`)).json());
       expect(manifest.identity).toBe('example:agent:notes-app');
     } finally {
       child.kill();

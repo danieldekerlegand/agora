@@ -1,18 +1,21 @@
 /**
- * Pull population (KCB §3): "projects register their manifest (push) or the registry
- * **crawls** known A2A agent-cards / MCP servers".
+ * Pull population (KCB §3): the registry crawls a provider's A2A AgentCard and reads the KCB
+ * extension off it. KCB 0.5.0 removed the standalone manifest file (§2.2), so there is no second
+ * address to try.
  *
- * The crawl is one HTTP GET of a provider's well-known manifest, handed straight to
- * `register`. This is the only place the registry makes an outbound call, and it fetches a
- * *manifest* — never a payload on someone's behalf (ADR-0001 decision 3).
+ * The crawl is one HTTP GET of `/.well-known/agent-card.json`. This is the only place the
+ * registry makes an outbound call, and it fetches a *card* — never a payload on someone's behalf
+ * (ADR-0001 decision 3).
  *
  * `fetch` is a parameter with a global default so the gate never touches the network and
  * the console can supply its own instrumented fetch.
  */
+import { ManifestError, parseManifest, type CapabilityManifest } from '@agora/schemas';
+
 import type { CapabilityRegistry, Registration } from './registry.ts';
 
-/** Where a KCB provider publishes its manifest. The provider-router serves this path. */
-export const KCB_MANIFEST_PATH = '/.well-known/kcb-manifest.json';
+/** Where a provider publishes the AgentCard its KCB manifest rides on (KCB §2). */
+export const AGENT_CARD_PATH = '/.well-known/agent-card.json';
 
 /** KINP identity of the provider-router (`agora_provider_router.ROUTER_IDENTITY`). */
 export const PROVIDER_ROUTER_IDENTITY = 'agora:agent:provider-router';
@@ -36,6 +39,7 @@ export interface CrawlOptions {
   fetch?: ManifestFetch;
 }
 
+/** The provider's card could not be fetched, or carries no manifest this build can index. */
 export class CrawlError extends Error {
   readonly url: string;
 
@@ -46,72 +50,88 @@ export class CrawlError extends Error {
   }
 }
 
-export function manifestUrl(baseUrl: string): string {
-  return `${baseUrl.replace(/\/+$/, '')}${KCB_MANIFEST_PATH}`;
+export function agentCardUrl(baseUrl: string): string {
+  return `${baseUrl.replace(/\/+$/, '')}${AGENT_CARD_PATH}`;
 }
 
 /**
- * Crawl one provider's well-known manifest and index it.
+ * Crawl one provider's AgentCard and index the manifest it carries.
  *
- * The manifest is registered verbatim — the provider is authoritative about itself (§3),
- * so a crawl that "fixed up" what it fetched would be inventing a second source of truth.
+ * The provider is authoritative about itself (§3): nothing is added to the manifest but the
+ * identity and addresses §2 leaves on the card around it.
  */
 export async function registerFromWellKnown(
   registry: CapabilityRegistry,
   baseUrl: string,
   options: CrawlOptions = {},
 ): Promise<Registration> {
-  const url = manifestUrl(baseUrl);
-  const get = options.fetch ?? (globalThis as { fetch?: ManifestFetch }).fetch;
-  if (get === undefined) throw new CrawlError('no fetch implementation available', url);
-  const response = await get(url);
-  if (!response.ok) throw new CrawlError(`manifest fetch failed with ${response.status}`, url);
-  return registry.register(await response.json(), { source: 'pull' });
+  return registry.register(await crawl(baseUrl, options), { source: 'pull' });
 }
 
-/**
- * Index the provider-router — the commons' first capability, and so the registry's first
- * entry (US-AG3 publishes the manifest this reads).
- *
- * The identity check is deliberate: a manifest fetched from the router's address that
- * claims to be someone else is a misconfiguration, and indexing it would publish a wrong
- * address to every peer that later dials it.
- */
-export async function registerProviderRouter(
+/** Index the provider-router, refusing any other provider found at its address. */
+export function registerProviderRouter(
   registry: CapabilityRegistry,
   baseUrl: string = PROVIDER_ROUTER_BASE_URL,
   options: CrawlOptions = {},
 ): Promise<Registration> {
-  const registration = await registerFromWellKnown(registry, baseUrl, options);
-  if (registration.identity !== PROVIDER_ROUTER_IDENTITY) {
-    registry.remove(registration.identity);
-    throw new CrawlError(
-      `expected ${PROVIDER_ROUTER_IDENTITY} at this address, got ${registration.identity}`,
-      manifestUrl(baseUrl),
-    );
-  }
-  return registration;
+  return registerExpected(registry, PROVIDER_ROUTER_IDENTITY, baseUrl, options);
 }
 
 /**
- * Index the general finetune trainer — agora's KFT `finetune` provider (US-1 publishes the
- * manifest this reads), a **distinct** leaf capability from the provider-router (ADR-0001
- * decision 1). The same crawl, the same authoritative-manifest rule, and the same
- * identity check: a manifest fetched from the trainer's address that claims to be someone
- * else is a misconfiguration, and indexing it would publish a wrong address to every peer.
+ * Index the general finetune trainer — agora's KFT `finetune` provider, a **distinct** leaf
+ * capability from the provider-router (ADR-0001 decision 1).
  */
-export async function registerTrainer(
+export function registerTrainer(
   registry: CapabilityRegistry,
   baseUrl: string = TRAINER_BASE_URL,
   options: CrawlOptions = {},
 ): Promise<Registration> {
-  const registration = await registerFromWellKnown(registry, baseUrl, options);
-  if (registration.identity !== TRAINER_IDENTITY) {
-    registry.remove(registration.identity);
+  return registerExpected(registry, TRAINER_IDENTITY, baseUrl, options);
+}
+
+/**
+ * Crawl an address that should be one particular provider. The identity is checked *before*
+ * anything is indexed: a wrong answer must neither enter the index nor displace the entry that
+ * provider already has there.
+ */
+export async function registerExpected(
+  registry: CapabilityRegistry,
+  identity: string,
+  baseUrl: string,
+  options: CrawlOptions = {},
+): Promise<Registration> {
+  const manifest = await crawl(baseUrl, options);
+  if (manifest.identity !== identity) {
     throw new CrawlError(
-      `expected ${TRAINER_IDENTITY} at this address, got ${registration.identity}`,
-      manifestUrl(baseUrl),
+      `expected ${identity} at this address, got ${manifest.identity}`,
+      agentCardUrl(baseUrl),
     );
   }
-  return registration;
+  return registry.register(manifest, { source: 'pull' });
+}
+
+async function crawl(baseUrl: string, options: CrawlOptions): Promise<CapabilityManifest> {
+  const url = agentCardUrl(baseUrl);
+  const get = options.fetch ?? (globalThis as { fetch?: ManifestFetch }).fetch;
+  if (get === undefined) throw new CrawlError('no fetch implementation available', url);
+  let card: unknown;
+  try {
+    const response = await get(url);
+    if (!response.ok) throw new CrawlError(`agent card fetch failed with ${response.status}`, url);
+    card = await response.json();
+  } catch (error) {
+    if (error instanceof CrawlError) throw error;
+    throw new CrawlError(`agent card fetch failed: ${reason(error)}`, url);
+  }
+  try {
+    return parseManifest(card);
+  } catch (error) {
+    // The card is the provider's document, so this is not the caller's `ManifestError`.
+    if (error instanceof ManifestError) throw new CrawlError(error.message, url);
+    throw error;
+  }
+}
+
+function reason(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

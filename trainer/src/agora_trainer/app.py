@@ -45,11 +45,9 @@ from .manifest import (
     EXPORTS_PATH,
     FINETUNE_EFFECT,
     INVOKE_PATH,
-    MANIFEST_PATH,
     REGISTER_PATH,
     SUBSCRIBE_PATH,
     agent_card,
-    capability_manifest,
 )
 from .posture import POSTURE_HEADER, intersect, parse_posture, refusal
 from .registration import RegistrationRejected, Registrations, register_bundle
@@ -217,19 +215,13 @@ def health(config: ConfigDep) -> dict[str, str]:
 
 
 @app.get(AGENT_CARD_PATH)
-def a2a_agent_card(config: ConfigDep) -> dict[str, Any]:
-    """The A2A agent card — the dialable address, pointing at the KCB manifest (KCB §3)."""
-    return agent_card(config)
-
-
-@app.get(MANIFEST_PATH)
-def kcb_manifest(config: ConfigDep, ladder: LadderDep) -> dict[str, Any]:
-    """The trainer's KCB capability manifest (KCB §2, KFT §2) — what the registry indexes.
+def a2a_agent_card(config: ConfigDep, ladder: LadderDep) -> dict[str, Any]:
+    """The agent card carrying the KCB manifest (KCB §2, KFT §2) — what the registry crawls.
 
     Built from the same ladder `invoke` runs on, so a modality it would refuse for want of an
     engine is advertised as unavailable rather than promised (agora ADR-0001).
     """
-    return capability_manifest(config, ladder)
+    return agent_card(config, ladder)
 
 
 @app.post(INVOKE_PATH)

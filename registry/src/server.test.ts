@@ -14,6 +14,7 @@ import {
 import { SPECIALIZED_FINETUNE } from './fixtures/providers.ts';
 import ROUTER_MANIFEST from './fixtures/provider-router.manifest.json';
 import TRAINER_MANIFEST from './fixtures/trainer.manifest.json';
+import TRANSLATION_CARD from './fixtures/translation.card.json';
 
 /**
  * The HTTP surface is the same index over the wire: these boot a real server on an ephemeral
@@ -159,6 +160,41 @@ describe('the registry HTTP service (route-by-lookup, never proxy)', () => {
       expect(posted.status).toBe(404);
       const got = await fetch(`${base}${path}`);
       expect(got.status).toBe(404);
+    }
+  });
+});
+
+describe('POST /crawl', () => {
+  it('indexes the provider whose card it fetched, and blames the provider when it cannot', async () => {
+    const asked: string[] = [];
+    const service = createRegistryServer({
+      fetch: (url) => {
+        asked.push(url);
+        const body = url.startsWith('https://translation.example') ? TRANSLATION_CARD : ROUTER_MANIFEST;
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+      },
+    });
+    const { host, port } = await service.listen();
+    const crawl = (baseUrl: string): Promise<Response> =>
+      fetch(`http://${host}:${port}/crawl`, { method: 'POST', body: JSON.stringify({ baseUrl }) });
+    try {
+      const indexed = await crawl('https://translation.example');
+      expect(indexed.status).toBe(201);
+      expect(await indexed.json()).toMatchObject({
+        identity: 'agora:agent:translation',
+        source: 'pull',
+      });
+
+      // The upstream document is at fault, so a 502 naming it rather than the caller's 400.
+      const refused = await crawl('https://bare.example');
+      expect(refused.status).toBe(502);
+      expect(await refused.json()).toMatchObject({
+        error: 'CrawlError',
+        url: 'https://bare.example/.well-known/agent-card.json',
+      });
+      expect(asked).toHaveLength(2);
+    } finally {
+      await service.close();
     }
   });
 });

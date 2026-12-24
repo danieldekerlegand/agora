@@ -42,10 +42,7 @@ import { parseManifestBody, type Capability, type CapabilityManifest } from '@ag
 
 import type { CannedResponse, StandinFixture } from '../kcs/standin.ts';
 
-/** Where the bare manifest body is published, for the crawl that pulls it in (KCB §3). */
-export const MANIFEST_PATH = '/.well-known/kcb-manifest.json';
-
-/** Where A2A publishes an agent card — the address a peer discovers you at (KCB §2/§6). */
+/** Where the AgentCard carrying the manifest is published — what the crawl reads (KCB §2/§3). */
 export const CARD_PATH = '/.well-known/agent-card.json';
 
 /**
@@ -111,8 +108,8 @@ export interface LivePeer {
   readonly identity: string;
   /** The base URL a peer dials. */
   readonly url: string;
-  /** Where the crawl reads the manifest (KCB §3) — the address discovery starts at. */
-  readonly manifestUrl: string;
+  /** Where the crawl reads the AgentCard (KCB §3) — the address discovery starts at. */
+  readonly cardUrl: string;
   readonly transport: LiveTransport;
   /** What it publishes about itself, with the addresses it actually bound. */
   readonly manifest: CapabilityManifest;
@@ -164,7 +161,7 @@ export function peerManifest(
     );
   }
 
-  const endpoints: Record<string, string> = { manifest: `${baseUrl}${MANIFEST_PATH}` };
+  const endpoints: Record<string, string> = { manifest: `${baseUrl}${CARD_PATH}` };
   if (transport === 'mcp') endpoints.mcp = `${baseUrl}${MCP_PATH}`;
   if (transport === 'a2a') endpoints.a2a = `${baseUrl}${A2A_PATH}`;
   if (fixture.fetch !== undefined) endpoints.cas = `${baseUrl}${CAS_PATH}`;
@@ -234,7 +231,8 @@ export function peerCard(
         capability === undefined
           ? `${manifest.identity} — a KCS stand-in recording served over a live link.`
           : `${manifest.identity} — ${capability}, served over a live link.`,
-      url: send,
+      // Named only where a `message/send` is answered; an MCP peer's address is in its manifest.
+      ...(manifest.endpoints.a2a === undefined ? {} : { url: send }),
     },
     manifest,
   );
@@ -265,7 +263,7 @@ export async function startPeer(options: LivePeerOptions): Promise<LivePeer> {
   return {
     identity: options.identity,
     url,
-    manifestUrl: `${url}${MANIFEST_PATH}`,
+    cardUrl: `${url}${CARD_PATH}`,
     transport,
     manifest: state.manifest,
     close: () =>
@@ -304,12 +302,9 @@ async function handle(state: PeerState, req: IncomingMessage, res: ServerRespons
   const method = req.method ?? 'GET';
   const a2aServed = state.transport === 'a2a';
 
-  if (method === 'GET' && path === MANIFEST_PATH) return send(res, 200, state.manifest ?? null);
+  if (method === 'GET' && path === CARD_PATH) return send(res, 200, card(state));
   if (method === 'POST' && path === MCP_PATH && state.transport === 'mcp') {
     return mcp(state, res, await readJson(req));
-  }
-  if (a2aServed && path === CARD_PATH && method === 'GET') {
-    return send(res, 200, card(state));
   }
   if (a2aServed && path === A2A_PATH && method === 'POST') {
     return a2a(state, res, undefined, await readJson(req));

@@ -257,7 +257,7 @@ holds, because nothing in a replay ever opens a connection.
 
 `src/live/` runs the **same documents, unedited**, against participants that are really
 listening. `startPeer` serves a delta-N stand-in recording over a real socket — a
-`/.well-known/kcb-manifest.json` for the crawl (KCB §3), an MCP `initialize` → `tools/list`
+`/.well-known/agent-card.json` for the crawl (KCB §3), an MCP `initialize` → `tools/list`
 → `tools/call` surface *or* an A2A agent-card → `message/send` one, and the CAS / subscribe
 / emit addresses for the data-plane verbs. `runLiveScenario` then crawls each peer for real,
 lets `wireFor` pick the protocol off the manifest it fetched, and reports which participants
