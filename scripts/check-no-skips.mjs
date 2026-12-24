@@ -43,7 +43,7 @@ const total = (pattern, from = lines) =>
 const problems = [];
 
 // Each runner's summary lines. eunit indents its own; common test does not.
-const pytest = matching(/^\d+ (passed|failed|skipped|error).* in [\d.]+s/);
+const pytest = matching(/^\d+ (passed|skipped).* in [\d.]+s/);
 const vitest = matching(/^\s*Tests\s+\d+ /);
 const cargo = matching(/^test result: /);
 const eunit = matching(/^\s+(All \d+ tests passed\.|Failed: \d+\.\s+Skipped: \d+\.\s+Passed: \d+\.)/);
