@@ -1,13 +1,14 @@
 /**
  * Where koine's prose lives, and how this tree reads it — **read-only, always**.
  *
- * Two gates need the same lookup: the count gate (`coverage.test.ts`, every prose document
- * has an encoding) and the citation gate (`invariants.test.ts`, every load-bearing claim
- * still points at text koine actually holds). One copy, because a second copy is how the two
- * quietly start disagreeing about which checkout they compared against.
+ * Three gates need the same lookup: the count gate (`coverage.test.ts`, every prose document
+ * has an encoding), the vocabulary gate (`../vocabulary.test.ts`, the assertion list is koine's §5)
+ * and the citation gate (`invariants.test.ts`, every load-bearing claim still points at text koine
+ * actually holds). One copy, because a second is how they quietly start disagreeing about which
+ * checkout they compared against.
  *
- * ADR-0001 makes koine a **sibling**, not a dependency: it may simply not be there. Both
- * gates therefore skip loudly rather than fail when it is absent, and neither ever opens a
+ * ADR-0001 makes koine a **sibling**, not a dependency: it may simply not be there. All
+ * three therefore skip loudly rather than fail when it is absent, and none ever opens a
  * koine file for anything but reading — the prose is the source of truth, and this repo's
  * half of KCS §6 is the encoding, never an edit to the thing it encodes.
  */

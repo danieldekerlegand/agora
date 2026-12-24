@@ -20,7 +20,7 @@ function callsIn(text: string): string[] {
 
 /**
  * §5's groups, from its bullets (`- **Media (KMI):** `name(args)`, …`), each under the first word
- * of its label, with its names sorted. A call anywhere in §5 to a name no group lists is an error,
+ * of its label, sorted, with its names sorted. A call anywhere in §5 to a name no group lists is an error,
  * so a group written some other way is reported and not skipped. A name written without its
  * parentheses is read as prose, and a call in another group's prose as that group listing it.
  */
@@ -36,7 +36,7 @@ function vocabularyOf(spec: string): [group: string, names: string[]][] {
   const placed = groups.flatMap(([, names]) => names);
   const stray = callsIn(section).filter((name) => !placed.includes(name));
   if (stray.length > 0) throw new Error(`named in §5 but in no group: ${stray.join(', ')}`);
-  return groups;
+  return groups.sort();
 }
 
 const SPEC = [
@@ -61,8 +61,8 @@ const SPEC = [
 describe('the §5 vocabulary, against koine', () => {
   it('reads the names out of §5 and nothing else', () => {
     expect(vocabularyOf(SPEC)).toEqual([
-      ['media', ['one', 'two']],
       ['liveness', ['three']],
+      ['media', ['one', 'two']],
     ]);
   });
 
@@ -102,7 +102,9 @@ describe('the §5 vocabulary, against koine', () => {
     }
     const spec = readFileSync(join(scenarios, '..', 'specs', 'conformance-scenario.md'), 'utf8');
     expect(
-      Object.entries(ASSERTION_PLANES).map(([group, names]) => [group, [...names].sort()]),
+      Object.entries(ASSERTION_PLANES)
+        .map(([group, names]) => [group, [...names].sort()])
+        .sort(),
     ).toEqual(vocabularyOf(spec));
   });
 });

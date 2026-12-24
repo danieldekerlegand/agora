@@ -10,9 +10,9 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**10 of 57 items done** — 27 todo · 1 in-progress · 10 review · 6 decision owed · 1 blocked · 2 parked · 10 done. *Updated 2026-12-24 21:43.*
+**11 of 58 items done** — 28 todo · 10 review · 6 decision owed · 1 blocked · 2 parked · 11 done. *Updated 2026-12-24 21:48.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="10 of 57 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="11 of 58 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -20,18 +20,18 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `kcs-structure-matches` | 5 | claude-code · cloud session | 2026-12-24 21:43 | Round 4 scored 9 with no majors, the first pass; round 5 is the confirming review |
+| Backlog waves 2–4, then the UI track | ▶ active | `console-extension-label` | 1 | claude-code · cloud session | 2026-12-24 21:48 | The console's assertion list is done after two passing reviews; next is labelling the console's own extensions in its report |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
-**Recently done:** `kcb-agentcard-crawl` (2026-12-24) · `ci-skip-check-test` (2026-12-24) · `claude-md-coauthor` (2026-12-24) · `trainer-unlabelled-input` (2026-12-24) · `studio-link-vs-callee` (2026-12-24)
+**Recently done:** `kcs-structure-matches` (2026-12-24) · `kcb-agentcard-crawl` (2026-12-24) · `ci-skip-check-test` (2026-12-24) · `claude-md-coauthor` (2026-12-24) · `trainer-unlabelled-input` (2026-12-24)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
 | 0 | Shipped | The last tasklists merged, kept as the record | <img src=".github/roadmap/wave-0.svg" width="220" alt="5 of 5"> 5 / 5 |
 | 1 | Decisions owed | Operator calls that gate later waves | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
 | 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="4 of 13"> 4 / 13 |
-| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="1 of 14"> 1 / 14 |
+| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="2 of 15"> 2 / 15 |
 | 4 | Replace hand-rolled parts | rosetta's adopt list: Hono, zod, OTP json, axum, csv | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 3"> 0 / 3 |
@@ -73,12 +73,13 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `kcb-version-schema-id` | Carry capability version, deprecation and port schema_id in the registry<br>*Includes §7.3d: a returned entry carries `deprecated` and `removal_version`, and a deprecated one ranks lower. Path steps too, in both engines. Also §7.1: recompute a port's `schema_id` (`kcb1` and `kcb2`) and report one that does not match, which is §7.2's silent mutation.* | todo | unblock | koine AG-2 |
 | 3 | `kcb-invocation-context` | KCB §4.6 invocation context carriers (a home for accept_tiers?) | todo | feature | koine KCB 0.5.9 |
 | 3 | `worlds-to-fabric-legs` | Extend kcs:worlds-to-fabric for arg_types, reproduction and multi-class legs | todo | unblock | ROADMAP |
-| 3 | `kcs-structure-matches` | Close DR-10: name the structure_matches predicate<br>*Done when: the console's KCS §5 vocabulary is exactly koine's, name for name and group for group, and a gate that reads koine's §5 fails when they differ; structure_matches is declared and reports pending, never a pass, because koine has not said what it compares (delta R); media_map_complete works as before but is declared a console extension; the docs say so.* · rounds 6 → 8 → 8 → 9 | in-progress | fix | koine promotability |
+| 3 | `kcs-structure-matches` | Close DR-10: name the structure_matches predicate<br>*The console's KCS §5 vocabulary is koine's, compared with koine's text by a test. structure_matches reports pending, never a pass, until koine says what it compares (delta R). media_map_complete is a declared console extension.* · rounds 6 → 8 → 8 → 9 → 9 | done | fix | koine promotability |
 | 3 | `kcs-live-run` | KCS live run past 27/48 and a first release (0 tags; @agora/sdk not on npm) | todo | feature | rosetta gauntlet-loops/agora.md |
 | 3 | `kcb-invoke-version` | KCB §4.4: version, quoted_cost and planned_leg at invoke, and the major a grant was issued at | todo | unblock | koine KCB 0.5.0, 0.5.7 |
 | 3 | `kcb-stream-and-fetch-outcomes` | KCB §4.2d, §4.5, §7.3g: name the adjustment answers, fetch outcomes and lifecycle frames | todo | unblock | koine KCB 0.5.0, 0.5.2, 0.5.5, 0.5.8 |
 | 3 | `kcb-0-5-pin` | Move the KCB pin and the version agora emits to 0.5.x, and delete the declared lag | todo | unblock | schemas/src/versions.ts DECLARED_LAGS; after the other kcb items |
 | 3 | `knowledge-deliver-over-mcp` | Deliver a grounding pack to a provider whose knowledge sink is an MCP tool<br>*An entry with no binding is the MCP tool of its own name at params.mcp (KCB §2.4), but the knowledge bridge posts the bare pack to that address. Done when: a sink served over MCP gets the pack through tools/call, or is refused by name, bound or not; a test drives a real MCP handshake; a sink with its own endpoint still gets the plain POST.* | todo | unblock | KCB §2.4; fifth review of kcb-0-5-reader |
+| 3 | `console-extension-label` | Show in the console report and UI which assertions are console extensions, not KCS §5 | todo | fix | found while closing DR-10: the docs say extensions are reported as such, and nothing does |
 | 4 | `hono-http` | Replace the three hand-rolled node:http servers with Hono | todo | replace | rosetta DECISIONS |
 | 4 | `zod-validators` | Collapse hand validators that duplicate ajv into zod | todo | replace | rosetta DECISIONS |
 | 4 | `otp-json` | Replace apr_json.erl with OTP 27 json | todo | replace | rosetta DECISIONS |

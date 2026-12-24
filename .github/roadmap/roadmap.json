@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T21:43:57+00:00",
+  "updated": "2026-12-24T21:48:24+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -719,10 +719,10 @@
       "wave": 3,
       "id": "kcs-structure-matches",
       "title": "Close DR-10: name the structure_matches predicate",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "koine promotability",
-      "note": "Done when: the console's KCS §5 vocabulary is exactly koine's, name for name and group for group, and a gate that reads koine's §5 fails when they differ; structure_matches is declared and reports pending, never a pass, because koine has not said what it compares (delta R); media_map_complete works as before but is declared a console extension; the docs say so.",
+      "note": "The console's KCS §5 vocabulary is koine's, compared with koine's text by a test. structure_matches reports pending, never a pass, until koine says what it compares (delta R). media_map_complete is a declared console extension.",
       "rounds": [
         {
           "at": "2026-12-24T21:23:33+00:00",
@@ -751,8 +751,16 @@
           "blockers": 0,
           "majors": 0,
           "note": "Pass 1 of 2. The gate counted a predicate named twice in one group as a change."
+        },
+        {
+          "at": "2026-12-24T21:47:42+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Pass 2 of 2. The gate depended on group order and one comment miscounted its users. Both fixed."
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T21:47:42+00:00"
     },
     {
       "wave": 3,
@@ -1077,19 +1085,27 @@
       "category": "unblock",
       "source": "KCB §2.4; fifth review of kcb-0-5-reader",
       "note": "An entry with no binding is the MCP tool of its own name at params.mcp (KCB §2.4), but the knowledge bridge posts the bare pack to that address. Done when: a sink served over MCP gets the pack through tools/call, or is refused by name, bound or not; a test drives a real MCP handshake; a sink with its own endpoint still gets the plain POST."
+    },
+    {
+      "wave": 3,
+      "id": "console-extension-label",
+      "title": "Show in the console report and UI which assertions are console extensions, not KCS §5",
+      "status": "todo",
+      "category": "fix",
+      "source": "found while closing DR-10: the docs say extensions are reported as such, and nothing does"
     }
   ],
   "loops": [
     {
       "id": "agora-main",
       "status": "active",
-      "item": "kcs-structure-matches",
+      "item": "console-extension-label",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 5,
-      "updatedAt": "2026-12-24T21:43:57+00:00",
-      "summary": "Round 4 scored 9 with no majors, the first pass; round 5 is the confirming review"
+      "round": 1,
+      "updatedAt": "2026-12-24T21:48:24+00:00",
+      "summary": "The console's assertion list is done after two passing reviews; next is labelling the console's own extensions in its report"
     }
   ]
 }

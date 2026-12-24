@@ -8,7 +8,7 @@
  * reports is a pile of unrelated documents rather than a history of one check. The gate for
  * that cannot be "we were careful" — it has to be a comparison of the bytes.
  *
- * So three consecutive passes over all twelve encodings, in one process, on one machine:
+ * So three consecutive passes over all thirteen encodings, in one process, on one machine:
  *
  * 1. **No network, enforced at the process boundary.** `replay.ts` already hands the runner
  *    a throwing `fetch`, which proves the runner does not dial. It does not prove that
@@ -135,7 +135,7 @@ describe('the encoded suite replays deterministically', () => {
   });
 
   it('mints one archivable, self-verifying address per scenario', async () => {
-    // The address is what an archive is keyed by, so it has to distinguish the twelve as well
+    // The address is what an archive is keyed by, so it has to distinguish the thirteen as well
     // as survive a re-run — an id shared by two scenarios would silently collapse them.
     const archives = await Promise.all(
       KOINE_SCENARIOS.map(async (entry) => await archiveReport(await replay(entry.scenario), {
