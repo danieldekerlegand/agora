@@ -20,7 +20,9 @@ timings. Nothing in production changed and nothing here runs under `make check`.
 > before the call when the operator sets `block_requests_for_models_without_pricing`, which shipped in
 > 1.99.0 and is off by default. The probe never set it, so everything W4 shows is the default
 > behaviour. Re-run it with the flag on before relying on the answer to precondition 3. Separately,
-> `fail_closed_budget_enforcement` in row 2 concerns spend that cannot be verified, not a ceiling.
+> `fail_closed_budget_enforcement` in row 2 makes the operator's cumulative budgets
+> strict (since 1.101.0 it also refuses a request whose estimate does not fit). It is not a ceiling a
+> caller sets.
 
 **Reads with:** [the leaf spike](spike-litellm-leaf.md) (which asked the same questions of the
 *library*), [the transport decision](canonical-router-transport-decision.md) §"What would re-open

@@ -42,8 +42,11 @@ absent.
 **Checking a budget before spending is a commodity, and agora does not claim it.** LiteLLM checks
 cumulative key and team budgets before a call, and has since at least 1.95.0. An earlier version of
 this document credited that to `fail_closed_budget_enforcement` and called the spike's N4 finding
-superseded because of it. Both were wrong: the flag decides what happens when the spend behind
-a budget cannot be verified. N4 stands: LiteLLM gives a caller no way to cap what one request may cost.
+superseded because of it. Both were wrong. The flag refuses a request when the spend behind a budget
+cannot be verified and, since 1.101.0, when the request's estimated cost does not fit what is left of
+the budget ([its docs](https://github.com/BerriAI/litellm-docs/blob/main/docs/proxy/fail_closed_budgets.md)).
+Those are still the operator's cumulative budgets. N4 stands: LiteLLM gives a caller no way to cap
+what one request may cost.
 
 **A caller's ceiling on one request is not agora's alone either.** OmniRoute takes one in dollars
 (`X-OmniRoute-Budget`) and filters out candidates estimated to cost more. It differs in its rules: it
@@ -93,11 +96,11 @@ holds it. Python paths are under `provider-router/tests/`, Erlang ones under
 3. **`measure()` sizes non-text modalities**, so the ceiling means something for image, speech,
    music and video rather than only for tokens: seconds of video (× `n`), characters of speech,
    generations for image and music — each erring high on purpose when the request states no
-   size. A rate source may move the rate but never the quantity. LiteLLM reserves `n` × an image's price
-   before the call, against its cumulative budgets, and refuses once they are used up. It does not
-   refuse a request for its own size, and does not reserve for models priced only per character or
-   per second. Squirrel multiplies a per-image price by `n` before dialing, but to rank providers.
-   No gateway here was found refusing one of these requests on its own projected size (2026-12-24).
+   size. A rate source may move the rate but never the quantity. No gateway here was found letting a
+   *caller* bound one of these requests by its projected size (2026-12-24). LiteLLM comes closest: it
+   can hold `n` × an image's price against the operator's budget before the call. Its docs say a
+   configured model group priced per image takes no hold, and nothing was found that holds for
+   characters or seconds. Squirrel multiplies a per-image price by `n`, but to rank providers.
    *Asserted:* `test_cost.py::TestMeasure::test_speech_measures_the_input_text`,
    `::test_video_multiplies_seconds_by_count`, `::test_image_and_music_count_generations`, and
    `test_cost.py::TestTheKeptRulesUnderARateSource::test_the_non_text_measure_is_untouched_by_the_source`.
@@ -229,7 +232,7 @@ Read on **2026-12-24** from each project's source or docs. "Not found" means a s
 
 | Gateway | Ceiling on one request | Model with no known price | Budget unit |
 |---|---|---|---|
-| [LiteLLM](https://github.com/BerriAI/litellm) 1.115.0 | None; cumulative budgets, checked before the call | Admitted; refused if the operator opts in | USD |
+| [LiteLLM](https://github.com/BerriAI/litellm) 1.115.0 | None; cumulative budgets, checked before the call. An operator can have requests refused whose estimate does not fit | Admitted; refused if the operator opts in | USD |
 | [Portkey](https://github.com/Portkey-AI/gateway) 2.2.3 (its `2.0.0` pre-release branch; the released 1.15.2 has no budgets) | Not found; cumulative | Not counted towards the budget | USD or tokens |
 | [OpenRouter](https://openrouter.ai) (hosted; **unverified**, its docs could not be opened and this is from search extracts) | Caller's `max_price`, on unit price | Not established | USD |
 | [GoModel](https://github.com/ENTERPILOT/GoModel) 0.2.15 | Operator's `max_price_per_mtok`, on unit price; budgets are "soft limits" | Dropped if that cap is set; otherwise reported as unknown | USD |
@@ -240,11 +243,11 @@ Read on **2026-12-24** from each project's source or docs. "Not found" means a s
 | [Routerly](https://github.com/Inebrio/Routerly) 0.6.1 | None; does not estimate the routed request | Adds zero to the budget | USD, calls, tokens, provider units |
 | [Squirrel](https://github.com/mylxsw/llm-gateway) 1.0.37 | No budgets found | Counts as zero when ranking by cost | Not applicable |
 | [FreeLLM](https://github.com/Devansh-365/freellm) 2.2.0 | None; request and token caps | Treated as free when picking free models | Requests, tokens |
-| [TrustGate](https://github.com/NeuralTrust/TrustGate) 1.11.0 | Operator's `cost_cap`, on unit price | Refused by `cost_cap` by default, by a per-key dollar budget and by a blocking key-group budget; other dollar budgets add zero | Tokens or USD |
+| [TrustGate](https://github.com/NeuralTrust/TrustGate) 1.11.0 | Operator's `cost_cap`, on unit price | Refused by `cost_cap` by default, and by a per-key or key-group dollar budget in blocking mode; otherwise adds zero | Tokens or USD |
 | [OmniRoute](https://github.com/diegosouzapw/OmniRoute) 3.8.56 | Caller's `X-OmniRoute-Budget`, on estimated input cost; `auto` routes only, soft by default | Priced at the pool's median | USD |
 
-All thirteen proxy the call. None was found to refuse an image, speech, music or video request on its
-projected size, or to end in a built-in rung that cannot fail. LiteLLM and TrustGate serve A2A cards for
+All thirteen proxy the call. None was found to let a caller cap an image, speech, music or video
+request by its projected size, or to end in a built-in rung that cannot fail. LiteLLM and TrustGate serve A2A cards for
 agents registered with them. A gateway publishing a card for **itself** is not unique to agora
 either: [OmniRoute](https://github.com/diegosouzapw/OmniRoute) does.
 
@@ -303,7 +306,7 @@ them were re-checked **2026-12-24**.
 
 | Component | Reuses | agora's addition |
 |---|---|---|
-| provider-router | OpenAI API; general LLM-gateway pattern; a caller's ceiling on one request | always-completes zero-spend terminal rung; `budget_units` denomination; non-text `measure()` that can refuse a request; `unpriced` never passes a ceiling, with nothing to switch on; KCB exposure; its **own** native-vendor wire codec (Rust, 7 vendors) |
+| provider-router | OpenAI API; general LLM-gateway pattern; a caller's ceiling on one request | always-completes zero-spend terminal rung; `budget_units` denomination; non-text `measure()` under a caller's ceiling; `unpriced` never passes a ceiling, with nothing to switch on; KCB exposure; its **own** native-vendor wire codec (Rust, 7 vendors) |
 | discovery registry | A2A Agent Card discovery | cross-plane path-finding; cost-ranked routing; addresses-not-proxies |
 | resolver | Entity Reconciliation API | identity-firewall-aware merge; review policy |
 | translation engine | koine serialization projections | one core, multiple front-ends |

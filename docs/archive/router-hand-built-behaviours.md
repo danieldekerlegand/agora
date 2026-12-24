@@ -14,8 +14,8 @@ adapter](litellm-dispatch-adapter.md) (what US-2 actually borrowed), and
 > **Re-checked 2026-12-24.** Every "LiteLLM does not do X" below was first read from `litellm==1.95.0`
 > on 2026-08-02. From 2026-08-11 until this re-check, this document said one had been overtaken: that
 > no ceiling a caller supplies can refuse a rung before dialing it. That was a misreading of
-> `fail_closed_budget_enforcement`, which is about spend that cannot be verified. LiteLLM's pre-call
-> budgets are cumulative, so the finding stands. The `(0, 0)` answer in §2.2 is what `cost_per_token`
+> `fail_closed_budget_enforcement`, which makes the operator's cumulative budgets strict. A caller
+> still cannot cap one request, so the finding stands. The `(0, 0)` answer in §2.2 is what `cost_per_token`
 > gives for some providers' unmapped models, Ollama's among them; others raise. Nothing on the keep-list changes, and
 > preconditions 2 and 3 in §5 carry their own notes. The current comparison is
 > [`prior-art.md`](../explanation/prior-art.md), re-checked **every 90 days, and before any tasklist
@@ -95,7 +95,7 @@ and re-checked **2026-12-24**.
 |---|---|---|
 | **`unpriced` never passes a ceiling** | N5 **NOT COVERED** | `litellm.cost_per_token` returns `(0, 0)` for an unmapped Ollama model — *free* where it means *unknown*. Inheriting that makes an unknown vendor the cheapest route in the ladder. |
 | **Denomination in KCB `budget_units`**, anchored at 1 unit = US$0.00001 | N5 **NOT COVERED** | A ceiling travels between projects with no shared billing account, so it cannot be USD. A conversion is trivial; a *silent* one is a mispriced ceiling. |
-| **Non-text `measure()`** — seconds of video, characters of speech, `n` images, each erring high on purpose | N5 **NOT COVERED** | LiteLLM reserves for `n` images before the call, not for seconds or characters, and never refuses a request for its own size (2026-12-24). |
+| **Non-text `measure()`** — seconds of video, characters of speech, `n` images, each erring high on purpose | N5 **NOT COVERED** | LiteLLM can hold for `n` images against the operator's budget before the call; nothing was found that holds for seconds or characters, or that lets a caller set the bound (2026-12-24). |
 | **`AGORA_PRICE_TABLE` / `AGORA_PRICE_<MODALITY>_<PROVIDER>` overrides** over the shipped `prices.toml` | — | The sheet is data with a documented anchor; LiteLLM's map is a *source* of rates layered underneath (below), never a replacement for the rules above. |
 
 Sites: `cost.py` + `prices.toml` / `apr_cost`; asserted by `tests/test_cost.py`,
@@ -253,24 +253,20 @@ facts from a change of mood:
    chain that ends, which is the thing this precondition excludes by name. N1 stands as the spike
    found it.
 2. **The ceiling.** A per-request, caller-supplied ceiling that causes a fall-through to a
-   cheaper rung rather than an abort, and that refuses a rung **before** contacting it. **Advanced
-   as of the 2026-09-10 re-check, still unmet — and this is the only one of the four that moved.**
-   The pre-dial half was already met: LiteLLM checks its budgets before the call
-   (`fail_closed_budget_enforcement` only adds spend it cannot verify). The **fall-through half
-   is now met too**: Budget Fallbacks reroute to the first fallback still within budget instead of
-   failing the request. What remains unmet is the denomination — the caps are money, not the
-   caller's `budget_units`. **Corrected 2026-12-24:** the caller-supplied half is unmet too. These
-   budgets are cumulative and the deployment's; nothing lets a caller cap one request.
+   cheaper rung rather than an abort, and that refuses a rung **before** contacting it. **Unmet, read
+   2026-12-24.** LiteLLM has the parts for an operator, not for a caller. It checks cumulative budgets
+   before the call, and with `fail_closed_budget_enforcement` it also refuses a request whose
+   estimate does not fit (since 1.101.0). Budget Fallbacks reroute instead of refusing, but only for a
+   virtual key's own per-model budgets, an Enterprise feature. Nothing lets a caller cap one request,
+   and the unit is money rather than `budget_units`. *(The 2026-09-10 re-check called this advanced,
+   and unmet only in its unit.)*
 3. **Unknown ≠ free.** An unmapped model must be refusable rather than priced at zero.
    **Partly met, read from source 2026-12-24 and not re-run:** the proxy refuses unpriced models with
    a 403 before the call when `block_requests_for_models_without_pricing` is set. That shipped in
-   1.99.0, so it was already in the 1.100.1 measured above, off by default and not tried. The issue
-   below is closed and its fix, PR `#24949`, was merged on 2026-04-02. The spike's
-   wire test should be re-run with the flag on before this is called met. *The 2026-09-10 re-check had read this as unmet:*
-   `get_model_info()` defaults a missing input/output cost to `0`, so *price unknown* and *free* share
-   one representation, which
-   [`BerriAI/litellm#30198`](https://github.com/BerriAI/litellm/issues/30198) reported as silently
-   disabling budget enforcement for a whole model group.
+   1.99.0, so it was in the 1.100.1 that item 4 measured, off by default and not tried. The spike's
+   wire test should be re-run with the flag on before this is called met. *(The 2026-09-10 re-check
+   read this as unmet, because by default a missing price becomes `0`:
+   [`BerriAI/litellm#30198`](https://github.com/BerriAI/litellm/issues/30198).)*
 4. **The canonical side.** Something reachable from Erlang — a sidecar over the wire, not a
    library import — or a reversal of ADR-0004. **MET (first branch) — MEASURED 2026-09-10 against
    `litellm[proxy]==1.100.1`**, by `chief/86-the-proxy-question`. The standing grounds, *"LiteLLM
@@ -289,11 +285,10 @@ facts from a change of mood:
    [`run.sh`](../reference/spikes/litellm-proxy-wire/run.sh). The untried Elixir alternative
    (`req_llm`) is recorded in [`prior-art.md`](../explanation/prior-art.md), unevaluated.
 
-   **This is necessary, not sufficient, and it unparks nothing.** As of the same 2026-09-10
-   re-check, **#1 is unmet** (an exhausted chain raises — the proxy answered `HTTP 500`, and the
-   never-fails rung that *did* answer was agora's own ~20 lines mounted in the sidecar) and **#3
-   is unmet** (an unmapped model cost `0.0`, with `/model/info` publishing
-   `input_cost_per_token: 0`), with **#2 advanced but unmet** in its denomination. A YES on 4 is
+   **This is necessary, not sufficient, and it unparks nothing.** **#1 is unmet** (an exhausted chain raises — the proxy answered `HTTP 500`, and the
+   never-fails rung that *did* answer was agora's own ~20 lines mounted in the sidecar) **#2 is
+   unmet**, and **#3 is partly met** (by default an unmapped model cost `0.0`, with `/model/info`
+   publishing `input_cost_per_token: 0`). A YES on 4 is
    one of four, not a green gate: the retirement still waits on 1, 2 and 3. And #4's own second
    branch — reversing ADR-0004 — is **not** what was measured and is an operator decision, out of
    `86`'s scope; the Erlang router stays canonical.
