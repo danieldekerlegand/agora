@@ -173,9 +173,26 @@ CEILINGS = [
     ("POST", "/v1/chat/completions", {**CONSOLE_REQUEST, "budget_units": -5}, {}),
 ]
 
+#: A page's requests: one from the origin this environment lists, and one from an origin it does
+#: not. The refusal of an unlisted preflight is absent, because its body is the framework's own.
+PAGE = "http://localhost:5173"
+BROWSER_ENV = {**BARE_ENV, "AGORA_ALLOWED_ORIGINS": f"https://console.example, {PAGE}/"}
+PREFLIGHT = {"Origin": PAGE, "Access-Control-Request-Method": "POST"}
+BROWSER = [
+    ("GET", "/.well-known/agent-card.json", None, {"Origin": PAGE}),
+    ("GET", "/.well-known/agent-card.json", None, {"Origin": "http://localhost:5174"}),
+    ("GET", "/health", None, {}),
+    ("OPTIONS", "/a2a", None, PREFLIGHT),
+    ("OPTIONS", "/mcp", None, {**PREFLIGHT, "Access-Control-Request-Headers": "content-type"}),
+    ("POST", "/a2a", send("what is the agora commons?"), {"Origin": PAGE}),
+    ("POST", "/v1/chat/completions", CONSOLE_REQUEST, {"Origin": PAGE}),
+    ("POST", "/v1/chat/completions", {**CONSOLE_REQUEST, "budget_units": "x"}, {"Origin": PAGE}),
+]
+
 ENVIRONMENTS = [
-    ("bare", BARE_ENV, READS + GENERATIONS + CEILINGS + INVOCATIONS + CEILINGED_INVOCATIONS),
+    ("bare", BARE_ENV, [("GET", "/health", None, {"Origin": PAGE})] + READS + GENERATIONS + CEILINGS + INVOCATIONS + CEILINGED_INVOCATIONS),
     ("keyed", KEYED_ENV, READS + CEILINGS + CEILINGED_INVOCATIONS),
+    ("browser", BROWSER_ENV, BROWSER),
 ]
 
 #: Response headers that are part of the contract (the rest — content-length, date — are the
@@ -186,6 +203,11 @@ REPORTED_HEADERS = (
     "x-agora-model",
     "x-agora-cost-units",
     "location",
+    "access-control-allow-origin",
+    "access-control-allow-methods",
+    "access-control-allow-headers",
+    "access-control-expose-headers",
+    "vary",
 )
 
 

@@ -11,6 +11,17 @@
         {
           "method": "GET",
           "path": "/health",
+          "headers": {
+            "Origin": "http://localhost:5173"
+          },
+          "request": null,
+          "status": 200,
+          "response_headers": {},
+          "body": "{\"status\":\"ok\",\"identity\":\"agora:agent:provider-router\",\"version\":\"0.1.0\",\"kcb_version\":\"0.4.9\"}"
+        },
+        {
+          "method": "GET",
+          "path": "/health",
           "headers": {},
           "request": null,
           "status": 200,
@@ -1169,6 +1180,172 @@
           "status": 200,
           "response_headers": {},
           "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32602,\"message\":\"budget_units must be a number of budget units, got 'abc'\"}}"
+        }
+      ]
+    },
+    {
+      "name": "browser",
+      "env": {
+        "AGORA_ENV_FILE": "/nonexistent/agora-conformance/.env",
+        "AGORA_ALLOWED_ORIGINS": "https://console.example, http://localhost:5173/"
+      },
+      "exchanges": [
+        {
+          "method": "GET",
+          "path": "/.well-known/agent-card.json",
+          "headers": {
+            "Origin": "http://localhost:5173"
+          },
+          "request": null,
+          "status": 200,
+          "response_headers": {
+            "access-control-allow-origin": "http://localhost:5173",
+            "access-control-expose-headers": "*",
+            "vary": "Origin"
+          },
+          "body": "{\"name\":\"agora:agent:provider-router\",\"url\":\"http://127.0.0.1:8000/a2a\",\"preferredTransport\":\"JSONRPC\",\"protocolVersion\":\"1.1\",\"capabilities\":{\"extensions\":[{\"uri\":\"https://w3id.org/koine/kcb/manifest/0.3\",\"description\":\"KCB capability manifest (koine capability-bus.md \u00a72).\",\"required\":false,\"params\":{\"kcb_version\":\"0.4.9\",\"identity\":\"agora:agent:provider-router\",\"version\":\"0.1.0\",\"endpoints\":{\"openai\":\"http://127.0.0.1:8000/v1\",\"mcp\":\"http://127.0.0.1:8000/mcp\",\"a2a\":\"http://127.0.0.1:8000/a2a\",\"doctor\":\"http://127.0.0.1:8000/doctor\",\"manifest\":\"http://127.0.0.1:8000/.well-known/agent-card.json\"},\"produces\":[{\"plane\":\"knowledge\",\"shape\":\"completion-text\"},{\"plane\":\"media\",\"media_types\":[\"image/png\"],\"world_pattern\":\"*\"},{\"plane\":\"media\",\"media_types\":[\"audio/wav\"],\"world_pattern\":\"*\"},{\"plane\":\"media\",\"media_types\":[\"video/mp4\"],\"world_pattern\":\"*\"}],\"consumes\":[{\"plane\":\"knowledge\",\"shape\":\"chat-messages\"},{\"plane\":\"knowledge\",\"shape\":\"prompt-text\"}],\"capabilities\":[{\"name\":\"generate.text\",\"inputs\":[{\"plane\":\"knowledge\",\"shape\":\"chat-messages\"}],\"outputs\":[{\"plane\":\"knowledge\",\"shape\":\"completion-text\"}],\"cost\":{\"tier\":\"placeholder\",\"est_units\":0.0,\"unit\":\"token\",\"quantity\":1000.0,\"basis\":\"1000 completion tokens\",\"unpriced\":false},\"endpoint\":\"http://127.0.0.1:8000/v1/chat/completions\",\"provider\":\"placeholder\",\"model\":\"placeholder-text\",\"streaming\":{\"supported\":true,\"request_key\":\"stream\",\"media_type\":\"text/event-stream\",\"event_object\":\"chat.completion.chunk\",\"terminator\":\"[DONE]\",\"report\":\"trailing-chunk\"}},{\"name\":\"generate.image\",\"inputs\":[{\"plane\":\"knowledge\",\"shape\":\"prompt-text\"}],\"outputs\":[{\"plane\":\"media\",\"media_types\":[\"image/png\"],\"world_pattern\":\"*\"}],\"cost\":{\"tier\":\"placeholder\",\"est_units\":0.0,\"unit\":\"image\",\"quantity\":1.0,\"basis\":\"one image\",\"unpriced\":false},\"endpoint\":\"http://127.0.0.1:8000/v1/images/generations\",\"provider\":\"placeholder\",\"model\":\"placeholder-image\"},{\"name\":\"generate.speech\",\"inputs\":[{\"plane\":\"knowledge\",\"shape\":\"prompt-text\"}],\"outputs\":[{\"plane\":\"media\",\"media_types\":[\"audio/wav\"],\"world_pattern\":\"*\"}],\"cost\":{\"tier\":\"placeholder\",\"est_units\":0.0,\"unit\":\"character\",\"quantity\":1000.0,\"basis\":\"1000 characters of narration\",\"unpriced\":false},\"endpoint\":\"http://127.0.0.1:8000/v1/audio/speech\",\"provider\":\"placeholder\",\"model\":\"placeholder-speech\"},{\"name\":\"generate.music\",\"inputs\":[{\"plane\":\"knowledge\",\"shape\":\"prompt-text\"}],\"outputs\":[{\"plane\":\"media\",\"media_types\":[\"audio/wav\"],\"world_pattern\":\"*\"}],\"cost\":{\"tier\":\"placeholder\",\"est_units\":0.0,\"unit\":\"generation\",\"quantity\":1.0,\"basis\":\"one generation\",\"unpriced\":false},\"endpoint\":\"http://127.0.0.1:8000/v1/audio/music-generations\",\"provider\":\"placeholder\",\"model\":\"placeholder-music\"},{\"name\":\"generate.video\",\"inputs\":[{\"plane\":\"knowledge\",\"shape\":\"prompt-text\"}],\"outputs\":[{\"plane\":\"media\",\"media_types\":[\"video/mp4\"],\"world_pattern\":\"*\"}],\"cost\":{\"tier\":\"placeholder\",\"est_units\":0.0,\"unit\":\"second\",\"quantity\":5.0,\"basis\":\"5 seconds of video\",\"unpriced\":false},\"endpoint\":\"http://127.0.0.1:8000/v1/video/generations\",\"provider\":\"placeholder\",\"model\":\"placeholder-video\"}],\"auth\":{\"scheme\":\"capability-token\",\"grants_required\":[\"invoke:generate.text\",\"invoke:generate.image\",\"invoke:generate.speech\",\"invoke:generate.music\",\"invoke:generate.video\"],\"budget_units\":{\"supported\":true,\"currency\":\"budget_units\",\"request_key\":\"budget_units\",\"header\":\"X-Agora-Budget-Units\",\"accumulates\":true,\"id_request_key\":\"budget_id\",\"id_header\":\"X-Agora-Budget-Id\"}},\"accept_tiers\":{\"supported\":true,\"request_key\":\"accept_tiers\",\"header\":\"X-Agora-Accept-Tiers\",\"tiers\":[\"paid\",\"mlx\",\"local\",\"placeholder\"],\"groups\":{\"local-only\":[\"mlx\",\"local\"]},\"unserved\":\"refused\"}}}]}}"
+        },
+        {
+          "method": "GET",
+          "path": "/.well-known/agent-card.json",
+          "headers": {
+            "Origin": "http://localhost:5174"
+          },
+          "request": null,
+          "status": 200,
+          "response_headers": {},
+          "body": "{\"name\":\"agora:agent:provider-router\",\"url\":\"http://127.0.0.1:8000/a2a\",\"preferredTransport\":\"JSONRPC\",\"protocolVersion\":\"1.1\",\"capabilities\":{\"extensions\":[{\"uri\":\"https://w3id.org/koine/kcb/manifest/0.3\",\"description\":\"KCB capability manifest (koine capability-bus.md \u00a72).\",\"required\":false,\"params\":{\"kcb_version\":\"0.4.9\",\"identity\":\"agora:agent:provider-router\",\"version\":\"0.1.0\",\"endpoints\":{\"openai\":\"http://127.0.0.1:8000/v1\",\"mcp\":\"http://127.0.0.1:8000/mcp\",\"a2a\":\"http://127.0.0.1:8000/a2a\",\"doctor\":\"http://127.0.0.1:8000/doctor\",\"manifest\":\"http://127.0.0.1:8000/.well-known/agent-card.json\"},\"produces\":[{\"plane\":\"knowledge\",\"shape\":\"completion-text\"},{\"plane\":\"media\",\"media_types\":[\"image/png\"],\"world_pattern\":\"*\"},{\"plane\":\"media\",\"media_types\":[\"audio/wav\"],\"world_pattern\":\"*\"},{\"plane\":\"media\",\"media_types\":[\"video/mp4\"],\"world_pattern\":\"*\"}],\"consumes\":[{\"plane\":\"knowledge\",\"shape\":\"chat-messages\"},{\"plane\":\"knowledge\",\"shape\":\"prompt-text\"}],\"capabilities\":[{\"name\":\"generate.text\",\"inputs\":[{\"plane\":\"knowledge\",\"shape\":\"chat-messages\"}],\"outputs\":[{\"plane\":\"knowledge\",\"shape\":\"completion-text\"}],\"cost\":{\"tier\":\"placeholder\",\"est_units\":0.0,\"unit\":\"token\",\"quantity\":1000.0,\"basis\":\"1000 completion tokens\",\"unpriced\":false},\"endpoint\":\"http://127.0.0.1:8000/v1/chat/completions\",\"provider\":\"placeholder\",\"model\":\"placeholder-text\",\"streaming\":{\"supported\":true,\"request_key\":\"stream\",\"media_type\":\"text/event-stream\",\"event_object\":\"chat.completion.chunk\",\"terminator\":\"[DONE]\",\"report\":\"trailing-chunk\"}},{\"name\":\"generate.image\",\"inputs\":[{\"plane\":\"knowledge\",\"shape\":\"prompt-text\"}],\"outputs\":[{\"plane\":\"media\",\"media_types\":[\"image/png\"],\"world_pattern\":\"*\"}],\"cost\":{\"tier\":\"placeholder\",\"est_units\":0.0,\"unit\":\"image\",\"quantity\":1.0,\"basis\":\"one image\",\"unpriced\":false},\"endpoint\":\"http://127.0.0.1:8000/v1/images/generations\",\"provider\":\"placeholder\",\"model\":\"placeholder-image\"},{\"name\":\"generate.speech\",\"inputs\":[{\"plane\":\"knowledge\",\"shape\":\"prompt-text\"}],\"outputs\":[{\"plane\":\"media\",\"media_types\":[\"audio/wav\"],\"world_pattern\":\"*\"}],\"cost\":{\"tier\":\"placeholder\",\"est_units\":0.0,\"unit\":\"character\",\"quantity\":1000.0,\"basis\":\"1000 characters of narration\",\"unpriced\":false},\"endpoint\":\"http://127.0.0.1:8000/v1/audio/speech\",\"provider\":\"placeholder\",\"model\":\"placeholder-speech\"},{\"name\":\"generate.music\",\"inputs\":[{\"plane\":\"knowledge\",\"shape\":\"prompt-text\"}],\"outputs\":[{\"plane\":\"media\",\"media_types\":[\"audio/wav\"],\"world_pattern\":\"*\"}],\"cost\":{\"tier\":\"placeholder\",\"est_units\":0.0,\"unit\":\"generation\",\"quantity\":1.0,\"basis\":\"one generation\",\"unpriced\":false},\"endpoint\":\"http://127.0.0.1:8000/v1/audio/music-generations\",\"provider\":\"placeholder\",\"model\":\"placeholder-music\"},{\"name\":\"generate.video\",\"inputs\":[{\"plane\":\"knowledge\",\"shape\":\"prompt-text\"}],\"outputs\":[{\"plane\":\"media\",\"media_types\":[\"video/mp4\"],\"world_pattern\":\"*\"}],\"cost\":{\"tier\":\"placeholder\",\"est_units\":0.0,\"unit\":\"second\",\"quantity\":5.0,\"basis\":\"5 seconds of video\",\"unpriced\":false},\"endpoint\":\"http://127.0.0.1:8000/v1/video/generations\",\"provider\":\"placeholder\",\"model\":\"placeholder-video\"}],\"auth\":{\"scheme\":\"capability-token\",\"grants_required\":[\"invoke:generate.text\",\"invoke:generate.image\",\"invoke:generate.speech\",\"invoke:generate.music\",\"invoke:generate.video\"],\"budget_units\":{\"supported\":true,\"currency\":\"budget_units\",\"request_key\":\"budget_units\",\"header\":\"X-Agora-Budget-Units\",\"accumulates\":true,\"id_request_key\":\"budget_id\",\"id_header\":\"X-Agora-Budget-Id\"}},\"accept_tiers\":{\"supported\":true,\"request_key\":\"accept_tiers\",\"header\":\"X-Agora-Accept-Tiers\",\"tiers\":[\"paid\",\"mlx\",\"local\",\"placeholder\"],\"groups\":{\"local-only\":[\"mlx\",\"local\"]},\"unserved\":\"refused\"}}}]}}"
+        },
+        {
+          "method": "GET",
+          "path": "/health",
+          "headers": {},
+          "request": null,
+          "status": 200,
+          "response_headers": {},
+          "body": "{\"status\":\"ok\",\"identity\":\"agora:agent:provider-router\",\"version\":\"0.1.0\",\"kcb_version\":\"0.4.9\"}"
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/a2a",
+          "headers": {
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST"
+          },
+          "request": null,
+          "status": 204,
+          "response_headers": {
+            "access-control-allow-origin": "http://localhost:5173",
+            "access-control-allow-methods": "GET, POST",
+            "access-control-expose-headers": "*",
+            "vary": "Origin"
+          },
+          "body": ""
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/mcp",
+          "headers": {
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type"
+          },
+          "request": null,
+          "status": 204,
+          "response_headers": {
+            "access-control-allow-origin": "http://localhost:5173",
+            "access-control-allow-methods": "GET, POST",
+            "access-control-allow-headers": "content-type",
+            "access-control-expose-headers": "*",
+            "vary": "Origin"
+          },
+          "body": ""
+        },
+        {
+          "method": "POST",
+          "path": "/a2a",
+          "headers": {
+            "Origin": "http://localhost:5173"
+          },
+          "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "message/send",
+            "params": {
+              "message": {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "what is the agora commons?"
+                  }
+                ],
+                "messageId": "agora-corpus-message",
+                "kind": "message",
+                "fromAgent": "agora-console"
+              }
+            }
+          },
+          "status": 200,
+          "response_headers": {
+            "access-control-allow-origin": "http://localhost:5173",
+            "access-control-expose-headers": "*",
+            "vary": "Origin"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"id\":\"task-e1a8c56c380c57fc\",\"contextId\":\"ctx-e1a8c56c380c57fc\",\"kind\":\"task\",\"status\":{\"state\":\"completed\",\"message\":{\"role\":\"agent\",\"parts\":[{\"kind\":\"text\",\"text\":\"[agora placeholder] no paid, mlx-serve or local backend was available; this is a deterministic stand-in for request a1c4d3e75997.\"}],\"messageId\":\"msg-e1a8c56c380c57fc\",\"kind\":\"message\",\"fromAgent\":\"agora:agent:provider-router\"}},\"metadata\":{\"agora\":{\"modality\":\"text\",\"tier\":\"placeholder\",\"provider\":\"placeholder\",\"model\":\"placeholder-text\",\"attempts\":[{\"tier\":\"paid\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"no API key for any text vendor (openai, anthropic, groq, gemini, replicate)\"},{\"tier\":\"mlx\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"mlx-serve base URL not set\"},{\"tier\":\"local\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"ollama base URL not set\"},{\"tier\":\"placeholder\",\"provider\":\"placeholder\",\"ok\":true,\"dialed\":true}],\"cost\":{\"currency\":\"budget_units\",\"budget_units\":null,\"projected_units\":0.0,\"actual_units\":0.0,\"projected\":{\"units\":0.0,\"unit\":\"token\",\"quantity\":1031.428571,\"rate\":0.0,\"unpriced\":false,\"estimate\":true},\"actual\":{\"units\":0.0,\"unit\":\"token\",\"quantity\":0.0,\"rate\":0.0,\"unpriced\":false,\"estimate\":false}}},\"protocolVersion\":\"1.1\"}}}"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "Origin": "http://localhost:5173"
+          },
+          "request": {
+            "model": "placeholder-text",
+            "messages": [
+              {
+                "role": "user",
+                "content": "In one sentence, what is the agora commons?"
+              }
+            ],
+            "max_tokens": 64
+          },
+          "status": 200,
+          "response_headers": {
+            "x-agora-tier": "placeholder",
+            "x-agora-provider": "placeholder",
+            "x-agora-model": "placeholder-text",
+            "x-agora-cost-units": "0",
+            "access-control-allow-origin": "http://localhost:5173",
+            "access-control-expose-headers": "*",
+            "vary": "Origin"
+          },
+          "body": "{\"id\":\"chatcmpl-placeholder-306e8897ee53a2ac\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"placeholder-text\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"[agora placeholder] no paid, mlx-serve or local backend was available; this is a deterministic stand-in for request 306e8897ee53.\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0,\"total_tokens\":0},\"agora\":{\"modality\":\"text\",\"tier\":\"placeholder\",\"provider\":\"placeholder\",\"model\":\"placeholder-text\",\"attempts\":[{\"tier\":\"paid\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"no API key for any text vendor (openai, anthropic, groq, gemini, replicate)\"},{\"tier\":\"mlx\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"mlx-serve base URL not set\"},{\"tier\":\"local\",\"provider\":\"-\",\"ok\":false,\"dialed\":false,\"reason\":\"ollama base URL not set\"},{\"tier\":\"placeholder\",\"provider\":\"placeholder\",\"ok\":true,\"dialed\":true}],\"cost\":{\"currency\":\"budget_units\",\"budget_units\":null,\"projected_units\":0.0,\"actual_units\":0.0,\"projected\":{\"units\":0.0,\"unit\":\"token\",\"quantity\":76.285714,\"rate\":0.0,\"unpriced\":false,\"estimate\":true},\"actual\":{\"units\":0.0,\"unit\":\"token\",\"quantity\":0.0,\"rate\":0.0,\"unpriced\":false,\"estimate\":false}}}}"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "Origin": "http://localhost:5173"
+          },
+          "request": {
+            "model": "placeholder-text",
+            "messages": [
+              {
+                "role": "user",
+                "content": "In one sentence, what is the agora commons?"
+              }
+            ],
+            "max_tokens": 64,
+            "budget_units": "x"
+          },
+          "status": 422,
+          "response_headers": {
+            "access-control-allow-origin": "http://localhost:5173",
+            "access-control-expose-headers": "*",
+            "vary": "Origin"
+          },
+          "body": "{\"detail\":\"budget_units must be a number of budget units, got 'x'\"}"
         }
       ]
     }

@@ -15,7 +15,8 @@ start(_StartType, _StartArgs) ->
     {ok, _} = cowboy:start_clear(
                 ?LISTENER,
                 [{port, apr:port()}],
-                #{env => #{dispatch => Dispatch}}),
+                #{env => #{dispatch => Dispatch},
+                  middlewares => [apr_cors, cowboy_router, cowboy_handler]}),
     agora_provider_router_sup:start_link().
 
 -spec stop(term()) -> ok.

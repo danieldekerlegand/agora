@@ -292,6 +292,7 @@ them. Settings are read from the process environment and, under it, the env file
 | `AGORA_PRICE_LITELLM=1` | prices a rung from LiteLLM's per-model price map where it has one — under both overrides above, over the shipped sheet; needs the same extra (see **Borrowed rates**) |
 | `AGORA_ROUTER_IDENTITY` | overrides the KINP identity `/health` and the KCB manifest report (default `agora:agent:provider-router`) |
 | `AGORA_PUBLIC_BASE_URL` | the address the KCB manifest publishes for itself |
+| `AGORA_ALLOWED_ORIGINS` | the web origins whose pages may call this router, comma-separated and exact, e.g. `http://localhost:5173` — unset, none may, and there is no wildcard, because such a page can spend the router's keys |
 | `AGORA_ENV_FILE` | the env file to read provider settings from |
 | `AGORA_HOST` / `AGORA_PORT` | the uvicorn bind address for the entry point (default `0.0.0.0:8000`) |
 

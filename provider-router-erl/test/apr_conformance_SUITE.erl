@@ -28,6 +28,7 @@
 -export([all/0, init_per_suite/1, end_per_suite/1, init_per_testcase/2, end_per_testcase/2]).
 -export([the_bare_surface_is_byte_identical_to_the_python_router/1,
          the_keyed_surface_is_byte_identical_to_the_python_router/1,
+         the_browser_surface_is_byte_identical_to_the_python_router/1,
          the_console_captured_session_is_still_a_capture_of_this_router/1,
          the_kcb_version_is_pinned_to_the_typescript_schemas_package/1,
          the_budget_unit_anchor_is_pinned_to_the_python_cost_model/1,
@@ -47,6 +48,7 @@
 all() ->
     [the_bare_surface_is_byte_identical_to_the_python_router,
      the_keyed_surface_is_byte_identical_to_the_python_router,
+     the_browser_surface_is_byte_identical_to_the_python_router,
      the_console_captured_session_is_still_a_capture_of_this_router,
      the_kcb_version_is_pinned_to_the_typescript_schemas_package,
      the_budget_unit_anchor_is_pinned_to_the_python_cost_model,
@@ -87,6 +89,9 @@ the_bare_surface_is_byte_identical_to_the_python_router(Config) ->
 the_keyed_surface_is_byte_identical_to_the_python_router(Config) ->
     replay(<<"keyed">>, Config).
 
+the_browser_surface_is_byte_identical_to_the_python_router(Config) ->
+    replay(<<"browser">>, Config).
+
 replay(Name, Config) ->
     Environment = environment(Name, ?config(surface, Config)),
     apply_env(apr_json:get(<<"env">>, Environment)),
@@ -117,6 +122,14 @@ assert_exchange(Port, Exchange) ->
                   false -> ct:fail({header_diff, Path, HeaderName, Got, Value})
               end
       end, apr_json:kvs(apr_json:get(<<"response_headers">>, Exchange))),
+    %% A permission the Python router did not give is as much a difference as a missing one.
+    Given = [Name || {"access-control-" ++ _ = Name, _} <- Headers],
+    Pinned = [Name || {<<"access-control-", _/binary>> = Name, _}
+                          <- apr_json:kvs(apr_json:get(<<"response_headers">>, Exchange))],
+    case lists:sort([list_to_binary(Name) || Name <- Given]) =:= lists:sort(Pinned) of
+        true -> ok;
+        false -> ct:fail({permission_diff, Method, Path, Given, Pinned})
+    end,
     ok.
 
 %% The pinned Python body, with every member `apr_routes:divergences/0' declares for this path
@@ -332,4 +345,5 @@ request(Port, Exchange) ->
     {Status, ResponseHeaders, Body}.
 
 method(<<"GET">>) -> get;
-method(<<"POST">>) -> post.
+method(<<"POST">>) -> post;
+method(<<"OPTIONS">>) -> options.

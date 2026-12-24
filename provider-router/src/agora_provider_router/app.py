@@ -68,6 +68,7 @@ from .a2a import A2A_PATH
 from .backends import LOCAL_PROVIDER, MLX_PROVIDER, PAID_PROVIDERS, PAID_VENDORS
 from .budget import BUDGET_ID_HEADER
 from .config import RouterConfig
+from .cors import CorsMiddleware
 from .cost import BUDGET_HEADER
 from .invoke import INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR
 from .invoke import error as jsonrpc_error
@@ -84,6 +85,15 @@ app = FastAPI(title="agora provider-router", version=__version__)
 def get_router() -> Router:
     """The process-wide router. Cached: the configuration is an environment snapshot."""
     return Router(RouterConfig.from_env())
+
+
+def _env() -> dict[str, str]:
+    """The serving router's environment, honouring a test's override as every route does."""
+    router: Router = app.dependency_overrides.get(get_router, get_router)()
+    return router.config.env
+
+
+app.add_middleware(CorsMiddleware, env=_env)
 
 
 #: The two things every route needs, as annotated types. Annotated rather than a default

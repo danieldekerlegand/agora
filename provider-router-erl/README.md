@@ -53,6 +53,7 @@ src/
   apr_assets.erl                the content-addressed store behind the fetch verb
   apr_translate.erl             the supervised port program over the Rust translator (agora:60)
   apr_transport.erl             the live dial — one TLS-verified POST, and nothing else
+  apr_cors.erl                  AGORA_ALLOWED_ORIGINS — which web pages may call this router
   apr_health.erl                the byte-identical /health body
   apr_*_handler.erl             cowboy handlers: health, doctor, models, providers, manifest,
                                 redirect, generate, jsonrpc (MCP + A2A), subscribe (SSE), fetch
