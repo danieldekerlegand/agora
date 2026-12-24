@@ -48,8 +48,8 @@ describe('the no-skips check', () => {
     const allowed = but({
       pytest:
         "SKIPPED [1] tests/test_a.py:9: could not import 'culturescrape'\n" +
-        'SKIPPED [1] tests/test_b.py:4: the lugh sibling (../lugh) is absent\n' +
-        '447 passed, 2 skipped in 4.48s',
+        'SKIPPED [2] tests/test_b.py:4: the lugh sibling (../lugh) is absent\n' +
+        '447 passed, 3 skipped in 4.48s',
       'common test':
         '%%% s ==> {tc_user_skip,"set AGORA_LIVE_VENDOR_TEST=1 and a key"}\n' +
         'Skipped 1 (1, 0) tests. Passed 107 tests. ',
