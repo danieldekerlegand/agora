@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T23:09:18+00:00",
+  "updated": "2026-12-24T23:16:04+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1156,10 +1156,10 @@
       "wave": 3,
       "id": "console-live-router",
       "title": "The console page cannot reach a running router: the browser blocks the request, because no router sends Access-Control-Allow-Origin, so the README's live run shows four failures",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "critic round 1 on console-browser-build",
-      "note": "Done when: with one setting naming the page's origin, the console opened in a real browser runs the provider-router scenario to all-pass against the Erlang router and against the Python one; without the setting, both routers answer exactly as before; an origin not listed gets no permission; both routers behave the same, and the README says how to do it.",
+      "note": "AGORA_ALLOWED_ORIGINS lists the web origins that may read either router's answers; unset, nothing changes. The console passes 4 of 4 against both routers in a real browser.",
       "rounds": [
         {
           "at": "2026-12-24T22:52:01+00:00",
@@ -1181,29 +1181,38 @@
           "blockers": 0,
           "majors": 0,
           "note": "Pass 1 of 2. One comment was too broad and one refusal case was untested; both fixed."
+        },
+        {
+          "at": "2026-12-24T23:16:04+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Pass 2 of 2. No findings."
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T23:16:04+00:00"
     },
     {
       "wave": 3,
       "id": "router-origin-refusal",
       "title": "Any web page can make a reachable router spend: both routers serve a POST whatever its Origin, and a browser sends a text/plain one without asking. MCP requires servers to validate Origin",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "critic round 1 on console-live-router"
+      "source": "critic round 1 on console-live-router",
+      "note": "Done when: both routers refuse, before any rung is dialed, a request that can spend and carries an Origin that is not listed; a listed page and any caller that sends no Origin are served as before; a real browser page on an unlisted origin cannot make either router dial a vendor; both answer with the same bytes; and the docs say how to admit a page."
     }
   ],
   "loops": [
     {
       "id": "agora-main",
       "status": "active",
-      "item": "console-live-router",
+      "item": "router-origin-refusal",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 4,
-      "updatedAt": "2026-12-24T23:09:18+00:00",
-      "summary": "Round 3 scored 9 with no majors, the first pass; round 4 is the confirming review"
+      "round": 1,
+      "updatedAt": "2026-12-24T23:16:04+00:00",
+      "summary": "The console now works against a live router after two passing reviews; next, stopping unknown web pages from making a router spend"
     }
   ]
 }
