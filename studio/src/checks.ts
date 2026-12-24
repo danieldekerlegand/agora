@@ -81,10 +81,11 @@ export interface CheckedView {
 
 /** Check every document and contract in one reading, in the order the reading listed them. */
 export function checkView(view: SpecView): CheckedView {
+  const card = view.artifacts.find((artifact) => artifact.kind === 'agent-card')?.document;
   return {
     identity: view.identity,
     contracts: view.contracts.map(checkContract),
-    artifacts: view.artifacts.map(checkArtifact),
+    artifacts: view.artifacts.map((artifact) => checkArtifact(artifact, card)),
   };
 }
 
@@ -92,16 +93,20 @@ export function checkView(view: SpecView): CheckedView {
  * Validate one advertised document with the schemas package.
  *
  * A served AgentCard is checked whole ({@link parseManifest}: the card, its single KCB
- * extension, and the manifest riding in that extension's `params`); a manifest body — the
- * indexed copy, or the one lifted out of a card — is checked on its own
- * ({@link parseManifestBody}). Anything either one throws becomes the reason, unedited.
+ * extension, and the manifest riding in that extension's `params`). So is the manifest lifted out
+ * of one, given the `card` it came from, because KCB §2 leaves its identity and addresses there.
+ * The indexed copy stands alone ({@link parseManifestBody}). Anything thrown becomes the reason,
+ * unedited.
  */
-export function checkArtifact(artifact: SpecArtifact): ArtifactCheck {
-  const by = artifact.kind === 'agent-card' ? 'parseManifest' : 'parseManifestBody';
-  const parse = artifact.kind === 'agent-card' ? parseManifest : parseManifestBody;
+export function checkArtifact(artifact: SpecArtifact, card?: unknown): ArtifactCheck {
+  const lifted = artifact.kind === 'kcb-manifest' && artifact.source === 'served' && card !== undefined;
+  const document = lifted ? card : artifact.document;
+  const whole = lifted || artifact.kind === 'agent-card';
+  const by = whole ? 'parseManifest' : 'parseManifestBody';
+  const parse = whole ? parseManifest : parseManifestBody;
   const base = { kind: artifact.kind, source: artifact.source, at: artifact.at, by };
   try {
-    parse(artifact.document);
+    parse(document);
     return { ...base, verdict: 'valid', reasons: [] };
   } catch (err) {
     return { ...base, verdict: 'invalid', reasons: [err instanceof Error ? err.message : String(err)] };

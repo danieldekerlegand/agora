@@ -155,6 +155,8 @@ export function specViewOf(advertisement?: Advertisement | null): SpecView {
       const extension = kcbExtension(card);
       if (extension) {
         note('kcb', `${at}.capabilities.extensions[${extension.index}].uri`);
+        // KCB §2 puts the provider's identity on the card, not in the extension.
+        if (parseKinpId(card.name) !== undefined) note('kinp', `${at}.name`);
         const params = `${at}.capabilities.extensions[${extension.index}].params`;
         // An extension carrying no params is not a second document — it is a malformed card,
         // and the card is already on the list to say so.

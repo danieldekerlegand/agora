@@ -200,7 +200,7 @@ export class Link implements Peer {
     }
     // Refused rather than absent when the transport is unknown (US-AG5): the day a peer
     // advertises `mcp`, the report says which wire to write instead of mis-dialing it.
-    const wire = wireFor(this.registration.manifest);
+    const wire = wireFor(this.registration.manifest, capability);
     const plane = request.inputs[0]?.plane;
     const io = this.exchangeSeam(request.step, plane, request.signal);
     // The wire owns its protocol — one round-trip for openai, a handshake for MCP/A2A —

@@ -117,9 +117,11 @@ struct Capability {
     binding: Option<Binding>,
 }
 
-/// The transport address of one entry (KCB §2.4). Only the endpoint decides where to dial.
+/// The transport address of one entry (KCB §2.4).
 #[derive(Debug, Clone, Deserialize)]
 struct Binding {
+    #[serde(default)]
+    tool: Option<String>,
     #[serde(default)]
     endpoint: Option<String>,
 }
@@ -189,6 +191,9 @@ pub struct PathStep {
     pub address: ProviderAddress,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<String>,
+    /// The MCP tool to call there, when it is not `capability`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool: Option<String>,
     pub input: Port,
     pub output: Port,
     pub est_units: f64,
@@ -552,6 +557,7 @@ fn edges_of(registrations: &[Registration]) -> Vec<PathStep> {
                         capability: capability.name.clone(),
                         address: registration.address.clone(),
                         endpoint: endpoint.clone(),
+                        tool: capability.binding.as_ref().and_then(|b| b.tool.clone()),
                         input: input.clone(),
                         output: output.clone(),
                         est_units: units,

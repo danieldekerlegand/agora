@@ -1,3 +1,4 @@
+import { KCB_MANIFEST_EXTENSION_URI, parseManifest } from '@agora/schemas';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { findCapabilityPath, type CapabilityPath, type PathQuery } from './path.ts';
@@ -93,6 +94,50 @@ describe('binding shim', () => {
     const plan = registry.path(query);
     expect(plan).toEqual(findCapabilityPath(registry.list(), query));
     expect(plan?.steps[0]?.endpoint).toBe('http://composer.example/mcp/v2');
+  });
+
+  it('indexes a card written to KCB §2, and says which tool each major is', () => {
+    const registry = createRegistry();
+    const entry = (version: string, tool: string, media: string) => ({
+      name: 'compose',
+      version,
+      binding: { tool },
+      inputs: [{ plane: 'knowledge', shape: 'mood' }],
+      outputs: [{ plane: 'media', media_types: [media] }],
+    });
+    registry.register(
+      parseManifest({
+        name: 'orchestrator:agent:composer',
+        supported_interfaces: [{ url: 'https://c.example/a2a', protocol_binding: 'JSONRPC' }],
+        capabilities: {
+          extensions: [
+            {
+              uri: KCB_MANIFEST_EXTENSION_URI,
+              params: {
+                kcb_version: '0.5.9',
+                mcp: 'https://c.example/mcp',
+                capabilities: [
+                  entry('1.2.0', 'compose', 'audio/midi'),
+                  entry('2.0.0', 'compose_2', 'audio/wav'),
+                ],
+              },
+            },
+          ],
+        },
+      }),
+    );
+    const [match] = registry.find({ capability: 'compose' });
+    expect(match?.capabilities.map((c) => [c.tool, c.endpoint])).toEqual([
+      ['compose', 'https://c.example/mcp'],
+      ['compose_2', 'https://c.example/mcp'],
+    ]);
+    const query: PathQuery = {
+      from: { plane: 'knowledge' },
+      to: { plane: 'media', mediaType: 'audio/wav' },
+    };
+    const plan = registry.path(query);
+    expect(plan).toEqual(findCapabilityPath(registry.list(), query));
+    expect(plan?.steps.map((step) => step.tool)).toEqual(['compose_2']);
   });
 
   // CI builds the addon and sets the flag, so there the parity cases above are known to have run

@@ -56,7 +56,7 @@ function match(overrides: Record<string, unknown> = {}): Record<string, unknown>
   return {
     identity: manifest.identity,
     address: { identity: manifest.identity, endpoints: manifest.endpoints },
-    capabilities: [{ name: 'summarize.text', endpoint: undefined, estUnits: 0, unpriced: false }],
+    capabilities: [{ name: 'summarize.text', endpoint: undefined, tool: 'summarize_2', estUnits: 0, unpriced: false }],
     estUnits: 0,
     unpriced: false,
     registration: registration(),
@@ -148,6 +148,7 @@ describe('finding a provider', () => {
     expect(found?.capabilities[0]).toEqual({
       name: 'summarize.text',
       endpoint: undefined,
+      tool: 'summarize_2',
       estUnits: 0,
       unpriced: false,
       tier: undefined,

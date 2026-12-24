@@ -215,9 +215,11 @@ export const openaiWire: SingleShotWire = {
  * surface when a peer offers one, else its MCP tool surface, else its A2A agent. A manifest
  * that advertises none of the three has no wire in this build and is refused *by name*
  * ({@link UnsupportedWireError}) rather than mis-dialed. (Which endpoint each wire dials is
- * `endpointFor`'s job in @agora/sdk; this only names the protocol.)
+ * `endpointFor`'s job in @agora/sdk; this only names the protocol.) An entry whose `binding`
+ * names its own endpoint is MCP whatever else the provider serves (KCB §2.4).
  */
-export function wireFor(manifest: CapabilityManifest): Wire {
+export function wireFor(manifest: CapabilityManifest, capability?: Capability): Wire {
+  if (capability?.binding?.endpoint !== undefined) return mcpWire;
   if (typeof manifest.endpoints.openai === 'string') return openaiWire;
   if (typeof manifest.endpoints.mcp === 'string') return mcpWire;
   if (typeof manifest.endpoints.a2a === 'string') return a2aWire;

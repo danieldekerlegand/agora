@@ -113,6 +113,17 @@ function run(
 }
 
 describe('the mcp wire', () => {
+  it('calls the tool the entry is bound to, not the capability’s name (KCB §2.4)', async () => {
+    const { fetch, calls } = mcpEndpoint({
+      initialize: { envelope: INITIALIZE },
+      'tools/list': { envelope: TOOLS },
+      'tools/call': { envelope: CALL },
+    });
+    const capability = { name: 'run_pipeline', binding: { tool: 'edit_timeline' } };
+    await mcpWire.invoke(context({ capability }), run(fetch).io);
+    expect(calls.at(-1)?.params).toMatchObject({ name: 'edit_timeline' });
+  });
+
   it('drives initialize → tools/list → tools/call and normalises the result', async () => {
     const { fetch, calls } = mcpEndpoint({
       initialize: { envelope: INITIALIZE, sessionId: SESSION },

@@ -39,6 +39,10 @@ interface PortExtras {
    * means no cross-check is available, never that the manifest is invalid.
    */
   schema_id?: string;
+  /** The delivery envelope a subscriber can expect (§4.2a). Absent reads unknown, never low. */
+  volume?: Record<string, unknown>;
+  /** This port's own effect class (§4.3a). Not validated: a reader that cannot use it reads unknown. */
+  effect?: EffectClass;
 }
 
 /** Typed by KGP dialect + an optional payload `shape` and world scoping. */
@@ -268,8 +272,8 @@ export function unreadableKcbVersion(version: string): string {
  * mirror parses as the one manifest it is, not as a duplicate.
  *
  * §2 puts the provider's identity and A2A address on the card and its MCP address in `params.mcp`,
- * so `params` need carry neither `identity` nor `endpoints`. Where it carries both it is returned
- * as it is; where it does not, they are read off the card onto a copy.
+ * so `params` need carry neither `identity` nor `endpoints`. They are read off the card onto a
+ * copy; an address `params.endpoints` states itself wins over the card's.
  */
 export function parseManifest(value: unknown): CapabilityManifest {
   const params = kcbExtensionParams(value);
@@ -287,12 +291,13 @@ function withCardFacts(card: AgentCard, params: Record<string, unknown>): Record
       );
     }
   }
-  if (params.identity !== undefined && params.endpoints !== undefined) return params;
+  const stated = params.endpoints === undefined ? {} : object(params.endpoints, 'manifest.endpoints');
+  optionalString(params.mcp, 'manifest.mcp');
   const endpoints: Record<string, unknown> = {};
   const a2a = a2aAddress(card);
   if (a2a !== undefined) endpoints.a2a = a2a;
   if (params.mcp !== undefined) endpoints.mcp = params.mcp;
-  return { identity: card.name, endpoints, ...params };
+  return { identity: card.name, ...params, endpoints: { ...endpoints, ...stated } };
 }
 
 /**
@@ -302,11 +307,13 @@ function withCardFacts(card: AgentCard, params: Record<string, unknown>): Record
  */
 function a2aAddress(card: AgentCard): unknown {
   const interfaces = card.supported_interfaces ?? card.supportedInterfaces;
-  if (!Array.isArray(interfaces)) return card.url;
+  if (!Array.isArray(interfaces)) {
+    return (card.preferredTransport ?? 'JSONRPC') === 'JSONRPC' ? card.url : undefined;
+  }
   for (const entry of interfaces as unknown[]) {
     if (typeof entry !== 'object' || entry === null) continue;
     const { url, protocol_binding, protocolBinding } = entry as Record<string, unknown>;
-    if ((protocol_binding ?? protocolBinding) === 'JSONRPC') return url;
+    if ((protocol_binding ?? protocolBinding) === 'JSONRPC' && typeof url === 'string') return url;
   }
   return undefined;
 }
@@ -470,7 +477,18 @@ function ports(value: unknown, at: string): void {
     string(port.plane, `${at}[${index}].plane`);
     optionalString(port.schema_id, `${at}[${index}].schema_id`);
     optionalString(port.payload_schema_id, `${at}[${index}].payload_schema_id`);
+    if (port.plane === 'knowledge') {
+      optionalString(port.shape, `${at}[${index}].shape`);
+      optionalString(port.dialect, `${at}[${index}].dialect`);
+      if (port.worlds !== undefined) {
+        array(port.worlds, `${at}[${index}].worlds`).forEach((world, i) =>
+          string(world, `${at}[${index}].worlds[${i}]`),
+        );
+      }
+    }
     if (port.plane === 'media') {
+      optionalString(port.shape, `${at}[${index}].shape`);
+      optionalString(port.world_pattern, `${at}[${index}].world_pattern`);
       array(port.media_types, `${at}[${index}].media_types`).forEach((type, i) =>
         string(type, `${at}[${index}].media_types[${i}]`),
       );

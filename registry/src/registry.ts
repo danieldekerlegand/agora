@@ -78,6 +78,8 @@ export interface MatchedCapability {
   name: string;
   /** The address to connect to directly — never a route through the registry. */
   endpoint?: string | undefined;
+  /** The MCP tool to call there, when the entry's `binding` names one other than `name` (§2.4). */
+  tool?: string | undefined;
   estUnits: number;
   unpriced: boolean;
   tier?: string | undefined;
@@ -283,6 +285,7 @@ function matchingCapabilities(
       return {
         name: capability.name,
         endpoint: endpointFor(address, capability),
+        tool: capability.binding?.tool,
         estUnits: units,
         unpriced,
         tier: capability.cost?.tier,

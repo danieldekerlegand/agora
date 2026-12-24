@@ -99,6 +99,8 @@ export interface DiscoveredCapability {
   name: string;
   /** Where this capability is dialed, when it names its own endpoint. */
   endpoint?: string | undefined;
+  /** The MCP tool to call there, when it is not `name` (§2.4). */
+  tool?: string | undefined;
   estUnits: number;
   /** True when the provider could not price it — ranked last, never read as free (§3 delta K). */
   unpriced: boolean;
@@ -278,6 +280,7 @@ function capabilityFrom(value: unknown, url: string): DiscoveredCapability {
   return {
     name: asString(capability.name, url, 'capability name'),
     endpoint: typeof capability.endpoint === 'string' ? capability.endpoint : undefined,
+    tool: typeof capability.tool === 'string' ? capability.tool : undefined,
     estUnits: numberOr(capability.estUnits, 0),
     unpriced: capability.unpriced === true,
     tier: typeof capability.tier === 'string' ? capability.tier : undefined,

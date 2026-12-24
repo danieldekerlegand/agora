@@ -100,7 +100,7 @@ export function openAiConfigFor(
     // A capability that names its own endpoint must actually be hosted on the OpenAI base;
     // `transportOf` owns that precedence, so there is one implementation of it.
     if (
-      capability.endpoint !== undefined &&
+      (capability.endpoint !== undefined || capability.binding !== undefined) &&
       transportOf(addressOf(manifest), capability) !== 'openai'
     ) {
       return undefined;

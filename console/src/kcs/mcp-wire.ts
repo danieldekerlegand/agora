@@ -155,10 +155,10 @@ function resultOrRefuse(envelope: JsonObject, step: string): JsonObject {
   return isJsonObject(envelope.result) ? envelope.result : {};
 }
 
-/** The tool a capability selects: an explicit `options.tool`, else the capability's own name. */
+/** An explicit `options.tool`, else the tool the entry's `binding` names (§2.4), else its name. */
 function selectTool(context: WireContext): string {
   const named = context.options.tool;
-  return typeof named === 'string' ? named : context.capability.name;
+  return typeof named === 'string' ? named : (context.capability.binding?.tool ?? context.capability.name);
 }
 
 /** The names a `tools/list` result advertised. */

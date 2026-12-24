@@ -163,6 +163,12 @@ describe('wireFor', () => {
     expect(wireFor(mcpThenA2a).name).toBe('mcp');
   });
 
+  it('picks mcp for an entry bound to its own endpoint, whatever else is served', () => {
+    const bound = { name: 'compose', binding: { endpoint: 'https://p/mcp/v2' } };
+    expect(wireFor(MANIFEST, bound).name).toBe('mcp');
+    expect(wireFor(MANIFEST, { name: 'compose' }).name).toBe('openai');
+  });
+
   it('refuses loudly when a provider advertises only a transport this build cannot speak', () => {
     // Named, not guessed at: a peer that publishes a fourth transport gets a failure that
     // says which wire to write instead of the console mis-dialing an endpoint it can't read.

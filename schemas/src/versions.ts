@@ -202,7 +202,7 @@ export const DECLARED_LAGS = {
       'implements them. This one READS them (2026-12-24): `parseManifest` takes a 0.3 to 0.5 card, ' +
       'its identity and addresses off the card itself (§2), the new entry and port fields, and a ' +
       'port on a plane it does not know. It does not yet crawl the card, match or rank on ' +
-      "`version`, recompute a `schema_id`, honour §4.4's operands or emit §7.3g's frames. RE-READ " +
+      "`version`, pass on or rank by `deprecated` (§7.3d), recompute a `schema_id`, honour §4.4's operands or emit §7.3g's frames. RE-READ " +
       'at koine 0.5.8 (2026-09-12): eight ' +
       'further publications now sit on top of the held fold and not one of them is implemented ' +
       "here — 0.5.1 writes ADR-0014's merge-merges-attributions clause, 0.5.2 folds MA-12 (§4.5 " +

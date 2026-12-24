@@ -68,15 +68,15 @@ describe('parseManifest', () => {
     expect(parsed.capabilities?.[0]?.cost?.est_units).toBe(1200);
   });
 
-  it('narrows in place — unknown fields on the params and on the card both survive (§3)', () => {
+  it('keeps what it does not read — unknown fields on the params and on the card both survive (§3)', () => {
     // The provider's manifest is authoritative (KCB §3): the index is a cache of it, not a
-    // reduction of it — neither the extension params nor the surrounding card get rebuilt.
+    // reduction of it.
     const card = manifest(
       { signing: { key_id: 'k1', alg: 'ed25519' }, futureField: [1, 2] },
       { experimentalCardField: 'keep-me' },
     );
     const parsed = parseManifest(card);
-    expect(parsed).toBe(card.capabilities?.extensions?.[0]?.params);
+    expect(parsed).toMatchObject(card.capabilities?.extensions?.[0]?.params ?? {});
     expect((parsed as unknown as Record<string, unknown>).futureField).toEqual([1, 2]);
     expect((card as Record<string, unknown>).experimentalCardField).toBe('keep-me');
   });
@@ -249,7 +249,6 @@ describe('emitting the KCB extension', () => {
     const card = embedManifest({ name: body.identity, url: 'https://composer.example/a2a' }, body);
     const parsed = parseManifest(card);
     expect(parsed).toEqual(body);
-    expect(parsed).toBe(body); // narrow-in-place: the body is not rebuilt on the way out or back
   });
 
   it('embedManifest replaces an existing KCB extension and preserves the rest of the card', () => {
@@ -399,6 +398,33 @@ describe('a card written to KCB §2', () => {
     });
   });
 
+  it('fills in what `endpoints` does not state, and lets it win where it does', () => {
+    const mixed = (endpoints: Record<string, string>) => {
+      const card = koineExample();
+      Object.assign(card.capabilities?.extensions?.[0]?.params ?? {}, { endpoints });
+      return parseManifest(card).endpoints;
+    };
+    expect(mixed({ a2a: 'http://old/a2a' })).toEqual({
+      a2a: 'http://old/a2a',
+      mcp: 'https://composer.example/mcp',
+    });
+    expect(mixed({})).toEqual(parseManifest(koineExample()).endpoints);
+  });
+
+  it('skips a JSON-RPC interface with no address, and a v0.x url for another transport', () => {
+    const bare = koineExample();
+    delete bare.supported_interfaces;
+    const url = 'https://composer.example/a2a';
+    const supported_interfaces = [
+      { protocol_binding: 'JSONRPC' },
+      { url, protocol_binding: 'JSONRPC' },
+    ];
+    expect(parseManifest({ ...bare, supported_interfaces }).endpoints.a2a).toBe(url);
+    expect(parseManifest({ ...bare, url, preferredTransport: 'GRPC' }).endpoints.a2a).toBe(
+      undefined,
+    );
+  });
+
   it('refuses a card and a manifest that name different providers', () => {
     const card = manifest({}, { name: 'someone:agent:else' });
     expect(() => parseManifest(card)).toThrow(/name different providers/);
@@ -423,6 +449,11 @@ describe('a card written to KCB §2', () => {
     [{ binding: { tool: 7 } }, 'binding.tool'],
     [{ inputs: [{ plane: 'knowledge', schema_id: 1 }] }, 'inputs[0].schema_id'],
     [{ inputs: [{ plane: 'knowledge', payload_schema_id: '' }] }, 'inputs[0].payload_schema_id'],
+    [{ inputs: [{ plane: 'knowledge', shape: 1 }] }, 'inputs[0].shape'],
+    [{ inputs: [{ plane: 'knowledge', dialect: null }] }, 'inputs[0].dialect'],
+    [{ inputs: [{ plane: 'knowledge', worlds: 'earth' }] }, 'inputs[0].worlds'],
+    [{ inputs: [{ plane: 'media', media_types: [], shape: 1 }] }, 'inputs[0].shape'],
+    [{ inputs: [{ plane: 'media', media_types: [], world_pattern: 1 }] }, 'inputs[0].world_pattern'],
   ])('refuses the malformed entry %j, naming the path', (fields, path) => {
     const bad = manifest({ capabilities: [{ name: 'compose', ...fields }] });
     expect(() => parseManifest(bad)).toThrow(`manifest.capabilities[0].${path} must be`);

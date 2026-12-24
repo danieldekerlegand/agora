@@ -9,7 +9,13 @@
  * something a participant served and somebody handed straight in.
  */
 import { createRegistry } from '@agora/registry';
-import { embedManifest, KCB_READABLE_MINORS, SPEC_VERSIONS, type CapabilityManifest } from '@agora/schemas';
+import {
+  embedManifest,
+  KCB_MANIFEST_EXTENSION_URI,
+  KCB_READABLE_MINORS,
+  SPEC_VERSIONS,
+  type CapabilityManifest,
+} from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import { checkArtifact, checkContract, checkView } from './checks.ts';
@@ -49,6 +55,21 @@ function served(kind: SpecArtifact['kind'], document: unknown): SpecArtifact {
 }
 
 describe('a document that conforms', () => {
+  it('validates a card written to KCB §2, whose identity and addresses are on the card', () => {
+    const { identity, endpoints, ...body } = LIBRARIAN;
+    const card = {
+      name: identity,
+      supported_interfaces: [{ url: endpoints.a2a, protocol_binding: 'JSONRPC' }],
+      capabilities: { extensions: [{ uri: KCB_MANIFEST_EXTENSION_URI, params: body }] },
+    };
+    const reading = specViewOf({ identity, card });
+    expect(checkView(reading).artifacts.map((a) => [a.kind, a.verdict, a.by])).toEqual([
+      ['agent-card', 'valid', 'parseManifest'],
+      ['kcb-manifest', 'valid', 'parseManifest'],
+    ]);
+    expect(reading.contracts.find((c) => c.spec === 'kinp')?.evidence).toEqual(['agent_card.name']);
+  });
+
   it('validates — against the versions schemas/src/versions.ts pins, not a copy of them', async () => {
     const view = checkView(specViewOf(advertisementOf(await nodeFor(LIBRARIAN))));
 
@@ -63,7 +84,7 @@ describe('a document that conforms', () => {
     expect(kcb?.pinned).toBe(SPEC_VERSIONS.kcb);
   });
 
-  it('validates the served card whole, and the manifest riding inside it on its own', async () => {
+  it('validates the served card whole, the manifest inside it with it, and the indexed copy alone', async () => {
     const card = embedManifest(
       { name: LIBRARIAN.identity, url: 'https://librarian.example/a2a' },
       LIBRARIAN,
@@ -75,11 +96,9 @@ describe('a document that conforms', () => {
       'kcb-manifest/valid',
       'kcb-manifest/valid',
     ]);
-    // The card is checked by the card parser, the bodies by the body parser — the two rules
-    // the schemas package actually owns, applied to the documents each one governs.
     expect(view.artifacts.map((artifact) => artifact.by)).toEqual([
       'parseManifest',
-      'parseManifestBody',
+      'parseManifest',
       'parseManifestBody',
     ]);
   });

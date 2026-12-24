@@ -10,7 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 
-import { parseManifestBody, type CapabilityManifest } from '@agora/schemas';
+import { parseManifestBody, SPEC_VERSIONS, type CapabilityManifest } from '@agora/schemas';
 import { describe, expect, it } from 'vitest';
 
 import { BUDGET_ID_HEADER, BUDGET_UNITS_HEADER, openAiConfigFor } from './openai.ts';
@@ -101,6 +101,22 @@ describe('openAiConfigFor — what it refuses to guess', () => {
     expect(openAiConfigFor(mixed)?.baseUrl, 'the gateway itself is still reachable').toBe(
       'https://provider.example/v1',
     );
+  });
+});
+
+describe('openAiConfigFor — an entry bound to an MCP tool', () => {
+  it('returns nothing: a binding is MCP whatever else the provider serves (KCB §2.4)', () => {
+    const provider: CapabilityManifest = {
+      kcb_version: SPEC_VERSIONS.kcb,
+      identity: 'example:agent:composer',
+      endpoints: { openai: 'https://p.example/v1', mcp: 'https://p.example/mcp' },
+      capabilities: [
+        { name: 'by-tool', binding: { tool: 'compose_2' } },
+        { name: 'by-endpoint', binding: { endpoint: 'https://p.example/mcp/v2' } },
+      ],
+    };
+    expect(openAiConfigFor(provider, { capability: 'by-tool' })).toBeUndefined();
+    expect(openAiConfigFor(provider, { capability: 'by-endpoint' })).toBeUndefined();
   });
 });
 
