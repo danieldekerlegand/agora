@@ -23,7 +23,7 @@
  * It also excludes the mark saying which predicates are console extensions. The mark follows from
  * the predicate name and the KCS version, which the address does cover, and leaving it out keeps
  * the ids minted before the mark existed. So the mark is not tamper-evident: a reader who doubts
- * one looks the name up in that version's §5.
+ * one looks the name up in that version's §5, and its clause in `./extensions.ts`.
  *
  * That determinism is only ever as strong as the scenario's own (§7 Q2): the log's `detail`
  * summaries are covered, so a scenario that recorded generated text into one would mint a

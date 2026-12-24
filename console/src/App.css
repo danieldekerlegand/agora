@@ -93,7 +93,7 @@ td {
 .library .summary,
 .report-id,
 .support,
-.extension {
+.clause {
   font-size: 0.85rem;
   opacity: 0.85;
 }
@@ -103,12 +103,21 @@ td {
 }
 
 .extension {
-  display: inline-block;
+  background: none;
+  border: 1px solid;
+  border-radius: 0.25rem;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.75rem;
   margin-left: 0.4rem;
+  padding: 0 0.35rem;
 }
 
-.extension summary {
-  cursor: pointer;
+.clause {
+  border-left: 2px solid;
+  margin: 0.15rem 0 0.4rem;
+  padding-left: 0.6rem;
 }
 
 li.fail,

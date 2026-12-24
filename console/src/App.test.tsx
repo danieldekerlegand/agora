@@ -92,15 +92,25 @@ describe('the scenario library', () => {
     await waitFor(() => {
       expect(screen.getByTestId('report-scenario').textContent).toContain('kcs:multi-authority');
     });
-    const markOf = (predicate: string): string | undefined => {
+    const row = (predicate: string): HTMLElement => {
       const list = screen.getByRole('list', { name: 'assertions' });
       const item = within(list).getAllByText(predicate, { selector: 'code' })[0]?.closest('li');
-      return item?.querySelector('.extension')?.textContent ?? undefined;
+      if (item === null || item === undefined) throw new Error(`no row for ${predicate}`);
+      return item;
     };
-    expect(markOf('claims_converge')).toBeUndefined();
-    expect(markOf('replicated_bytes_verified')).toMatch(/^console extensionNot KCS §5\. KMI/);
-    // Toggles that all read alike would tell a screen reader nothing.
-    expect(screen.getByLabelText('console extension: replicated_bytes_verified')).toBeTruthy();
+    expect(within(row('claims_converge')).queryByRole('button')).toBeNull();
+
+    const extension = row('replicated_bytes_verified');
+    const mark = within(extension).getByRole('button', {
+      name: 'console extension: replicated_bytes_verified',
+      expanded: false,
+    });
+    expect(extension.textContent).not.toContain('Not KCS §5');
+    fireEvent.click(mark);
+    expect(mark.getAttribute('aria-expanded')).toBe('true');
+    expect(extension.textContent).toContain('Not KCS §5. KMI §7.1(c)');
+    fireEvent.click(mark);
+    expect(extension.textContent).not.toContain('Not KCS §5');
   });
 
   it('re-runs the selected scenario when asked again', async () => {

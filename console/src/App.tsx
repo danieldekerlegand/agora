@@ -411,12 +411,7 @@ function Report({ run, manual }: { run: ConformanceRun; manual?: ManualRequest |
       <h3>Assertions</h3>
       <ul aria-label="assertions">
         {report.assertions.map((assertion) => (
-          <li key={assertion.id} className={assertion.ok ? 'pass' : 'fail'}>
-            <strong>{assertion.ok ? 'pass' : assertion.pending ? 'pending' : 'fail'}</strong>{' '}
-            <code>{assertion.predicate}</code>
-            <Extension assertion={assertion} /> — {assertion.detail}
-            <Support assertion={assertion} />
-          </li>
+          <Assertion key={assertion.id} assertion={assertion} />
         ))}
       </ul>
 
@@ -508,16 +503,33 @@ function Exchange({ report, manual }: { report: ConformanceReport; manual: Manua
 }
 
 /**
- * Marks a predicate KCS §5 does not define, with the clause it covers one click away. Another
- * conformance console has no reason to know the name, so a reader comparing reports needs to.
+ * One verdict. A predicate KCS §5 does not define is marked, with the clause it covers one click
+ * away: another conformance console has no reason to know the name, so a reader comparing reports
+ * needs to. The clause opens below the sentence, so the mark stays where it was clicked.
  */
-function Extension({ assertion }: { assertion: AssertionOutcome }) {
-  if (assertion.extension === undefined) return null;
+function Assertion({ assertion }: { assertion: AssertionOutcome }) {
+  const [open, setOpen] = useState(false);
   return (
-    <details className="extension" data-testid={`extension-${assertion.id}`}>
-      <summary aria-label={`console extension: ${assertion.predicate}`}>console extension</summary>
-      Not KCS §5. {assertion.extension}
-    </details>
+    <li className={assertion.ok ? 'pass' : 'fail'}>
+      <strong>{assertion.ok ? 'pass' : assertion.pending ? 'pending' : 'fail'}</strong>{' '}
+      <code>{assertion.predicate}</code>
+      {assertion.extension === undefined ? null : (
+        <button
+          type="button"
+          className="extension"
+          aria-expanded={open}
+          aria-label={`console extension: ${assertion.predicate}`}
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          console extension
+        </button>
+      )}{' '}
+      — {assertion.detail}
+      <Support assertion={assertion} />
+      {open ? <p className="clause">Not KCS §5. {assertion.extension}</p> : null}
+    </li>
   );
 }
 
