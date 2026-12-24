@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T17:51:59+00:00",
+  "updated": "2026-12-24T17:57:34+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -207,6 +207,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Hosted run green on every step; minors: skips inside a suite still quiet, PR merges untested, lockfiles and uv not pinned"
+        },
+        {
+          "at": "2026-12-24T17:57:21+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Hosted run green; the skip checker still passed when a runner's results were missing from the log"
         }
       ]
     },
@@ -530,9 +537,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 3,
-      "updatedAt": "2026-12-24T17:51:59+00:00",
-      "summary": "Rounds: 7, 8. Round 2's five minors fixed, including an allow-list for skipped tests; hosted run then round 3 critic. merge-koine-catchup awaits the operator."
+      "round": 4,
+      "updatedAt": "2026-12-24T17:57:34+00:00",
+      "summary": "Rounds: 7, 8, 8. The skip checker now fails when a runner's results are missing; hosted run then round 4 critic. merge-koine-catchup awaits the operator."
     }
   ]
 }
