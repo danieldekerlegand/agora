@@ -1,6 +1,6 @@
 # Gauntlet loop — agora
 
-> **Status:** Current · **Updated:** 2026-12-23 · **Owner:** agora
+> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** agora
 
 How a long-running loop (Claude Code `/loop`, a workflow script, Codex, Antigravity, Devin, OpenCode — any
 harness) works through this repo's roadmap. The roadmap is [`roadmap.json`](roadmap.json); the README's
@@ -13,10 +13,16 @@ the operator and then follows what is here.
    `ROADMAP.md`, and `.github/roadmap/roadmap.json`.
 2. **Announce the lane.** `node scripts/roadmap-tracker.mjs loop <lane> --status active --title "<what this
    lane works on>" --harness <claude-code|codex|antigravity|devin|opencode> --machine "<where>"`.
-3. **Pick the next item.** The lowest wave with a ready item; within a wave, `fix` → `unblock` → `replace` →
-   `feature`. Skip items whose status is `decision`, `blocked` or `parked`. **Never answer an operator
-   decision yourself**: if every ready item waits on one, put the question in the lane's summary, set the lane
-   `blocked`, and stop.
+3. **Pick the next item.** One loop works **two tracks**: the backlog (every wave except wave 6) and the
+   UI track (wave 6). Until the UI track opens (see *This repo* below), take backlog items only. Once it
+   opens, **alternate**: one backlog item to a pass or the cap, then one UI item, and so on. If one track has
+   nothing ready, keep working the other. Each item gets the critic for its kind: code items the code
+   critic, UI items the blind design judge below. Running the UI track ahead of the rest of the backlog's
+   `fix`/`unblock`/`replace` items is the operator's call, and the operator has made it. Each track picks
+   its own items by the rule that follows. Take the lowest wave with a ready item, and within a wave
+   `fix` → `unblock` → `replace` → `feature`. Skip items whose status is `decision`, `blocked` or `parked`.
+   **Never answer an operator decision yourself**: if every ready item waits on one, put the question in the
+   lane's summary, set the lane `blocked`, and stop.
 4. **Write the done-when** into the item's note before building (`set <id> in-progress --note "Done when: …"`).
 5. **Rounds.** Each round is: build → run the gate → a critic scores it. The critic is a fresh agent that
    sees the diff, the done-when and the gate output, and not the builder's reasoning. It returns a score
@@ -82,7 +88,7 @@ directly. The renderer's original lives in `chief/scripts/roadmap-tracker.mjs`; 
 
 ## This repo
 
-- **Suggested lanes:** `agora-main` for the backlog, `agora-ui` for the UI wave (run both at once if the machine allows).
+- **Lane:** `agora-main`: one loop covers both the backlog and the UI wave (wave 6). The UI track opens once `merge-koine-catchup` and `ci-gates-for-real` are done: a UI judged against a red gate proves nothing.
 - **Gate:** `.chief/verify.sh` (roadmap truth → doc links → `make check`). Per-area gates are in CLAUDE.md.
 - **UI:** Studio: `npm run dev -w @agora/studio` (needs a config: paste one from `examples/local-inference/configs/*.studio.json` until `studio-demo-build` lands). Console: `npm run dev -w @agora/console` against a router on :8000. Judge at 1440×900 and 1100×720, light and dark (dark mode does not exist yet).
 - koine specifies, agora implements: a contract change is a proposal to koine (ADR + spec edit), never a local fork of the contract.
