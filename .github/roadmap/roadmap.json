@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-24T18:59:26+00:00",
+  "updated": "2026-12-24T19:17:10+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -327,9 +327,10 @@
       "wave": 2,
       "id": "claude-md-coauthor",
       "title": "CLAUDE.md commit co-author line is stale",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "CLAUDE.md"
+      "source": "CLAUDE.md",
+      "note": "Done when: no instruction names a model version for the commit trailer."
     },
     {
       "wave": 2,
@@ -759,7 +760,7 @@
       "wave": 2,
       "id": "trainer-unlabelled-input",
       "title": "Trainer: an unlabelled base, pack or media input is skipped by the licence union, and all-unlabelled reads as public-domain",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "found by agora-main (resolve.py union_license, licensing.py union_class)",
       "note": "Done when: an input with no licence counts as the most restrictive class at admission, a deployment's allowlist refuses it by name, and the model's lineage says a licence was missing instead of omitting it.",
@@ -791,24 +792,34 @@
           "blockers": 0,
           "majors": 0,
           "note": "Met on every path; two checkpoint behaviours lacked tests and some prose lagged"
+        },
+        {
+          "at": "2026-12-24T19:15:45+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Second 9 in a row; three wording and path minors tidied after"
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T19:15:46+00:00"
     },
     {
       "wave": 2,
       "id": "litellm-extra-in-ci",
       "title": "Run the Python router's 20 [litellm] tests somewhere: no gate installs the extra, so they always skip",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "found by agora-main"
+      "source": "found by agora-main",
+      "note": "Done when: the 20 tests run in the gate everywhere, none skips, and whatever they catch is fixed."
     },
     {
       "wave": 2,
       "id": "ci-skip-check-test",
       "title": "Test check-no-skips.mjs against one line per skip form; add a scheduled CI run so koine moving turns main red by itself",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "ci-gates-for-real round 5"
+      "source": "ci-gates-for-real round 5",
+      "note": "Done when: each skip form the script claims to catch has a test that fails without it, and main is checked daily without a push."
     },
     {
       "wave": 5,
@@ -823,13 +834,13 @@
     {
       "id": "agora-main",
       "status": "active",
-      "item": "trainer-unlabelled-input",
+      "item": "litellm-extra-in-ci",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 5,
-      "updatedAt": "2026-12-24T18:59:26+00:00",
-      "summary": "Studio issue 3 done; issues 1, 2 and 4 join the four items awaiting the operator. Trainer licences go to a fifth and last round after a 9."
+      "round": 1,
+      "updatedAt": "2026-12-24T19:17:10+00:00",
+      "summary": "Studio issue 3 and trainer licences done. Now the always-skipped LiteLLM tests, tests for the no-skips check, a daily CI run and the stale co-author line."
     }
   ]
 }

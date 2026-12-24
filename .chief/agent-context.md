@@ -28,7 +28,7 @@ blocks a merge on a **regression** in dead documentation links, not on the stand
 ## Conventions
 
 - Commits: `feat: [Story ID] - [Story Title]`, body ending with
-  `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
+  `Co-Authored-By: Claude <noreply@anthropic.com>`.
 - Tests sit next to their subject (`src/foo.test.ts`); the Python areas keep theirs in
   `provider-router/tests/` and `trainer/tests/`.
 - Only work the tasklist the runtime PRD names.

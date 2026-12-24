@@ -23,7 +23,7 @@ attributed historical reference, marked as such.
 5. Implement that **one** story to satisfy its acceptance criteria.
 6. Run the quality gates for the area you touched (see below), zero errors.
 7. Commit all changes: `feat: [Story ID] - [Story Title]`, ending the body with
-   `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
+   `Co-Authored-By: Claude <noreply@anthropic.com>`.
 8. Set `passes: true` for the completed story in the tasklist.
 9. Append what you did + learnings to `progress.txt`.
 
