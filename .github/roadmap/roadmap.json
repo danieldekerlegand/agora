@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T09:56:41+00:00",
+  "updated": "2026-12-25T10:08:31+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1010,11 +1010,12 @@
     {
       "id": "console-wow",
       "title": "Console UI gauntlet: scenarios, explorer and monitor, until the judge is wowed",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
       "source": "owner request 2026-12-23",
       "target": 9,
-      "wave": 6
+      "wave": 6,
+      "note": "Done when: the console opens on something that says what was checked and whether it held; a scenario's steps can be read and followed; the page has light and dark themes and works at 1100 px and on a phone; and a judge shown screenshots without being told which is new scores every screen 9 or more, twice."
     },
     {
       "wave": 7,
@@ -1701,10 +1702,10 @@
       "wave": 3,
       "id": "subscribe-idle-cutoff",
       "title": "A subscription that only listens is cut after 60 seconds",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "review of grant-expiry, round 5",
-      "note": "Done when: a client that subscribes and only listens still gets events after any quiet stretch, over HTTP/1.1 and HTTP/2, and that test fails without the fix; an HTTP/2 client that has stopped reading is still cut off once its window is full, nothing piles up for it meanwhile, and the README says how long it may take. Changed after round 1: it first asked for such a client to be cut off promptly, but on a quiet stream cowboy cannot tell it from one that listens.",
+      "note": "A subscription that only listens now stays open over HTTP/1.1 and HTTP/2: a comment every 15 seconds keeps it so. An HTTP/2 stream whose client leaves an event waiting for 60 seconds is ended. While no events come, a client that has stopped reading cannot be told from one that listens, so its stream may stay open.",
       "rounds": [
         {
           "at": "2026-12-25T09:12:24+00:00",
@@ -1726,8 +1727,16 @@
           "blockers": 0,
           "majors": 0,
           "note": "First pass. The four small points, on wording and on tests that are tight for a slow machine, are fixed."
+        },
+        {
+          "at": "2026-12-25T10:08:31+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Second pass in a row. Two points of wording, corrected."
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T10:08:31+00:00"
     },
     {
       "wave": 3,
@@ -1742,13 +1751,13 @@
     {
       "id": "agora-main",
       "status": "active",
-      "item": "subscribe-idle-cutoff",
+      "item": "console-wow",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 4,
-      "updatedAt": "2026-12-25T09:56:41+00:00",
-      "summary": "Studio is up for review at 8.5 of 10; quiet event subscriptions stay open, passed once, second review running"
+      "round": 1,
+      "updatedAt": "2026-12-25T10:08:31+00:00",
+      "summary": "Quiet event subscriptions are done; Studio is up for review at 8.5 of 10; now the console's design"
     }
   ]
 }

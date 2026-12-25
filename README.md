@@ -10,9 +10,9 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**28 of 88 items done** — 48 todo · 1 in-progress · 2 review · 6 decision owed · 1 blocked · 2 parked · 28 done. *Updated 2026-12-25 09:56.*
+**29 of 88 items done** — 47 todo · 1 in-progress · 2 review · 6 decision owed · 1 blocked · 2 parked · 29 done. *Updated 2026-12-25 10:08.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="28 of 88 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="29 of 88 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -20,18 +20,18 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `subscribe-idle-cutoff` | 4 | claude-code · cloud session | 2026-12-25 09:56 | Studio is up for review at 8.5 of 10; quiet event subscriptions stay open, passed once, second review running |
+| Backlog waves 2–4, then the UI track | ▶ active | `console-wow` | 1 | claude-code · cloud session | 2026-12-25 10:08 | Quiet event subscriptions are done; Studio is up for review at 8.5 of 10; now the console's design |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
-**Recently done:** `studio-demo-build` (2026-12-25) · `koine-0-6-catchup` (2026-12-25) · `held-schema-copies` (2026-12-25) · `registry-mapping-address` (2026-12-25) · `roadmap-reconcile` (2026-12-25)
+**Recently done:** `subscribe-idle-cutoff` (2026-12-25) · `studio-demo-build` (2026-12-25) · `koine-0-6-catchup` (2026-12-25) · `held-schema-copies` (2026-12-25) · `registry-mapping-address` (2026-12-25)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
 | 0 | Shipped | The last tasklists merged, kept as the record | <img src=".github/roadmap/wave-0.svg" width="220" alt="5 of 5"> 5 / 5 |
 | 1 | Decisions owed | Operator calls that gate later waves | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
 | 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="12 of 14"> 12 / 14 |
-| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="10 of 42"> 10 / 42 |
+| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="11 of 42"> 11 / 42 |
 | 4 | Replace hand-rolled parts | rosetta's adopt list: Hono, zod, OTP json, axum, csv | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="1 of 5"> 1 / 5 |
@@ -126,7 +126,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `pack-verify-0-8` | The resolver accepts a grounding pack whose contents no longer match its id<br>*KGP 0.8.1 §2.1. koine's altered pack is ingested. Needs the canonical TSV and pack id.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `kgp-0-8-pin` | The rest of KGP 0.8.1, and the pin<br>*After kgp-0-7-licence-classes and pack-verify-0-8: the record shape, the tier rule and the dialect a pack declares, the two missing link relations, withdrawals, number and datetime spellings, record nodes and the w3id.org root. Then the pin, with KINP and KFT, whose schemas refer to each other.* | todo | unblock | review of koine-0-6-catchup |
 | 3 | `invoke-grant-check` | The router's card says invoke needs a grant, but no call is checked for one | todo | fix | found by agora-main |
-| 3 | `subscribe-idle-cutoff` | A subscription that only listens is cut after 60 seconds<br>*Done when: a client that subscribes and only listens still gets events after any quiet stretch, over HTTP/1.1 and HTTP/2, and that test fails without the fix; an HTTP/2 client that has stopped reading is still cut off once its window is full, nothing piles up for it meanwhile, and the README says how long it may take. Changed after round 1: it first asked for such a client to be cut off promptly, but on a quiet stream cowboy cannot tell it from one that listens.* · rounds 7 → 7 → 9 | in-progress | fix | review of grant-expiry, round 5 |
+| 3 | `subscribe-idle-cutoff` | A subscription that only listens is cut after 60 seconds<br>*A subscription that only listens now stays open over HTTP/1.1 and HTTP/2: a comment every 15 seconds keeps it so. An HTTP/2 stream whose client leaves an event waiting for 60 seconds is ended. While no events come, a client that has stopped reading cannot be told from one that listens, so its stream may stay open.* · rounds 7 → 7 → 9 → 9 | done | fix | review of grant-expiry, round 5 |
 | 3 | `ladder-idle-cutoff` | A generation that takes over 60 seconds, such as three slow providers in turn, may lose its answer | todo | fix | found while fixing subscribe-idle-cutoff; not yet reproduced |
 | 4 | `hono-http` | Replace the three hand-rolled node:http servers with Hono | todo | replace | rosetta DECISIONS |
 | 4 | `zod-validators` | Collapse hand validators that duplicate ajv into zod | todo | replace | rosetta DECISIONS |
@@ -144,7 +144,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 5 | `trainer-records-fetch` | Trainer: a real fetch path for a job's preference records, so the stock service can run the dpo jobs it advertises | todo | feature | found by agora-main (runner.py reference_ladder defaults to no_records) |
 | 6 | `studio-demo-build` | Studio gets a build script, a populated demo page and README screenshots<br>*Accepted by the operator on 2026-12-25 after five rounds (8, 9, 8, 8, 9). make studio-demo serves Studio over a sample fabric; the shipped Studio still starts empty, and the gate opens both in a browser.* · rounds 8 → 9 → 8 → 8 → 9 (target 9) | done | feature | studio/package.json |
 | 6 | `studio-wow` | Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed<br>*Five rounds: 2.5 for the original page, 8.5 now from two blind judges, with nothing broken. Short of the 9 asked for. What they still want: the failed calls on a large map are too busy a picture, the connections table cannot be sorted, and the Documents page gives no example when there is nothing to show. Accept it as it is, or ask for another round.* · rounds 7 → 7 → 8 → 8 → 8 (target 9) | review | feature | owner request 2026-12-23 |
-| 6 | `console-wow` | Console UI gauntlet: scenarios, explorer and monitor, until the judge is wowed | todo | feature | owner request 2026-12-23 |
+| 6 | `console-wow` | Console UI gauntlet: scenarios, explorer and monitor, until the judge is wowed<br>*Done when: the console opens on something that says what was checked and whether it held; a scenario's steps can be read and followed; the page has light and dark themes and works at 1100 px and on a phone; and a judge shown screenshots without being told which is new scores every screen 9 or more, twice.* | in-progress | feature | owner request 2026-12-23 |
 | 6 | `message-shared-trace` | Studio counts two calls under one parent trace as one message | todo | fix | review of studio-demo-build |
 | 6 | `health-repeat-count` | Studio adds failures from separate outages into one count | todo | fix | found by agora-main |
 | 7 | `python-router-retirement` | Retire the Python router once Phase E preconditions 1–3 hold | parked | replace | ROADMAP Phase E |

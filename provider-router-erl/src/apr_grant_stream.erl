@@ -10,7 +10,7 @@
 %%% anything, the next event is kept here, and is checked once the buffer is empty. An event that has
 %%% been kept for a minute ends its stream, since any that follow it are piling up behind it. That is
 %%% so however slowly or steadily the client is reading the one before. Cowboy closes a connection on
-%%% which it has had to end ten streams in ten seconds.
+%%% which it has to end many streams at once: see its `max_reset_stream_rate'.
 %%%
 %%% It also writes the comment that keeps a quiet stream open ({@link keep_open/1}), but adds none to
 %%% a buffer that the client is not emptying.
