@@ -26,6 +26,8 @@
          the_grants_ceiling_is_enforced_on_the_stream/1,
          a_quiet_stream_ends_when_its_grant_does/1,
          a_busy_stream_delivers_nothing_after_its_grant_ends/1,
+         a_slow_reader_gets_no_backlog_after_its_grant_ends/1,
+         a_stream_whose_grant_ends_far_off_stays_open/1,
          redelivery_is_idempotent_and_arrival_order_is_irrelevant/1,
          a_dangling_asset_reference_is_tolerated_and_fetched_lazily/1,
          the_fetch_verb_requires_a_fetch_asset_grant/1,
@@ -46,6 +48,8 @@ all() ->
      the_grants_ceiling_is_enforced_on_the_stream,
      a_quiet_stream_ends_when_its_grant_does,
      a_busy_stream_delivers_nothing_after_its_grant_ends,
+     a_slow_reader_gets_no_backlog_after_its_grant_ends,
+     a_stream_whose_grant_ends_far_off_stays_open,
      redelivery_is_idempotent_and_arrival_order_is_irrelevant,
      a_dangling_asset_reference_is_tolerated_and_fetched_lazily,
      the_fetch_verb_requires_a_fetch_asset_grant,
@@ -221,6 +225,32 @@ a_busy_stream_delivers_nothing_after_its_grant_ends(_Config) ->
     {closed, <<"grant-ended">>} = receive M2 -> M2 after 5000 -> timeout end,
     ok.
 
+a_slow_reader_gets_no_backlog_after_its_grant_ends(Config) ->
+    %% The client reads nothing until the grant is over, so most events are still waiting in the
+    %% router. What the sockets already hold has been sent; the rest must not follow it.
+    Socket = open_stream(Config, subscribe_body(ends_in(1500))),
+    _ = read_until(Socket, <<"event: subscribed">>, <<>>),
+    Big = binary:copy(<<"x">>, 100000),
+    Total = 120,
+    _ = [{ok, 1} = publish(?WORLD, {obj, [{<<"n">>, N}, {<<"big">>, Big}]})
+         || N <- lists:seq(1, Total)],
+    timer:sleep(1700),
+    Read = read_until(Socket, <<"grant-ended">>, <<>>),
+    true = length(binary:matches(Read, <<"event: delta">>)) < Total,
+    ok = gen_tcp:close(Socket),
+    ok.
+
+a_stream_whose_grant_ends_far_off_stays_open(_Config) ->
+    %% Longer than one Erlang timer can wait.
+    Consumer = collector(0),
+    Grant = {obj, [{<<"scope">>, ?GRANT}, {<<"expires_at">>, <<"+999999-12-31T00:00:00.000Z">>}]},
+    {ok, #{ref := Ref}} = apr_bus:subscribe(?WORLD, Grant, #{deliver_to => Consumer}),
+    Id = publish_delta(?WORLD, 1),
+    [Id] = await_ids(Consumer, 1),
+    ok = apr_bus:unsubscribe(Ref),
+    stop_collector(Consumer),
+    ok.
+
 %% --- ordering-independence and dangling references (delta L) ----------------
 
 redelivery_is_idempotent_and_arrival_order_is_irrelevant(_Config) ->
@@ -368,6 +398,18 @@ the_subscribe_endpoint_streams_server_sent_events(Config) ->
     {422, _} = post(Config, "/v1/subscribe",
                     <<"{\"topic\":\"nowhere\",\"grant\":\"subscribe:nowhere\"}">>, []),
 
+    %% A grant that has ended, or whose end cannot be read, in the body or in the header.
+    Presented = fun(End) ->
+                        apr_json:encode({obj, [{<<"scope">>, ?GRANT}, {<<"expires_at">>, End}]})
+                end,
+    Topic = <<"\"topic\":\"", ?WORLD/binary, "\"">>,
+    [begin
+         Body = <<"{", Topic/binary, ",\"grant\":", (iolist_to_binary(Presented(End)))/binary, "}">>,
+         {Status, _} = post(Config, "/v1/subscribe", Body, []),
+         {Status, _} = post(Config, "/v1/subscribe", <<"{", Topic/binary, "}">>,
+                            [{"X-Agora-Grant", binary_to_list(iolist_to_binary(Presented(End)))}])
+     end || {Status, End} <- [{403, <<"2026-01-01T00:00:00.000Z">>}, {422, <<"2999-01-01">>}]],
+
     Socket = open_stream(Config, <<"{\"topic\":\"world/sse\","
                                    "\"grant\":\"subscribe:world/sse\"}">>),
     Head = read_until(Socket, <<"event: subscribed">>, <<>>),
@@ -382,15 +424,16 @@ the_subscribe_endpoint_streams_server_sent_events(Config) ->
     ok = gen_tcp:close(Socket),
 
     %% A stream says why it closed when its grant ends.
-    {obj, Grant} = ends_in(500),
-    Ending = open_stream(Config, apr_json:encode({obj, [{<<"topic">>, ?WORLD},
-                                                        {<<"grant">>, {obj, Grant}}]})),
+    Ending = open_stream(Config, subscribe_body(ends_in(500))),
     Closed = read_until(Ending, <<"grant-ended">>, <<>>),
     true = binary:match(Closed, <<"event: closed">>) =/= nomatch,
     ok = gen_tcp:close(Ending),
     ok.
 
 %% --- helpers ---
+
+subscribe_body(Grant) ->
+    apr_json:encode({obj, [{<<"topic">>, ?WORLD}, {<<"grant">>, Grant}]}).
 
 %% A grant that ends this many milliseconds from now.
 ends_in(Ms) ->

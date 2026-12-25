@@ -40,7 +40,8 @@
 -define(TABLE, apr_bus_subscriptions).
 
 -type topic() :: binary().
--type registration() :: #{ref := binary(), pid := pid(), topic := topic()}.
+-type registration() :: #{ref := binary(), pid := pid(), topic := topic(),
+                          grant := apr_grant:grant()}.
 
 -export_type([topic/0, registration/0]).
 
@@ -258,7 +259,7 @@ handle_call({register, Topic, Grant, Opts}, _From, State) ->
             _ = erlang:monitor(process, Pid),
             true = ets:insert(?TABLE, {Topic, Ref, Pid}),
             #{subs := Subs, by_pid := ByPid} = State,
-            {reply, {ok, #{ref => Ref, pid => Pid, topic => Topic}},
+            {reply, {ok, #{ref => Ref, pid => Pid, topic => Topic, grant => Grant}},
              State#{subs := Subs#{Ref => {Topic, Pid}}, by_pid := ByPid#{Pid => Ref}}};
         Other ->
             {reply, {error, 422, reason_binary(Other)}, State}

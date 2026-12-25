@@ -50,8 +50,8 @@ subscribe(Payload, Req, State) ->
     Topic = apr_json:get(<<"topic">>, Payload),
     Grant = grant(Payload, Req),
     case apr_bus:subscribe(Topic, Grant, #{deliver_to => self()}) of
-        {ok, #{ref := Ref, topic := Registered}} ->
-            stream(Ref, Registered, Req, State);
+        {ok, #{ref := Ref, topic := Registered, grant := Held}} ->
+            stream(Ref, Registered, Req, State#{grant => Held});
         {error, Status, Message} ->
             %% Refused before a single event was delivered — the whole point of gating
             %% registration rather than filtering the stream.
@@ -80,10 +80,16 @@ stream(Ref, Topic, Req0, State) ->
 
 -spec info(term(), cowboy_req:req(), map()) ->
           {ok, cowboy_req:req(), map()} | {stop, cowboy_req:req(), map()}.
-info({kcb_event, _Ref, Envelope}, Req, State) ->
-    #{id := Id, kind := Kind, json := Json} = Envelope,
-    ok = cowboy_req:stream_events(
-           #{event => Kind, id => Id, data => apr_json:encode(Json)}, nofin, Req),
+info({kcb_event, _Ref, Envelope}, Req, #{grant := Grant} = State) ->
+    %% A client that reads slowly leaves events waiting here, and the grant may end meanwhile.
+    %% They are dropped then: the message that closes the stream is behind them.
+    case apr_grant:remaining(Grant) of
+        0 -> ok;
+        _Left ->
+            #{id := Id, kind := Kind, json := Json} = Envelope,
+            ok = cowboy_req:stream_events(
+                   #{event => Kind, id => Id, data => apr_json:encode(Json)}, nofin, Req)
+    end,
     {ok, Req, State};
 info({kcb_closed, Ref, Reason}, Req, State) ->
     Closed = {obj, [{<<"subscription">>, Ref},

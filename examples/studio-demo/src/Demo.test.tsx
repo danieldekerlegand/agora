@@ -75,5 +75,9 @@ describe('the demo page', () => {
     for (let n = 0; n < 60 && calls() === atOutage; n++) await pass(600);
     expect(calls()).not.toBe(atOutage);
     expect(down()).toBeNull();
+
+    // It keeps the last sixty, however long the page is open.
+    for (let n = 0; n < 60; n++) await pass(600);
+    expect(total()).toBe(60);
   });
 });
