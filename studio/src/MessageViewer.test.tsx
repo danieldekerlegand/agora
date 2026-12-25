@@ -60,6 +60,9 @@ describe('a long-lived page', () => {
     animator.snapshot(10);
     animator.accept([span('kept')], 20);
     expect(animator.snapshot(20)).toEqual([]);
+    animator.accept(null, 25);
+    animator.accept([span('kept')], 26);
+    expect(animator.snapshot(26)).toEqual([]);
     animator.accept([span('old'), span('kept')], 30);
     expect(animator.snapshot(30)).toHaveLength(1);
   });

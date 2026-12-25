@@ -167,7 +167,7 @@ export interface DeclaredLag {
  * vendor-with-drift-gates over koine, and the other three read koine's bytes rather than its
  * headers. A schema copy that waits with a held row has its own declaration, by content hash, in
  * `conformance/held-schemas.json` (since 2026-12-25; before that it stayed red). It ends when the
- * row does. The vocabulary mirror has no such hold. The KFT close is the worked example of how a
+ * first of its rows does. The vocabulary mirror has no such hold. The KFT close is the worked example of how a
  * mirror clears: the schema mirror (`scripts/regen-koine-schemas.mjs --check`) was red because
  * `finetune-job.schema.json` grew the `audio-text-to-text` token, and it went green **in the
  * change that made `MODALITIES` carry it** — never before. The vocabulary mirror

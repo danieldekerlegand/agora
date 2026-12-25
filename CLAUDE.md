@@ -170,8 +170,8 @@ when the mirror rots. **A `DECLARED_LAGS` entry greens the PIN gate and nothing 
 read koine's bytes rather than its `**Spec version:**` headers. A schema copy whose fold belongs to a
 held row waits with it by its own entry in `schemas/src/conformance/held-schemas.json`, which names
 the rows it waits for, the hash of the copy and the hash of the koine file **you read**. It is
-printed on every run and fails when koine changes the file again, when the copy is edited, and when
-its rows are no longer held. The TSVs have no such hold. Regenerating a copy on its own is the
+printed on every run and fails when koine changes the file again, when the copy is edited, and as
+soon as any of its rows is no longer held. The TSVs have no such hold. Regenerating a copy on its own is the
 failure the hold exists to prevent — a vendored schema admitting a token the implementation does
 not carry — so each mirror is regenerated **by** the change that closes its row, never before it.
 

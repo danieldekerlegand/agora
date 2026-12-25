@@ -108,7 +108,7 @@ describe(`agora's koine pins vs koine's own spec headers [${MODE}]`, () => {
   it.skipIf(koineSpecsDir !== null)('skips loudly on THIS host, which has no koine', () => {
     const { code, err } = runCli([]);
     expect(code).toBe(0); // never hard-fail a build that cannot satisfy the check...
-    expect(err).toBe(SKIP_NOTICE); // ...and never let it read as a pass.
+    expect(err.startsWith(SKIP_NOTICE)).toBe(true); // ...and never let it read as a pass.
   });
 });
 
@@ -124,7 +124,7 @@ describe('with no koine sibling, the gate skips loudly rather than passing', () 
 
   it('says SKIPPED, what went unchecked, and how to enforce it', () => {
     const { err } = runCli([], noKoine);
-    expect(err).toBe(SKIP_NOTICE);
+    expect(err.startsWith(SKIP_NOTICE)).toBe(true);
     expect(err).toContain('koine pin drift gate: SKIPPED');
     expect(err).toContain('schemas/src/versions.ts');
     expect(err).toContain('clone koine next to agora');

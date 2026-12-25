@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T06:11:16+00:00",
+  "updated": "2026-12-25T06:19:16+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -603,7 +603,7 @@
       "status": "todo",
       "category": "unblock",
       "source": "schemas/src/versions.ts DECLARED_LAGS",
-      "note": "Now against KINP 0.6.0: the activity kind, one §3.5 id grammar for reading and writing, the IRI form, and embedding_model checked. See DECLARED_LAGS.kinp."
+      "note": "Now against KINP 0.6.0: the activity kind, one §3.5 id grammar for reading and writing, the IRI form, and embedding_model checked. The pin moves in one change with KGP and KFT, whose schemas refer to each other. See DECLARED_LAGS.kinp."
     },
     {
       "wave": 3,
@@ -902,6 +902,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Messages kept flowing to a peer shown as down. All fixed but a CLAUDE.md mention of the new example, left to the operator."
+        },
+        {
+          "at": "2026-12-25T06:19:16+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "First pass. Four small points fixed: a jump on load, a list that reordered, a missing test, and a replay after a gap in the records."
         }
       ]
     },
@@ -1364,6 +1371,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Every statement checked against koine and the code; seven small points, all fixed."
+        },
+        {
+          "at": "2026-12-25T06:16:05+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A pin could move while its schema copies stayed held. Fixed with the rest."
         }
       ]
     },
@@ -1538,9 +1552,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 2,
-      "updatedAt": "2026-12-25T06:11:16+00:00",
-      "summary": "Held schema copies are in and make check is green again. The Studio demo review scored 8; its findings are fixed. Fresh reviews of both are running."
+      "round": 3,
+      "updatedAt": "2026-12-25T06:19:16+00:00",
+      "summary": "Hosted CI is green against koine 2dd5c96 and main is up to date. The Studio demo passed once at 9; the schema hold scored 8 and its gap is closed. Final reviews of both are running."
     }
   ]
 }

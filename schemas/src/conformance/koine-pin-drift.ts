@@ -328,8 +328,10 @@ export function main(
     specsDir = resolveSpecsDir();
   }
 
+  const copies = heldSchemasNotice();
   if (specsDir === null) {
     console.error(SKIP_NOTICE);
+    if (copies !== undefined) console.error(copies);
     return 0;
   }
 
@@ -346,7 +348,6 @@ export function main(
         held.map((one) => one.message).join('\n  '),
     );
   }
-  const copies = heldSchemasNotice();
   if (copies !== undefined) console.error(copies);
   if (drift.length > 0) {
     console.error(

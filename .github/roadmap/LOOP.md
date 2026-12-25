@@ -90,7 +90,7 @@ directly. The renderer's original lives in `chief/scripts/roadmap-tracker.mjs`; 
 
 - **Lane:** `agora-main`: one loop covers both the backlog and the UI wave (wave 6). The UI track opens once `merge-koine-catchup` and `ci-gates-for-real` are done: a UI judged against a red gate proves nothing.
 - **Gate:** `.chief/verify.sh` (roadmap truth → doc links → `make check`). Per-area gates are in CLAUDE.md.
-- **UI:** Studio: `npm run dev -w @agora/studio` (needs a config: paste one from `examples/local-inference/configs/*.studio.json` until `studio-demo-build` lands). Console: `npm run dev -w @agora/console` against a router on :8000. Judge at 1440×900 and 1100×720, light and dark (dark mode does not exist yet).
+- **UI:** Studio: `make studio-demo`, which serves it over sample data. Console: `npm run dev -w @agora/console` against a router on :8000. Judge at 1440×900 and 1100×720, light and dark (dark mode does not exist yet).
 - koine specifies, agora implements: a contract change is a proposal to koine (ADR + spec edit), never a local fork of the contract.
 - `merge-koine-catchup` first: nothing else is trustworthy while `make check` is red against koine HEAD.
 - Keep the Python router byte-for-byte as the Erlang router's executable spec until `python-router-retirement` is decided.

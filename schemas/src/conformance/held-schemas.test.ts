@@ -10,7 +10,7 @@ const hash = (text: string): string => createHash('sha256').update(text).digest(
 const held = { rows: ['kft'], copy: hash('old'), read: hash('new') };
 
 /** The verdict on our `copy` beside koine's `current`, under one hold and one held pin. */
-const verdict = (copy: string, current: string, hold: typeof held | undefined, lags = { kft: {} }) =>
+const verdict = (copy: string, current: string, hold: typeof held | undefined, lags: object = { kft: {} }) =>
   schemaCopyProblem('x.schema.json', bytes(copy), bytes(current), hold, lags);
 
 describe('a held schema copy', () => {
@@ -30,12 +30,14 @@ describe('a held schema copy', () => {
     expect(verdict('new', 'new', held)).toMatch(/delete its entry/);
   });
 
-  it('fails when none of its pins is held any more', () => {
-    expect(verdict('old', 'new', held, {} as { kft: object })).toMatch(/none of those pins/);
+  it('fails as soon as one of its pins moves, whatever else it waits for', () => {
+    const both = { ...held, rows: ['kinp', 'kft'] };
+    expect(verdict('old', 'new', both, { kinp: {}, kft: {} })).toBeUndefined();
+    expect(verdict('old', 'new', both, { kft: {} })).toMatch(/the kinp pin no longer is/);
   });
 
   it('is the only copy that may differ', () => {
-    expect(verdict('old', 'new', undefined)).toMatch(/not declared/);
+    expect(verdict('old', 'new', undefined)).toMatch(/regenerate it/);
     expect(verdict('new', 'new', undefined)).toBeUndefined();
   });
 

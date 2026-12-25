@@ -128,7 +128,7 @@ function main() {
     }
     if (drifted.length > 0) {
       console.error(
-        `koine schema copies are stale (to refresh them: npm run -w @agora/schemas regen:koine-schemas):\n  ${drifted.join('\n  ')}`,
+        `koine schema copies need attention:\n  ${drifted.join('\n  ')}`,
       );
       process.exit(1);
     }

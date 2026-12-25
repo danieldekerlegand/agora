@@ -110,7 +110,10 @@ function capabilityUsageOf(spans: readonly ExchangeRecord[], nodes: readonly Top
     if (!name || !advertisedCapability(span, nodes)) continue;
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
-  return [...counts].map(([capability, count]) => ({ capability, count }));
+  // By name, so the list keeps its order as old exchanges drop out of view.
+  return [...counts]
+    .map(([capability, count]) => ({ capability, count }))
+    .sort((a, b) => a.capability.localeCompare(b.capability));
 }
 
 function advertisedCapability(span: ExchangeRecord, nodes: readonly TopologyNode[]): Capability | undefined {

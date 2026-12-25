@@ -37,8 +37,9 @@ export class MessageAnimator {
   }
 
   accept(spans: readonly ExchangeRecord[] | null | undefined, startedAt: number): void {
+    if (!spans) return; // Nothing was read, which is not a reading of nothing.
     // Remember only what the host still supplies, or a long-lived page would remember every message.
-    const supplied = new Set((spans ?? []).map(correlationOf));
+    const supplied = new Set(spans.map(correlationOf));
     for (const id of this.seenIds) if (!supplied.has(id)) this.seenIds.delete(id);
     const projection = messagesOnTopology(spans, this.topology);
     for (const message of projection.messages) {

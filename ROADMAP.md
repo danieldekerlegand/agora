@@ -342,7 +342,7 @@ of it, and `make check-koine-pins` is that gate.
 **The candidate-version policy — track-current, ratified or candidate alike.** Stated in full next
 to the pins (`schemas/src/versions.ts`), summarized here because it governs every future row of this
 phase: each pin names the version in koine's spec header, whatever that spec's status is (all six are
-Candidate today), or **holds** with a `DECLARED_LAGS` entry saying what is missing — four do. A
+Candidate today), or **holds** with a `DECLARED_LAGS` entry saying what is missing — six do. A
 table pinned by status would state no rule at all, leaving nobody able to tell a decision from an oversight. The reasoning: koine
 publishes exactly one text per spec (a hold-at-ratified pin names a document no reader can
 retrieve); each candidate spec's re-ratification path *is* runtime work, so a commons that waits for

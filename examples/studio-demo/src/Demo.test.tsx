@@ -1,11 +1,14 @@
 import { messagesOnTopology, topologyOf } from '@agora/studio';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Demo } from './Demo.tsx';
 import { backbone, exchangeAt, PER_LOOK, probeAt, problems } from './sample.ts';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('the sample fabric', () => {
   it('is read from the sample config without a complaint', () => {
@@ -50,5 +53,22 @@ describe('the demo page', () => {
     const flow = screen.getByRole('region', { name: 'message flow' });
     expect((await within(flow).findAllByRole('button')).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.getAllByText(/^up$/).length).toBeGreaterThan(0));
+  });
+
+  it('shows no new message to a peer from the moment it reads as down', async () => {
+    vi.useFakeTimers();
+    render(<Demo />);
+    const analytics = () => screen.getByRole('region', { name: 'analytics dashboards' }).textContent;
+    const calls = () => /classify\.sentiment: (\d+)/.exec(analytics() ?? '')?.[1];
+    const total = () => Number(/(\d+) messages/.exec(analytics() ?? '')?.[1]);
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    for (let n = 0; n < 60 && !screen.queryByText('connection refused'); n++) await pass(600);
+    const [atOutage, before] = [calls(), total()];
+    expect(atOutage).toBeDefined();
+    for (let n = 0; n < 10; n++) await pass(600);
+    expect(screen.queryByText('connection refused')).not.toBeNull();
+    expect(calls()).toBe(atOutage);
+    expect(total()).toBeGreaterThan(before);
   });
 });
