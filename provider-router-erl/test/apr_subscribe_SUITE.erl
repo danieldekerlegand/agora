@@ -29,6 +29,8 @@
          a_slow_reader_gets_no_backlog_after_its_grant_ends/1,
          an_http2_client_gets_no_backlog_after_its_grant_ends/1,
          an_http2_client_is_sent_no_empty_frames/1,
+         streams_that_share_a_connection_do_not_delay_each_other_past_the_end/1,
+         a_backlog_is_dropped_at_once_when_the_grant_ends/1,
          a_stream_whose_grant_ends_far_off_stays_open/1,
          redelivery_is_idempotent_and_arrival_order_is_irrelevant/1,
          a_dangling_asset_reference_is_tolerated_and_fetched_lazily/1,
@@ -53,6 +55,8 @@ all() ->
      a_slow_reader_gets_no_backlog_after_its_grant_ends,
      an_http2_client_gets_no_backlog_after_its_grant_ends,
      an_http2_client_is_sent_no_empty_frames,
+     streams_that_share_a_connection_do_not_delay_each_other_past_the_end,
+     a_backlog_is_dropped_at_once_when_the_grant_ends,
      a_stream_whose_grant_ends_far_off_stays_open,
      redelivery_is_idempotent_and_arrival_order_is_irrelevant,
      a_dangling_asset_reference_is_tolerated_and_fetched_lazily,
@@ -285,6 +289,44 @@ an_http2_client_is_sent_no_empty_frames(Config) ->
     false = lists:member(0, Sizes),
     ok.
 
+streams_that_share_a_connection_do_not_delay_each_other_past_the_end(Config) ->
+    %% One stream's event can be stuck in the socket while another's is waiting to be written.
+    Grant = ends_in(3000),
+    {ok, #{ends_at := EndsAt} = Parsed} = apr_grant:parse(Grant),
+    {Socket, _} = http2_subscribe(Grant, Config),
+    ok = gen_tcp:send(Socket, http2_request(3, Grant)),
+    _ = read_until(Socket, <<"event: subscribed">>, <<>>),
+    ok = gen_tcp:send(Socket, [cow_http2:window_update(16#3fffffff),
+                               cow_http2:window_update(1, 16#3fffffff),
+                               cow_http2:window_update(3, 16#3fffffff)]),
+    1 = erlang:trace_pattern({ranch_tcp, send, 2}, true, []),
+    _ = erlang:trace(all, true, [call, timestamp]),
+    publish_big(4, 3000000),
+    timer:sleep(apr_grant:remaining(Parsed) + 1000),
+    ok = skip_until(Socket, <<"grant-ended">>, <<>>),
+    _ = erlang:trace(all, false, [call, timestamp]),
+    Sent = sends([]),
+    true = lists:any(fun({_At, Size}) -> Size > 1000000 end, Sent),
+    [] = [Send || {At, Size} = Send <- Sent, At > EndsAt + 500, Size > 1000],
+    ok = gen_tcp:close(Socket),
+    ok.
+
+a_backlog_is_dropped_at_once_when_the_grant_ends(Config) ->
+    %% Nothing but the end of the stream may follow, however much was waiting.
+    Grant = ends_in(2000),
+    {ok, Parsed} = apr_grant:parse(Grant),
+    {Socket, Head} = http2_subscribe(Grant, Config),
+    publish_big(1, 100000),
+    _ = [publish_delta(?WORLD, N) || N <- lists:seq(1, 500)],
+    timer:sleep(apr_grant:remaining(Parsed) + 300),
+    ok = open_window(Socket),
+    Read = read_until(Socket, <<"grant-ended">>, Head),
+    ok = gen_tcp:close(Socket),
+    %% The big event takes a few frames, and the close takes one.
+    true = length(data_sizes(Read)) < 20,
+    1 = length(binary:matches(Read, <<"event: delta">>)),
+    ok.
+
 %% The size of every DATA frame in what a server sent.
 data_sizes(<<Size:24, Type, _Flags, _Stream:32, _:Size/binary, Rest/binary>>) ->
     [Size || Type =:= 0] ++ data_sizes(Rest);
@@ -296,16 +338,18 @@ open_window(Socket) ->
     gen_tcp:send(Socket, [cow_http2:window_update(16#3fffffff),
                           cow_http2:window_update(1, 16#3fffffff)]).
 
-http2_subscribe(Grant, Config) ->
+http2_request(Stream, Grant) ->
     Body = iolist_to_binary(subscribe_body(Grant)),
     {Headers, _} = cow_hpack:encode([{<<":method">>, <<"POST">>}, {<<":scheme">>, <<"http">>},
                                      {<<":authority">>, <<"127.0.0.1">>},
                                      {<<":path">>, <<"/v1/subscribe">>}]),
+    [cow_http2:headers(Stream, nofin, Headers), cow_http2:data(Stream, fin, Body)].
+
+http2_subscribe(Grant, Config) ->
     {ok, Socket} = gen_tcp:connect("127.0.0.1", ?config(port, Config),
                                    [binary, {active, false}, {packet, raw}], 5000),
     ok = gen_tcp:send(Socket, [<<"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n">>, cow_http2:settings(#{}),
-                               cow_http2:headers(1, nofin, Headers),
-                               cow_http2:data(1, fin, Body)]),
+                               http2_request(1, Grant)]),
     {Socket, read_until(Socket, <<"event: subscribed">>, <<>>)}.
 
 publish_big(Count, Size) ->
