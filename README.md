@@ -10,9 +10,9 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**26 of 85 items done** — 48 todo · 1 in-progress · 1 review · 6 decision owed · 1 blocked · 2 parked · 26 done. *Updated 2026-12-25 06:41.*
+**27 of 85 items done** — 48 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 27 done. *Updated 2026-12-25 06:44.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="26 of 85 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="27 of 85 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -20,17 +20,17 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `studio-demo-build` | 5 | claude-code · cloud session | 2026-12-25 06:41 | The Studio demo's page stays still after a message is clicked. Its fifth and last review is running. The koine catch-up is up for the operator's review. Next: grant-expiry, then studio-wow. |
+| Backlog waves 2–4, then the UI track | ▶ active | `grant-expiry` | 0 | claude-code · cloud session | 2026-12-25 06:44 | The operator accepted the koine catch-up. The Studio demo's last review is running. Next: grant-expiry, then studio-wow. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
-**Recently done:** `held-schema-copies` (2026-12-25) · `registry-mapping-address` (2026-12-25) · `roadmap-reconcile` (2026-12-25) · `readme-status-stale` (2026-12-25) · `studio-endpoint-transports` (2026-12-25)
+**Recently done:** `koine-0-6-catchup` (2026-12-25) · `held-schema-copies` (2026-12-25) · `registry-mapping-address` (2026-12-25) · `roadmap-reconcile` (2026-12-25) · `readme-status-stale` (2026-12-25)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
 | 0 | Shipped | The last tasklists merged, kept as the record | <img src=".github/roadmap/wave-0.svg" width="220" alt="5 of 5"> 5 / 5 |
 | 1 | Decisions owed | Operator calls that gate later waves | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
-| 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="11 of 14"> 11 / 14 |
+| 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="12 of 14"> 12 / 14 |
 | 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="10 of 39"> 10 / 39 |
 | 4 | Replace hand-rolled parts | rosetta's adopt list: Hono, zod, OTP json, axum, csv | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 7"> 0 / 7 |
@@ -65,7 +65,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 2 | `trainer-unlabelled-input` | Trainer: an unlabelled base, pack or media input is skipped by the licence union, and all-unlabelled reads as public-domain<br>*Done when: an input with no licence counts as the most restrictive class at admission, a deployment's allowlist refuses it by name, and the model's lineage says a licence was missing instead of omitting it.* · rounds 7 → 6 → 8 → 9 → 9 | done | fix | found by agora-main (resolve.py union_license, licensing.py union_class) |
 | 2 | `litellm-extra-in-ci` | Run the Python router's 20 [litellm] tests somewhere: no gate installs the extra, so they always skip<br>*The operator sent it back for another review on 2026-12-25. The tests run in the gate and none skips. The last three fixes, for a key leak and ways past the ceiling, need a fresh review.* · rounds 6 → 6 → 4 → 6 → 6 | todo | fix | found by agora-main |
 | 2 | `ci-skip-check-test` | Test check-no-skips.mjs against one line per skip form; add a scheduled CI run so koine moving turns main red by itself<br>*Done when: each skip form the script claims to catch has a test that fails without it, and main is checked daily without a push.* · rounds 8 → 9 → 9 | done | fix | ci-gates-for-real round 5 |
-| 2 | `koine-0-6-catchup` | make check is red against koine again: koine merged new versions of all six specs on 2026-12-25<br>*Five rounds scored 7, 9, 8, 9, 8. make check passes against koine 2dd5c96, all six pins are held with reasons, and the seven schema copies are held with them. Every finding is fixed, but the last fix (claims_converge no longer passes when nobody made the claim) has not had a review of its own. No known gaps remain.* · rounds 7 → 9 → 8 → 9 → 8 | review | fix | hosted CI on 7a7930b |
+| 2 | `koine-0-6-catchup` | make check is red against koine again: koine merged new versions of all six specs on 2026-12-25<br>*Accepted by the operator on 2026-12-25 after five rounds (7, 9, 8, 9, 8). make check and hosted CI pass against koine 2dd5c96; all six pins are held with reasons, and the seven schema copies are held with them. The last fix, to claims_converge, had no review of its own.* · rounds 7 → 9 → 8 → 9 → 8 | done | fix | hosted CI on 7a7930b |
 | 3 | `kgp-0-7-licence-classes` | KGP 0.7: multi-class licence classifier and kgp:holdsLicenseClass (TS + Python)<br>*The licence part of KGP 0.8.1: a licence can be in several classes, from koine's policy file, in TypeScript and Python. See DECLARED_LAGS.kgp.* | todo | unblock | koine INT-8 |
 | 3 | `kinp-0-5-activity-kind` | KINP 0.5: add the activity kind; stop minting run/ spellings<br>*Now against KINP 0.6.0: the activity kind, one §3.5 id grammar for reading and writing, the IRI form, and embedding_model checked. The pin moves in one change with KGP and KFT, whose schemas refer to each other. See DECLARED_LAGS.kinp.* | todo | unblock | schemas/src/versions.ts DECLARED_LAGS |
 | 3 | `kmi-0-3-8` | KMI 0.4.0: activity spelling, §7.1(f) carrier, most-restrictive pairs, OTIO refusals<br>*Now against KMI 0.4.0. See DECLARED_LAGS.kmi.* | todo | unblock | ROADMAP koine-pins row |

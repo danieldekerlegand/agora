@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T06:41:10+00:00",
+  "updated": "2026-12-25T06:44:00+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1367,10 +1367,10 @@
       "wave": 2,
       "id": "koine-0-6-catchup",
       "title": "make check is red against koine again: koine merged new versions of all six specs on 2026-12-25",
-      "status": "review",
+      "status": "done",
       "category": "fix",
       "source": "hosted CI on 7a7930b",
-      "note": "Five rounds scored 7, 9, 8, 9, 8. make check passes against koine 2dd5c96, all six pins are held with reasons, and the seven schema copies are held with them. Every finding is fixed, but the last fix (claims_converge no longer passes when nobody made the claim) has not had a review of its own. No known gaps remain.",
+      "note": "Accepted by the operator on 2026-12-25 after five rounds (7, 9, 8, 9, 8). make check and hosted CI pass against koine 2dd5c96; all six pins are held with reasons, and the seven schema copies are held with them. The last fix, to claims_converge, had no review of its own.",
       "rounds": [
         {
           "at": "2026-12-25T02:31:29+00:00",
@@ -1407,7 +1407,8 @@
           "majors": 1,
           "note": "The schema hold is right. claims_converge passed when nobody had made the claim; fixed, with a test."
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T06:44:00+00:00"
     },
     {
       "wave": 3,
@@ -1584,13 +1585,13 @@
     {
       "id": "agora-main",
       "status": "active",
-      "item": "studio-demo-build",
+      "item": "grant-expiry",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 5,
-      "updatedAt": "2026-12-25T06:41:10+00:00",
-      "summary": "The Studio demo's page stays still after a message is clicked. Its fifth and last review is running. The koine catch-up is up for the operator's review. Next: grant-expiry, then studio-wow."
+      "round": 0,
+      "updatedAt": "2026-12-25T06:44:00+00:00",
+      "summary": "The operator accepted the koine catch-up. The Studio demo's last review is running. Next: grant-expiry, then studio-wow."
     }
   ]
 }
