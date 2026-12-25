@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { correlationOf, durationMs as exchangeDurationMs, type ExchangeRecord } from '../../console/src/kcs/exchange.ts';
+import { clockTime, namesIn, took } from './format.ts';
 import { messagesOnTopology, type TopologyMessage } from './messages.ts';
 import type { Topology } from './topology.ts';
 
 const wallClock = () => Date.now();
-const EMPTY_SPANS: readonly ExchangeRecord[] = [];
+/** How many messages the list goes back. */
+const LISTED = 50;
 
 export interface MessageAnimation {
   message: TopologyMessage;
@@ -41,14 +43,19 @@ export class MessageAnimator {
     // Remember only what the host still supplies, or a long-lived page would remember every message.
     const supplied = new Set(spans.map(correlationOf));
     for (const id of this.seenIds) if (!supplied.has(id)) this.seenIds.delete(id);
-    const projection = messagesOnTopology(spans, this.topology);
-    for (const message of projection.messages) {
+    // A backlog plays its newest on each connection, not all of it at once.
+    const newest = new Map<TopologyMessage['edge'], TopologyMessage>();
+    for (const message of messagesOnTopology(spans, this.topology).messages) {
       const span = message.span as object;
       const id = correlationOf(message.span);
       if (id ? this.seenIds.has(id) : this.seenSpans.has(span)) continue;
       if (id) this.seenIds.add(id);
       else this.seenSpans.add(span);
-      this.active.set(id ?? `message-${this.sequence++}`, { message, startedAt });
+      newest.set(message.edge, message);
+    }
+    for (const message of newest.values()) {
+      const id = correlationOf(message.span) ?? `message-${this.sequence++}`;
+      this.active.set(id, { message, startedAt });
     }
   }
 
@@ -66,8 +73,6 @@ export class MessageAnimator {
 export interface MessageViewerProps {
   topology: Topology;
   spans?: readonly ExchangeRecord[] | null;
-  durationMs?: number;
-  now?: () => number;
 }
 
 type InspectableSpan = ExchangeRecord & {
@@ -89,33 +94,58 @@ function payloadText(payload: unknown): string {
   }
 }
 
-function MessageInspector({ message }: { message: TopologyMessage }) {
-  const { edge, span } = message;
+function MessageInspector({
+  message: { edge, span },
+  name,
+  onClose,
+}: {
+  message: TopologyMessage;
+  name: (identity: string) => string;
+  onClose: () => void;
+}) {
+  const duration = exchangeDurationMs(span);
   return (
     <aside className="studio-message-inspector" aria-label="message payload inspector">
-      <h3>selected message</h3>
+      <div className="studio-chosen-head">
+        <h3>
+          {name(edge.from)} → {name(edge.to)}
+        </h3>
+        <button type="button" className="studio-close" aria-label="Close message" onClick={onClose}>
+          ×
+        </button>
+      </div>
       <dl>
-        <div>
-          <dt>direction</dt>
-          <dd>{edge.from} → {edge.to}</dd>
-        </div>
-        <div>
-          <dt>transport</dt>
-          <dd>{edge.transport ?? 'not reported'}</dd>
-        </div>
-        <div>
-          <dt>timing</dt>
-          <dd>
-            {span.started_at ?? 'start not reported'}
-            {exchangeDurationMs(span) === undefined ? '' : ` · ${exchangeDurationMs(span)}ms`}
-          </dd>
-        </div>
-        <div>
-          <dt>payload</dt>
-          <dd><pre>{payloadText(payloadOf(span))}</pre></dd>
-        </div>
+        <Fact name="Asked for">{span.capability?.name ?? 'not reported'}</Fact>
+        <Fact name="Outcome">
+          {span.status}
+          {span.status_detail ? `: ${span.status_detail}` : ''}
+        </Fact>
+        <Fact name="Took">{duration === undefined ? 'not reported' : took(duration)}</Fact>
+        <Fact name="Over">{edge.transport ?? 'not reported'}</Fact>
+        <Fact name="Started">
+          <span className="identity">{span.started_at ?? 'not reported'}</span>
+        </Fact>
+        <Fact name="Trace">
+          <span className="identity">{correlationOf(span) ?? 'not reported'}</span>
+        </Fact>
+        <Fact name="Payload">
+          {payloadOf(span) === undefined ? (
+            'not included in telemetry'
+          ) : (
+            <pre tabIndex={0}>{payloadText(payloadOf(span))}</pre>
+          )}
+        </Fact>
       </dl>
     </aside>
+  );
+}
+
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt>{name}</dt>
+      <dd>{children}</dd>
+    </div>
   );
 }
 
@@ -149,50 +179,92 @@ export function useMessageAnimation(
   return animations;
 }
 
-export function MessageViewer({
-  topology,
-  spans = EMPTY_SPANS,
-  durationMs,
-  now,
-}: MessageViewerProps) {
-  const options: MessageAnimatorOptions & { now?: () => number } = {};
-  if (durationMs !== undefined) options.durationMs = durationMs;
-  if (now !== undefined) options.now = now;
-  const animations = useMessageAnimation(spans, topology, options);
+/** Whether two readings are of one message. A host may read its records afresh each time. */
+function isSame(a: TopologyMessage, b: TopologyMessage | null | undefined): boolean {
+  const id = correlationOf(a.span);
+  return a.span === b?.span || (id !== undefined && id === (b && correlationOf(b.span)));
+}
+
+/**
+ * What crossed the fabric, newest first.
+ *
+ * The list holds still while somebody points at it or tabs through it: a row that moves away as it
+ * is clicked cannot be read.
+ */
+export function MessageViewer({ topology, spans }: MessageViewerProps) {
+  const latest = messagesOnTopology(spans, topology).messages.slice(-LISTED).reverse();
+  const [held, setHeld] = useState<readonly TopologyMessage[] | null>(null);
   const [selected, setSelected] = useState<TopologyMessage | null>(null);
+  const name = namesIn(topology);
+
+  const shown = held ?? latest;
+  const reached = latest.findIndex((message) => isSame(message, shown[0]));
+  const missed = reached < 0 ? latest.length : reached;
+  const hold = () => setHeld((before) => before ?? latest);
 
   return (
-    <section className="studio-messages" aria-label="message flow">
-      <h2>message flow</h2>
-      {animations.length === 0 ? (
-        <p className="studio-none">no messages in flight</p>
+    <section
+      className="studio-panel studio-messages"
+      id="studio-messages"
+      aria-label="message flow"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setHeld(null);
+      }}
+    >
+      <div className="studio-panel-head">
+        <h2>Messages</h2>
+        {held ? (
+          <p className="studio-held">Paused{missed > 0 ? ` · ${missed} new` : ''}</p>
+        ) : null}
+      </div>
+      {shown.length === 0 ? (
+        <p className="studio-none">
+          No messages yet. They appear here as your participants call each other.
+        </p>
       ) : (
-        <ul aria-live="polite">
-          {animations.map(({ message, progress }, index) => (
-            <li
-              className="studio-message"
-              data-edge={`${message.edge.from}→${message.edge.to}`}
-              data-progress={progress}
-              key={correlationOf(message.span) ?? `message-${index}`}
-            >
-              <button
-                type="button"
-                className="studio-message-select"
-                aria-label={`inspect message ${correlationOf(message.span) ?? index + 1}`}
-                onClick={() => setSelected(message)}
+        <ul
+          aria-label="messages, newest first"
+          onPointerEnter={hold}
+          onPointerLeave={(event) => {
+            if (!event.currentTarget.contains(document.activeElement)) setHeld(null);
+          }}
+          onFocus={hold}
+        >
+          {shown.map((message, index) => {
+            const { edge, span } = message;
+            const duration = exchangeDurationMs(span);
+            return (
+              <li
+                key={correlationOf(span) ?? `${span.started_at ?? 'message'}-${shown.length - index}`}
+                data-edge={`${edge.from}→${edge.to}`}
               >
-                <span
-                  className="studio-message-packet"
-                  style={{ left: `${progress * 100}%` }}
-                />
-                <span className="identity">{message.edge.from}</span> →{' '}
-                <span className="identity">{message.edge.to}</span>
-              </button>
-            </li>
-          ))}
+                <button
+                  type="button"
+                  className="studio-message"
+                  aria-pressed={isSame(message, selected)}
+                  onClick={() => setSelected(message)}
+                >
+                  <span className="studio-message-ends">
+                    {name(edge.from)} → {name(edge.to)}
+                  </span>{' '}
+                  <span className="studio-number">
+                    {duration === undefined ? '' : took(duration)}
+                  </span>{' '}
+                  <span className="identity">{span.capability?.name ?? span.verb ?? 'message'}</span>{' '}
+                  {span.status === 'ok' ? (
+                    <span className="studio-time">{clockTime(span.started_at)}</span>
+                  ) : (
+                    <span className={`studio-outcome studio-outcome-${span.status}`}>{span.status}</span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
-      {selected ? <MessageInspector message={selected} /> : null}
+      {selected ? (
+        <MessageInspector message={selected} name={name} onClose={() => setSelected(null)} />
+      ) : null}
     </section>
   );
 }

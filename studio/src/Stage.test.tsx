@@ -2,7 +2,7 @@
  * What the stage shows for a backbone — the empty first-run state, and a cast that is exactly
  * the data the caller passed in.
  */
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { Stage } from './Stage.tsx';
@@ -42,14 +42,27 @@ describe('a configured stage', () => {
     expect(listed[1]).toContain('example:service:beta');
   });
 
-  it('draws the links between them as observed facts, not as controls', () => {
+  it('draws the links between them as observed facts, and offers only a closer look', () => {
     render(<Stage backbone={backbone} />);
     const edges = within(screen.getByRole('list', { name: 'connections' }))
       .getAllByRole('listitem')
       .map((edge) => edge.textContent ?? '');
     expect(edges).toHaveLength(1);
     expect(edges[0]).toContain('a2a');
-    expect(screen.queryAllByRole('button')).toEqual([]);
+    // One button for each participant, which picks what the page shows. None acts on the fabric.
+    const [alpha, beta, ...more] = screen.getAllByRole('button');
+    expect(more).toEqual([]);
     expect(screen.queryAllByRole('link')).toEqual([]);
+
+    fireEvent.click(beta!);
+    const chosen = screen.getByRole('region', { name: 'selected participant' });
+    expect(chosen.textContent).toContain('Called byAlpha');
+    expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('example:service:beta');
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'example:agent:alpha' } });
+    expect(alpha?.getAttribute('aria-pressed')).toBe('true');
+    expect(chosen.textContent).toContain('Callsexample:service:beta');
+    fireEvent.click(alpha!);
+    expect(screen.queryByRole('region', { name: 'selected participant' })).toBeNull();
   });
 });

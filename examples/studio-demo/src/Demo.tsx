@@ -13,13 +13,17 @@ import {
 } from './sample.ts';
 
 /** How often something crosses the fabric. */
-const EVERY_MS = 600;
+const EVERY_MS = 1200;
+/** How many had already crossed when the page opened. */
+const BEFORE = 20;
 /** How many exchanges stay in view of the analytics. */
 const KEEP = 60;
 
 export function Demo() {
-  const [exchanges, setExchanges] = useState<readonly Exchange[]>(() => [exchangeAt(0, Date.now())]);
-  const [count, setCount] = useState(1);
+  const [exchanges, setExchanges] = useState<readonly Exchange[]>(() =>
+    Array.from({ length: BEFORE }, (_, n) => exchangeAt(n, Date.now() - (BEFORE - 1 - n) * EVERY_MS)),
+  );
+  const [count, setCount] = useState(BEFORE);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -35,10 +39,12 @@ export function Demo() {
 
   return (
     <>
-      <p className="demo-banner" role="note">
-        <strong>Sample data.</strong> These participants are made up and nothing is running. Studio
-        itself ships empty and draws the fabric you describe to it.
-      </p>
+      <aside className="demo-banner" aria-label="about this page">
+        <p role="note">
+          <strong>Sample data.</strong> These participants are made up and nothing is running. Studio
+          itself ships empty and draws the fabric you describe to it.
+        </p>
+      </aside>
       <App backbone={backbone} cards={cards} problems={problems} monitor={monitor} spans={exchanges} />
     </>
   );

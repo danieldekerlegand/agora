@@ -1,22 +1,10 @@
 .demo-banner {
-  margin: 0;
-  padding: 0.6rem 1.5rem;
-  background: #fff4cc;
-  color: #4a3a00;
-  font: 0.85rem/1.4 system-ui, sans-serif;
+  padding: 0.5rem 1.5rem;
+  background: var(--warn-soft);
+  color: var(--text);
+  font: 0.8125rem/1.45 var(--sans);
 }
 
-/* Its full height from the start, so the first messages do not push the page down. */
-.studio-analytics {
-  min-height: 29rem;
-}
-
-@media (max-width: 62rem) {
-  .studio-analytics {
-    min-height: 34rem;
-  }
-}
-
-body {
+.demo-banner p {
   margin: 0;
 }

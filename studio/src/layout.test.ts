@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+
+import { layoutOf, pathOf, pointAlong } from './layout.ts';
+import { topologyOf } from './topology.ts';
+
+function fabric(links: string, alone: string[] = []) {
+  const connections = links.split(' ').filter(Boolean).map((link) => {
+    const [from = '', to = ''] = link.split('>');
+    return { from, to };
+  });
+  const ids = [...new Set([...connections.flatMap(({ from, to }) => [from, to]), ...alone])];
+  return topologyOf({ observed: { participants: ids.map((identity) => ({ identity })), connections } });
+}
+
+describe('layoutOf', () => {
+  it('puts a caller left of whoever it calls, however the calls are listed', () => {
+    const { cards } = layoutOf(fabric('b>c a>b a>c'), 900);
+    expect(cards.get('a')!.x).toBeLessThan(cards.get('b')!.x);
+    expect(cards.get('b')!.x).toBeLessThan(cards.get('c')!.x);
+  });
+
+  it('never runs a line behind a card, or lays one card on another', () => {
+    const { card, cards, routes } = layoutOf(fabric('a>b a>c a>d a>e b>e e>f a>f'), 900);
+    const boxes = [...cards.values()];
+    const over = (x: number, y: number) =>
+      boxes.some((box) => x > box.x + 1 && x < box.x + card.width - 1 && y > box.y && y < box.y + card.height);
+    for (const route of routes) {
+      for (let step = 0; step <= 50; step++) {
+        const { x, y } = pointAlong(route, step / 50);
+        expect(over(x, y)).toBe(false);
+      }
+    }
+    expect(new Set(boxes.map(({ x, y }) => `${x},${y}`)).size).toBe(boxes.length);
+  });
+
+  it('copes with calls in a circle, a call to itself, and a participant nobody calls', () => {
+    const { cards, routes } = layoutOf(fabric('a>b b>a c>c', ['d']), 900);
+    expect([...cards.keys()].sort()).toEqual(['a', 'b', 'c', 'd']);
+    for (const route of routes) expect(pathOf(route)).toMatch(/^M[\d.]+ [\d.]+C[^NaN]+$/);
+  });
+
+  it('uses the room it has, and asks for more than it has rather than squeeze', () => {
+    expect(layoutOf(fabric('a>b'), 900).width).toBe(900);
+    expect(layoutOf(fabric('a>b b>c c>d'), 300).width).toBeGreaterThan(4 * 172);
+  });
+
+  it('draws nothing for an empty fabric', () => {
+    expect(layoutOf(fabric(''), 900).routes).toEqual([]);
+  });
+});
+
+describe('pointAlong', () => {
+  it('goes from the caller to the callee', () => {
+    const { card, cards, routes } = layoutOf(fabric('a>b b>c a>c'), 900);
+    const [from, to] = [cards.get('a')!, cards.get('c')!];
+    const route = routes[2]!;
+    expect(pointAlong(route, 0)).toEqual({ x: from.x + card.width, y: from.y + card.height / 2 });
+    expect(pointAlong(route, 1)).toEqual({ x: to.x, y: to.y + card.height / 2 });
+    expect(pointAlong(route, 0.5).x).toBeGreaterThan(from.x + card.width);
+  });
+});

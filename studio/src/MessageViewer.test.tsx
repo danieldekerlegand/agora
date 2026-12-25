@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
-import { MessageAnimator, MessageViewer } from './MessageViewer.tsx';
+import { MessageAnimator, MessageViewer, useMessageAnimation } from './MessageViewer.tsx';
+import { TopologyGraph } from './TopologyGraph.tsx';
 import { topologyOf } from './topology.ts';
 
 const graph = topologyOf({
@@ -68,63 +69,106 @@ describe('a long-lived page', () => {
   });
 });
 
-describe('MessageViewer', () => {
+describe('messages on the map', () => {
+  const packets = () => document.querySelectorAll('.studio-lines .studio-packet');
+
   it('plays a message that arrived before the graph had its connection', () => {
     const spans = [span('early')];
-    const { rerender } = render(<MessageViewer topology={{ nodes: [], edges: [] }} spans={spans} />);
-    expect(screen.queryByRole('listitem')).toBeNull();
-    rerender(<MessageViewer topology={graph} spans={spans} />);
-    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    const { rerender } = render(<TopologyGraph topology={{ nodes: [], edges: [] }} spans={spans} />);
+    expect(packets()).toHaveLength(0);
+    rerender(<TopologyGraph topology={graph} spans={spans} />);
+    expect(packets()).toHaveLength(1);
   });
 
   it('plays each message once, however often the page redraws or the graph is read again', () => {
     let clock = 1_000;
-    const again = () => ({ nodes: [...graph.nodes], edges: [...graph.edges] });
-    const view = (spans: ExchangeRecord[]) => (
-      <MessageViewer topology={again()} spans={spans} durationMs={100} now={() => clock} />
+    const options = { durationMs: 100, now: () => clock };
+    const readAgain = (...ids: string[]) => ({
+      spans: ids.map((id) => span(id)),
+      topology: { nodes: [...graph.nodes], edges: [...graph.edges] },
+    });
+    const { result, rerender } = renderHook(
+      ({ spans, topology }) => useMessageAnimation(spans, topology, options),
+      { initialProps: readAgain('first') },
     );
-    const { rerender } = render(view([span('first')]));
+    const flying = () =>
+      result.current.map(({ message, progress }) => [message.span.trace?.trace_id, progress]);
     clock = 1_050;
-    rerender(view([span('first'), span('second')]));
-    const progress = screen.getAllByRole('listitem').map((item) => item.dataset.progress);
-    expect(progress).toEqual(['0.5', '0']);
-    const packets = document.querySelectorAll<HTMLElement>('.studio-message-packet');
-    expect([...packets].map(({ style }) => style.left)).toEqual(['50%', '0%']);
-    const [, second] = screen.getAllByRole('button');
+    rerender(readAgain('first', 'second'));
+    expect(flying()).toEqual([
+      ['first', 0.5],
+      ['second', 0],
+    ]);
     clock = 1_120;
-    rerender(view([span('first'), span('second'), span('third')]));
-    const flying = screen.getAllByRole('button').map((item) => item.getAttribute('aria-label'));
-    expect(flying).toEqual(['inspect message second', 'inspect message third']);
-    // The same element, or a click under way on it would be lost.
-    expect(screen.getAllByRole('button')[0]).toBe(second);
+    rerender(readAgain('first', 'second', 'third'));
+    expect(flying()).toEqual([
+      ['second', 0.7],
+      ['third', 0],
+    ]);
   });
 
-  it('shows an in-flight message on the mapped edge and stays idle without telemetry', () => {
-    const { unmount } = render(
-      <MessageViewer topology={graph} spans={[span('first')]} now={() => 2_000} />,
-    );
-    expect(screen.getByRole('listitem').getAttribute('data-edge')).toBe('caller→provider');
+  it('plays only the newest of a backlog on each connection', () => {
+    render(<TopologyGraph topology={graph} spans={[span('a'), span('b'), span('c')]} />);
+    expect(packets()).toHaveLength(1);
+  });
+});
 
-    unmount();
-    render(<MessageViewer topology={graph} now={() => 2_000} />);
-    expect(screen.getByText('no messages in flight')).toBeTruthy();
-    expect(screen.queryByRole('complementary', { name: 'message payload inspector' })).toBeNull();
+describe('MessageViewer', () => {
+  const traces = () => {
+    const seen = [];
+    for (const row of screen.queryAllByRole('button', { name: /caller → provider/ })) {
+      fireEvent.click(row);
+      const inspector = screen.getByRole('complementary', { name: 'message payload inspector' });
+      seen.push(/Trace(.*)Payload/.exec(inspector.textContent ?? '')?.[1]);
+    }
+    return seen;
+  };
+
+  it('lists what crossed the fabric, newest first, and says when nothing has', () => {
+    const { rerender } = render(<MessageViewer topology={graph} />);
+    expect(screen.getByText(/no messages yet/i)).toBeTruthy();
+    expect(screen.queryByRole('complementary')).toBeNull();
+
+    rerender(<MessageViewer topology={graph} spans={[span('first'), span('second')]} />);
+    expect(screen.getAllByRole('listitem')[0]?.getAttribute('data-edge')).toBe('caller→provider');
+    expect(traces()).toEqual(['second', 'first']);
+  });
+
+  it('holds still under a pointer, counts what it is holding back, and then catches up', () => {
+    const view = (...ids: string[]) => (
+      <MessageViewer topology={graph} spans={ids.map((id) => span(id))} />
+    );
+    const { rerender } = render(view('first'));
+    const list = screen.getByRole('list', { name: 'messages, newest first' });
+    fireEvent.pointerEnter(list);
+    rerender(view('first', 'second', 'third'));
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText('Paused · 2 new')).toBeTruthy();
+    fireEvent.pointerLeave(list);
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByText(/paused/i)).toBeNull();
+  });
+
+  it('says so on the row when a call did not work', () => {
+    render(<MessageViewer topology={graph} spans={[{ ...span('no'), status: 'refused' }]} />);
+    expect(screen.getByRole('listitem').textContent).toContain('refused');
   });
 
   it('shows the selected span payload and metadata without fabricating a payload', () => {
-    const { unmount } = render(
-      <MessageViewer topology={graph} spans={[span('inspect', { prompt: 'hello' })]} now={() => 2_000} />,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'inspect message inspect' }));
-
+    render(<MessageViewer topology={graph} spans={[span('bare'), span('full', { prompt: 'hello' })]} />);
+    const [full, bare] = screen.getAllByRole('button', { name: /caller → provider/ });
+    fireEvent.click(full!);
     const inspector = screen.getByRole('complementary', { name: 'message payload inspector' });
     expect(inspector.textContent).toContain('caller → provider');
     expect(inspector.textContent).toContain('a2a');
     // KGP §3.2's fixed form, which §9(b) reuses rather than re-minting: UTC, `Z`, milliseconds.
     expect(inspector.textContent).toContain('2026-08-21T19:00:00.000Z');
-    expect(inspector.textContent).toContain('42ms');
+    expect(inspector.textContent).toContain('42 ms');
     expect(inspector.textContent).toContain('"prompt": "hello"');
-    unmount();
+
+    fireEvent.click(bare!);
+    expect(inspector.textContent).toContain('not included in telemetry');
+    fireEvent.click(screen.getByRole('button', { name: 'Close message' }));
+    expect(screen.queryByRole('complementary')).toBeNull();
   });
 });

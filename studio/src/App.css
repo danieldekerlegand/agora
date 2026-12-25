@@ -1,538 +1,1087 @@
-/* The shell's own frame. Views bring their own styling; this file only lays out the stage. */
+/* Every colour on the page is one of these. Light first; dark is chosen, not inverted. */
+:root {
+  color-scheme: light;
+  --page: #f5f6f8;
+  --surface: #ffffff;
+  --sunken: #f5f6f8;
+  --line: #e2e5ea;
+  --line-strong: #a9b1bd;
+  --text: #14171c;
+  --text-quiet: #555d6a;
+  --accent: #1f62d0;
+  --accent-soft: #e4edfc;
+  --good: #147a3e;
+  --good-soft: #dff3e6;
+  --warn: #8f5400;
+  --warn-soft: #fdf0d5;
+  --bad: #c0291f;
+  --bad-soft: #fde7e5;
+  --shadow: 0 1px 2px rgb(20 23 28 / 6%);
+  --sans: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0c0e11;
+  --surface: #14171b;
+  --sunken: #0f1215;
+  --line: #262b32;
+  --line-strong: #5b6573;
+  --text: #edeff2;
+  --text-quiet: #a2abb8;
+  --accent: #7db0ff;
+  --accent-soft: #1a2940;
+  --good: #4fca7c;
+  --good-soft: #13301f;
+  --warn: #e8b04b;
+  --warn-soft: #33270f;
+  --bad: #ff8379;
+  --bad-soft: #3b1a18;
+  --shadow: none;
+}
+
+/* The same again for whoever left the choice to their system. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --page: #0c0e11;
+    --surface: #14171b;
+    --sunken: #0f1215;
+    --line: #262b32;
+    --line-strong: #5b6573;
+    --text: #edeff2;
+    --text-quiet: #a2abb8;
+    --accent: #7db0ff;
+    --accent-soft: #1a2940;
+    --good: #4fca7c;
+    --good-soft: #13301f;
+    --warn: #e8b04b;
+    --warn-soft: #33270f;
+    --bad: #ff8379;
+    --bad-soft: #3b1a18;
+    --shadow: none;
+  }
+}
+
+html {
+  scroll-padding-top: 4.5rem;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+}
+
 .studio {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  font-family: system-ui, sans-serif;
+  background: var(--page);
+  color: var(--text);
+  font: 0.875rem/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
 }
 
+.studio *,
+.studio *::before {
+  box-sizing: border-box;
+}
+
+.studio :is(h1, h2, h3, p, ul, dl, dd, pre) {
+  margin: 0;
+  padding: 0;
+}
+
+.studio ul {
+  list-style: none;
+}
+
+.studio :is(button, select) {
+  color: inherit;
+  font: inherit;
+}
+
+.studio button {
+  cursor: pointer;
+}
+
+.studio a {
+  color: var(--accent);
+}
+
+.studio :is(a, button, select, summary, pre, .studio-table):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.studio-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.studio .identity {
+  color: var(--text-quiet);
+  font: 0.75rem/1.4 var(--mono);
+}
+
+.studio-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-note,
+.studio-none {
+  color: var(--text-quiet);
+}
+
+/* Header */
+
 .studio-header {
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid #d8d8d8;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 3.5rem;
+  padding: 0 1.5rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.studio-mark {
+  width: 1.5rem;
+  fill: var(--accent);
+  stroke: var(--accent);
+  stroke-width: 1.5;
 }
 
 .studio-header h1 {
-  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.studio-header nav {
+  display: flex;
+  gap: 0.25rem;
+  height: 100%;
+  margin-left: 1.25rem;
+}
+
+.studio-header nav a {
+  display: flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  border-bottom: 2px solid transparent;
+  color: var(--text-quiet);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.studio-header nav a:hover {
+  color: var(--text);
+}
+
+.studio-header nav a:focus-visible {
+  outline-offset: -4px;
+}
+
+.studio-header nav a[aria-current] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.studio-theme {
+  margin-left: auto;
+}
+
+.studio-theme,
+.studio-spec-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-quiet);
+}
+
+.studio select {
+  max-width: 20rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* Page */
+
+.studio-stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  max-width: 100rem;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 2rem;
+}
+
+.studio-panel,
+.studio-tile {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.studio-panel {
+  min-width: 0;
+}
+
+.studio-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.studio-panel-head h2 {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.studio-panel-head p {
+  color: var(--text-quiet);
+  font-size: 0.8125rem;
+}
+
+.studio-panel > .studio-none {
+  padding: 1rem;
+}
+
+.studio-columns-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  gap: 1rem;
+}
+
+.studio-live {
+  grid-template-rows: minmax(0, 1fr);
+  height: clamp(31rem, 100vh - 20rem, 38rem);
+}
+
+.studio-detail {
+  align-items: start;
+}
+
+/* Headline numbers */
+
+.studio-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.studio-tile {
+  position: relative;
+  padding: 0.75rem 1rem;
+}
+
+.studio-tile h2 {
+  color: var(--text-quiet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.studio-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+
+.studio-tile-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  color: var(--text-quiet);
+  font-size: 0.8125rem;
+}
+
+.studio-tile-more strong {
+  font-weight: 600;
+}
+
+.studio-sparkline {
+  position: absolute;
+  top: 0.9rem;
+  right: 1rem;
+  width: 6.25rem;
+}
+
+.studio-sparkline polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+/* Status */
+
+.studio-status-icon {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  fill: currentcolor;
+}
+
+.studio-is-up {
+  color: var(--good);
+}
+
+.studio-is-degraded {
+  color: var(--warn);
+}
+
+.studio-is-down {
+  color: var(--bad);
+}
+
+.studio-is-unknown,
+.studio-is-unwatchable {
+  color: var(--text-quiet);
+}
+
+/* Map */
+
+.studio-graph {
+  display: flex;
+  flex-direction: column;
+}
+
+.studio-table,
+.studio-canvas {
+  position: relative;
+}
+
+.studio-canvas {
+  display: flex;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  background: var(--sunken) radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 20px 20px;
+}
+
+.studio-drawing {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+
+.studio-lines {
+  position: absolute;
+  inset: 0;
+}
+
+.studio-line {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+
+.studio-line-down {
+  stroke: var(--bad);
+  stroke-dasharray: 5 4;
+}
+
+.studio-line-degraded {
+  stroke: var(--warn);
+}
+
+marker.studio-line-rest {
+  fill: var(--line-strong);
+}
+
+marker.studio-line-down {
+  fill: var(--bad);
+}
+
+marker.studio-line-degraded {
+  fill: var(--warn);
+}
+
+.studio-packet {
+  fill: var(--accent);
+  stroke: var(--sunken);
+  stroke-width: 2;
+}
+
+.studio-packet-failed {
+  fill: var(--bad);
+}
+
+.studio-line-label {
+  position: absolute;
+  padding: 0 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text-quiet);
+  font: 0.6875rem/1.45 var(--mono);
+  transform: translate(-50%, -50%);
+}
+
+.studio-node {
+  position: absolute;
+}
+
+.studio-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: left;
+}
+
+button.studio-card:hover {
+  border-color: var(--accent);
+}
+
+button.studio-card[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.studio-card-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.studio-card-name .label {
+  font-weight: 600;
+}
+
+.studio-card-name .label,
+.studio-card-more {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-card-more .state {
+  color: var(--text-quiet);
+  font-size: 0.8125rem;
+}
+
+.studio-line,
+.studio-line-label {
+  transition: opacity 0.15s;
+}
+
+:is(.studio-line, .studio-line-label)[data-faded='true'] {
+  opacity: 0.25;
+}
+
+.studio-line-rest[data-near='true'] {
+  stroke: var(--accent);
+}
+
+marker.studio-line-near {
+  fill: var(--accent);
+}
+
+/* Quieter, not see-through: the name still has to be read. */
+.studio-node[data-faded='true'] .studio-card {
+  border-color: var(--line);
+  color: var(--text-quiet);
+}
+
+.studio-zoom {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.studio-zoom button {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  line-height: 1;
+}
+
+.studio-zoom button:hover:enabled {
+  border-color: var(--accent);
+}
+
+.studio-zoom button:disabled {
+  opacity: 0.4;
+}
+
+.studio-strip {
+  min-height: 5.75rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.studio-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 0.6rem !important;
+  color: var(--text-quiet);
+  font-size: 0.8125rem;
+}
+
+.studio-key li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.studio-key svg {
+  width: 0.7rem;
+}
+
+.studio-chosen-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.studio-chosen-head h3 {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.studio-close {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: -0.25rem -0.4rem -0.25rem auto;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.studio-close:hover {
+  background: var(--accent-soft);
+}
+
+.studio-chosen dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin-top: 0.5rem;
+}
+
+.studio dt {
+  color: var(--text-quiet);
+  font-size: 0.75rem;
+}
+
+.studio dd {
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
+}
+
+/* Messages */
+
+.studio-messages {
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+}
+
+.studio-messages > ul {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.studio-message {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.75rem;
+  width: 100%;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  text-align: left;
+}
+
+.studio-message:hover {
+  background: var(--sunken);
+}
+
+.studio-message[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+
+.studio .studio-message:focus-visible {
+  outline-offset: -2px;
+}
+
+.studio-message > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-message-ends {
+  font-weight: 500;
+}
+
+.studio-message > :nth-child(even) {
+  text-align: right;
+}
+
+.studio-time {
+  color: var(--text-quiet);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-outcome {
+  color: var(--text-quiet);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.studio-outcome-failed,
+.studio-outcome-refused {
+  color: var(--bad);
+}
+
+.studio-message-inspector {
+  overflow-y: auto;
+  flex: none;
+  max-height: 60%;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--line-strong);
+}
+
+.studio-message-inspector dl > div {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  align-items: baseline;
+  padding: 0.15rem 0;
+}
+
+.studio-message-inspector dl {
+  margin-top: 0.4rem;
+}
+
+.studio pre {
+  overflow: auto;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--sunken);
+  font: 0.75rem/1.5 var(--mono);
+}
+
+/* Connections */
+
+.studio-row {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 1fr) 3.5rem 7rem 8rem;
+  align-items: center;
+  gap: 0 1rem;
+  padding: 0.55rem 1rem;
+}
+
+.studio-columns {
+  padding-block: 0.4rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-quiet);
+  font-size: 0.75rem;
+}
+
+.studio-connection + .studio-connection {
+  border-top: 1px solid var(--line);
+}
+
+.studio-row .studio-status {
+  display: flex;
+  align-items: baseline;
+  order: -1;
+  gap: 0.5rem;
+}
+
+.studio-row .status {
+  display: inline-block;
+  font-weight: 600;
+}
+
+.studio-row .status::first-letter {
+  text-transform: uppercase;
+}
+
+.studio-status-more,
+.studio-second {
+  display: block;
+  color: var(--text-quiet);
+  font-size: 0.75rem;
+}
+
+.studio-end > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-row .transport {
+  font: 0.75rem/1.4 var(--mono);
+}
+
+.studio-blank {
+  color: var(--text-quiet);
+}
+
+.studio-usage {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.studio-usage .studio-number {
+  min-width: 1.5rem;
+  text-align: right;
+}
+
+.studio-bar {
+  display: block;
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+}
+
+.studio-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.studio-errors .error-status::first-letter {
+  text-transform: uppercase;
+}
+
+.studio-errors .error-status {
+  display: inline-block;
+}
+
+.studio-errors {
+  padding: 0 1rem 0.6rem 2.2rem !important;
+  color: var(--text-quiet);
+  font-size: 0.8125rem;
+}
+
+.studio-connection-down .studio-errors li:first-child {
+  color: var(--bad);
+}
+
+/* Capabilities */
+
+.studio-capabilities ul {
+  padding: 0.5rem 1rem 1rem;
+}
+
+.studio-capabilities li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 0.75rem;
+  padding: 0.5rem 0;
+}
+
+.studio-capabilities .identity {
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+}
+
+.studio-capabilities .studio-bar {
+  grid-column: 1 / -1;
+}
+
+/* Documents */
+
+.studio-spec-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.studio-spec-columns > section {
+  padding: 1rem;
+}
+
+.studio-spec-columns > section + section {
+  border-left: 1px solid var(--line);
+}
+
+.studio-spec-columns h3 {
+  color: var(--text-quiet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.studio-spec-columns li {
+  padding: 0.75rem 0;
+}
+
+.studio-spec-columns li + li {
+  border-top: 1px solid var(--line);
+}
+
+.studio-spec-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+}
+
+.studio-spec-line :is(.spec, .kind) {
+  font-weight: 600;
+}
+
+.studio-spec-line .spec {
+  text-transform: uppercase;
+}
+
+.studio-versions,
+.studio-ruling,
+.evidence {
+  color: var(--text-quiet);
+  font-size: 0.8125rem;
+}
+
+.studio-ruling,
+.evidence {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.studio-ruling .reason {
+  display: block;
+  color: var(--text);
+}
+
+.verdict {
+  padding: 0.05rem 0.5rem;
+  border-radius: 1rem;
+  background: var(--sunken);
+  color: var(--text-quiet);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.verdict.valid {
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.verdict.invalid {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.studio summary {
+  width: max-content;
+  margin-top: 0.35rem;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.document {
+  max-height: 24rem;
+  margin-top: 0.5rem !important;
+}
+
+/* Empty, and trouble */
+
+.studio-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 34rem;
+  margin: auto;
+  padding: 2rem 0;
+  text-align: center;
+}
+
+.studio-empty svg {
+  width: 10rem;
+  margin-bottom: 0.75rem;
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+
+.studio-empty path {
+  fill: none;
+  stroke-dasharray: 4 3;
+}
+
+.studio-empty h2 {
   font-size: 1.25rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
 }
 
-.studio-tagline {
-  margin: 0.25rem 0 0;
-  max-width: 60ch;
-  color: #555;
-  font-size: 0.85rem;
+.studio-empty p {
+  color: var(--text-quiet);
 }
 
-/* Where a view mounts. Empty is a legitimate, expected state — not a loading placeholder. */
-.studio-stage {
-  flex: 1;
-  padding: 1.5rem;
+.studio-empty pre {
+  max-width: 100%;
+  margin-top: 0.75rem;
+  background: var(--surface);
+  text-align: left;
 }
+
+.studio-alert {
+  padding: 0.75rem 1rem !important;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+}
+
+.studio-alert::first-letter {
+  text-transform: uppercase;
+}
+
+.studio-alert h2 {
+  font-size: 0.875rem;
+}
+
+/* Footer */
 
 .studio-footer {
-  padding: 0.75rem 1.5rem;
-  border-top: 1px solid #d8d8d8;
-  color: #555;
-  font-size: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  padding: 0.9rem 1.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--text-quiet);
+  font-size: 0.75rem;
 }
 
 .studio-footer h2 {
-  margin: 0 0 0.35rem;
-  font-size: 0.8rem;
+  font-size: inherit;
   font-weight: 600;
 }
 
 .studio-footer ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: 0.25rem 1.25rem;
 }
 
 .studio-footer .spec {
   text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
-.studio-footer .version {
-  font-variant-numeric: tabular-nums;
-}
-
-/* The first-run state. Deliberately quiet: nothing is wrong, there is simply nothing yet. */
-.studio-empty {
-  max-width: 52ch;
-  color: #555;
-  font-size: 0.9rem;
-}
-
-.studio-empty h2 {
-  margin: 0 0 0.35rem;
-  font-size: 1rem;
-  font-weight: 600;
-  color: #222;
-}
-
-.studio-counts {
-  margin: 0 0 0.75rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.studio-graph section {
-  margin-bottom: 1.25rem;
-}
-
-.studio-graph h2 {
-  margin: 0 0 0.35rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #555;
-}
-
-.studio-graph ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.9rem;
-}
-
-.studio-graph li {
-  padding: 0.15rem 0;
-}
-
-.studio-graph .identity,
-.studio-graph .capabilities,
-.studio-graph .aliases,
-.studio-graph .transport,
-.studio-graph .capability,
-.studio-graph .plane {
-  color: #666;
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.8rem;
-}
-
-/* What discovery said about a node, as a quiet marker rather than a status light: `observed`
-   is a peer the host saw but the registry has never indexed, `unreachable` a provider that is
-   indexed and published no endpoint. Both are ordinary states of a real fabric. */
-.studio-graph .origin,
-.studio-graph .unreachable,
-.studio-graph .scope,
-.studio-graph .cross-plane {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #777;
-}
-
-.studio-graph .unreachable {
-  color: #8a6d00;
-}
-
-/* An edge that leaves the discovered fabric is drawn dimmer, not hidden: an outside MCP
-   server or A2A peer is part of the picture, it is simply not part of the index. */
-.studio-edge-external {
-  color: #555;
-}
-
-.studio-edge-external .scope {
-  color: #8a6d00;
-}
-
-.studio-none {
-  margin: 0;
-  color: #777;
-  font-size: 0.85rem;
-}
-
-/* Config the reader could not place. Informational, not alarming: the rest of the stage drew. */
-.studio-problems {
-  margin-top: 1.5rem;
-  max-width: 60ch;
-  border-top: 1px solid #e6e6e6;
-  padding-top: 0.75rem;
-  color: #6a5300;
-  font-size: 0.85rem;
-}
-
-.studio-problems h2 {
-  margin: 0 0 0.35rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.studio-problems ul {
-  margin: 0;
-  padding-left: 1.1rem;
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.8rem;
-}
-
-/* A lookup that failed. Reported beside the picture it could not refresh — the last good
-   graph stays up, because a registry Studio could not read is not a fabric that emptied. */
-.studio-alert {
-  margin: 1rem 0 0;
-  max-width: 60ch;
-  color: #6a5300;
-  font-size: 0.85rem;
-}
-
-.studio-messages {
-  margin-top: 1.25rem;
-  border-top: 1px solid #e6e6e6;
-  padding-top: 0.75rem;
-}
-
-.studio-messages h2 {
-  margin: 0 0 0.35rem;
-  color: #555;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-/* The list, or the line that stands in for it. Room for two messages, so that their coming and
-   going does not move the page below. */
-.studio-messages h2 + * {
-  min-height: 4.25rem;
-  margin: 0;
-}
-
-.studio-messages ul {
-  padding: 0;
-  list-style: none;
-}
-
-.studio-message {
-  position: relative;
-  overflow: hidden;
-  padding: 0.25rem 0.4rem;
-  font-size: 0.85rem;
-}
-
-.studio-message-select {
-  position: relative;
-  width: 100%;
-  border: 0;
-  padding: 0.25rem;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.studio-message-select:focus-visible {
-  outline: 2px solid #2f6f3e;
-  outline-offset: 1px;
-}
-
-.studio-message-packet {
-  position: absolute;
-  bottom: 0;
-  width: 1rem;
-  height: 0.2rem;
-  border-radius: 0.1rem;
-  background: #2f6f3e;
-}
-
-.studio-message-inspector {
-  margin-top: 0.75rem;
-  border: 1px solid #d8d8d8;
-  padding: 0.75rem;
-  max-width: 60ch;
-}
-
-.studio-message-inspector h3 {
-  margin: 0 0 0.5rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #555;
-}
-
-.studio-message-inspector dl {
-  margin: 0;
-}
-
-.studio-message-inspector dl > div {
-  display: grid;
-  grid-template-columns: 5rem 1fr;
-  gap: 0.5rem;
-  margin-top: 0.35rem;
-}
+/* Narrower windows */
 
-.studio-message-inspector dt {
-  color: #666;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.studio-message-inspector dd {
-  margin: 0;
-  font-size: 0.85rem;
-}
-
-.studio-message-inspector pre {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.8rem;
-}
-
-.studio-analytics {
-  margin-top: 1.25rem;
-  border-top: 1px solid #e6e6e6;
-  padding-top: 0.75rem;
-}
-
-.studio-analytics h2,
-.studio-analytics h3 {
-  margin: 0 0 0.35rem;
-  color: #555;
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.studio-analytics h3 {
-  margin-top: 0.75rem;
-  font-size: 0.75rem;
-}
-
-.studio-analytics-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 0.5rem;
-}
-
-.studio-analytics-card {
-  border: 1px solid #d8d8d8;
-  padding: 0.5rem;
-  font-size: 0.85rem;
-}
-
-.studio-analytics-card h3 {
-  margin-top: 0;
-}
-
-.studio-analytics-card p {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.studio-analytics-edges {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.85rem;
-}
-
-.studio-analytics-edges li {
-  margin-bottom: 0.5rem;
-}
-
-.studio-analytics-edges strong {
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.8rem;
-}
-
-/* The connection panel. A health readout, not a control surface: there is no retry button
-   here and there is not going to be one — Studio watches these links, it is not on them. */
-.studio-health {
-  margin-top: 1.25rem;
-  border-top: 1px solid #e6e6e6;
-  padding-top: 0.75rem;
-}
-
-.studio-health h2 {
-  margin: 0 0 0.35rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #555;
-}
+@media (max-width: 75rem) {
+  .studio-columns-2 {
+    grid-template-columns: minmax(0, 1fr) 18.5rem;
+  }
 
-.studio-health > ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.9rem;
+  .studio-row {
+    grid-template-columns: 9.5rem minmax(0, 1fr) minmax(0, 1fr) 2.5rem 5rem 6.5rem;
+    gap: 0 0.75rem;
+  }
 }
 
-.studio-connection {
-  padding: 0.15rem 0;
-}
-
-.studio-health .identity,
-.studio-health .transport,
-.studio-health .uptime,
-.studio-health .held,
-.studio-health .latency,
-.studio-health .probed {
-  color: #666;
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.8rem;
-}
-
-.studio-health .studio-note {
-  margin: 0 0 0.4rem;
-  color: #666;
-  font-size: 0.8rem;
-}
-
-.studio-health .subject,
-.studio-health .status,
-.studio-health .unwatched,
-.studio-health .error-status {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #777;
-}
-
-/* Up is quiet, degraded and down are not, and unknown and unwatchable are neither: nobody
-   looked, which is a reading of the monitor rather than of the connection. */
-.studio-connection-up .status {
-  color: #2f6f3e;
-}
-
-.studio-connection-degraded .status,
-.studio-connection-degraded .error-status {
-  color: #8a6d00;
-}
-
-.studio-connection-down .status,
-.studio-connection-down .error-status {
-  color: #9a2222;
-}
-
-/* What the far end said, in its own words. Newest first. */
-.studio-errors {
-  margin: 0.1rem 0 0.3rem 1rem;
-  padding: 0;
-  list-style: none;
-  color: #6a5300;
-  font-size: 0.8rem;
-}
+@media (max-width: 60rem) {
+  .studio-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.studio-errors .error-detail {
-  font-family: ui-monospace, SFMono-Regular, monospace;
-}
-
-.studio-errors .error-count {
-  color: #777;
-  font-variant-numeric: tabular-nums;
-}
-
-/* The spec viewer. A reading room: a picker to choose whose claim to read, the contracts that
-   claim names, and the documents themselves. The picker is the only control on the stage, and
-   it moves the view rather than the fabric — there is no verb here that reaches a participant. */
-.studio-specs {
-  margin-top: 1.25rem;
-  border-top: 1px solid #e6e6e6;
-  padding-top: 0.75rem;
-}
-
-.studio-specs h2,
-.studio-specs h3 {
-  margin: 0 0 0.35rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #555;
-}
+  .studio-columns-2,
+  .studio-spec-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-.studio-specs h3 {
-  margin-top: 0.75rem;
-  font-size: 0.75rem;
-}
+  .studio-spec-columns > section + section {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
 
-.studio-specs ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.9rem;
-}
+  .studio-live {
+    grid-template-rows: none;
+    height: auto;
+  }
 
-.studio-spec-pick {
-  display: inline-block;
-  margin-bottom: 0.5rem;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #555;
-}
+  .studio-graph {
+    height: 30rem;
+  }
 
-.studio-specs .spec {
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
+  .studio-messages {
+    height: 24rem;
+  }
 
-.studio-specs .declared,
-.studio-specs .pinned,
-.studio-specs .kind,
-.studio-specs .source {
-  font-size: 0.8rem;
-  color: #555;
-}
+  .studio-table {
+    overflow-x: auto;
+  }
 
-/* Where a claim was read. Quiet, but never dropped: an advertisement without its citation is
-   an assertion, and this viewer makes none. */
-.studio-specs .evidence,
-.studio-specs .at {
-  color: #777;
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.75rem;
+  .studio-table > * {
+    min-width: 46rem;
+  }
 }
 
-/* What the schemas package made of a claim. `unjudged` is deliberately not styled as a pass:
-   no rule was applied, and a viewer that greened it would be granting conformance nobody did. */
-.studio-specs .verdict {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
+@media (max-width: 40rem) {
+  .studio-header {
+    padding: 0 1rem;
+  }
 
-.studio-specs .verdict.valid {
-  color: #2f7a3f;
-}
+  .studio-header nav {
+    display: none;
+  }
 
-.studio-specs .verdict.invalid {
-  color: #b3261e;
-}
+  .studio-theme span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
 
-.studio-specs .verdict.unjudged {
-  color: #8a6d1f;
+  .studio-stage {
+    padding-inline: 1rem;
+  }
 }
 
-/* Who ruled, and why. Never dropped from an `invalid`: a verdict without its reason is an
-   accusation the reader cannot check against the document printed below it. */
-.studio-specs .checker,
-.studio-specs .reason {
-  font-size: 0.75rem;
-  color: #777;
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
-/* The document as its author published it — author's key order, no re-formatting beyond indent. */
-.studio-specs .document {
-  margin: 0.2rem 0 0.6rem;
-  padding: 0.5rem;
-  overflow-x: auto;
-  max-height: 20rem;
-  background: #f7f7f7;
-  color: #333;
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.75rem;
+@media (prefers-reduced-motion: reduce) {
+  .studio-lines .studio-packet {
+    display: none;
+  }
 }

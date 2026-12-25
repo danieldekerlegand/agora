@@ -31,7 +31,7 @@ export function extractKeywords(text: string): string {
 
 export const KEYWORDS_SERVICE: LocalInferenceApp = {
   identity: 'example:agent:keywords',
-  label: 'Keywords (sample service)',
+  label: 'Keywords',
   capability: 'extract.keywords',
   description: 'Pull the terms a piece of text is about, on this machine.',
   transports: ['a2a'],

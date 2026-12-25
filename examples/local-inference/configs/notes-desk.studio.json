@@ -5,7 +5,7 @@
   "participants": [
     {
       "identity": "example:agent:notes-app",
-      "label": "Notes (sample app)",
+      "label": "Notes",
       "capabilities": [
         "notes.compose"
       ],
@@ -86,7 +86,7 @@
     },
     {
       "identity": "example:agent:keywords",
-      "label": "Keywords (sample service)",
+      "label": "Keywords",
       "capabilities": [
         "extract.keywords"
       ],
@@ -167,7 +167,7 @@
     },
     {
       "identity": "example:agent:sentiment",
-      "label": "Sentiment (sample service)",
+      "label": "Sentiment",
       "capabilities": [
         "classify.sentiment"
       ],

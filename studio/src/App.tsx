@@ -16,12 +16,13 @@
  * in the lookup surfaces and it draws whoever discovery answers with, re-drawn on the next
  * answer, so a fabric that churns needs no reload and leaves nothing stale behind.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { SPEC_VERSIONS } from '@agora/schemas';
 
 import './App.css';
 import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import { Stage } from './Stage.tsx';
+import { ThemeSwitch } from './ThemeSwitch.tsx';
 import { backboneOf, type Backbone } from './backbone.ts';
 import { topologyOf, type TopologyQuery } from './topology.ts';
 import { useConnections, type ConnectionsOptions } from './useConnections.ts';
@@ -29,6 +30,13 @@ import { useTopology } from './useTopology.ts';
 
 /** The koine contracts a Studio build speaks, in the order the footer lists them. */
 const CONTRACTS = Object.entries(SPEC_VERSIONS);
+
+/** The parts of the page the header links to, by element id. */
+const SECTIONS = [
+  ['studio-map', 'Map'],
+  ['studio-connections', 'Connections'],
+  ['studio-participants', 'Documents'],
+] as const;
 
 export interface AppProps {
   /**
@@ -77,7 +85,7 @@ export function App({
   cards = {},
   spans = [],
 }: AppProps = {}) {
-  const fabric = backboneOf(backbone);
+  const fabric = useMemo(() => backboneOf(backbone), [backbone]);
 
   // The configured cast is what the host says it watched, so it rides in as the pass's own
   // `observed` unless the host already said otherwise — that is what puts a peer discovery
@@ -96,42 +104,54 @@ export function App({
     monitor,
   );
 
+  const drawn = [fabric.participants, topology.nodes].some((cast) => cast.length > 0);
+  const section = useSection(drawn);
+
   return (
     <div className="studio">
       <header className="studio-header">
-        <h1>agora studio</h1>
-        <p className="studio-tagline">
-          the topology and observability view over your own fabric — an observer on real
-          connections, never a hub
-        </p>
+        <svg className="studio-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 12 18 5M6 12l12 7" />
+          <circle cx="6" cy="12" r="4" />
+          <circle cx="18" cy="5" r="3" />
+          <circle cx="18" cy="19" r="3" />
+        </svg>
+        <h1>Agora Studio</h1>
+        {drawn ? (
+          <nav aria-label="sections">
+            {SECTIONS.map(([id, title]) => (
+              <a key={id} href={`#${id}`} aria-current={id === section ? 'true' : undefined}>
+                {title}
+              </a>
+            ))}
+          </nav>
+        ) : null}
+        <ThemeSwitch />
       </header>
 
       <main className="studio-stage" aria-label="studio stage">
-        <Stage backbone={fabric} topology={topology} connections={connections} cards={cards} spans={spans} />
-        {problem ? (
-          <p className="studio-alert" role="alert">
-            {problem}
-          </p>
-        ) : null}
-        {unwatchable ? (
-          <p className="studio-alert" role="alert">
-            {unwatchable}
-          </p>
-        ) : null}
+        {[problem, unwatchable].map((each) =>
+          each ? (
+            <p key={each} className="studio-alert" role="alert">
+              {each}
+            </p>
+          ) : null,
+        )}
         {problems.length > 0 ? (
-          <section className="studio-problems" aria-label="config problems">
-            <h2>some of your config was not read</h2>
+          <section className="studio-alert" aria-label="config problems">
+            <h2>Some of your config was not read</h2>
             <ul>
-              {problems.map((problem) => (
-                <li key={problem}>{problem}</li>
+              {problems.map((each) => (
+                <li key={each}>{each}</li>
               ))}
             </ul>
           </section>
         ) : null}
+        <Stage backbone={fabric} topology={topology} connections={connections} cards={cards} spans={spans} />
       </main>
 
       <footer className="studio-footer">
-        <h2>koine contracts</h2>
+        <h2>This build speaks</h2>
         <ul>
           {CONTRACTS.map(([spec, version]) => (
             <li key={spec}>
@@ -142,4 +162,24 @@ export function App({
       </footer>
     </div>
   );
+}
+
+/** The last section to have reached the top of the window, or the last of all at the end. */
+function useSection(drawn: boolean): string {
+  const [section, setSection] = useState<string>(SECTIONS[0][0]);
+  useEffect(() => {
+    if (!drawn) return undefined;
+    const read = () => {
+      const page = document.documentElement;
+      const atEnd = window.scrollY > 0 && window.scrollY + window.innerHeight >= page.scrollHeight - 2;
+      const reached = SECTIONS.filter(([id]) => {
+        const top = document.getElementById(id)?.getBoundingClientRect().top;
+        return top !== undefined && top < window.innerHeight / 3;
+      });
+      setSection((atEnd ? SECTIONS.at(-1) : reached.at(-1))?.[0] ?? SECTIONS[0][0]);
+    };
+    window.addEventListener('scroll', read, { passive: true });
+    return () => window.removeEventListener('scroll', read);
+  }, [drawn]);
+  return section;
 }

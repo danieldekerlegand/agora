@@ -18,16 +18,21 @@
  * Populated, it is still only a read: labels, identities, advertised capability names, and the
  * links the participants hold with each other. Nothing here dials anything — the capability
  * names are text on a page, not buttons, because Studio watches this fabric rather than
- * driving it (ADR-0001 decision 7).
+ * driving it (ADR-0001 decision 7). The controls on it choose what the page shows, and no more.
  */
+import { useMemo, useState } from 'react';
+
 import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
-import { Analytics } from './Analytics.tsx';
+import { analyticsOf } from './analytics.ts';
+import { Analytics, Capabilities } from './Analytics.tsx';
 import { Connections } from './Connections.tsx';
 import { MessageViewer } from './MessageViewer.tsx';
 import { SpecViewer } from './SpecViewer.tsx';
 import { TopologyGraph } from './TopologyGraph.tsx';
 import type { Backbone } from './backbone.ts';
+import { STUDIO_CONFIG_FORMAT } from './config.ts';
 import { unwatchedConnections } from './connection.ts';
+import { namesIn } from './format.ts';
 import { trackConnections, type ConnectionRecord } from './history.ts';
 import { topologyOf, type Topology } from './topology.ts';
 
@@ -55,31 +60,66 @@ export interface StageProps {
 }
 
 export function Stage({ backbone, topology, connections, cards = {}, spans = [] }: StageProps) {
-  const graph = graphOf(backbone, topology);
+  const graph = useMemo(() => graphOf(backbone, topology), [backbone, topology]);
+  const [selected, setSelected] = useState<string | null>(null);
 
   if (graph.nodes.length === 0 && graph.edges.length === 0) {
     return (
       <div className="studio-empty" role="status">
-        <h2>nothing on the fabric yet</h2>
+        <svg viewBox="0 0 160 72" aria-hidden="true">
+          <path d="M52 36C76 36 84 14 108 14M52 36c24 0 32 22 56 22" />
+          <rect x="4" y="24" width="48" height="24" rx="6" />
+          <rect x="108" y="2" width="48" height="24" rx="6" />
+          <rect x="108" y="46" width="48" height="24" rx="6" />
+        </svg>
+        <h2>Nothing to show yet</h2>
         <p className="studio-counts">0 participants · 0 connections</p>
         <p>
-          Studio ships with no apps, no services and no connections. Point it at your own
-          configuration and the cast that appears is exactly the one you described.
+          Studio draws the fabric you describe to it, and ships with none of its own. Put your
+          participants in a config and embed it in this page:
         </p>
+        <pre tabIndex={0}>{SAMPLE_CONFIG}</pre>
       </div>
     );
   }
 
+  const watching = watched(graph, connections);
+  const figures = analyticsOf(spans, graph);
   return (
     <>
-      <TopologyGraph topology={graph} />
-      <MessageViewer topology={graph} spans={spans} />
-      <Analytics topology={graph} spans={spans} />
-      <Connections connections={watched(graph, connections)} />
-      <SpecViewer topology={graph} cards={cards} />
+      <Analytics figures={figures} connections={watching} spans={spans} />
+      <div className="studio-columns-2 studio-live">
+        <TopologyGraph
+          topology={graph}
+          connections={watching}
+          spans={spans}
+          selected={selected}
+          onSelect={setSelected}
+        />
+        <MessageViewer topology={graph} spans={spans} />
+      </div>
+      <div className="studio-columns-2 studio-detail">
+        <Connections connections={watching} traffic={figures.edges} name={namesIn(graph)} />
+        <Capabilities usage={figures.capabilities} calls={figures.traffic.count} />
+      </div>
+      <SpecViewer topology={graph} cards={cards} selected={selected} onSelect={setSelected} />
     </>
   );
 }
+
+/** The smallest config that draws something. */
+const SAMPLE_CONFIG = `<script type="application/json" id="studio-config">
+{
+  "format": "${STUDIO_CONFIG_FORMAT}",
+  "participants": [
+    { "identity": "mine:first", "label": "My first agent" },
+    { "identity": "mine:second", "label": "My second agent" }
+  ],
+  "connections": [
+    { "from": "mine:first", "to": "mine:second" }
+  ]
+}
+</script>`;
 
 /**
  * The health to report: what was watched, else the graph's own connections as unwatched.

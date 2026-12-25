@@ -55,12 +55,12 @@ describe('the demo page', () => {
     await waitFor(() => expect(screen.getAllByText(/^up$/).length).toBeGreaterThan(0));
   });
 
-  it('shows no message reaching a peer while it reads as down', async () => {
+  it('shows no message reaching a peer while it reads as down', { timeout: 20_000 }, async () => {
     vi.useFakeTimers();
     render(<Demo />);
-    const analytics = () => screen.getByRole('region', { name: 'analytics dashboards' }).textContent;
-    const calls = () => /classify\.sentiment: (\d+)/.exec(analytics() ?? '')?.[1];
-    const total = () => Number(/(\d+) messages/.exec(analytics() ?? '')?.[1]);
+    const text = (name: string) => screen.getByRole('region', { name }).textContent ?? '';
+    const calls = () => /classify\.sentiment (\d+) call/.exec(text('Capabilities used'))?.[1];
+    const total = () => Number(/Messages(\d\d)/.exec(text('at a glance'))?.[1]);
     const down = () => document.querySelector('.studio-connection-down');
     const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -77,7 +77,7 @@ describe('the demo page', () => {
     expect(down()).toBeNull();
 
     // It keeps the last sixty, however long the page is open.
-    for (let n = 0; n < 60; n++) await pass(600);
+    for (let n = 0; n < 120; n++) await pass(600);
     expect(total()).toBe(60);
   });
 });

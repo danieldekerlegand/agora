@@ -136,7 +136,7 @@ export const EXAMPLE_TOPOLOGIES: readonly ExampleTopology[] = Object.freeze([
     summary:
       'Every example running at once, plus a peer nothing here runs — a participant Studio was told about and has no address for.',
     apps: EXAMPLE_APPS,
-    outsiders: [{ identity: 'example:agent:outside-peer', label: 'An outside peer (sample)' }],
+    outsiders: [{ identity: 'example:agent:outside-peer', label: 'An outside peer' }],
     links: [
       { from: NOTES_APP.identity, to: KEYWORDS_SERVICE.identity, transport: 'a2a' },
       { from: NOTES_APP.identity, to: SENTIMENT_SERVICE.identity, transport: 'mcp' },

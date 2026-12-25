@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { SPEC_VERSIONS } from '@agora/schemas';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -58,7 +58,8 @@ describe('studio shell', () => {
     );
     render(<App backbone={backbone} problems={problems} />);
     const stage = screen.getByRole('main', { name: 'studio stage' });
-    expect(within(stage).getAllByRole('listitem')).toHaveLength(1);
+    const listed = within(stage).getByRole('list', { name: 'participants' });
+    expect(within(listed).getAllByRole('listitem')).toHaveLength(1);
     expect(stage.textContent).toContain('Alpha');
     expect(within(stage).queryByRole('region', { name: 'config problems' })).toBeNull();
   });
@@ -70,6 +71,29 @@ describe('studio shell', () => {
     const reported = within(stage).getByRole('region', { name: 'config problems' });
     expect(within(reported).getAllByRole('listitem')).toHaveLength(1);
     expect(within(stage).getByRole('status').textContent).toContain('0 participants');
+  });
+
+  it('offers somewhere to go only once there is something to see', () => {
+    const { rerender } = render(<App />);
+    expect(screen.queryByRole('navigation')).toBeNull();
+    rerender(<App backbone={{ participants: [{ identity: 'example:agent:alpha' }], connections: [] }} />);
+    for (const link of within(screen.getByRole('navigation')).getAllByRole('link')) {
+      expect(document.getElementById(link.getAttribute('href')!.slice(1))).not.toBeNull();
+    }
+  });
+
+  it('wears the theme that is picked, and the system one until then', () => {
+    const { unmount } = render(<App />);
+    const theme = () => document.documentElement.dataset.theme;
+    const pick = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Theme' });
+    expect(theme()).toBeUndefined();
+    fireEvent.change(pick(), { target: { value: 'dark' } });
+    expect(theme()).toBe('dark');
+    unmount();
+    render(<App />);
+    expect(pick().value).toBe('dark');
+    fireEvent.change(pick(), { target: { value: 'system' } });
+    expect(theme()).toBeUndefined();
   });
 
   it('states which koine contracts this build speaks', () => {

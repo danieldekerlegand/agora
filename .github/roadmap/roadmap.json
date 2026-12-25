@@ -937,11 +937,12 @@
     {
       "id": "studio-wow",
       "title": "Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
       "source": "owner request 2026-12-23",
       "target": 9,
-      "wave": 6
+      "wave": 6,
+      "note": "Done when: a drawn map shows every participant, connection, status and message as it moves; the page has navigation, light and dark themes, and says something useful when empty, broken or very full; and a judge shown screenshots without being told which is new scores every screen 9 or more, twice."
     },
     {
       "id": "console-wow",
@@ -1628,9 +1629,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 0,
-      "updatedAt": "2026-12-25T07:43:16+00:00",
-      "summary": "The operator accepted the Studio demo. Studio's redesign (studio-wow) is starting while grant-expiry has its third review."
+      "round": 1,
+      "updatedAt": "2026-12-25T08:03:57+00:00",
+      "summary": "Studio has a new look: a live map, a message list, themes and navigation. A blind judge is comparing it with the old one."
     }
   ]
 }

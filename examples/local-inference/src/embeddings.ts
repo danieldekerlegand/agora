@@ -30,7 +30,7 @@ export function embedText(text: string): string {
 
 export const EMBEDDINGS_SERVICE: LocalInferenceApp = {
   identity: 'example:agent:embeddings',
-  label: 'Embeddings (sample service)',
+  label: 'Embeddings',
   capability: 'embed.text',
   description: 'Turn text into a vector, on this machine.',
   transports: ['a2a', 'mcp'],

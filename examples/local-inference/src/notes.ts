@@ -23,7 +23,7 @@ export function composeNotes(transcript: string): string {
 
 export const NOTES_APP: LocalInferenceApp = {
   identity: 'example:agent:notes-app',
-  label: 'Notes (sample app)',
+  label: 'Notes',
   capability: 'notes.compose',
   description: 'Turn a transcript into bulleted notes, on this machine.',
   transports: ['a2a'],

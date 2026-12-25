@@ -47,30 +47,33 @@ export interface SpecViewerProps {
    * hands them in, and one that reads none shows whatever discovery indexed and no more.
    */
   cards?: Readonly<Record<string, unknown>>;
-  /** Which participant to open on. Without one, the first on the graph. */
-  selected?: string;
+  /** Which participant to show. Without one, whichever was picked here, else the first. */
+  selected?: string | null;
+  /** Told of a pick made here, so the rest of the page can follow. */
+  onSelect?: (identity: string) => void;
 }
 
-export function SpecViewer({ topology, cards = {}, selected }: SpecViewerProps) {
+export function SpecViewer({ topology, cards = {}, selected, onSelect }: SpecViewerProps) {
   const [picked, setPicked] = useState<string | null>(null);
 
   const { nodes } = topology;
   // A participant that has left the graph falls back to the first one rather than blanking the
   // panel: the selection is a view's preference, and it has no standing to outlive its subject.
-  const chosen = nodes.find((node) => node.identity === (picked ?? selected)) ?? nodes[0];
+  const chosen = nodes.find((node) => node.identity === (selected ?? picked)) ?? nodes[0];
 
   return (
-    <section className="studio-specs" aria-label="spec viewer">
-      <h2 id="studio-specs">advertised specs</h2>
-      {chosen === undefined ? (
-        <p className="studio-none">no participant to read</p>
-      ) : (
-        <>
+    <section className="studio-panel studio-specs" id="studio-participants" aria-label="spec viewer">
+      <div className="studio-panel-head">
+        <h2>What each participant says it is</h2>
+        {chosen ? (
           <label className="studio-spec-pick">
-            participant{' '}
+            Participant{' '}
             <select
               value={chosen.identity}
-              onChange={(event) => setPicked(event.target.value)}
+              onChange={(event) => {
+                setPicked(event.target.value);
+                onSelect?.(event.target.value);
+              }}
             >
               {nodes.map((node) => (
                 <option key={node.identity} value={node.identity}>
@@ -79,8 +82,12 @@ export function SpecViewer({ topology, cards = {}, selected }: SpecViewerProps) 
               ))}
             </select>
           </label>
-          <SpecPanel view={specViewOf(advertisementOf(chosen, cards[chosen.identity]))} />
-        </>
+        ) : null}
+      </div>
+      {chosen === undefined ? (
+        <p className="studio-none">no participant to read</p>
+      ) : (
+        <SpecPanel view={specViewOf(advertisementOf(chosen, cards[chosen.identity]))} />
       )}
     </section>
   );
@@ -95,8 +102,8 @@ function SpecPanel({ view }: { view: SpecView }) {
   if (isEmptyView(view)) {
     return (
       <p className="studio-none">
-        {view.identity} advertises no specs Studio was handed — nothing was discovered for it,
-        and no card was read.
+        <span className="identity">{view.identity}</span> advertises no specs that Studio was
+        given: discovery holds no manifest for it, and no agent card was read.
       </p>
     );
   }
@@ -108,13 +115,13 @@ function SpecPanel({ view }: { view: SpecView }) {
   );
 
   return (
-    <>
+    <div className="studio-spec-columns">
       <section>
-        <h3 id="studio-spec-contracts">koine contracts</h3>
+        <h3>Contracts it names</h3>
         {view.contracts.length === 0 ? (
           <p className="studio-none">its documents name no contract</p>
         ) : (
-          <ul aria-labelledby="studio-spec-contracts">
+          <ul aria-label="koine contracts">
             {view.contracts.map((contract) => (
               <li key={contract.spec} className="studio-contract">
                 <ContractRow contract={contract} check={contractChecks.get(contract.spec)} />
@@ -125,8 +132,8 @@ function SpecPanel({ view }: { view: SpecView }) {
       </section>
 
       <section>
-        <h3 id="studio-spec-artifacts">advertised documents</h3>
-        <ul aria-labelledby="studio-spec-artifacts">
+        <h3>Documents it publishes</h3>
+        <ul aria-label="advertised documents">
           {view.artifacts.map((artifact) => (
             <li key={`${artifact.source}:${artifact.at}`} className="studio-artifact">
               <ArtifactRow
@@ -137,7 +144,7 @@ function SpecPanel({ view }: { view: SpecView }) {
           ))}
         </ul>
       </section>
-    </>
+    </div>
   );
 }
 
@@ -153,19 +160,23 @@ function SpecPanel({ view }: { view: SpecView }) {
 function ContractRow({ contract, check }: { contract: SpecAdvertisement; check: ContractCheck | undefined }) {
   return (
     <>
-      <span className="spec">{contract.spec}</span>
-      <VerdictRow check={check} />
-      {contract.declared ? (
-        <span className="declared"> advertises {contract.declared}</span>
-      ) : (
-        <span className="declared"> version unstated</span>
-      )}
-      {contract.pinned ? (
-        <span className="pinned"> · this build speaks {contract.pinned}</span>
-      ) : (
-        <span className="pinned"> · this build pins no version</span>
-      )}
-      <span className="evidence"> {contract.evidence.join(' · ')}</span>
+      <span className="studio-spec-line">
+        <span className="spec">{contract.spec}</span>
+        <Verdict check={check} />
+        <span className="studio-versions">
+          {contract.declared ? `advertises ${contract.declared}` : 'version unstated'}
+          {contract.pinned
+            ? ` · this build speaks ${contract.pinned}`
+            : ' · this build pins no version'}
+        </span>
+      </span>
+      <Ruling check={check} />
+      <span className="evidence" title={contract.evidence.join('\n')}>
+        {' '}
+        Stated at {contract.evidence[0]}
+        {contract.evidence.length > 1 ? ` and ${contract.evidence.length - 1} more` : ''}
+        <span className="studio-hidden"> {contract.evidence.slice(1).join(' · ')}</span>
+      </span>
     </>
   );
 }
@@ -184,11 +195,21 @@ function ContractRow({ contract, check }: { contract: SpecAdvertisement; check: 
 function ArtifactRow({ artifact, check }: { artifact: SpecArtifact; check: ArtifactCheck | undefined }) {
   return (
     <>
-      <span className="kind">{artifact.kind}</span>{' '}
-      <span className="source">{artifact.source}</span>{' '}
-      <span className="at">{artifact.at}</span>
-      <VerdictRow check={check} />
-      <pre className="document">{show(artifact.document)}</pre>
+      <span className="studio-spec-line">
+        <span className="kind">{artifact.kind}</span>
+        <Verdict check={check} />
+        <span className="studio-versions">
+          {artifact.source === 'served' ? 'served by the participant' : 'indexed by discovery'}
+        </span>
+      </span>
+      <Ruling check={check} />
+      <details>
+        <summary>Show the document</summary>
+        <p className="evidence">{artifact.at}</p>
+        <pre className="document" tabIndex={0}>
+          {show(artifact.document)}
+        </pre>
+      </details>
     </>
   );
 }
@@ -201,16 +222,18 @@ function ArtifactRow({ artifact, check }: { artifact: SpecArtifact; check: Artif
  * that ruled is named too, because the rule lives in `@agora/schemas` and a reader is entitled
  * to go read the rule rather than take this panel's word for it.
  */
-function VerdictRow({ check }: { check: ContractCheck | ArtifactCheck | undefined }) {
+function Ruling({ check }: { check: ContractCheck | ArtifactCheck | undefined }) {
   if (!check) return null;
   return (
-    <>
-      {' '}
-      <span className={`verdict ${check.verdict}`}>{check.verdict}</span>
-      <span className="checker"> per {check.by}</span>
-      {check.reasons.length > 0 && <span className="reason"> — {check.reasons.join('; ')}</span>}
-    </>
+    <span className="studio-ruling">
+      {check.reasons.length > 0 ? <span className="reason"> {check.reasons.join('; ')}</span> : null}
+      <span className="checker"> Checked by {check.by}</span>
+    </span>
   );
+}
+
+function Verdict({ check }: { check: ContractCheck | ArtifactCheck | undefined }) {
+  return check ? <span className={`verdict ${check.verdict}`}>{check.verdict}</span> : null;
 }
 
 /** A document as text. Anything JSON cannot carry is shown as what it is, not as an empty box. */

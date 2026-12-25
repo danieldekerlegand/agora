@@ -28,7 +28,7 @@ export function classifySentiment(text: string): string {
 
 export const SENTIMENT_SERVICE: LocalInferenceApp = {
   identity: 'example:agent:sentiment',
-  label: 'Sentiment (sample service)',
+  label: 'Sentiment',
   capability: 'classify.sentiment',
   description: 'Call text positive, negative or neutral, on this machine.',
   transports: ['mcp'],
