@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T01:30:43+00:00",
+  "updated": "2026-12-25T01:38:07+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1232,7 +1232,24 @@
       "status": "in-progress",
       "category": "fix",
       "source": "found by agora-main on router-origin-refusal",
-      "note": "Done when: the registry, grant issuer, knowledge, resolver and trainer refuse every write a web page sends, before a route sees it; callers that are not web pages are served as before; a real browser page can neither change the registry, mint a grant nor start a job; and each service's docs say so."
+      "note": "Done when: the registry, grant issuer, knowledge, resolver and trainer refuse every write a web page sends, before a route sees it; callers that are not web pages are served as before; a real browser page can neither change the registry, mint a grant nor start a job; and each service's docs say so.",
+      "rounds": [
+        {
+          "at": "2026-12-25T01:38:07+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No page got through in a real browser, and each test fails when its part of the fix is removed. Three descriptions were wrong or out of date; two are fixed and CLAUDE.md's is left to the operator."
+        }
+      ]
+    },
+    {
+      "wave": 3,
+      "id": "example-origin-refusal",
+      "title": "The example participants answer a post from any web page. Today they only run toy string functions, but they are templates to copy, and one is an MCP server, which must validate Origin",
+      "status": "todo",
+      "category": "fix",
+      "source": "critic round 1 on service-origin-refusal"
     }
   ],
   "loops": [
@@ -1243,9 +1260,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-25T01:30:43+00:00",
-      "summary": "router-origin-refusal is done. Now the same refusal in the other five services."
+      "round": 2,
+      "updatedAt": "2026-12-25T01:38:07+00:00",
+      "summary": "Round 1 found only wording. Second review next."
     }
   ]
 }

@@ -10,9 +10,9 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**15 of 62 items done** — 27 todo · 1 in-progress · 10 review · 6 decision owed · 1 blocked · 2 parked · 15 done. *Updated 2026-12-25 01:30.*
+**15 of 63 items done** — 28 todo · 1 in-progress · 10 review · 6 decision owed · 1 blocked · 2 parked · 15 done. *Updated 2026-12-25 01:38.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="15 of 62 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="15 of 63 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `service-origin-refusal` | 1 | claude-code · cloud session | 2026-12-25 01:30 | router-origin-refusal is done. Now the same refusal in the other five services. |
+| Backlog waves 2–4, then the UI track | ▶ active | `service-origin-refusal` | 2 | claude-code · cloud session | 2026-12-25 01:38 | Round 1 found only wording. Second review next. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -31,7 +31,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 0 | Shipped | The last tasklists merged, kept as the record | <img src=".github/roadmap/wave-0.svg" width="220" alt="5 of 5"> 5 / 5 |
 | 1 | Decisions owed | Operator calls that gate later waves | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
 | 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="4 of 13"> 4 / 13 |
-| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="6 of 19"> 6 / 19 |
+| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="6 of 20"> 6 / 20 |
 | 4 | Replace hand-rolled parts | rosetta's adopt list: Hono, zod, OTP json, axum, csv | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 3"> 0 / 3 |
@@ -83,7 +83,8 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `console-browser-build` | The console does not load in a browser: @agora/registry pulls Node modules into its bundle, and no gate builds or opens it<br>*The console opens in a real browser from the dev server and a production build. Pages import /core entry points with no Node in them; make check-pages builds and opens the console and Studio on every run.* · rounds 9 → 9 | done | fix | found while screenshotting console-extension-label; on main since 2026-07-23 (afdf29c) |
 | 3 | `console-live-router` | The console page cannot reach a running router: the browser blocks the request, because no router sends Access-Control-Allow-Origin, so the README's live run shows four failures<br>*AGORA_ALLOWED_ORIGINS lists the web origins that may read either router's answers; unset, nothing changes. The console passes 4 of 4 against both routers in a real browser.* · rounds 7 → 8 → 9 → 9 | done | fix | critic round 1 on console-browser-build |
 | 3 | `router-origin-refusal` | Any web page can make a reachable router spend: both routers serve a POST whatever its Origin, and a browser sends a text/plain one without asking. MCP requires servers to validate Origin<br>*Neither router spends for a web page that AGORA_ALLOWED_ORIGINS does not list, and the generation routes answer only a POST.* · rounds 4 → 9 → 9 | done | fix | critic round 1 on console-live-router |
-| 3 | `service-origin-refusal` | Any web page can post to the other services too: the registry, grant issuer and trainer read a text/plain body from any Origin (confirmed), and knowledge and resolver share that code. A page could add or remove registry entries, mint a grant, or start a training job<br>*Done when: the registry, grant issuer, knowledge, resolver and trainer refuse every write a web page sends, before a route sees it; callers that are not web pages are served as before; a real browser page can neither change the registry, mint a grant nor start a job; and each service's docs say so.* | in-progress | fix | found by agora-main on router-origin-refusal |
+| 3 | `service-origin-refusal` | Any web page can post to the other services too: the registry, grant issuer and trainer read a text/plain body from any Origin (confirmed), and knowledge and resolver share that code. A page could add or remove registry entries, mint a grant, or start a training job<br>*Done when: the registry, grant issuer, knowledge, resolver and trainer refuse every write a web page sends, before a route sees it; callers that are not web pages are served as before; a real browser page can neither change the registry, mint a grant nor start a job; and each service's docs say so.* · rounds 8 | in-progress | fix | found by agora-main on router-origin-refusal |
+| 3 | `example-origin-refusal` | The example participants answer a post from any web page. Today they only run toy string functions, but they are templates to copy, and one is an MCP server, which must validate Origin | todo | fix | critic round 1 on service-origin-refusal |
 | 4 | `hono-http` | Replace the three hand-rolled node:http servers with Hono | todo | replace | rosetta DECISIONS |
 | 4 | `zod-validators` | Collapse hand validators that duplicate ajv into zod | todo | replace | rosetta DECISIONS |
 | 4 | `otp-json` | Replace apr_json.erl with OTP 27 json | todo | replace | rosetta DECISIONS |

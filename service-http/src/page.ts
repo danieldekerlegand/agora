@@ -12,7 +12,7 @@ import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http
 
 import { sendJson } from './json.ts';
 
-/** What an unwanted page may still send. No service here changes anything on one. */
+/** What a page may still send. The most one does is cache what the resolver's authority answered. */
 const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** `handler`, with a 403 in front of it for any request from a web page that is not a read. */
