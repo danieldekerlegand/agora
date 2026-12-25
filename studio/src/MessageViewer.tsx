@@ -37,6 +37,9 @@ export class MessageAnimator {
   }
 
   accept(spans: readonly ExchangeRecord[] | null | undefined, startedAt: number): void {
+    // Remember only what the host still supplies, or a long-lived page would remember every message.
+    const supplied = new Set((spans ?? []).map(correlationOf));
+    for (const id of this.seenIds) if (!supplied.has(id)) this.seenIds.delete(id);
     const projection = messagesOnTopology(spans, this.topology);
     for (const message of projection.messages) {
       const span = message.span as object;

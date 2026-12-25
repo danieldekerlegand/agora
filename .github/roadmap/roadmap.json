@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T06:07:44+00:00",
+  "updated": "2026-12-25T06:11:16+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -894,7 +894,16 @@
       "source": "studio/package.json",
       "note": "Done when: one command builds a Studio demo page, already populated from a sample config and with no typing or pasting, that shows peers, connections, health and messages, marked as sample data; the shipped Studio still starts empty with no config; the gate opens the demo in a real browser; and the README shows a screenshot of it. Dark mode belongs to studio-wow.",
       "target": 9,
-      "wave": 6
+      "wave": 6,
+      "rounds": [
+        {
+          "at": "2026-12-25T06:10:25+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Messages kept flowing to a peer shown as down. All fixed but a CLAUDE.md mention of the new example, left to the operator."
+        }
+      ]
     },
     {
       "id": "studio-wow",
@@ -1511,19 +1520,27 @@
       "category": "unblock",
       "source": "review of koine-0-6-catchup",
       "note": "After kgp-0-7-licence-classes and pack-verify-0-8: the record shape, the tier rule and the dialect a pack declares, the two missing link relations, withdrawals, number and datetime spellings, record nodes and the w3id.org root. Then the pin, with KINP and KFT, whose schemas refer to each other."
+    },
+    {
+      "wave": 6,
+      "id": "message-shared-trace",
+      "title": "Studio counts two calls under one parent trace as one message",
+      "status": "todo",
+      "category": "fix",
+      "source": "review of studio-demo-build"
     }
   ],
   "loops": [
     {
       "id": "agora-main",
       "status": "active",
-      "item": "koine-0-6-catchup",
+      "item": "studio-demo-build",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 3,
-      "updatedAt": "2026-12-25T06:07:44+00:00",
-      "summary": "The operator chose to let a held version hold its copied schemas. Built, and make check is being run; the Studio demo review is still out."
+      "round": 2,
+      "updatedAt": "2026-12-25T06:11:16+00:00",
+      "summary": "Held schema copies are in and make check is green again. The Studio demo review scored 8; its findings are fixed. Fresh reviews of both are running."
     }
   ]
 }

@@ -256,7 +256,7 @@ check-studio: check-pages  ## Gate: Agora Studio only
 .PHONY: studio-demo
 studio-demo: install-ts  ## Build the Studio demo page (sample data) and serve it on http://127.0.0.1:4173
 	$(NPM) run build -w @agora/example-studio-demo
-	$(NPM) run preview -w @agora/example-studio-demo -- --host 127.0.0.1
+	$(NPM) run preview -w @agora/example-studio-demo -- --host 127.0.0.1 --strictPort
 
 # --- translation (Rust — cargo workspace) ---
 # The native core (US-1), plus the wasm (US-4) and PyO3 (US-5) binding steps, which
@@ -270,7 +270,7 @@ ts-area: install-ts
 	$(NPM) run typecheck $(addprefix -w ,$(PKG))
 	$(NPM) run test $(addprefix -w ,$(PKG))
 
-build: install  ## Produce the distributable artifacts (SDK + schemas dists, console bundle, router + trainer wheels)
+build: install  ## Produce the distributable artifacts (SDK + schemas dists, console and Studio demo bundles, router + trainer wheels)
 	$(NPM) run build
 	$(UV) build
 	$(UV_TRAINER) build
@@ -307,7 +307,7 @@ fmt:  ## Auto-format the Python areas (the TS areas are lint-only)
 	$(UV_TRAINER) run ruff check --fix .
 
 clean:  ## Remove build output and installed deps
-	rm -rf node_modules */node_modules clients/*/node_modules console/dist \
+	rm -rf node_modules */node_modules clients/*/node_modules examples/*/node_modules console/dist \
 		examples/studio-demo/dist \
 		schemas/dist schemas/.publish clients/sdk/dist clients/sdk/.publish \
 		$(PY_DIR)/dist $(PY_DIR)/.venv $(TRAINER_DIR)/dist $(TRAINER_DIR)/.venv

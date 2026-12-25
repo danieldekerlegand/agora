@@ -2,11 +2,18 @@ import { App } from '@agora/studio';
 import { useEffect, useMemo, useState } from 'react';
 
 import './Demo.css';
-import { backbone, cards, exchangeAt, probeAt, problems, type Exchange } from './sample.ts';
+import {
+  backbone,
+  cards,
+  exchangeAt,
+  PER_LOOK,
+  probeAt,
+  problems,
+  type Exchange,
+} from './sample.ts';
 
-/** How often something crosses the fabric, and how many of those go by between looks at it. */
+/** How often something crosses the fabric. */
 const EVERY_MS = 600;
-const PER_LOOK = 5;
 /** How many exchanges stay in view of the analytics. */
 const KEEP = 60;
 

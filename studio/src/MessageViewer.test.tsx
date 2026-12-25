@@ -53,7 +53,27 @@ describe('MessageAnimator', () => {
   });
 });
 
+describe('a long-lived page', () => {
+  it('forgets a message the host no longer supplies, and never one it does', () => {
+    const animator = new MessageAnimator(graph, { durationMs: 1 });
+    animator.accept([span('old'), span('kept')], 0);
+    animator.snapshot(10);
+    animator.accept([span('kept')], 20);
+    expect(animator.snapshot(20)).toEqual([]);
+    animator.accept([span('old'), span('kept')], 30);
+    expect(animator.snapshot(30)).toHaveLength(1);
+  });
+});
+
 describe('MessageViewer', () => {
+  it('plays a message that arrived before the graph had its connection', () => {
+    const spans = [span('early')];
+    const { rerender } = render(<MessageViewer topology={{ nodes: [], edges: [] }} spans={spans} />);
+    expect(screen.queryByRole('listitem')).toBeNull();
+    rerender(<MessageViewer topology={graph} spans={spans} />);
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
   it('plays each message once, however often the page redraws or the graph is read again', () => {
     let clock = 1_000;
     const again = () => ({ nodes: [...graph.nodes], edges: [...graph.edges] });
@@ -65,6 +85,8 @@ describe('MessageViewer', () => {
     rerender(view([span('first'), span('second')]));
     const progress = screen.getAllByRole('listitem').map((item) => item.dataset.progress);
     expect(progress).toEqual(['0.5', '0']);
+    const packets = document.querySelectorAll<HTMLElement>('.studio-message-packet');
+    expect([...packets].map(({ style }) => style.left)).toEqual(['50%', '0%']);
     clock = 1_120;
     rerender(view([span('first'), span('second'), span('third')]));
     const flying = screen.getAllByRole('button').map((item) => item.getAttribute('aria-label'));

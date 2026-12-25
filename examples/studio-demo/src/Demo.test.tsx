@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { Demo } from './Demo.tsx';
-import { backbone, exchangeAt, probeAt, problems } from './sample.ts';
+import { backbone, exchangeAt, PER_LOOK, probeAt, problems } from './sample.ts';
 
 afterEach(cleanup);
 
@@ -18,18 +18,25 @@ describe('the sample fabric', () => {
     const { messages, dropped } = messagesOnTopology(exchanges, topologyOf({ observed: backbone }));
     expect(dropped).toBe(0);
     expect(new Set(messages.map(({ edge }) => edge.to)).size).toBeGreaterThan(1);
-    expect(new Set(exchanges.map(({ status }) => status))).toEqual(new Set(['ok', 'refused']));
   });
 
-  it('has one peer that drops out and comes back', async () => {
-    const answers = async (look: number) => {
+  it('has one peer that drops out and comes back, and sends it nothing meanwhile', async () => {
+    const edge = topologyOf({ observed: backbone }).edges[0]!;
+    const downAt = async (look: number) => {
       const probe = probeAt(look);
-      const readings = backbone.connections.map((edge) =>
-        probe({ identity: edge.to, endpoint: '' }, { ...edge, scope: 'external' } as never),
-      );
-      return (await Promise.all(readings)).filter((reading) => !reading?.answered).length;
+      const peers = backbone.participants.map(({ identity }) => identity);
+      const answers = await Promise.all(peers.map((identity) => probe({ identity, endpoint: '' }, edge)));
+      return peers.filter((_, at) => !answers[at]?.answered);
     };
-    expect(await Promise.all([0, 5, 8].map(answers))).toEqual([0, 1, 0]);
+    const downs = [];
+    for (let look = 0; look < 16; look++) {
+      const down = await downAt(look);
+      downs.push(down.length);
+      for (let n = look * PER_LOOK; n < (look + 1) * PER_LOOK; n++) {
+        expect(down).not.toContain(exchangeAt(n, 0).callee);
+      }
+    }
+    expect(downs).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1]);
   });
 });
 

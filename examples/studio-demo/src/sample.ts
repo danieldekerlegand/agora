@@ -27,20 +27,26 @@ function wobble(seed: string, n: number): number {
   return (hash % 97) / 96;
 }
 
-/** Every peer answers, except that one drops out for a few looks and then comes back. */
+/** How many exchanges go by between looks at the fabric. */
+export const PER_LOOK = 5;
+
+/** One peer drops out for a few looks and then comes back. */
+const isDown = (identity: string, look: number): boolean =>
+  identity === served[1]?.to && look % 8 >= 5;
+
+/** How each peer answers, `look` looks in. */
 export function probeAt(look: number): ConnectionProbe {
-  const flaky = served[1]?.to;
   return ({ identity }) =>
-    identity === flaky && look % 8 >= 5
+    isDown(identity, look)
       ? { answered: false, reason: 'connection refused' }
       : { answered: true, status: 200, latencyMs: Math.round(4 + 30 * wobble(identity, look)) };
 }
 
-/** The `n`th exchange on the fabric, ending at `now`. */
+/** The `n`th exchange on the fabric, ending at `now`. Nothing is sent to a peer that is down. */
 export function exchangeAt(n: number, now: number): Exchange {
-  const link = served[n % served.length];
+  const up = served.filter(({ to }) => !isDown(to, Math.floor(n / PER_LOOK)));
+  const link = up[n % up.length];
   if (!link) throw new Error('studio-demo: the sample config has no connection to show');
-  const refused = n % 11 === 7;
   const took = Math.round(20 + 160 * wobble(link.to, n));
   return {
     verb: 'invoke',
@@ -48,9 +54,8 @@ export function exchangeAt(n: number, now: number): Exchange {
     caller: link.from,
     callee: link.to,
     world: null,
-    status: refused ? 'refused' : 'ok',
-    ...(refused ? { status_detail: 'over the sample ceiling' } : {}),
-    spend: { budget_units: refused ? 0 : 1 + (n % 4), unit: 'example:credit' },
+    status: 'ok',
+    spend: { budget_units: 1 + (n % 4), unit: 'example:credit' },
     started_at: new Date(now - took).toISOString(),
     ended_at: new Date(now).toISOString(),
     refs: [],
