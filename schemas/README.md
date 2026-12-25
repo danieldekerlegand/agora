@@ -59,7 +59,7 @@ workspace; `make build-sdk` emits its `dist/` and stages the publishable copy.
 - **`registry-schema.ts`** — the relation-registry schema + validator: `parseRegistry(value)`,
   `parseVocabulary(files)`, `assertRelationsResolve(document, relations)` (every mapped relation
   must exist in the TSV), `assertSignatureStability(published, candidate)` (rejects an edit that
-  moved a published `relation · arity · arg_roles · symmetric`, which would silently re-hash every
+  moved a published `relation · arity · arg_roles · arg_types · symmetric`, which would silently re-hash every
   claim id, KGP §3), plus `relationSignature`, `diffSignatures`, and the `RegistryError` class.
 - **`relation-registry.ts`** — `RELATION_REGISTRY` (version `0.4.2`, repo `koine`, and the paths
   the vocabulary lives at). A *pointer*, never a copy.

@@ -22,7 +22,7 @@ import type { GroundingPack } from './pack.ts';
 import { createSyncServer, describeKnowledgeSync, type SyncService } from './server.ts';
 import type { SyncReceipt } from './sync.ts';
 
-/** koine's registry, loaded the way a deployment loads it: validated, then indexed by the SDK. */
+/** koine's vocabulary and a sample mapping, validated and indexed by the SDK. */
 const REGISTRY = indexRegistry({
   document: parseRegistry(KOINE_PREDICATE_MAPPING),
   relations: parseVocabulary(KOINE_VOCABULARY),

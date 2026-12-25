@@ -130,7 +130,7 @@ function renderFixtureTs(vocabulary, tsvByConst) {
 import mapping from './koine-registry/predicate-mapping.json' with { type: 'json' };
 import type { VocabularyFile } from '../registry-schema.ts';
 
-/** A sample bridge mapping: koine's last published one, typed as what it arrives as: unknown. */
+/** A sample bridge mapping: koine's last published one with one project renamed, typed as unknown. */
 export const KOINE_PREDICATE_MAPPING: unknown = mapping;
 
 ${literals}

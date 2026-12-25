@@ -128,8 +128,8 @@ tooling — the schema, validator and loader — and never a vendored copy; a co
 source of truth the registry exists to prevent. The mapping version this build reads, and koine's
 vocabulary paths, are pinned in `RELATION_REGISTRY` (`schemas/src/relation-registry.ts`). The only
 copy in this repo is the test snapshot, reachable as `@agora/schemas/fixtures` and never from the
-library surface. A test fails when its vocabulary differs from koine's. Its mapping is a sample, the
-last one koine published, so there is nothing current to compare it with.
+library surface. A test fails when its vocabulary differs from koine's. Its mapping is a sample,
+koine's last published one with one project renamed, so there is nothing current to compare it with.
 
 **The cast is the registry's data, not agora's.** A loaded document declares its own canonical
 host (`canonicalProject`) and bridged projects (the keys of its `projects` block,
@@ -147,7 +147,7 @@ and `assertPackEgress` lets a consumer reject a pack that still carries some.
 `parseRegistry` / `parseVocabulary` (`schemas/src/registry-schema.ts`) validate the two artifacts;
 `assertRelationsResolve` cross-checks that a mapping crossing as a claim names a declared relation;
 `assertSignatureStability` rejects an edit that moved a published
-`relation · arity · arg_roles · symmetric`, because that silently re-hashes every claim id derived
+`relation · arity · arg_roles · arg_types · symmetric`, because that silently re-hashes every claim id derived
 from it (KGP §3). `@agora/sdk`'s relation-registry loader fetches the vocabulary from
 koine, and a deployment's mapping from the address it is given, validates and indexes them — and
 never writes or mirrors.

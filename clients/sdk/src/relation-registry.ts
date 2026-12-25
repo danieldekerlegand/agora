@@ -200,13 +200,14 @@ function vocabularyPaths(document: RegistryDocument): readonly string[] {
 }
 
 async function text(get: RegistryFetch, url: string): Promise<string> {
-  const response = await get(url).catch((cause: unknown) => {
+  const failed = (cause: unknown): never => {
     throw new RegistryFetchError(`${url} could not be fetched`, url, { cause });
-  });
+  };
+  const response = await get(url).catch(failed);
   if (!response.ok) {
     throw new RegistryFetchError(`${url} answered ${String(response.status)}`, url);
   }
-  return response.text();
+  return response.text().catch(failed);
 }
 
 function json(body: string, url: string): unknown {

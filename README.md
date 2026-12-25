@@ -10,9 +10,9 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**24 of 64 items done** — 30 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 24 done. *Updated 2026-12-25 02:03.*
+**24 of 65 items done** — 31 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 24 done. *Updated 2026-12-25 02:05.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="24 of 64 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="24 of 65 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `registry-mapping-address` | 2 | claude-code · cloud session | 2026-12-25 01:58 | The knowledge service starts against current koine again; the first review found four small things, now fixed. |
+| Backlog waves 2–4, then the UI track | ▶ active | `registry-mapping-address` | 3 | claude-code · cloud session | 2026-12-25 02:05 | Eight review items accepted; everything is going to main. The registry loader scored 8 twice and is on its third review. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -31,7 +31,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 0 | Shipped | The last tasklists merged, kept as the record | <img src=".github/roadmap/wave-0.svg" width="220" alt="5 of 5"> 5 / 5 |
 | 1 | Decisions owed | Operator calls that gate later waves | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
 | 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="11 of 13"> 11 / 13 |
-| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="8 of 21"> 8 / 21 |
+| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="8 of 22"> 8 / 22 |
 | 4 | Replace hand-rolled parts | rosetta's adopt list: Hono, zod, OTP json, axum, csv | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 3"> 0 / 3 |
@@ -85,7 +85,8 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `router-origin-refusal` | Any web page can make a reachable router spend: both routers serve a POST whatever its Origin, and a browser sends a text/plain one without asking. MCP requires servers to validate Origin<br>*Neither router spends for a web page that AGORA_ALLOWED_ORIGINS does not list, and the generation routes answer only a POST.* · rounds 4 → 9 → 9 | done | fix | critic round 1 on console-live-router |
 | 3 | `service-origin-refusal` | Any web page can post to the other services too: the registry, grant issuer and trainer read a text/plain body from any Origin (confirmed), and knowledge and resolver share that code. A page could add or remove registry entries, mint a grant, or start a training job<br>*The registry, grant issuer, knowledge, resolver and trainer refuse any request from a web page that is not a GET, HEAD or OPTIONS.* · rounds 8 → 8 → 9 → 9 | done | fix | found by agora-main on router-origin-refusal |
 | 3 | `example-origin-refusal` | The example participants answer a post from any web page. Today they only run toy string functions, but they are templates to copy, and one is an MCP server, which must validate Origin | todo | fix | critic round 1 on service-origin-refusal |
-| 3 | `registry-mapping-address` | The knowledge service cannot start against current koine, and neither can anything else that loads the relation registry through the SDK: the loader fetches predicate-mapping.json from koine, which moved it out as deployment data. The tests pass because they use a saved copy<br>*Done when: the SDK loads koine's vocabulary from koine and a deployment's own predicate mapping from wherever that deployment keeps it; the knowledge service starts and delivers a pack against koine as it is today; a test fails if the loader asks koine for a file koine does not have; and the docs say where each half lives.* · rounds 8 | in-progress | fix | critic round 4 on service-origin-refusal |
+| 3 | `registry-mapping-address` | The knowledge service cannot start against current koine, and neither can anything else that loads the relation registry through the SDK: the loader fetches predicate-mapping.json from koine, which moved it out as deployment data. The tests pass because they use a saved copy<br>*Done when: the SDK loads koine's vocabulary from koine and a deployment's own predicate mapping from wherever that deployment keeps it; the knowledge service starts and delivers a pack against koine as it is today; a test fails if the loader asks koine for a file koine does not have; and the docs say where each half lives.* · rounds 8 → 8 | in-progress | fix | critic round 4 on service-origin-refusal |
+| 3 | `version-drift-root` | version-drift.test.ts looks for koine beside schemas/ rather than beside the repo, and finds it only through git | todo | fix | critic round 2 on registry-mapping-address |
 | 4 | `hono-http` | Replace the three hand-rolled node:http servers with Hono | todo | replace | rosetta DECISIONS |
 | 4 | `zod-validators` | Collapse hand validators that duplicate ajv into zod | todo | replace | rosetta DECISIONS |
 | 4 | `otp-json` | Replace apr_json.erl with OTP 27 json | todo | replace | rosetta DECISIONS |

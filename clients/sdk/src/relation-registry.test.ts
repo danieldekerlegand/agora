@@ -115,10 +115,13 @@ describe('loadRelationRegistry', () => {
 
     // Two addresses can fail, so each way of failing has to say which one did.
     const down: RegistryFetch = () => Promise.reject(new TypeError('fetch failed'));
+    const cutOff: RegistryFetch = () =>
+      Promise.resolve({ ok: true, status: 200, text: () => Promise.reject(new TypeError('cut')) });
     for (const [url, get] of [
       [`${BASE}/registry/predicate-mapping.json`, fetch],
       [`${BASE}/page.html`, fetch],
       [MAPPINGS, down],
+      [MAPPINGS, cutOff],
     ] as const) {
       const error = await failing(url, get);
       expect(error).toBeInstanceOf(RegistryFetchError);
@@ -144,7 +147,7 @@ describe('loadRelationRegistry', () => {
     await expect(loadRelationRegistry(BASE, MAPPINGS, { fetch })).rejects.toThrow(/core vocabulary/);
 
     // A backslash, `?` and `#` all change which address a URL parser ends up at.
-    for (const path of ['../mine.tsv', '..\\..\\mine.tsv', 'a?b.tsv', '#.tsv', '%2e%2e.tsv']) {
+    for (const path of ['../mine.tsv', '..\\..\\mine.tsv', 'a?b.tsv', '#.tsv', '%2e%2e.tsv', 'x.tsv?y']) {
       const [elsewhere, urls] = serving({
         [MAPPINGS]: doctored((draft) => {
           (draft.relationRegistry as { domains: string[] }).domains.push(`relations/${path}`);
