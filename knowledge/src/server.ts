@@ -15,7 +15,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 
 import { SPEC_VERSIONS } from '@agora/schemas';
-import { readJson, sendJson } from '@agora/service-http';
+import { readJson, refusePages, sendJson } from '@agora/service-http';
 
 import { PackError } from './pack.ts';
 import {
@@ -76,9 +76,11 @@ export function describeKnowledgeSync(): SyncDescription {
 /** Build a service around one bridge. Nothing listens until {@link SyncService.listen}. */
 export function createSyncServer(options: SyncServerOptions): SyncService {
   const sync = options.sync ?? createKnowledgeSync(options);
-  const server = createServer((req, res) => {
-    void handle(req, res, sync);
-  });
+  const server = createServer(
+    refusePages((req, res) => {
+      void handle(req, res, sync);
+    }),
+  );
   return {
     sync,
     server,

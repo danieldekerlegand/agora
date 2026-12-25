@@ -56,6 +56,9 @@ npm start -w @agora/grants          # 127.0.0.1:8791
 | `GET /describe` | what this is, what it will not do, and the ceiling policy it applies |
 | `GET /.well-known/agent-card.json` | the A2A card carrying this issuer's KCB manifest |
 
+Requests from web pages are refused with a 403, apart from reads: a browser would otherwise let any
+open page mint a grant.
+
 Configured entirely from the environment:
 
 | Variable | Default | What it sets |

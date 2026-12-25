@@ -25,7 +25,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 
 import type { KinpKind } from '@agora/schemas';
-import { HttpError, readJson, requireObject, sendJson } from '@agora/service-http';
+import { HttpError, readJson, refusePages, requireObject, sendJson } from '@agora/service-http';
 
 import { createMemoryCache, type ResolverCache } from './cache.ts';
 import { createLocalResolver, describeResolver } from './core.ts';
@@ -140,9 +140,11 @@ function delegateFor(options: ResolverServerOptions): Resolver {
  */
 export function createResolverServer(options: ResolverServerOptions = {}): ResolverService {
   const resolver = resolverFor(options);
-  const server = createServer((req, res) => {
-    void handle(req, res, resolver);
-  });
+  const server = createServer(
+    refusePages((req, res) => {
+      void handle(req, res, resolver);
+    }),
+  );
 
   return {
     resolver,

@@ -26,7 +26,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 
 import { SPEC_VERSIONS } from '@agora/schemas';
-import { readJson, sendJson } from '@agora/service-http';
+import { readJson, refusePages, sendJson } from '@agora/service-http';
 
 import { GRANT_VERBS, GrantError } from './grant.ts';
 import { GRANT_ISSUER_IDENTITY, type GrantIssuer } from './issuer.ts';
@@ -104,9 +104,11 @@ export function describeGrantIssuer(issuer?: GrantIssuer): IssuerDescription {
 
 /** Build a service around one issuer. Nothing listens until {@link GrantService.listen}. */
 export function createGrantServer(issuer: GrantIssuer): GrantService {
-  const server = createServer((req, res) => {
-    void handle(req, res, issuer);
-  });
+  const server = createServer(
+    refusePages((req, res) => {
+      void handle(req, res, issuer);
+    }),
+  );
   return {
     issuer,
     server,

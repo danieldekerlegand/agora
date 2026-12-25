@@ -49,6 +49,7 @@ from .manifest import (
     SUBSCRIBE_PATH,
     agent_card,
 )
+from .pages import RefusePages
 from .posture import POSTURE_HEADER, intersect, parse_posture, refusal
 from .registration import RegistrationRejected, Registrations, register_bundle
 from .resolve import Resolver, default_resolver
@@ -57,6 +58,7 @@ from .telemetry import TelemetryEvent
 from .validate import Problem, Report, Status
 
 app = FastAPI(title="agora trainer", version=__version__)
+app.add_middleware(RefusePages)
 
 #: The §6 telemetry stream's content type — newline-delimited JSON, one event per line.
 TELEMETRY_MEDIA_TYPE = "application/x-ndjson"

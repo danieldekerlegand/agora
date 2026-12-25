@@ -62,6 +62,12 @@ One `finetune` capability per KFT §3.1 modality (`text-generation`, `image-text
 The modality rides the entity ports' `types` (the §5.1 model-entity refinement), so the registry
 finds the trainer both by capability name `finetune` and by modality.
 
+## Web pages
+
+A browser lets any open page send requests to a trainer it can reach, so everything but a read is
+refused with a 403 when it carries an `Origin` header. That includes the trainer's own `/docs` page.
+Other callers send no `Origin` and are not affected.
+
 ## Admission, engines & telemetry (US-2)
 
 `invoke` (`POST /invoke`, KCB §4) admits a finetune job, then streams the KFT §6

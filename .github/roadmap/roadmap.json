@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T01:23:53+00:00",
+  "updated": "2026-12-25T01:30:43+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1196,10 +1196,10 @@
       "wave": 3,
       "id": "router-origin-refusal",
       "title": "Any web page can make a reachable router spend: both routers serve a POST whatever its Origin, and a browser sends a text/plain one without asking. MCP requires servers to validate Origin",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "critic round 1 on console-live-router",
-      "note": "Done when: both routers refuse, before any rung is dialed, a request that can spend and carries an Origin that is not listed; a listed page and any caller that sends no Origin are served as before; a real browser page on an unlisted origin cannot make either router dial a vendor; both answer with the same bytes; and the docs say how to admit a page.",
+      "note": "Neither router spends for a web page that AGORA_ALLOWED_ORIGINS does not list, and the generation routes answer only a POST.",
       "rounds": [
         {
           "at": "2026-12-25T01:18:44+00:00",
@@ -1214,29 +1214,38 @@
           "blockers": 0,
           "majors": 0,
           "note": "20 paths, 11 methods and 9 kinds of Origin on each router: only a post from a listed page, or from a caller that is not a page, reached a vendor."
+        },
+        {
+          "at": "2026-12-25T01:30:31+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Confirmed: 1,620 raw requests and 15 kinds of browser request per router, and each test fails when its part of the fix is removed."
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T01:30:31+00:00"
     },
     {
       "wave": 3,
       "id": "service-origin-refusal",
       "title": "Any web page can post to the other services too: the registry, grant issuer and trainer read a text/plain body from any Origin (confirmed), and knowledge and resolver share that code. A page could add or remove registry entries, mint a grant, or start a training job",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "found by agora-main on router-origin-refusal"
+      "source": "found by agora-main on router-origin-refusal",
+      "note": "Done when: the registry, grant issuer, knowledge, resolver and trainer refuse every write a web page sends, before a route sees it; callers that are not web pages are served as before; a real browser page can neither change the registry, mint a grant nor start a job; and each service's docs say so."
     }
   ],
   "loops": [
     {
       "id": "agora-main",
       "status": "active",
-      "item": "router-origin-refusal",
+      "item": "service-origin-refusal",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 3,
-      "updatedAt": "2026-12-25T01:23:53+00:00",
-      "summary": "Second review passed at 9. Confirming review next."
+      "round": 1,
+      "updatedAt": "2026-12-25T01:30:43+00:00",
+      "summary": "router-origin-refusal is done. Now the same refusal in the other five services."
     }
   ]
 }

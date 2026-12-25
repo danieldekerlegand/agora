@@ -50,6 +50,16 @@ describe('the registry HTTP service (route-by-lookup, never proxy)', () => {
     expect(registration.source).toBe('push');
   });
 
+  it('indexes nothing for a web page', async () => {
+    const response = await fetch(`${base}/register`, {
+      method: 'POST',
+      headers: { origin: 'http://localhost:5173', 'content-type': 'text/plain' },
+      body: JSON.stringify(ROUTER_MANIFEST),
+    });
+    expect(response.status).toBe(403);
+    expect(service.registry.list()).toEqual([]);
+  });
+
   it('answers find with the ranked Match and its address, to dial directly', async () => {
     await register(ROUTER_MANIFEST);
     const response = await fetch(`${base}/find?capability=generate.text`);

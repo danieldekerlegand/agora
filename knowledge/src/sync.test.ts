@@ -169,6 +169,20 @@ describe('the KGP sync surface, producer to consumer', () => {
     ]);
   });
 
+  it('delivers nothing for a web page', async () => {
+    const consumer = (open.consumer = await startConsumer());
+    const base = await bridgeTo(consumer);
+
+    const response = await fetch(`${base}/claims`, {
+      method: 'POST',
+      headers: { origin: 'http://localhost:5173', 'content-type': 'text/plain' },
+      body: JSON.stringify({ producer: 'herbarium', claims: CLAIMS }),
+    });
+
+    expect(response.status).toBe(403);
+    expect(consumer.received).toEqual([]);
+  });
+
   it('withholds the local-only record and reports it rather than dropping it (§7.2)', async () => {
     const consumer = (open.consumer = await startConsumer());
     const base = await bridgeTo(consumer);

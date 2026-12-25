@@ -75,6 +75,16 @@ describe('POST /grants', () => {
   });
 });
 
+it('mints nothing for a web page', async () => {
+  const res = await fetch(`${base}/grants`, {
+    method: 'POST',
+    headers: { origin: 'http://localhost:5173', 'content-type': 'text/plain' },
+    body: JSON.stringify({ grantee: 'example:agent:p', scope: 'subscribe:world/*' }),
+  });
+  expect(res.status).toBe(403);
+  expect(await res.json()).not.toHaveProperty('signature');
+});
+
 describe('GET /keys', () => {
   it('publishes verification material a relying party can poll instead of dialing', async () => {
     const res = await fetch(`${base}/keys`);

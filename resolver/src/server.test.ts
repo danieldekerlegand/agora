@@ -157,6 +157,16 @@ describe('the grounding-pack ingest surface over the wire (KGP §2)', () => {
 
   afterEach(() => service.close());
 
+  it('ingests nothing for a web page', async () => {
+    const response = await fetch(`${base}/grounding-packs`, {
+      method: 'POST',
+      headers: { origin: 'http://localhost:5173', 'content-type': 'text/plain' },
+      body: JSON.stringify(pack()),
+    });
+    expect(response.status).toBe(403);
+    expect(service.resolver.packs).toEqual([]);
+  });
+
   it('declares the pack contract it accepts alongside the §8 verbs', async () => {
     const description = (await (await fetch(`${base}/`)).json()) as ResolverDescription;
     expect(description.ingests).toEqual(['grounding-pack']);

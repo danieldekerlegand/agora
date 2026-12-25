@@ -90,6 +90,9 @@ threshold `0.9`, ambiguity margin `0.05`), the in-memory / file caches
 `createFileLinkStore`). The file cache re-runs the `same_as`/`based_on` closure at read time, so
 the firewall is a property of *reading* the store, not just of writing it.
 
+Requests from web pages are refused with a 403, apart from reads: a browser would otherwise let any
+open page add a grounding pack.
+
 ### Environment (the standalone service)
 
 ```

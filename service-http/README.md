@@ -2,7 +2,7 @@
 
 The `node:http` plumbing the control-plane services repeat — **transport only**. No protocol,
 no koine spec, no vocabulary: a port out of an environment string, a JSON body in, a JSON body
-out, and the 4xx a malformed request raises.
+out, the 4xx a malformed request raises, and the 403 a web page gets.
 
 It exists because four services had each hand-rolled the same four helpers.
 `docs/reference/dead-code-inventory.md` §D found `parsePort` four times byte-identical,
@@ -22,6 +22,10 @@ domain errors (`GrantError`, `SyncError`, `ManifestError`) and its own refusal s
 package only knows how to put bytes on a socket. `readJson` takes the error to reject with as
 an argument for that reason: the status a malformed body earns is the service's decision, not
 the transport's, and the grant issuer's 422 differs from the registry's 400 on purpose.
+
+`refusePages` is here because its answer is the same for all four. A browser lets any open page send
+a request to a service on the same machine, and marks every one that is more than a read with an
+`Origin` header, so those are refused before a route sees them.
 
 The examples under `examples/` deliberately do **not** use it. They depend on the published SDK
 only and must stay copy-and-runnable under Node's strip-only loader, so their own `send`/

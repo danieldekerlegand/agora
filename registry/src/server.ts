@@ -18,7 +18,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 
 import { ManifestError, type Plane } from '@agora/schemas';
-import { HttpError, readJson, requireObject, sendJson } from '@agora/service-http';
+import { HttpError, readJson, refusePages, requireObject, sendJson } from '@agora/service-http';
 
 import { registerFromWellKnown, CrawlError, type ManifestFetch } from './crawl.ts';
 import { describeRegistry } from './core.ts';
@@ -87,9 +87,11 @@ export function createRegistryServer(options: RegistryServerOptions = {}): Regis
     options.peers && options.peers.length > 0
       ? createReplicator(options.peers, options.replicationFetch)
       : undefined;
-  const server = createServer((req, res) => {
-    void handle(req, res, registry, fetch, replicator);
-  });
+  const server = createServer(
+    refusePages((req, res) => {
+      void handle(req, res, registry, fetch, replicator);
+    }),
+  );
 
   return {
     registry,
