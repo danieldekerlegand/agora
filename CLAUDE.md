@@ -220,8 +220,11 @@ translation/       Rust — the KMI/KGP translation engine (one core, several fa
 
 `service-http/` is the one package the four control-plane services (`grants`, `knowledge`,
 `registry`, `resolver`) share, and it is **transport only** — `parsePort`, `readJson`, `sendJson`,
-`requireObject`, `HttpError`, nothing that a caller could observe as protocol. Routes, verbs,
-domain errors and refusal semantics stay in each service. A shared helper that starts knowing a
+`requireObject`, `HttpError`, `refusePages`, nothing that a caller could observe as protocol.
+Routes, verbs, domain errors and refusal semantics stay in each service, with **one** exception:
+`refusePages` answers 403 to any request from a web page except a `GET`, `HEAD` or `OPTIONS`, and
+every service wraps its handler in it. It is shared because it depends on where a request came
+from, never on what it asks for. Do not move it back out into the services. A shared helper that starts knowing a
 KCB verb belongs back in its service; `readJson` takes the error to reject with as an argument
 for exactly that reason, since the status a bad body earns is the service's call (grants 422,
 registry 400, knowledge its own `SyncError`). The `examples/` deliberately keep their own copies —
