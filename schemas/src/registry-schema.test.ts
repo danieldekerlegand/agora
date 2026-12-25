@@ -19,7 +19,7 @@ import {
   type RegistrySnapshot,
 } from './registry-schema.ts';
 
-/** The real registry, parsed once — every test here is a claim about the actual contract. */
+/** koine's vocabulary and the sample mapping, parsed once. */
 const document = parseRegistry(KOINE_PREDICATE_MAPPING);
 const relations = parseVocabulary(KOINE_VOCABULARY);
 const registry: RegistrySnapshot = { document, relations };
@@ -34,7 +34,7 @@ function entriesOf(project: string): readonly MappingEntry[] {
 }
 
 /**
- * A mutable deep copy of the real registry. The validator takes `unknown`, so a draft is
+ * A mutable deep copy of that registry. The validator takes `unknown`, so a draft is
  * modelled loosely on purpose — that is how a malformed registry arrives off the wire.
  */
 interface Draft {
@@ -62,10 +62,9 @@ function idOf(project: string, match: (candidate: MappingEntry) => boolean): num
   return found.id;
 }
 
-describe('the real koine registry', () => {
+describe('koine’s vocabulary with the sample mapping', () => {
   it('is the registryVersion this build speaks', () => {
-    // Guards the snapshot as much as the registry: a koine bump that skipped refreshing the
-    // fixture lands here, in the same place the version bump itself does.
+    // Keeps the sample at the mapping version this build reads.
     expect(document.registryVersion).toBe(RELATION_REGISTRY.version);
   });
 

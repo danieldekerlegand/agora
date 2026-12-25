@@ -39,8 +39,8 @@ const FIXTURE_TS = join(SCHEMAS_DIR, 'src', 'fixtures', 'koine-registry.ts');
 // filename order. The domains are DISCOVERED from koine's own `registry/relations/` directory
 // rather than listed here, because a hard-coded list silently under-snapshots: koine published
 // `relations/eval.tsv` and the fixture went on mirroring four files and passing its own drift
-// gate, which compares only what the fixture declares. The loader cannot
-// discover them over HTTP, so a new domain file also needs a line in `vocabulary.domains`
+// gate, which compares only what the fixture declares. The loader cannot discover
+// them over HTTP, so a new domain file also needs a line in `vocabulary.domains`
 // (`relation-registry.ts`); koine-fixture-drift.test.ts fails until it has one.
 //
 // `const` is the TS binding the fixture emits, derived from the file's basename

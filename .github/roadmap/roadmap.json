@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T02:09:25+00:00",
+  "updated": "2026-12-25T02:14:01+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -886,10 +886,10 @@
     {
       "id": "studio-demo-build",
       "title": "Studio gets a build script, a populated demo page and README screenshots",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
       "source": "studio/package.json",
-      "note": "The gauntlet needs a real page to judge: today Studio ships empty and configs are pasted by hand.",
+      "note": "Done when: one command builds a Studio demo page, already populated from a sample config and with no typing or pasting, that shows peers, connections, health and messages; the shipped Studio still starts empty with no config; the gate opens the demo in a real browser; and the README shows light and dark screenshots of it.",
       "target": 9,
       "wave": 6
     },
@@ -1285,10 +1285,10 @@
       "wave": 3,
       "id": "registry-mapping-address",
       "title": "The knowledge service cannot start against current koine, and neither can anything else that loads the relation registry through the SDK: the loader fetches predicate-mapping.json from koine, which moved it out as deployment data. The tests pass because they use a saved copy",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "critic round 4 on service-origin-refusal",
-      "note": "Done when: the SDK loads koine's vocabulary from koine and a deployment's own predicate mapping from wherever that deployment keeps it; the knowledge service starts and delivers a pack against koine as it is today; a test fails if the loader asks koine for a file koine does not have; and the docs say where each half lives.",
+      "note": "The knowledge service starts and delivers against current koine. The SDK reads the vocabulary from koine and the mapping from the address a deployment gives it.",
       "rounds": [
         {
           "at": "2026-12-25T01:58:25+00:00",
@@ -1310,8 +1310,16 @@
           "blockers": 0,
           "majors": 0,
           "note": "First passing round. 12 of 12 mutations caught, 17 odd inputs handled. Three wording fixes made for round 4."
+        },
+        {
+          "at": "2026-12-25T02:14:01+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Second passing round. 16 of 16 mutations caught, and the built SDK works from plain Node. The three wording fixes are made."
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T02:14:01+00:00"
     },
     {
       "wave": 3,
@@ -1326,13 +1334,13 @@
     {
       "id": "agora-main",
       "status": "active",
-      "item": "registry-mapping-address",
+      "item": "studio-demo-build",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 4,
-      "updatedAt": "2026-12-25T02:09:25+00:00",
-      "summary": "Everything accepted is on main. The registry loader passed its third review and needs one more in a row."
+      "round": 1,
+      "updatedAt": "2026-12-25T02:14:01+00:00",
+      "summary": "The knowledge service works against current koine again. The UI track is open; Studio's demo page is first."
     }
   ]
 }

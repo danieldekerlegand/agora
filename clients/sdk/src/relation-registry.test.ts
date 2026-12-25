@@ -210,7 +210,7 @@ describe('the egress lookup the loader hands to the §7.2 filter', () => {
     expect(registry.dialectFor('insimul')('rule_applies')).toBe('full-prolog');
   });
 
-  it('closes the producer→consumer loop with the real registry', async () => {
+  it('closes the producer→consumer loop with koine’s vocabulary and a sample mapping', async () => {
     const [fetch] = serving();
     const registry = await loadRelationRegistry(BASE, MAPPINGS, { fetch });
     const analyzer = registry.egressFor('analyzer');

@@ -122,7 +122,7 @@ well-known document.
   a deployment's own `predicate-mapping.json`, checked against that vocabulary. The mapping says how
   particular projects' predicates cross into it, so koine does not publish one: `mappingsUrl` is
   the address your deployment serves its file at. For a file on disk, pass an `options.fetch` that
-  reads it, since `globalThis.fetch` does not open `file:` addresses.
+  reads it and passes every other address on to `globalThis.fetch`, which does not open `file:` ones.
 - `indexRegistry(snapshot): LoadedRegistry` — the same indexes for a caller that fetched the
   snapshot with its own transport. No I/O.
 - `LoadedRegistry` adds to the vocabulary: `entries(project)`, `egressFor(project)`
