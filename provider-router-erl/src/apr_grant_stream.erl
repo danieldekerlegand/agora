@@ -7,7 +7,8 @@
 %%% and this stream handler, which runs in the connection's own process, writes it or drops it.
 %%%
 %%% Over HTTP/2 cowboy also buffers what the client's window has no room for yet. While it holds
-%%% anything, the next event is kept here, and is checked once the buffer is empty.
+%%% anything, the next event is kept here, and is checked once the buffer is empty. An event that has
+%%% been kept for a minute ends its stream, since any that follow it are piling up behind it.
 %%%
 %%% It also writes the comment that keeps a quiet stream open ({@link keep_open/1}), but adds none to
 %%% a buffer that the client is not emptying.
@@ -24,8 +25,12 @@
 -export([send/3, keep_open/1]).
 -export([init/3, data/4, info/3, terminate/3, early_error/5]).
 
-%% `held' is the event waiting for the buffer to empty.
--record(state, {next, full = false :: boolean(), held = none :: none | tuple()}).
+%% How long an event may be kept: as long as cowboy gives a connection on which nothing happens.
+-define(KEPT_MS, 60000).
+
+%% `held' is the event waiting for the buffer to empty, with the timer that ends the wait and the tag
+%% it carries.
+-record(state, {next, full = false :: boolean(), held = none :: none | {tuple(), reference(), reference()}}).
 
 %% Write an event, unless its grant has ended by then. Returns once it is written or dropped.
 -spec send(iodata(), apr_grant:grant(), cowboy_req:req()) -> ok.
@@ -35,7 +40,7 @@ send(Frame, Grant, #{pid := Connection} = Req) ->
 
 %% Write a comment, which clients ignore, so that a stream with nothing to say is not taken for a
 %% dead one. Over HTTP/2 a client that has stopped reading is sent these too, until its window is
-%% full: only then can it be told from one that listens, and its connection left to time out.
+%% full: before then it cannot be told from one that listens.
 -spec keep_open(cowboy_req:req()) -> ok.
 keep_open(Req) ->
     cowboy_req:cast(keep_open, Req).
@@ -48,8 +53,15 @@ data(StreamID, IsFin, Data, #state{next = Next0} = State) ->
     {Commands, Next} = cowboy_stream:data(StreamID, IsFin, Data, Next0),
     {Commands, State#state{next = Next}}.
 
-info(_StreamID, {granted, _From, _Grant, _Frame} = Event, #state{full = true} = State) ->
-    {[], State#state{held = Event}};
+info(StreamID, {granted, _From, _Grant, _Frame} = Event, #state{full = true} = State) ->
+    For = application:get_env(agora_provider_router, kept_ms, ?KEPT_MS),
+    Tag = make_ref(),
+    Timer = erlang:send_after(For, self(), {{self(), StreamID}, {kept, Tag}}),
+    {[], State#state{held = {Event, Timer, Tag}}};
+info(_StreamID, {kept, Tag}, #state{held = {_Event, _Timer, Tag}} = State) ->
+    {[{internal_error, timeout, 'The client has not made room for the next event.'}], State};
+info(_StreamID, {kept, _AlreadyWritten}, State) ->
+    {[], State};
 info(StreamID, {granted, From, Grant, Frame}, State) ->
     case apr_grant:remaining(Grant) of
         0 ->
@@ -69,8 +81,9 @@ info(StreamID, {alarm, stream_buffer_full, off} = Alarm, #state{held = Held} = S
     case Held of
         none ->
             {Commands, State};
-        _Event ->
-            {More, Last} = info(StreamID, Held, State),
+        {Event, Timer, _Tag} ->
+            _ = erlang:cancel_timer(Timer),
+            {More, Last} = info(StreamID, Event, State),
             {Commands ++ More, Last}
     end;
 info(StreamID, Info, State) ->

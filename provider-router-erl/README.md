@@ -124,10 +124,10 @@ conformance fixture pins byte-for-byte, and the AgentCard is left exactly as it 
   There are two exceptions. An HTTP/2 client that has stopped reading may still get one event per
   stream after the end, once it reads again. And a second subscription asked for over an HTTP/1.1
   connection whose first is still open arrives only when the first closes, with what was sent by
-  then. While nothing happens, a comment every 15 seconds keeps the stream open. An HTTP/2 client
-  that has stopped reading is cut off, with no `closed` event, 60 seconds after it has been sent all
-  it allowed for and last sent anything itself. On a quiet stream, where only comments are sent, that
-  can take days: until then it looks the same as one that is listening.
+  then. While nothing happens, a comment every 15 seconds keeps the stream open. An HTTP/2
+  stream whose client has stopped reading is ended, with no `closed` event, once an event has waited
+  60 seconds to be written, if not before. While there are no events, such a client looks the same as one that is
+  listening, and its stream stays open.
 - `GET /v1/assets/<digest>` is the `fetch` verb, gated by a `fetch:asset` grant in `X-Agora-Grant`:
   the token, or the whole grant as JSON, whose `expires_at` is then honoured. An asset that
   has not propagated yet is a `404` carrying `"pending": true` — "not yet" and "never" are

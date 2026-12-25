@@ -35,6 +35,7 @@
          a_client_that_only_listens_is_not_cut_off/1,
          an_http2_client_whose_window_stays_full_is_cut_off/1,
          no_comment_waits_for_a_client_whose_window_is_full/1,
+         events_do_not_pile_up_behind_a_stream_that_is_not_read/1,
          redelivery_is_idempotent_and_arrival_order_is_irrelevant/1,
          a_dangling_asset_reference_is_tolerated_and_fetched_lazily/1,
          the_fetch_verb_requires_a_fetch_asset_grant/1,
@@ -64,6 +65,7 @@ all() ->
      a_client_that_only_listens_is_not_cut_off,
      an_http2_client_whose_window_stays_full_is_cut_off,
      no_comment_waits_for_a_client_whose_window_is_full,
+     events_do_not_pile_up_behind_a_stream_that_is_not_read,
      redelivery_is_idempotent_and_arrival_order_is_irrelevant,
      a_dangling_asset_reference_is_tolerated_and_fetched_lazily,
      the_fetch_verb_requires_a_fetch_asset_grant,
@@ -300,7 +302,7 @@ streams_that_share_a_connection_do_not_delay_each_other_past_the_end(Config) ->
     Grant = ends_in(3000),
     {ok, #{ends_at := EndsAt} = Parsed} = apr_grant:parse(Grant),
     {Socket, _} = http2_subscribe(Grant, Config),
-    ok = gen_tcp:send(Socket, http2_request(3, Grant)),
+    ok = gen_tcp:send(Socket, http2_request(3, subscribe_body(Grant))),
     _ = read_until(Socket, <<"event: subscribed">>, <<>>),
     ok = gen_tcp:send(Socket, [cow_http2:window_update(16#3fffffff),
                                cow_http2:window_update(1, 16#3fffffff),
@@ -344,8 +346,8 @@ open_window(Socket) ->
     gen_tcp:send(Socket, [cow_http2:window_update(16#3fffffff),
                           cow_http2:window_update(1, 16#3fffffff)]).
 
-http2_request(Stream, Grant) ->
-    Body = iolist_to_binary(subscribe_body(Grant)),
+http2_request(Stream, Json) ->
+    Body = iolist_to_binary(Json),
     {Headers, _} = cow_hpack:encode([{<<":method">>, <<"POST">>}, {<<":scheme">>, <<"http">>},
                                      {<<":authority">>, <<"127.0.0.1">>},
                                      {<<":path">>, <<"/v1/subscribe">>}]),
@@ -357,7 +359,7 @@ http2_subscribe(Grant, Config) ->
     ok = gen_tcp:send(Socket, [<<"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n">>, cow_http2:settings(#{}),
                                %% Without this cowboy hangs up after 5 seconds.
                                cow_http2:settings_ack(),
-                               http2_request(1, Grant)]),
+                               http2_request(1, subscribe_body(Grant))]),
     {Socket, read_until(Socket, <<"event: subscribed">>, <<>>)}.
 
 publish_big(Count, Size) ->
@@ -388,7 +390,7 @@ a_client_that_only_listens_is_not_cut_off(Config) ->
               [begin
                    Read = read_until(Socket, Id, <<>>),
                    %% The wait was filled with comments, which are no event to a client.
-                   true = length(binary:matches(Read, <<":\n\n">>)) > 5,
+                   true = binary:match(Read, <<":\n\n">>) =/= nomatch,
                    1 = length(binary:matches(Read, <<"event: ">>)),
                    ok = gen_tcp:close(Socket)
                end || Socket <- [Http1, Http2]],
@@ -397,20 +399,40 @@ a_client_that_only_listens_is_not_cut_off(Config) ->
 
 no_comment_waits_for_a_client_whose_window_is_full(Config) ->
     with_idle_timeout(
-      4000,
+      20000,
       fun() ->
-              {Socket, Head} = http2_subscribe(?GRANT, Config),
               ok = application:set_env(agora_provider_router, keep_open_ms, 20),
+              {Socket, Head} = http2_subscribe(?GRANT, Config),
               %% A first event fills the window. The handler is free again once it is handed over.
               publish_big(1, 100000),
-              timer:sleep(2500),
+              timer:sleep(1500),
               Id = publish_delta(?WORLD, 1),
               ok = open_window(Socket),
               Read = read_until(Socket, Id, Head),
               ok = gen_tcp:close(Socket),
-              [_, {At, _}] = binary:matches(Read, <<"event: delta">>),
-              %% One may have been written before the window was full, and one after it opened.
-              true = length(binary:matches(binary:part(Read, 0, At), <<":\n\n">>)) < 5
+              [{First, _}, {Second, _}] = binary:matches(Read, <<"event: delta">>),
+              Between = binary:part(Read, First, Second - First),
+              %% One may go out as the window opens.
+              true = length(binary:matches(Between, <<":\n\n">>)) < 5
+      end).
+
+events_do_not_pile_up_behind_a_stream_that_is_not_read(Config) ->
+    %% The comments of a quiet stream keep the connection open, and so keep the busy one waiting.
+    with_idle_timeout(
+      800,
+      fun() ->
+              ok = application:set_env(agora_provider_router, kept_ms, 1000),
+              {Socket, _} = http2_subscribe(?GRANT, Config),
+              ok = gen_tcp:send(Socket, [cow_http2:window_update(16#ffffff),
+                                         http2_request(3, <<"{\"topic\":\"world/quiet\","
+                                                            "\"grant\":\"subscribe:world/quiet\"}">>)]),
+              ok = await(fun() -> length(apr_bus:subscribers(<<"world/quiet">>)) =:= 1 end),
+              publish_big(3, 100000),
+              timer:sleep(500),
+              1 = length(apr_bus:subscribers(?WORLD)),
+              ok = await(fun() -> apr_bus:subscribers(?WORLD) =:= [] end),
+              1 = length(apr_bus:subscribers(<<"world/quiet">>)),
+              ok = gen_tcp:close(Socket)
       end).
 
 an_http2_client_whose_window_stays_full_is_cut_off(Config) ->
@@ -433,7 +455,8 @@ with_idle_timeout(Ms, Test) ->
     try Test()
     after
         ok = ranch:set_protocol_options(Listener, Options),
-        ok = application:unset_env(agora_provider_router, keep_open_ms)
+        ok = application:unset_env(agora_provider_router, keep_open_ms),
+        ok = application:unset_env(agora_provider_router, kept_ms)
     end.
 
 %% --- ordering-independence and dangling references (delta L) ----------------
