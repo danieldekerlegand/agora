@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T10:08:31+00:00",
+  "updated": "2026-12-25T10:25:25+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1756,8 +1756,8 @@
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
       "round": 1,
-      "updatedAt": "2026-12-25T10:08:31+00:00",
-      "summary": "Quiet event subscriptions are done; Studio is up for review at 8.5 of 10; now the console's design"
+      "updatedAt": "2026-12-25T10:25:25+00:00",
+      "summary": "The conformance console is redesigned; two judges are scoring the screenshots without knowing which is new."
     }
   ]
 }
