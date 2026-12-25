@@ -296,7 +296,11 @@ languages. And what the manifest advertises about *whether a job will run* is ke
 `modality × method` — the dispatch key — never by modality alone; `trainer/tests/test_envelope.py`
 asserts the manifest and `invoke` answer with one code, not two stories.
 
-The relation registry is koine's data and agora's tooling: `schemas/src/registry-schema.ts`
-validates it, `clients/sdk/src/relation-registry.ts` fetches and indexes it. The only copy here is
-the test snapshot under `schemas/src/fixtures/` (reachable as `@agora/schemas/fixtures`, never
-from the library surface) — a second authored copy is how the registry forks.
+The relation registry has two halves and agora holds neither, only the tooling. The **vocabulary**
+(`relations.tsv` + `relations/<domain>.tsv`) is koine's. The **predicate mapping** names particular
+projects, so each deployment keeps its own and koine publishes none.
+`schemas/src/registry-schema.ts` validates both, and `clients/sdk/src/relation-registry.ts` fetches
+and indexes them: `loadRelationVocabulary` takes koine's address alone, `loadRelationRegistry` takes
+the mapping's address as well. The only copy here is the test snapshot under `schemas/src/fixtures/`
+(reachable as `@agora/schemas/fixtures`, never from the library surface): koine's vocabulary, held to
+koine by a drift test, and a sample mapping. A second authored copy is how the registry forks.
