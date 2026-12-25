@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 
 import { topologyOf, type TopologyNode } from './topology.ts';
-import { messagesOnTopology } from './messages.ts';
+import { messagesOnTopology, scheduleOf, type TopologyMessage } from './messages.ts';
 
 const span = (caller: string, provider: string, id: string): ExchangeRecord => ({
   caller,
@@ -64,5 +64,31 @@ describe('messagesOnTopology', () => {
       messages: [],
       dropped: 1,
     });
+  });
+});
+
+describe('scheduleOf', () => {
+  const step = (started_at?: string, ended_at?: string) =>
+    ({ span: { ...span('caller', 'provider', 'one'), started_at, ended_at } }) as TopologyMessage;
+  const at = (ms: number) => new Date(ms).toISOString();
+
+  it('places each step within the whole call', () => {
+    expect(scheduleOf([step(at(1000), at(1400)), step(at(1100), at(1200))])).toEqual({
+      steps: [
+        { start: 0, end: 1 },
+        { start: 0.25, end: 0.5 },
+      ],
+      tookMs: 400,
+    });
+  });
+
+  it('gives every step an equal turn where one of them came without its times', () => {
+    expect(scheduleOf([step(at(1000), at(1400)), step(at(1100))])).toEqual({
+      steps: [
+        { start: 0, end: 0.5 },
+        { start: 0.5, end: 1 },
+      ],
+    });
+    expect(scheduleOf([]).steps).toEqual([]);
   });
 });

@@ -26,6 +26,7 @@ export function Analytics({ figures, connections = [], spans }: AnalyticsProps) 
   const unread = connections.length - up - down - degraded;
   const watched = up + down + degraded;
   const rate = traffic.ratePerSecond;
+  const failed = (spans ?? []).filter(({ status }) => status === 'failed' || status === 'refused').length;
   const times = (spans ?? []).flatMap((span) => durationMs(span) ?? []).slice(-40);
 
   return (
@@ -45,7 +46,12 @@ export function Analytics({ figures, connections = [], spans }: AnalyticsProps) 
             {degraded} degraded
           </a>
         ) : null}
-        {unread > 0 ? <span>{unread} not watched{watched > 0 ? '' : ' yet'}</span> : null}
+        {unread > 0 && watched > 0 ? <span>{unread} not watched</span> : null}
+        {unread > 0 && watched === 0 ? (
+          <a className="studio-is-unknown" href="#studio-connections">
+            {unread} not watched yet
+          </a>
+        ) : null}
         {connections.length > 0 && up === connections.length ? <span>all answering</span> : null}
       </Tile>
       <Tile name="Messages" value={traffic.count.toLocaleString()}>
@@ -58,6 +64,7 @@ export function Analytics({ figures, connections = [], spans }: AnalyticsProps) 
                 ? `${Math.round(rate * 60)} a minute`
                 : `${rate.toFixed(1)} a second`}
         </span>
+        {failed > 0 ? <span className="studio-is-down">{failed} failed or refused</span> : null}
       </Tile>
       <Tile
         name="Usual response"

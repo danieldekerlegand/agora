@@ -86,3 +86,27 @@ export function messagesOnTopology(
 
   return { messages, dropped };
 }
+
+/** When each step of a call ran, as shares of the whole of it. */
+export interface CallSchedule {
+  steps: readonly { start: number; end: number }[];
+  /** How long the whole call took. Absent where a step was sent without its times. */
+  tookMs?: number;
+}
+
+/** Where the times are not known, each step is given an equal turn. */
+export function scheduleOf(call: readonly TopologyMessage[]): CallSchedule {
+  const times = call.map(({ span }) => ({
+    start: Date.parse(span.started_at ?? ''),
+    end: Date.parse(span.ended_at ?? ''),
+  }));
+  const first = Math.min(...times.map(({ start }) => start));
+  const tookMs = Math.max(...times.map(({ end }) => end)) - first;
+  if (!(tookMs > 0)) {
+    return { steps: call.map((_, at) => ({ start: at / call.length, end: (at + 1) / call.length })) };
+  }
+  return {
+    steps: times.map(({ start, end }) => ({ start: (start - first) / tookMs, end: (end - first) / tookMs })),
+    tookMs,
+  };
+}

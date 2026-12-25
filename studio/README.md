@@ -90,6 +90,7 @@ keeps them examples, which is that with no config Studio is still empty.
 | `src/Stage.tsx` | what the stage shows: the empty first-run state, else the graph (discovery's answer when there is one, else the configured cast projected into the same shape): the headline numbers, the map beside the messages, the connections, and the documents. Shows one view when told which, and all of them otherwise. Holds which participant or message is selected |
 | `src/TopologyGraph.tsx` | the map: a card for each participant, a line for each connection coloured by its health, messages moving along the lines, and what is known about the selected participant. The same connections are listed in words for screen readers |
 | `src/Problems.tsx` | what went wrong while reading, and what to do about it |
+| `src/CallTimeline.tsx` | one call over time: a bar for each step, and the replay the map and the bars share |
 | `src/layout.ts` | where the map puts each card, and the path of each line between them |
 | `src/connection.ts` | per-connection health: where a *peer* dials each link, the probe seam, and the status one observation implies (`up` / `degraded` / `down` / `unknown` / `unwatchable`) |
 | `src/history.ts` | the connection log — the pure fold that turns a sequence of passes into uptime and a bounded list of recent failures |

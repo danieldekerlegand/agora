@@ -30,6 +30,9 @@ function wobble(seed: string, n: number): number {
 /** How many exchanges go by between looks at the fabric. They are the steps of one call. */
 export const PER_LOOK = 4;
 
+/** How often word of an exchange arrives. */
+export const EVERY_MS = 1200;
+
 /** One peer drops out for a few looks and then comes back. */
 const isDown = (identity: string, look: number): boolean =>
   identity === served[1]?.to && look % 8 >= 5;
@@ -42,13 +45,19 @@ export function probeAt(look: number): ConnectionProbe {
       : { answered: true, status: 200, latencyMs: Math.round(4 + 30 * wobble(identity, look)) };
 }
 
-/** The `n`th exchange on the fabric, ending at `now`. Nothing is sent to a peer that is down. */
-export function exchangeAt(n: number, now: number): Exchange {
+/** The `n`th exchange on the fabric, in the call that began at `began`. Nothing is sent to a peer that is down. */
+export function exchangeAt(n: number, began: number): Exchange {
   const look = Math.floor(n / PER_LOOK);
   const up = served.filter(({ to }) => !isDown(to, look));
   const link = up[(n % PER_LOOK) % up.length];
   if (!link) throw new Error('studio-demo: the sample config has no connection to show');
-  const took = Math.round(20 + 160 * wobble(link.to, n));
+  const tookAt = (each: number) =>
+    Math.round(20 + 160 * wobble(up[(each % PER_LOOK) % up.length]!.to, each));
+  // The steps of one call ran close together, each begun before the last was over. Word of them
+  // arrives one at a time.
+  const step = n % PER_LOOK;
+  let started = began;
+  for (let each = n - step; each < n; each++) started += Math.round(0.7 * tookAt(each));
   return {
     verb: 'invoke',
     capability: { name: link.callee.capabilities?.[0] ?? 'sample' },
@@ -57,8 +66,8 @@ export function exchangeAt(n: number, now: number): Exchange {
     world: null,
     status: 'ok',
     spend: { budget_units: 1 + (n % 4), unit: 'example:credit' },
-    started_at: new Date(now - took).toISOString(),
-    ended_at: new Date(now).toISOString(),
+    started_at: new Date(started).toISOString(),
+    ended_at: new Date(started + tookAt(n)).toISOString(),
     refs: [],
     trace: { trace_id: `sample-${look}` },
     defects: [],

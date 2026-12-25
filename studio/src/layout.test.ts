@@ -39,6 +39,14 @@ describe('layoutOf', () => {
     for (const route of routes) expect(pathOf(route)).toMatch(/^M[\d.]+ [\d.]+C[^NaN]+$/);
   });
 
+  it('takes a call back past others around underneath them', () => {
+    const { card, cards, height, routes } = layoutOf(fabric('a>b b>c c>a'), 900);
+    const lowest = Math.max(...[...cards.values()].map(({ y }) => y + card.height));
+    const { y } = pointAlong(routes[2]!, 0.5);
+    expect(y).toBeGreaterThan(lowest);
+    expect(y).toBeLessThan(height);
+  });
+
   it('uses the room it has, and asks for more than it has rather than squeeze', () => {
     expect(layoutOf(fabric('a>b'), 900).width).toBe(900);
     expect(layoutOf(fabric('a>b b>c c>d'), 600).width).toBeGreaterThan(4 * 172);

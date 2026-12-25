@@ -15,12 +15,14 @@
 import { createRegistry } from '@agora/registry';
 import { createAuthorityResolver } from '@agora/resolver';
 import { SPEC_VERSIONS, type CapabilityManifest } from '@agora/schemas';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from './App.tsx';
 import { TopologyGraph } from './TopologyGraph.tsx';
-import { discoverTopology, type Topology, type TopologyQuery } from './topology.ts';
+import { monitorConnections } from './connection.ts';
+import { trackConnections } from './history.ts';
+import { discoverTopology, topologyOf, type Topology, type TopologyQuery } from './topology.ts';
 import { useTopology } from './useTopology.ts';
 
 const kcb_version = SPEC_VERSIONS.kcb;
@@ -337,5 +339,36 @@ describe('the graph follows the fabric as it churns, without a reload', () => {
     // asserting a churn event that never happened.
     expect((await screen.findByRole('alert')).textContent).toContain('registry offline');
     expect(rowsOf('participants')).toHaveLength(2);
+  });
+});
+
+describe('a map with something down on it', () => {
+  const topology = topologyOf({
+    observed: {
+      participants: ['a', 'b', 'c'].map((identity) => ({
+        identity,
+        endpoints: { a2a: `https://${identity}.example` },
+      })),
+      connections: [
+        { from: 'a', to: 'b' },
+        { from: 'a', to: 'c' },
+      ],
+    },
+  });
+
+  it('picks out what is down when asked to, and puts it back', async () => {
+    const pass = await monitorConnections(topology, {
+      probe: ({ identity }) => ({ answered: identity !== 'c', status: 200 }),
+    });
+    render(
+      <TopologyGraph topology={topology} connections={trackConnections(null, pass)} onSelect={() => {}} />,
+    );
+    const faded = () =>
+      [...document.querySelectorAll('.studio-node')].map((each) => each.getAttribute('data-faded'));
+    expect(faded()).toEqual(['false', 'false', 'false']);
+    fireEvent.click(screen.getByRole('button', { name: 'show the 1 down' }));
+    expect(faded()).toEqual(['false', 'true', 'false']);
+    fireEvent.click(screen.getByRole('button', { name: 'show the 1 down' }));
+    expect(faded()).toEqual(['false', 'false', 'false']);
   });
 });

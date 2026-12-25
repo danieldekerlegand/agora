@@ -24,13 +24,14 @@
  * A participant nobody handed a document for advertises nothing, and the panel says exactly
  * that: the empty spec view, the same honest blank as an unconfigured stage.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { CopyButton } from './CopyButton.tsx';
-import { Identity } from './Identity.tsx';
+import { Identity, Name } from './Identity.tsx';
 import { Json } from './Json.tsx';
 
 import { labelOf } from './backbone.ts';
+import { counted } from './format.ts';
 import { checkView, type ArtifactCheck, type ContractCheck } from './checks.ts';
 import {
   advertisementOf,
@@ -71,40 +72,56 @@ export function SpecViewer({ topology, cards = {}, selected, onSelect }: SpecVie
   const [picked, setPicked] = useState<string | null>(null);
 
   const { nodes } = topology;
+  const views = useMemo(
+    () =>
+      nodes.map((node) => {
+        const view = specViewOf(advertisementOf(node, cards[node.identity]));
+        const { artifacts, contracts } = checkView(view);
+        const invalid = [...artifacts, ...contracts].some(({ verdict }) => verdict === 'invalid');
+        return { node, view, invalid };
+      }),
+    [nodes, cards],
+  );
   // A participant that has left the graph falls back to the first one rather than blanking the
   // panel: the selection is a view's preference, and it has no standing to outlive its subject.
-  const chosen = nodes.find((node) => node.identity === (selected ?? picked)) ?? nodes[0];
+  const chosen = views.find(({ node }) => node.identity === (selected ?? picked)) ?? views[0];
 
   return (
     <section className="studio-panel studio-specs" id="studio-participants" aria-label="spec viewer">
       <div className="studio-panel-head">
         <h2>What each participant says it is</h2>
-        {chosen ? (
-          <label className="studio-spec-pick">
-            Participant{' '}
-            <select
-              value={chosen.identity}
-              onChange={(event) => {
-                setPicked(event.target.value);
-                onSelect?.(event.target.value);
-              }}
-            >
-              {nodes.map((node) => (
-                <option key={node.identity} value={node.identity}>
-                  {labelOf(node)}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
       </div>
       {chosen === undefined ? (
         <p className="studio-none">no participant to read</p>
       ) : (
-        <SpecPanel
-          key={chosen.identity}
-          view={specViewOf(advertisementOf(chosen, cards[chosen.identity]))}
-        />
+        <div className="studio-spec-columns">
+          <ul className="studio-spec-list" aria-label="whose documents">
+            {views.map(({ node, view, invalid }) => (
+              <li key={node.identity}>
+                <button
+                  type="button"
+                  aria-pressed={node === chosen.node}
+                  onClick={() => {
+                    setPicked(node.identity);
+                    onSelect?.(node.identity);
+                  }}
+                >
+                  <Name>{labelOf(node)}</Name>{' '}
+                  {invalid ? (
+                    <span className="verdict invalid">invalid</span>
+                  ) : (
+                    <span className="studio-second">
+                      {view.artifacts.length > 0
+                        ? counted(view.artifacts.length, 'document')
+                        : 'none read'}
+                    </span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <SpecPanel key={chosen.node.identity} view={chosen.view} />
+        </div>
       )}
     </section>
   );
@@ -132,22 +149,7 @@ function SpecPanel({ view }: { view: SpecView }) {
   );
 
   return (
-    <div className="studio-spec-columns">
-      <section>
-        <h3>Contracts it names</h3>
-        {view.contracts.length === 0 ? (
-          <p className="studio-none">its documents name no contract</p>
-        ) : (
-          <ul aria-label="koine contracts">
-            {view.contracts.map((contract) => (
-              <li key={contract.spec} className="studio-contract">
-                <ContractRow contract={contract} check={contractChecks.get(contract.spec)} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
+    <>
       <section>
         <h3>Documents it publishes</h3>
         <ul aria-label="advertised documents">
@@ -162,7 +164,22 @@ function SpecPanel({ view }: { view: SpecView }) {
           ))}
         </ul>
       </section>
-    </div>
+
+      <section>
+        <h3>Contracts it names</h3>
+        {view.contracts.length === 0 ? (
+          <p className="studio-none">its documents name no contract</p>
+        ) : (
+          <ul aria-label="koine contracts">
+            {view.contracts.map((contract) => (
+              <li key={contract.spec} className="studio-contract">
+                <ContractRow contract={contract} check={contractChecks.get(contract.spec)} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
   );
 }
 
@@ -220,24 +237,25 @@ function ArtifactRow({
     <>
       <span className="studio-spec-line">
         <span className="kind">{KINDS[artifact.kind]}</span>
+        <span className="studio-second">
+          {artifact.source === 'served' ? 'from the participant itself' : 'from discovery, or your config'}
+        </span>
         <Verdict check={check} />
       </span>
-      <p className="studio-versions">
-        {artifact.source === 'served'
-          ? 'As the participant itself serves it.'
-          : 'The copy indexed by discovery, or given in your config.'}
-      </p>
       <Reasons check={check} />
       <details open={open}>
-        <summary>Show the document</summary>
+        <summary>
+          <span className="studio-when-closed">Show the document</span>
+          <span className="studio-when-open">Hide the document</span>
+        </summary>
         <div className="studio-code">
           <CopyButton text={text} what={`the ${KINDS[artifact.kind].toLowerCase()}`} />
           <pre className="document" tabIndex={0}>
             <Json text={text} />
           </pre>
         </div>
-        <Checked check={check} at={[artifact.at]} />
       </details>
+      <Details check={check} at={[artifact.at]} />
     </>
   );
 }
@@ -265,22 +283,16 @@ function Reasons({ check }: { check: Check | undefined }) {
 function Details({ check, at }: { check: Check | undefined; at: readonly string[] }) {
   return (
     <details className="studio-details">
-      <summary>Details</summary>
-      <Checked check={check} at={at} />
-    </details>
-  );
-}
-
-function Checked({ check, at }: { check: Check | undefined; at: readonly string[] }) {
-  return (
-    <>
-      <p className="checker">Checked by {check?.by}</p>
+      <summary>How this was checked</summary>
+      <p className="checker">
+        {check?.by ? `By ${check.by}, in @agora/schemas.` : 'No rule covers it.'} Read from:
+      </p>
       {at.map((path) => (
         <p key={path} className="evidence">
           {path}
         </p>
       ))}
-    </>
+    </details>
   );
 }
 

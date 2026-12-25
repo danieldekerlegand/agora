@@ -48,7 +48,7 @@ describe('the demo page', () => {
     render(<Demo />);
     expect(screen.getByRole('note').textContent).toMatch(/sample data.*nothing is running/i);
     for (const { label } of backbone.participants) {
-      expect(screen.getAllByText(label ?? '').length).toBeGreaterThan(0);
+      expect(screen.getAllByTitle(label ?? '').length).toBeGreaterThan(0);
     }
     const flow = screen.getByRole('region', { name: 'message flow' });
     expect((await within(flow).findAllByRole('button')).length).toBeGreaterThan(0);

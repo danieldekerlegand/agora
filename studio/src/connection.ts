@@ -131,7 +131,7 @@ export interface MonitorOptions {
 
 /** What a monitor says when it had no reading, and why it had none. */
 const UNPROBED = 'not probed';
-const NO_ADDRESS = 'the far end publishes no address to dial';
+const NO_ADDRESS = 'it publishes no address, so nothing can check it';
 const UNDIALABLE = 'the far end publishes no address studio can dial';
 const NO_READING = 'the probe returned no reading';
 const BY_DESIGN = 'by design';

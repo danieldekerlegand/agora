@@ -31,7 +31,7 @@ export function Problems({ discovery, watching, config }: ProblemsProps) {
         <Problem
           title="Discovery did not answer"
           said={discovery}
-          next="Check that the registry is running and can be reached from here. Until it answers, you are looking at its last answer, or at your config."
+          next="Is the registry running? Until it answers, this is its last answer, or your config."
         />
       ) : null}
       {watching ? (
@@ -43,13 +43,16 @@ export function Problems({ discovery, watching, config }: ProblemsProps) {
       ) : null}
       {config.length > 0 ? (
         <section aria-label="config problems">
-          <h3>Some of your config was not read</h3>
-          <ul>
-            {config.map((each) => (
-              <li key={each}>{each}</li>
-            ))}
-          </ul>
-          <p>Fix these in the config and reload the page. Everything else in it is shown.</p>
+          <h3>Some of your config was not read</h3>{' '}
+          <p>Fix it and reload the page. Everything else in it is shown.</p>
+          <details>
+            <summary>What was not read</summary>
+            <ul>
+              {config.map((each) => (
+                <li key={each}>{each}</li>
+              ))}
+            </ul>
+          </details>
         </section>
       ) : null}
     </section>
@@ -61,9 +64,11 @@ function Problem({ title, said, next }: { title: string; said: string; next: Rea
   const why = said.slice(said.indexOf(': ') + 2);
   return (
     <div role="alert">
-      <h3>{title}</h3>
-      <p className="studio-said">{why}</p>
-      <p>{next}</p>
+      <h3>{title}</h3> <p>{next}</p>
+      <details>
+        <summary>What it said</summary>
+        <p className="studio-said">{why}</p>
+      </details>
     </div>
   );
 }

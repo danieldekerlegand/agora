@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import { correlationOf, durationMs as exchangeDurationMs, type ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import { clockTime, exactTime, namesIn, took } from './format.ts';
+import { Name } from './Identity.tsx';
 import { StatusIcon } from './StatusIcon.tsx';
 import {
   isSameMessage,
@@ -296,7 +297,10 @@ export function MessageViewer({ topology, spans, selected: given, onSelect }: Me
                   onClick={() => select(message)}
                 >
                   <span className="studio-message-ends">
-                    <span>{name(edge.from)}</span> → <span>{name(edge.to)}</span>
+                    <Name>{name(edge.from)}</Name>{' '}
+                    <span className="studio-to">
+                      → <Name>{name(edge.to)}</Name>
+                    </span>
                   </span>{' '}
                   <span className="studio-number">
                     {duration === undefined ? '' : took(duration)}

@@ -65,7 +65,7 @@ describe('the spec viewer', () => {
   it('renders the other participant, and only its contracts, when one is selected', async () => {
     render(<SpecViewer topology={await graph(RENDERER, LIBRARIAN)} />);
 
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: LIBRARIAN.identity } });
+    fireEvent.click(screen.getByRole('button', { name: /^sample:agent:librarian/ }));
 
     expect(listed()).toEqual(['kinp', 'kgp', 'kcb']);
     expect(screen.getByRole('region', { name: 'spec viewer' }).textContent).not.toContain('kmi');
@@ -77,7 +77,7 @@ describe('the spec viewer', () => {
     const documents = within(screen.getByRole('list', { name: 'advertised documents' }));
     const [document] = documents.getAllByRole('listitem');
     expect(document?.textContent).toContain('Capability manifest');
-    expect(document?.textContent).toContain('indexed by discovery');
+    expect(document?.textContent).toContain('from discovery');
     expect(document?.querySelector('.document')?.textContent).toBe(
       JSON.stringify(LIBRARIAN, null, 2),
     );
@@ -91,7 +91,7 @@ describe('the spec viewer', () => {
 
     const panel = screen.getByRole('region', { name: 'spec viewer' });
     expect(panel.textContent).toContain('advertises no specs');
-    expect(within(panel).queryAllByRole('listitem')).toEqual([]);
+    expect(within(panel).queryByRole('list', { name: 'advertised documents' })).toBeNull();
   });
 
   it('shows what the schemas package made of each document, not an assumed pass', async () => {
@@ -150,12 +150,14 @@ describe('the spec viewer', () => {
     expect(verdicts).toEqual({ kinp: 'not checked', kgp: 'not checked', kcb: 'valid' });
   });
 
-  it('reads specs and never drives them: it can be copied, and nothing else', async () => {
+  it('reads specs and never drives them: it can be picked and copied, and nothing else', async () => {
     render(<SpecViewer topology={await graph(RENDERER, LIBRARIAN)} />);
 
     const panel = screen.getByRole('region', { name: 'spec viewer' });
-    for (const button of within(panel).queryAllByRole('button')) {
-      expect(button.getAttribute('aria-label')).toMatch(/^Copy the /);
+    const pick = within(screen.getByRole('list', { name: 'whose documents' })).getAllByRole('button');
+    expect(pick).toHaveLength(2);
+    for (const button of within(panel).getAllByRole('button')) {
+      if (!pick.includes(button)) expect(button.getAttribute('aria-label')).toMatch(/^Copy the /);
     }
     expect(within(panel).queryAllByRole('link')).toEqual([]);
   });

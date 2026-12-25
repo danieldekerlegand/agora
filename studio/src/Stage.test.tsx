@@ -51,15 +51,18 @@ describe('a configured stage', () => {
     expect(edges[0]).toContain('a2a');
     // One button for each participant, which picks what the page shows. None acts on the fabric.
     const [alpha, beta, ...more] = screen.getAllByRole('button');
-    expect(more).toEqual([]);
-    expect(screen.queryAllByRole('link')).toEqual([]);
+    const listed = within(screen.getByRole('list', { name: 'whose documents' }));
+    expect(more).toEqual(listed.getAllByRole('button'));
+    for (const link of screen.queryAllByRole('link')) {
+      expect(link.getAttribute('href')).toMatch(/^#studio-/);
+    }
 
     fireEvent.click(beta!);
     const chosen = screen.getByRole('region', { name: 'selected participant' });
     expect(chosen.textContent).toContain('Called byAlpha');
-    expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('example:service:beta');
+    expect(more.map((each) => each.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
 
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'example:agent:alpha' } });
+    fireEvent.click(more[0]!);
     expect(alpha?.getAttribute('aria-pressed')).toBe('true');
     expect(chosen.textContent).toContain('Callsexample:service:beta');
     fireEvent.click(alpha!);
@@ -97,6 +100,9 @@ describe('a configured stage', () => {
     ]);
     const labels = () => [...document.querySelectorAll('.studio-line-step')].map((e) => e.textContent);
     expect(labels()).toEqual(['1', '2']);
+    expect(screen.getByRole('region', { name: 'call timeline' }).textContent).toBe(
+      'One call in 2 steps, 2.0 s from start to end12',
+    );
 
     // Picking a participant puts the call away.
     fireEvent.click(screen.getByRole('button', { name: /^c, not watched/ }));

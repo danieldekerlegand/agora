@@ -15,6 +15,8 @@ const PORT = 12;
 const WIDE = { card: { min: 172, max: 240 }, gap: { min: 72, max: 200 }, pad: 16 };
 /** On a phone: names over two lines, and nothing written on the lines. */
 const NARROW = { card: { min: 92, max: 160 }, gap: { min: 20, max: 60 }, pad: 8 };
+/** The room below the cards for each call that goes back past other participants. */
+const AROUND = 16;
 const PHONE = { below: 480, height: 48, row: { min: 58, max: 84 } };
 
 export interface Point {
@@ -64,7 +66,10 @@ export function layoutOf(topology: Topology, available: number, tall = 0): MapLa
   untangle(columns, stops);
 
   const rows = Math.max(1, ...columns.map((column) => column.length));
-  const rowsFit = tall > 0 ? (tall - 2 * PAD) / rows : ROOMY.row.min + 10;
+  const isAround = (path: readonly string[]) =>
+    path.length > 0 && rank.get(path[0]!)! - rank.get(path.at(-1)!)! > 1;
+  const around = stops.filter(isAround).length * AROUND;
+  const rowsFit = tall > 0 ? (tall - around - 2 * PAD) / rows : ROOMY.row.min + 10;
   const compact = narrow || rowsFit < ROOMY.row.min;
   const { height: cardHeight, row } = narrow ? PHONE : compact ? COMPACT : ROOMY;
   const rowHeight = Math.min(row.max, Math.max(row.min, rowsFit));
@@ -75,11 +80,12 @@ export function layoutOf(topology: Topology, available: number, tall = 0): MapLa
   const gap = Math.min(GAP.max, Math.max(GAP.min, (available - cardsWide) / gaps));
   const needed = cardsWide + (columns.length - 1) * gap;
   const width = Math.max(available, needed);
-  const height = rows * rowHeight + 2 * PAD;
+  const cardsTall = rows * rowHeight + 2 * PAD;
+  const height = cardsTall + around;
 
   const at = new Map<string, Point>();
   columns.forEach((column, c) => {
-    const top = (height - column.length * rowHeight + rowHeight - card.height) / 2;
+    const top = (cardsTall - column.length * rowHeight + rowHeight - card.height) / 2;
     column.forEach((id, row) => {
       at.set(id, { x: (width - needed) / 2 + PAD + c * (card.width + gap), y: top + row * rowHeight });
     });
@@ -102,6 +108,7 @@ export function layoutOf(topology: Topology, available: number, tall = 0): MapLa
     return (order - (lines.length - 1) / 2) * apart;
   };
 
+  let below = cardsTall - PAD / 2;
   return {
     width,
     height,
@@ -112,7 +119,10 @@ export function layoutOf(topology: Topology, available: number, tall = 0): MapLa
     routes: stops.map((path, edge) => {
       if (path.length === 0) return [];
       const ends = [shift(leaving.get(path[0]!)!, edge), shift(arriving.get(path.at(-1)!)!, edge)];
-      return routeOf(path.map((stop) => at.get(stop)!), card, ends as [number, number]);
+      const corners = path.map((stop) => at.get(stop)!);
+      if (!isAround(path)) return routeOf(corners, card, ends as [number, number]);
+      below += AROUND;
+      return routeAround(corners as [Point, Point], card, ends as [number, number], below);
     }),
   };
 }
@@ -204,6 +214,23 @@ function routeOf(
     }
   }
   return curves;
+}
+
+/** A call back past other participants: out, along underneath everything, and in again. */
+function routeAround(
+  [from, to]: readonly [Point, Point],
+  card: MapLayout['card'],
+  [leaves, arrives]: readonly [number, number],
+  below: number,
+): Curve[] {
+  const start = { x: from.x + card.width, y: from.y + card.height / 2 + leaves };
+  const end = { x: to.x, y: to.y + card.height / 2 + arrives };
+  const [right, left] = [{ x: start.x, y: below }, { x: end.x, y: below }];
+  return [
+    [start, { x: start.x + 20, y: start.y }, { x: right.x + 20, y: below }, right],
+    line(right, left),
+    [left, { x: left.x - 20, y: below }, { x: end.x - 20, y: end.y }, end],
+  ];
 }
 
 const line = (from: Point, to: Point): Curve => [from, from, to, to];

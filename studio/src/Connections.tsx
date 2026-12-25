@@ -21,7 +21,7 @@ import { useState } from 'react';
 import type { ConnectionStatus } from './connection.ts';
 import { elapsed, STATUS_WORDS, took } from './format.ts';
 import { uptimeOf, type ConnectionError, type ConnectionRecord } from './history.ts';
-import { Identity } from './Identity.tsx';
+import { Identity, Name } from './Identity.tsx';
 import { StatusIcon } from './StatusIcon.tsx';
 
 export interface ConnectionsProps {
@@ -105,7 +105,7 @@ export function Connections({
             <span>Status</span>
             <span>From</span>
             <span>To</span>
-            <span>Over</span>
+            <span>Protocol</span>
             <span>Messages</span>
             <span>Usual response</span>
           </div>
@@ -187,14 +187,16 @@ function ConnectionRow({
             ) : null}
             <span className="status"> {STATUS_WORDS[health.status]}</span>
             <span className="studio-status-more">
-              {probed !== undefined ? <span> at its {probed} address</span> : null}
-              {hosted && health.unwatched === undefined ? (
-                <span> at the capability’s own address</span>
-              ) : null}
               {held !== undefined ? (
                 <span className={uptime !== undefined ? 'uptime' : 'held'}> for {elapsed(held)}</span>
               ) : health.status === 'up' && errors.length > 0 ? (
                 <span> just came back</span>
+              ) : null}
+              {probed !== undefined ? (
+                <span className="studio-second"> asked at its {probed} address</span>
+              ) : null}
+              {hosted && health.unwatched === undefined ? (
+                <span className="studio-second"> asked at the capability’s own address</span>
               ) : null}
               {health.unwatched !== undefined && health.unwatched !== 'not-probed' && health.detail ? <span> {health.detail}</span> : null}
             </span>
@@ -242,9 +244,7 @@ function End({ identity, name }: { identity: string; name: (identity: string) =>
   if (called === identity) return <Identity>{identity}</Identity>;
   return (
     <>
-      <span className="label" title={called}>
-        {called}
-      </span>{' '}
+      <Name>{called}</Name>{' '}
       <Identity>{identity}</Identity>
     </>
   );

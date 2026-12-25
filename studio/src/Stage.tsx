@@ -92,10 +92,10 @@ export function Stage({ view, backbone, topology, connections, cards = {}, spans
           <rect x="108" y="46" width="48" height="24" rx="6" />
         </svg>
         <h2>Nothing to show yet</h2>
-        <p className="studio-counts">0 participants · 0 connections</p>
+        <p className="studio-hidden">0 participants · 0 connections</p>
         <p>
           Tell Studio which participants you run and which of them call each other. Put this in
-          the page, with your own names:
+          the page that loads Studio, above its script, with your own names. Then reload.
         </p>
         <div className="studio-code">
           <CopyButton text={SAMPLE_CONFIG} what="the sample config" />

@@ -1,10 +1,11 @@
 import { App } from '@agora/studio';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import './Demo.css';
 import {
   backbone,
   cards,
+  EVERY_MS,
   exchangeAt,
   PER_LOOK,
   probeAt,
@@ -12,22 +13,29 @@ import {
   type Exchange,
 } from './sample.ts';
 
-/** How often something crosses the fabric. */
-const EVERY_MS = 1200;
 /** How many had already crossed when the page opened. */
 const BEFORE = 20;
 /** How many exchanges stay in view of the analytics. */
 const KEEP = 60;
 
+/** A call is over by the time the first word of it arrives. */
+const CALL_MS = 600;
+
 export function Demo() {
   const [exchanges, setExchanges] = useState<readonly Exchange[]>(() =>
-    Array.from({ length: BEFORE }, (_, n) => exchangeAt(n, Date.now() - (BEFORE - 1 - n) * EVERY_MS)),
+    Array.from({ length: BEFORE }, (_, n) => {
+      const first = n - (n % PER_LOOK);
+      return exchangeAt(n, Date.now() - CALL_MS - (BEFORE - 1 - first) * EVERY_MS);
+    }),
   );
+  const began = useRef(0);
   const [count, setCount] = useState(BEFORE);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setExchanges((before) => [...before, exchangeAt(count, Date.now())].slice(-KEEP));
+      if (count % PER_LOOK === 0) began.current = Date.now() - CALL_MS;
+      const next = exchangeAt(count, began.current);
+      setExchanges((before) => [...before, next].slice(-KEEP));
       setCount(count + 1);
     }, EVERY_MS);
     return () => clearTimeout(timer);

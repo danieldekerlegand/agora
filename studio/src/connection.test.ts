@@ -198,7 +198,7 @@ describe('monitoring a graph of reachable and unreachable connections', () => {
     const down = monitored.edges.find((edge) => edge.to === SERVER.identity);
     expect(down?.health.detail).toBe('ECONNREFUSED');
     const unknown = monitored.edges.find((edge) => edge.to === SILENT.identity);
-    expect(unknown?.health.detail).toBe('the far end publishes no address to dial');
+    expect(unknown?.health.detail).toBe('it publishes no address, so nothing can check it');
   });
 
   it('times the round trip it made, on the host’s clock', async () => {

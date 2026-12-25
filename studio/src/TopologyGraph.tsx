@@ -24,10 +24,11 @@ import { StatusIcon } from './StatusIcon.tsx';
 import { labelOf } from './backbone.ts';
 import type { ConnectionStatus } from './connection.ts';
 import { counted, namesIn, STATUS_WORDS } from './format.ts';
-import { Identity } from './Identity.tsx';
+import { CallTimeline, Replay } from './CallTimeline.tsx';
+import { Identity, Name } from './Identity.tsx';
 import { connectionKey, type ConnectionRecord } from './history.ts';
 import { layoutOf, pathOf, pointAlong, type Curve, type MapLayout } from './layout.ts';
-import { messageId, type TopologyMessage } from './messages.ts';
+import { messageId, scheduleOf, type TopologyMessage } from './messages.ts';
 import type { Topology, TopologyEdge, TopologyNode } from './topology.ts';
 
 export interface TopologyGraphProps {
@@ -48,6 +49,9 @@ export interface TopologyGraphProps {
 const WORST: readonly ConnectionStatus[] = ['down', 'degraded', 'up', 'unknown', 'unwatchable'];
 
 /** What the marks on the map mean. */
+/** Past this many connections, what is on the lines is kept for the ones picked out. */
+const CROWDED = 12;
+
 const KEY: readonly ConnectionStatus[] = ['up', 'degraded', 'down', 'unknown'];
 
 export function TopologyGraph({
@@ -88,9 +92,18 @@ export function TopologyGraph({
         .map(({ edge }) => namesIn(topology)(edge.to)),
     ),
   ];
-  const focused = chosen !== undefined || call.length > 0;
+  const callKey = call.map(({ span }) => messageId(span)).join();
+  const schedule = scheduleOf(call);
+  const began = useMemo(() => performance.now(), [callKey]);
+  const [only, setOnly] = useState<ConnectionStatus | null>(null);
+  const countOf = (status: ConnectionStatus) =>
+    [...statuses.values()].filter((each) => each === status).length;
+  // A status is picked out only while nothing else is, and while there is any of it.
+  const wanted = chosen || call.length > 0 || !only || countOf(only) === 0 ? null : only;
+  const focused = chosen !== undefined || call.length > 0 || wanted !== null;
   const isNear = (edge: TopologyEdge) =>
     steps.has(connectionKey(edge)) ||
+    (wanted !== null && statuses.get(connectionKey(edge)) === wanted) ||
     (chosen !== undefined && (edge.from === chosen.identity || edge.to === chosen.identity));
   const near = new Set([chosen?.identity, ...edges.filter(isNear).flatMap(({ from, to }) => [from, to])]);
   const calls = (identity: string, end: 'from' | 'to') =>
@@ -124,6 +137,7 @@ export function TopologyGraph({
             'studio-drawing',
             layout.compact ? 'studio-compact' : '',
             layout.narrow ? 'studio-narrow' : '',
+            edges.length > CROWDED ? 'studio-crowded' : '',
           ].join(' ')}
           style={{ width: layout.width, height: layout.height, zoom }}
         >
@@ -164,9 +178,10 @@ export function TopologyGraph({
             })}
             {call.length > 0 ? (
               <Replay
-                key={call.map(({ span }) => messageId(span)).join()}
-                path={call.map(({ edge }) => pathOf(routes.get(connectionKey(edge)) ?? [])).join('')}
-                steps={call.length}
+                call={call}
+                schedule={schedule}
+                began={began}
+                routes={call.map(({ edge }) => routes.get(connectionKey(edge)) ?? [])}
               />
             ) : (
               <Packets topology={topology} spans={spans} routes={routes} />
@@ -176,7 +191,7 @@ export function TopologyGraph({
           {edges.map((edge) => {
             const key = connectionKey(edge);
             const step = steps.get(key);
-            const text = step ? step.at.join(', ') : layout.narrow ? undefined : edge.transport;
+            const text = step ? step.at.join(', ') : layout.narrow || (edges.length > CROWDED && !isNear(edge)) ? undefined : edge.transport;
             if (!text) return null;
             // Nearer the end that has fewer lines, where it is clear which one it is on.
             const share = calls(edge.from, 'from') >= calls(edge.to, 'to') ? 0.66 : 0.34;
@@ -241,15 +256,14 @@ export function TopologyGraph({
       {onSelect ? (
         <div className="studio-strip">
           {call.length > 0 ? (
-            <p className="studio-note">
-              <strong>
-                One call in {counted(call.length, 'step')}.
-              </strong>{' '}
-              The numbers are the order the steps started in.
-              {failingSince.length > 0
-                ? ` This call got an answer from ${failingSince.join(' and ')}, which has gone down since.`
-                : ''}
-            </p>
+            <>
+              <CallTimeline call={call} schedule={schedule} began={began} />
+              {failingSince.length > 0 ? (
+                <p className="studio-note">
+                  This call was answered by {failingSince.join(' and ')}, which has gone down since.
+                </p>
+              ) : null}
+            </>
           ) : chosen ? (
             <Chosen node={chosen} topology={topology} onClose={() => onSelect(null)} />
           ) : (
@@ -260,7 +274,19 @@ export function TopologyGraph({
               <ul className="studio-key" aria-label="key">
                 {KEY.map((status) => (
                   <li key={status}>
-                    <StatusIcon status={status} /> {STATUS_WORDS[status]}
+                    {(status === 'down' || status === 'degraded') && countOf(status) > 0 ? (
+                      <button
+                        type="button"
+                        aria-pressed={wanted === status}
+                        onClick={() => setOnly(only === status ? null : status)}
+                      >
+                        <StatusIcon status={status} /> show the {countOf(status)} {STATUS_WORDS[status]}
+                      </button>
+                    ) : (
+                      <>
+                        <StatusIcon status={status} /> {STATUS_WORDS[status]}
+                      </>
+                    )}
                   </li>
                 ))}
                 <li>
@@ -304,15 +330,6 @@ function Packets({
       />
     );
   });
-}
-
-/** One dot that makes the whole call over again, step after step. */
-function Replay({ path, steps }: { path: string; steps: number }) {
-  return (
-    <circle className="studio-packet" r={6}>
-      <animateMotion path={path} dur={`${steps * 0.9}s`} repeatCount="indefinite" />
-    </circle>
-  );
 }
 
 /** The room there is to draw in, followed as the page is resized. */
@@ -362,9 +379,7 @@ function NodeCard({ node, status }: { node: TopologyNode; status: ConnectionStat
     <>
       <span className="studio-card-name">
         {status ? <StatusIcon status={status} /> : null}
-        <span className="label" title={label}>
-          {label}
-        </span>
+        <Name>{label}</Name>
         {status ? <span className="studio-hidden">, {STATUS_WORDS[status]}</span> : null}
       </span>{' '}
       <span className="studio-card-more">

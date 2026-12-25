@@ -189,7 +189,7 @@ describe('a far end watched some other way, or not meant to be', () => {
   it('names the address dialed when it was not one the connection runs over', async () => {
     const endpoints = { http: 'https://peer.example' };
     const link = await panelFor({ address: { identity: PEER.identity, endpoints } });
-    expect(link).toContain('far end up at its http address');
+    expect(link).toContain('far end up asked at its http address');
   });
 
   it('says a peer is unwatchable by design, of nobody’s far end', async () => {
@@ -447,13 +447,13 @@ describe('the panel follows the statuses as they change', () => {
     const http = 'https://server.example/api';
     const { row, dialed } = await planned({ mcp: 'https://server.example/mcp', http });
     expect(dialed).toEqual(['POST https://server.example/mcp']);
-    expect(row).toContain('far end up at its mcp address');
+    expect(row).toContain('far end up asked at its mcp address');
   });
 
   it('says so when a capability’s own address is the only one there is', async () => {
     const { row, dialed } = await planned({});
     expect(dialed).toEqual(['GET https://server.example/api/say']);
-    expect(row).toContain('far end up at the capability’s own address');
+    expect(row).toContain('far end up asked at the capability’s own address');
   });
 });
 
