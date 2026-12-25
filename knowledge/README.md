@@ -76,8 +76,8 @@ AGORA_KNOWLEDGE_REGISTRY=https://koine.example/raw \
 node src/main.ts
 ```
 
-`AGORA_KNOWLEDGE_REGISTRY` is the address of anything that serves koine's `registry/` folder. The
-bridge reads the relation vocabulary there and needs no predicate mapping. That file is a
+`AGORA_KNOWLEDGE_REGISTRY` is the address koine's `registry/` folder sits under, without `registry/`
+itself. The bridge reads the relation vocabulary there and needs no predicate mapping. That file is a
 deployment's own, and a producer applies it before it submits claims.
 
 A refused *claim* is a 200 with reasons on the receipt (admission is per record); a refused

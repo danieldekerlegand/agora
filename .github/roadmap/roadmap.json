@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T02:05:01+00:00",
+  "updated": "2026-12-25T02:09:25+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1303,6 +1303,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done-when met. A download cut off partway did not name its address, the sample mapping was described as an exact copy, and one test comment was out of date. All fixed for round 3."
+        },
+        {
+          "at": "2026-12-25T02:09:25+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "First passing round. 12 of 12 mutations caught, 17 odd inputs handled. Three wording fixes made for round 4."
         }
       ]
     },
@@ -1323,9 +1330,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 3,
-      "updatedAt": "2026-12-25T02:05:01+00:00",
-      "summary": "Eight review items accepted; everything is going to main. The registry loader scored 8 twice and is on its third review."
+      "round": 4,
+      "updatedAt": "2026-12-25T02:09:25+00:00",
+      "summary": "Everything accepted is on main. The registry loader passed its third review and needs one more in a row."
     }
   ]
 }

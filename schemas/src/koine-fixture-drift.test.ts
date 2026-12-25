@@ -112,7 +112,10 @@ describe('koine fixture drift', () => {
       .filter((name) => name.endsWith('.tsv'))
       .sort()
       .map((name) => `registry/relations/${name}`);
-    expect(RELATION_REGISTRY.vocabulary.domains).toEqual(published);
+    expect(
+      RELATION_REGISTRY.vocabulary.domains,
+      'koine added or dropped a domain file — update vocabulary.domains in src/relation-registry.ts, then regenerate (npm run -w @agora/schemas regen:koine-fixture)',
+    ).toEqual(published);
     expect(KOINE_VOCABULARY.map((file) => file.path)).toEqual([
       RELATION_REGISTRY.vocabulary.core,
       ...published,

@@ -84,7 +84,8 @@ workspace; `make build-sdk` emits its `dist/` and stages the publishable copy.
 
 `scripts/regen-koine-*.mjs` derive the vendored snapshot under `src/koine-schemas/` and the test
 fixture under `src/fixtures/koine-registry/` from a sibling `koine` checkout; `--check` verifies
-the committed copy still matches.
+the committed copy still matches. The fixture's predicate mapping is a sample: koine publishes none,
+so it is not compared with anything.
 
 ## Structural validation only — where semantic admission lives
 
@@ -138,7 +139,7 @@ assertRelationsResolve(parseRegistry(mappingJson), relations);
 const { pack: safe } = filterPackForEgress(pack, relationEgress);  // producer drops local-only
 assertPackEgress(receivedPack, relationEgress);                    // consumer rejects a leak
 
-console.log(RELATION_REGISTRY.version, SPEC_VERSIONS.kgp);         // "0.4.2" "0.4.0"
+console.log(RELATION_REGISTRY.version, SPEC_VERSIONS.kgp);         // "0.4.2" "0.6.0"
 ```
 
 CLI form (the same contract the Python validator answers to):
@@ -147,7 +148,7 @@ CLI form (the same contract the Python validator answers to):
 node schemas/src/validate.ts grounding-pack ./pack.json   # exit 0 valid / 1 invalid / 2 usage
 ```
 
-The real registry snapshot is available to tests only, off the library surface:
+koine's vocabulary and a sample mapping are available to tests only, off the library surface:
 
 ```ts
 import { KOINE_VOCABULARY, KOINE_PREDICATE_MAPPING } from '@agora/schemas/fixtures';

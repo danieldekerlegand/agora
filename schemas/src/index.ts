@@ -26,8 +26,8 @@
  *   `"join" is not exported by "__vite-browser-external"` at LINK time, before tree-shaking gets
  *   the chance to drop the unused module. Node-only code stays behind a Node-only specifier.
  *   `validate.ts` is the CLI over it (exit 0/1/2), twin of the Python validator's CLI.
- * - `./fixtures` — a snapshot of the real koine registry for tests. Test data, not a library
- *   surface.
+ * - `./fixtures` — koine's vocabulary and a sample mapping, for tests. Test data, not a
+ *   library surface.
  */
 export { SPEC_VERSIONS } from './versions.ts';
 export { RELATION_REGISTRY } from './relation-registry.ts';
