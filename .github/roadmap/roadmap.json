@@ -2,8 +2,8 @@
   "schemaVersion": "chief.readme-tracker/v0",
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
-  "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T02:25:45+00:00",
+  "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
+  "updated": "2026-12-25T02:32:07+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1340,7 +1340,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "hosted CI on 7a7930b",
-      "note": "Done when: make check and hosted CI pass against koine 2dd5c96; every pin has either moved with its implementation or is held with the version read, the reason and what ends it; the copied schemas and fixtures match koine wherever their pin moved; and the wave 3 pin items name the new versions. koine now states KINP 0.6.0, KGP 0.8.1, KCB 0.5.10, KMI 0.4.0, KFT 0.9.0, KCS 0.5.0."
+      "note": "Done when: make check and hosted CI pass against koine 2dd5c96; every pin has either moved with its implementation or is held with the version read, the reason and what ends it; the copied schemas and fixtures match koine wherever their pin moved; and the wave 3 pin items name the new versions. koine now states KINP 0.6.0, KGP 0.8.1, KCB 0.5.10, KMI 0.4.0, KFT 0.9.0, KCS 0.5.0.",
+      "rounds": [
+        {
+          "at": "2026-12-25T02:31:29+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 4,
+          "note": "Two false statements in the declarations (one a real console defect, now fixed), no item for the KGP pin, and front pages still saying four pins are held."
+        }
+      ]
     },
     {
       "wave": 3,
@@ -1475,7 +1484,7 @@
       "status": "todo",
       "category": "unblock",
       "source": "reading koine 2dd5c96 for koine-0-6-catchup",
-      "note": "Row checks, comparison on arrival, graded refusals and the three console scenarios. Moves the finetune-job, header and provenance copies in both languages, with KINP and KGP."
+      "note": "Row checks, a paired job's media not counted twice, comparison on arrival, graded admission refusals and the three console scenarios. Moves the finetune-job, header and provenance copies in both languages, with KINP and KGP."
     },
     {
       "wave": 3,
@@ -1485,6 +1494,15 @@
       "category": "fix",
       "source": "reading koine 2dd5c96 for koine-0-6-catchup",
       "note": "KGP 0.8.1 §2.1. koine's altered pack is ingested. Needs the canonical TSV and pack id."
+    },
+    {
+      "wave": 3,
+      "id": "kgp-0-8-pin",
+      "title": "The rest of KGP 0.8.1, and the pin",
+      "status": "todo",
+      "category": "unblock",
+      "source": "review of koine-0-6-catchup",
+      "note": "After kgp-0-7-licence-classes and pack-verify-0-8: the record shape, the tier rule and the dialect a pack declares, the two missing link relations, withdrawals, number and datetime spellings, record nodes and the w3id.org root. Then the pin, with KINP and KFT, whose schemas refer to each other."
     }
   ],
   "loops": [
@@ -1495,9 +1513,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-25T02:25:45+00:00",
-      "summary": "All six of koine's new specs are read and held with reasons. CI stays red on the copied schemas until the operator decides held-schema-copies or the work lands."
+      "round": 2,
+      "updatedAt": "2026-12-25T02:32:07+00:00",
+      "summary": "Round 1 scored 7; its nine findings are fixed and a second review is running. CI stays red on the copied schemas until the operator decides held-schema-copies or the work lands."
     }
   ]
 }

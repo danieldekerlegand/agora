@@ -231,6 +231,19 @@ describe('claims_converge', () => {
     ).toBe(true);
   });
 
+  it('reads one hash under two namespaces as one claim, asserted twice', () => {
+    const ctx = observing({
+      assertions: [claim(), claim({ id: 'curator:claim:sha256-9f3c1a' })],
+    });
+    expect(
+      evaluateAssertion(
+        'claims_converge',
+        ['producer:claim:sha256-9f3c1a', 'curator:claim:sha256-9f3c1a'],
+        ctx,
+      ),
+    ).toMatchObject({ ok: true, detail: 'both reduced to sha256-9f3c1a' });
+  });
+
   it('fails two claims that only look alike', () => {
     const ctx = observing({
       assertions: [claim(), claim({ id: 'processor:claim:sha256-different', subject: 'processor:ent:c-4410' })],
