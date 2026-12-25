@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T07:43:16+00:00",
+  "updated": "2026-12-25T08:03:57+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1449,6 +1449,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "Cowboy itself could still hold events past the end: up to 8 MB over HTTP/2, and one event over HTTP/1.1. Both closed and tested."
+        },
+        {
+          "at": "2026-12-25T08:03:57+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The empty write that waits for a slow client cut off HTTP/2 clients after about a thousand events. Fixed, with a test."
         }
       ]
     },

@@ -28,6 +28,7 @@
          a_busy_stream_delivers_nothing_after_its_grant_ends/1,
          a_slow_reader_gets_no_backlog_after_its_grant_ends/1,
          an_http2_client_gets_no_backlog_after_its_grant_ends/1,
+         an_http2_client_is_sent_no_empty_frames/1,
          a_stream_whose_grant_ends_far_off_stays_open/1,
          redelivery_is_idempotent_and_arrival_order_is_irrelevant/1,
          a_dangling_asset_reference_is_tolerated_and_fetched_lazily/1,
@@ -51,6 +52,7 @@ all() ->
      a_busy_stream_delivers_nothing_after_its_grant_ends,
      a_slow_reader_gets_no_backlog_after_its_grant_ends,
      an_http2_client_gets_no_backlog_after_its_grant_ends,
+     an_http2_client_is_sent_no_empty_frames,
      a_stream_whose_grant_ends_far_off_stays_open,
      redelivery_is_idempotent_and_arrival_order_is_irrelevant,
      a_dangling_asset_reference_is_tolerated_and_fetched_lazily,
@@ -260,6 +262,41 @@ an_http2_client_gets_no_backlog_after_its_grant_ends(Config) ->
     %% An HTTP/2 client can hold a stream back without the socket filling up.
     Grant = ends_in(2000),
     {ok, Parsed} = apr_grant:parse(Grant),
+    {Socket, Head} = http2_subscribe(Grant, Config),
+    publish_big(20, 100000),
+    timer:sleep(apr_grant:remaining(Parsed) + 300),
+    ok = open_window(Socket),
+    Read = read_until(Socket, <<"grant-ended">>, Head),
+    %% Only the event that the client's window had cut short.
+    1 = length(binary:matches(Read, <<"event: delta">>)),
+    ok = gen_tcp:close(Socket),
+    ok.
+
+an_http2_client_is_sent_no_empty_frames(Config) ->
+    %% Some clients take a run of them for an attack and hang up.
+    {Socket, Head} = http2_subscribe(ends_in(60000), Config),
+    ok = open_window(Socket),
+    _ = [publish_delta(?WORLD, N) || N <- lists:seq(1, 20)],
+    {ok, _} = publish(?WORLD, {obj, [{<<"kind">>, <<"last-one">>}]}),
+    Read = read_until(Socket, <<"last-one">>, Head),
+    ok = gen_tcp:close(Socket),
+    Sizes = data_sizes(Read),
+    true = length(Sizes) > 20,
+    false = lists:member(0, Sizes),
+    ok.
+
+%% The size of every DATA frame in what a server sent.
+data_sizes(<<Size:24, Type, _Flags, _Stream:32, _:Size/binary, Rest/binary>>) ->
+    [Size || Type =:= 0] ++ data_sizes(Rest);
+data_sizes(_Cut) ->
+    [].
+
+%% Let the server send as much as it likes.
+open_window(Socket) ->
+    gen_tcp:send(Socket, [cow_http2:window_update(16#3fffffff),
+                          cow_http2:window_update(1, 16#3fffffff)]).
+
+http2_subscribe(Grant, Config) ->
     Body = iolist_to_binary(subscribe_body(Grant)),
     {Headers, _} = cow_hpack:encode([{<<":method">>, <<"POST">>}, {<<":scheme">>, <<"http">>},
                                      {<<":authority">>, <<"127.0.0.1">>},
@@ -269,16 +306,7 @@ an_http2_client_gets_no_backlog_after_its_grant_ends(Config) ->
     ok = gen_tcp:send(Socket, [<<"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n">>, cow_http2:settings(#{}),
                                cow_http2:headers(1, nofin, Headers),
                                cow_http2:data(1, fin, Body)]),
-    Head = read_until(Socket, <<"event: subscribed">>, <<>>),
-    publish_big(20, 100000),
-    timer:sleep(apr_grant:remaining(Parsed) + 300),
-    ok = gen_tcp:send(Socket, [cow_http2:window_update(16#3fffffff),
-                               cow_http2:window_update(1, 16#3fffffff)]),
-    Read = read_until(Socket, <<"grant-ended">>, Head),
-    %% Only the event that the client's window had cut short.
-    1 = length(binary:matches(Read, <<"event: delta">>)),
-    ok = gen_tcp:close(Socket),
-    ok.
+    {Socket, read_until(Socket, <<"event: subscribed">>, <<>>)}.
 
 publish_big(Count, Size) ->
     Big = binary:copy(<<"x">>, Size),

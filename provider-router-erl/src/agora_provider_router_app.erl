@@ -17,8 +17,10 @@ start(_StartType, _StartArgs) ->
                 [{port, apr:port()}],
                 #{env => #{dispatch => Dispatch},
                   %% HTTP/2 would hold 8 MB of a stream for a slow client, and deliver it after
-                  %% the grant had ended. The subscribe handler waits instead.
+                  %% the grant had ended. The subscribe handler waits instead. The limit for the
+                  %% whole connection is out of reach, since clearing it ends every such wait.
                   max_stream_buffer_size => 1,
+                  max_connection_buffer_size => 1 bsl 60,
                   middlewares => [apr_cors, cowboy_router, cowboy_handler]}),
     agora_provider_router_sup:start_link().
 

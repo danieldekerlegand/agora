@@ -86,7 +86,10 @@ info({kcb_event, _Ref, Envelope}, Req, #{grant := Grant} = State) ->
     %% A client that reads slowly leaves events waiting here, and the grant may end meanwhile.
     %% They are dropped then: the message that closes the stream is behind them.
     %% Checked last, since encoding a large event takes time too.
-    ok = written(Req),
+    ok = case apr_grant:remaining(Grant) of
+             infinity -> ok;
+             _Ends -> written(Req)
+         end,
     case apr_grant:remaining(Grant) of
         0 -> ok;
         _Left -> ok = cowboy_req:stream_body(Frame, nofin, Req)
@@ -108,10 +111,18 @@ info(_Message, Req, State) ->
     {ok, Req, State}.
 
 %% Wait until everything sent so far has been written. Cowboy answers a send before it writes it,
-%% so the last one may still be stuck behind a slow client. An empty send puts nothing on the
-%% wire, and is answered once the one before it is done.
-written(#{pid := Pid} = Req) ->
-    ok = cowboy_req:cast({data, self(), nofin, <<>>}, Req),
+%% so the last one may still be stuck behind a slow client. A second send is answered once the one
+%% before it is done. Over HTTP/1 it is empty, which puts nothing on the wire: anything more could
+%% get stuck itself, after it was answered. Over HTTP/2 it is an event-stream comment, which clients
+%% skip, since some hang up after a thousand empty frames.
+%% One case is not covered. A client that asks for a second stream while the first is still open on
+%% the same HTTP/1.1 connection gets the second only when the first closes, however late that is.
+written(#{pid := Pid, version := Version} = Req) ->
+    Nothing = case Version of
+                  'HTTP/2' -> <<":\n">>;
+                  _Http1 -> <<>>
+              end,
+    ok = cowboy_req:cast({data, self(), nofin, Nothing}, Req),
     receive {data_ack, Pid} -> ok end.
 
 -spec terminate(term(), cowboy_req:req(), map()) -> ok.
