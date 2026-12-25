@@ -18,6 +18,8 @@
 %%%   `budget_exhausted' rather than delivered — a grant bounds the whole stream, not each
 %%%   event. Zero-cost events never exhaust a ceiling, so a free world stream runs forever
 %%%   under a ceiling of `0'.
+%%% * **The grant's end.** When the grant ends (§5, GOV-1) the stream is closed with
+%%%   `grant-ended', whether or not an event arrives, and nothing is delivered afterwards.
 %%%
 %%% Delivery targets are either a pid (`deliver_to', the SSE connection or a test consumer,
 %%% which receives `{kcb_event, Ref, Envelope}') or a fun (`deliver', called in this process).
@@ -27,6 +29,10 @@
 
 -export([start_link/4, deliver/2, status/1, stop/1]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2]).
+
+%% The end is a wall-clock instant and a timer is not, so the clock is read again at least this
+%% often. It also keeps a far-off end inside the longest timer Erlang allows.
+-define(RECHECK_MS, 60000).
 
 -type envelope() :: #{id := binary(), topic := binary(), kind := binary(),
                       cost_units := float(), json := apr_json:object()}.
@@ -44,6 +50,7 @@ init({Ref, Topic, Grant, Opts}) ->
             {pid, Pid} -> erlang:monitor(process, Pid);
             {'fun', _Fun} -> undefined
         end,
+    ok = watch_end(apr_grant:remaining(Grant)),
     {ok, #{ref => Ref, topic => Topic, grant => Grant, target => Target,
            ceiling => apr_grant:ceiling(Grant),
            seen => #{}, spent => 0.0, delivered => 0, dropped => 0}}.
@@ -71,7 +78,16 @@ handle_call(status, _From, State) ->
     {reply, #{ref => Ref, topic => Topic, delivered => Delivered,
               dropped => Dropped, spent => Spent, ceiling => Ceiling}, State}.
 
-handle_cast({deliver, Envelope}, State) ->
+handle_cast({deliver, Envelope}, #{grant := Grant} = State) ->
+    %% The timer's message may be waiting behind this one, so the end is checked here too.
+    case apr_grant:remaining(Grant) of
+        0 -> close(State, 'grant-ended');
+        _Left -> deliver_live(Envelope, State)
+    end;
+handle_cast(_Message, State) ->
+    {noreply, State}.
+
+deliver_live(Envelope, State) ->
     #{id := Id, cost_units := Cost} = Envelope,
     #{seen := Seen, spent := Spent, ceiling := Ceiling} = State,
     case maps:is_key(Id, Seen) of
@@ -82,24 +98,35 @@ handle_cast({deliver, Envelope}, State) ->
         false ->
             case affordable(Spent, Cost, Ceiling) of
                 false ->
-                    _ = notify_closed(State, budget_exhausted),
-                    {stop, normal, State};
+                    close(State, budget_exhausted);
                 true ->
                     _ = emit(State, Envelope),
                     {noreply, State#{seen := Seen#{Id => true},
                                      spent := Spent + Cost,
                                      delivered := maps:get(delivered, State) + 1}}
             end
-    end;
-handle_cast(_Message, State) ->
-    {noreply, State}.
+    end.
+
+close(State, Reason) ->
+    _ = notify_closed(State, Reason),
+    {stop, normal, State}.
 
 %% The consumer went away — the subscription has nothing left to feed and stops, which the
 %% bus's own monitor turns into a deregistration.
 handle_info({'DOWN', _MonitorRef, process, _Pid, _Reason}, State) ->
     {stop, normal, State};
+handle_info(check_end, #{grant := Grant} = State) ->
+    case apr_grant:remaining(Grant) of
+        0 -> close(State, 'grant-ended');
+        Left -> ok = watch_end(Left), {noreply, State}
+    end;
 handle_info(_Message, State) ->
     {noreply, State}.
+
+watch_end(infinity) -> ok;
+watch_end(Left) ->
+    _ = erlang:send_after(min(Left, ?RECHECK_MS), self(), check_end),
+    ok.
 
 affordable(_Spent, _Cost, undefined) -> true;
 affordable(Spent, Cost, Ceiling) -> Spent + Cost =< Ceiling.

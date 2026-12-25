@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T06:44:00+00:00",
+  "updated": "2026-12-25T06:46:23+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1423,10 +1423,10 @@
       "wave": 3,
       "id": "grant-expiry",
       "title": "The router honours a grant after it has expired",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
       "source": "reading koine 2dd5c96 for koine-0-6-catchup",
-      "note": "KCB 0.5.10 §5 (GOV-1). apr_grant.erl never reads expires_at, so an ended grant still opens a fetch or a stream, and a live stream is not ended when its grant is."
+      "note": "Done when: the Erlang router reads a grant's expires_at (KCB 0.5.10 §5, GOV-1); an ended grant is refused for subscribe and fetch, and one whose expires_at is not in KGP §3.2's fixed form is refused as unreadable; a live stream ends when its grant does, on a quiet stream too, and delivers nothing after; the fetch and subscribe header accepts the full grant, not only a token; the grants verifier holds expires_at to the same form; a grant with no end behaves as before."
     },
     {
       "wave": 3,
@@ -1579,6 +1579,14 @@
       "status": "todo",
       "category": "fix",
       "source": "found by agora-main"
+    },
+    {
+      "wave": 3,
+      "id": "invoke-grant-check",
+      "title": "The router's card says invoke needs a grant, but no call is checked for one",
+      "status": "todo",
+      "category": "fix",
+      "source": "found by agora-main"
     }
   ],
   "loops": [
@@ -1589,9 +1597,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 0,
-      "updatedAt": "2026-12-25T06:44:00+00:00",
-      "summary": "The operator accepted the koine catch-up. The Studio demo's last review is running. Next: grant-expiry, then studio-wow."
+      "round": 1,
+      "updatedAt": "2026-12-25T06:46:23+00:00",
+      "summary": "The router now refuses ended grants and closes a stream when its grant ends; the first review comes next. The Studio demo's last review is running."
     }
   ]
 }

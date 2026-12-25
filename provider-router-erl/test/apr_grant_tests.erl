@@ -123,3 +123,38 @@ an_asset_id_is_its_hash_test() ->
     ?assertEqual(<<"/v1/assets/", (apr_assets:digest_of(Id))/binary>>,
                  apr_assets:fetch_path(Id)),
     ?assertEqual(apr_assets:digest_of(Id), apr_assets:digest_of(apr_assets:digest_of(Id))).
+
+%% --- the end of a grant (GOV-1) ----------------------------------------------
+
+until(ExpiresAt) ->
+    apr_grant:parse({obj, [{<<"scope">>, <<"fetch:asset">>}, {<<"expires_at">>, ExpiresAt}]}).
+
+an_ended_grant_is_refused_and_says_when_it_ended_test() ->
+    ?assertEqual({error, 403, <<"the grant ended at 2026-01-01T00:00:00.000Z">>},
+                 until(<<"2026-01-01T00:00:00.000Z">>)).
+
+a_grant_reads_its_end_to_the_millisecond_test() ->
+    {ok, Grant} = until(<<"2999-12-31T23:59:59.999Z">>),
+    ?assertEqual(32503679999999, maps:get(ends_at, Grant)),
+    ?assert(apr_grant:remaining(Grant) > 0),
+    ?assertEqual(0, apr_grant:remaining(Grant#{ends_at := erlang:system_time(millisecond)})),
+    ?assertMatch({ok, _}, until(<<"+012026-01-01T00:00:00.000Z">>)).
+
+an_end_in_any_other_form_is_unreadable_test() ->
+    [?assertMatch({_, {error, 422, _}}, {Bad, until(Bad)})
+     || Bad <- [<<"soon">>, <<>>, null, 4102444800000,
+                <<"2999-01-01">>, <<"2999-01-01T00:00:00Z">>, <<"2999-01-01T00:00:00.000">>,
+                <<"2999-01-01T00:00:00.000+00:00">>, <<"2999-01-01T00:00:00.000000Z">>,
+                <<"2999-01-01T00:00:00.000Z\n">>, <<"2999-02-29T00:00:00.000Z">>,
+                <<"2999-01-01T24:00:00.000Z">>, <<"2999-01-01T00:00:60.000Z">>,
+                <<"+002999-01-01T00:00:00.000Z">>]].
+
+a_grant_that_states_no_end_has_none_test() ->
+    {ok, Grant} = apr_grant:parse(<<"fetch:asset">>),
+    ?assertEqual(infinity, apr_grant:remaining(Grant)).
+
+a_header_may_carry_the_whole_grant_as_json_test() ->
+    {ok, Grant} = apr_grant:parse(<<"{\"verb\":\"fetch\",\"scope\":\"asset\",\"budget_units\":3}">>),
+    ?assertEqual(<<"fetch:asset">>, apr_grant:token(Grant)),
+    ?assert(apr_grant:ceiling(Grant) == 3.0),
+    ?assertMatch({error, 422, _}, apr_grant:parse(<<"{\"scope\":">>)).

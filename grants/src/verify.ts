@@ -37,7 +37,7 @@ import {
   type GrantSignature,
   type IssuedGrant,
 } from './grant.ts';
-import { instant, publicKeyFrom, type Clock, type PublishedKey } from './keys.ts';
+import { instant, isoAt, publicKeyFrom, type Clock, type PublishedKey } from './keys.ts';
 
 /**
  * The bytes a signature covers: every claim of the grant plus the `{key_id, alg}` naming the key
@@ -119,7 +119,10 @@ export function parseIssuedGrant(input: unknown): IssuedGrant {
   if (typeof expires_at !== 'string') {
     throw new GrantError(422, 'an issued grant carries an ISO-8601 "expires_at"');
   }
-  instant(expires_at);
+  // §5 fixes the form (KGP §3.2: UTC, `Z`, milliseconds), so every provider reads the same end.
+  if (isoAt(instant(expires_at)) !== expires_at) {
+    throw new GrantError(422, 'an issued grant\'s "expires_at" is a UTC instant like "2026-07-17T12:00:00.000Z"');
+  }
   const derived_from = record.derived_from;
   if (derived_from !== undefined && (typeof derived_from !== 'string' || derived_from === '')) {
     throw new GrantError(422, 'an issued grant\'s "derived_from" is a fingerprint of its parent');

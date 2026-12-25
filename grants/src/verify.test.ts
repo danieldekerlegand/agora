@@ -205,6 +205,8 @@ describe('the verifier a relying party runs', () => {
       { ...grant, verb: 'publish' },
       { ...grant, budget_units: 'plenty' },
       { ...grant, expires_at: 'soon' },
+      { ...grant, expires_at: '2099-01-01T00:00:00Z' },
+      { ...grant, expires_at: '2099-01-01T01:00:00.000+01:00' },
       { ...grant, expires_at: undefined },
       { ...grant, grantee: '  ' },
       { ...grant, signature: undefined },

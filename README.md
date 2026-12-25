@@ -10,9 +10,9 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**27 of 85 items done** — 48 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 27 done. *Updated 2026-12-25 06:44.*
+**27 of 86 items done** — 48 todo · 2 in-progress · 6 decision owed · 1 blocked · 2 parked · 27 done. *Updated 2026-12-25 06:46.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="27 of 85 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="27 of 86 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `grant-expiry` | 0 | claude-code · cloud session | 2026-12-25 06:44 | The operator accepted the koine catch-up. The Studio demo's last review is running. Next: grant-expiry, then studio-wow. |
+| Backlog waves 2–4, then the UI track | ▶ active | `grant-expiry` | 1 | claude-code · cloud session | 2026-12-25 06:46 | The router now refuses ended grants and closes a stream when its grant ends; the first review comes next. The Studio demo's last review is running. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -31,7 +31,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 0 | Shipped | The last tasklists merged, kept as the record | <img src=".github/roadmap/wave-0.svg" width="220" alt="5 of 5"> 5 / 5 |
 | 1 | Decisions owed | Operator calls that gate later waves | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
 | 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="12 of 14"> 12 / 14 |
-| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="10 of 39"> 10 / 39 |
+| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="10 of 40"> 10 / 40 |
 | 4 | Replace hand-rolled parts | rosetta's adopt list: Hono, zod, OTP json, axum, csv | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 5"> 0 / 5 |
@@ -89,7 +89,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `registry-mapping-address` | The knowledge service cannot start against current koine, and neither can anything else that loads the relation registry through the SDK: the loader fetches predicate-mapping.json from koine, which moved it out as deployment data. The tests pass because they use a saved copy<br>*The knowledge service starts and delivers against current koine. The SDK reads the vocabulary from koine and the mapping from the address a deployment gives it.* · rounds 8 → 8 → 9 → 9 | done | fix | critic round 4 on service-origin-refusal |
 | 3 | `version-drift-root` | version-drift.test.ts looks for koine beside schemas/ rather than beside the repo, and finds it only through git | todo | fix | critic round 2 on registry-mapping-address |
 | 3 | `grant-world-ids` | The grants service refuses a grant that names a whole world id, which is the only form koine now accepts<br>*KCB 0.5.10 §5. A scope with a colon is refused with 422, and a bare world name, which now authorizes nothing, is minted. Also decide what world/* and * mean, and accept only the one instant form.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
-| 3 | `grant-expiry` | The router honours a grant after it has expired<br>*KCB 0.5.10 §5 (GOV-1). apr_grant.erl never reads expires_at, so an ended grant still opens a fetch or a stream, and a live stream is not ended when its grant is.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
+| 3 | `grant-expiry` | The router honours a grant after it has expired<br>*Done when: the Erlang router reads a grant's expires_at (KCB 0.5.10 §5, GOV-1); an ended grant is refused for subscribe and fetch, and one whose expires_at is not in KGP §3.2's fixed form is refused as unreadable; a live stream ends when its grant does, on a quiet stream too, and delivers nothing after; the fetch and subscribe header accepts the full grant, not only a token; the grants verifier holds expires_at to the same form; a grant with no end behaves as before.* | in-progress | fix | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `registry-find-unknown` | A registry search ignores terms it does not know and answers with every provider<br>*KCB 0.5.10 §3.2: answer {unsupported: [names]} instead. A card with a cost but no est_units is also refused whole.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `port-matching-0-5-10` | World patterns, port comparison and path costs give wrong answers under KCB 0.5.10<br>*§2.1 and §3.2, in registry/src and its Rust twin: a trailing * in a world pattern, lower dialect tiers, omitted members, and units from different providers added together.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `fetch-outcome-names` | Fetch answers do not name their outcome, and a posture cannot name the unknown class<br>*KCB 0.5.10 §4.5a and §4.3a: the KCB-Fetch-Outcome header, and the string unknown in admits.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
@@ -105,6 +105,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `kft-0-9-pin` | The rest of KFT 0.9.0, its schemas and fixtures, and the pin<br>*Row checks, a paired job's media not counted twice, comparison on arrival, graded admission refusals and the three console scenarios. Moves the finetune-job, header and provenance copies in both languages, with KINP and KGP.* | todo | unblock | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `pack-verify-0-8` | The resolver accepts a grounding pack whose contents no longer match its id<br>*KGP 0.8.1 §2.1. koine's altered pack is ingested. Needs the canonical TSV and pack id.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `kgp-0-8-pin` | The rest of KGP 0.8.1, and the pin<br>*After kgp-0-7-licence-classes and pack-verify-0-8: the record shape, the tier rule and the dialect a pack declares, the two missing link relations, withdrawals, number and datetime spellings, record nodes and the w3id.org root. Then the pin, with KINP and KFT, whose schemas refer to each other.* | todo | unblock | review of koine-0-6-catchup |
+| 3 | `invoke-grant-check` | The router's card says invoke needs a grant, but no call is checked for one | todo | fix | found by agora-main |
 | 4 | `hono-http` | Replace the three hand-rolled node:http servers with Hono | todo | replace | rosetta DECISIONS |
 | 4 | `zod-validators` | Collapse hand validators that duplicate ajv into zod | todo | replace | rosetta DECISIONS |
 | 4 | `otp-json` | Replace apr_json.erl with OTP 27 json | todo | replace | rosetta DECISIONS |

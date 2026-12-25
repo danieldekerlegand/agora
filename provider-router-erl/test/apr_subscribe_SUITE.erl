@@ -24,6 +24,8 @@
          an_ungranted_subscribe_is_refused_without_delivering/1,
          an_over_ceiling_subscribe_is_refused_before_registering/1,
          the_grants_ceiling_is_enforced_on_the_stream/1,
+         a_quiet_stream_ends_when_its_grant_does/1,
+         a_busy_stream_delivers_nothing_after_its_grant_ends/1,
          redelivery_is_idempotent_and_arrival_order_is_irrelevant/1,
          a_dangling_asset_reference_is_tolerated_and_fetched_lazily/1,
          the_fetch_verb_requires_a_fetch_asset_grant/1,
@@ -42,6 +44,8 @@ all() ->
      an_ungranted_subscribe_is_refused_without_delivering,
      an_over_ceiling_subscribe_is_refused_before_registering,
      the_grants_ceiling_is_enforced_on_the_stream,
+     a_quiet_stream_ends_when_its_grant_does,
+     a_busy_stream_delivers_nothing_after_its_grant_ends,
      redelivery_is_idempotent_and_arrival_order_is_irrelevant,
      a_dangling_asset_reference_is_tolerated_and_fetched_lazily,
      the_fetch_verb_requires_a_fetch_asset_grant,
@@ -192,6 +196,31 @@ the_grants_ceiling_is_enforced_on_the_stream(_Config) ->
     stop_collector(Consumer),
     ok.
 
+a_quiet_stream_ends_when_its_grant_does(_Config) ->
+    Consumer = collector(0),
+    {ok, #{pid := Pid}} = apr_bus:subscribe(?WORLD, ends_in(400), #{deliver_to => Consumer}),
+    Id = publish_delta(?WORLD, 1),
+    %% Nothing else is published: the end itself closes the stream.
+    [Id, {closed, 'grant-ended'}] = await_ids(Consumer, 2),
+    ok = await(fun() -> not is_process_alive(Pid) end),
+    ok = await(fun() -> apr_bus:subscribers(?WORLD) =:= [] end),
+    stop_collector(Consumer),
+    ok.
+
+a_busy_stream_delivers_nothing_after_its_grant_ends(_Config) ->
+    %% The first delivery outlasts the grant, so the second is already waiting when it ends.
+    Self = self(),
+    Deliver = fun(#{kind := <<"closed">>, json := Json}) ->
+                      Self ! {closed, apr_json:get(<<"reason">>, Json)};
+                 (#{id := Id}) -> Self ! {delivered, Id}, timer:sleep(600)
+              end,
+    {ok, _} = apr_bus:subscribe(?WORLD, ends_in(300), #{deliver => Deliver}),
+    First = publish_delta(?WORLD, 1),
+    _Second = publish_delta(?WORLD, 2),
+    {delivered, First} = receive M1 -> M1 after 5000 -> timeout end,
+    {closed, <<"grant-ended">>} = receive M2 -> M2 after 5000 -> timeout end,
+    ok.
+
 %% --- ordering-independence and dangling references (delta L) ----------------
 
 redelivery_is_idempotent_and_arrival_order_is_irrelevant(_Config) ->
@@ -246,6 +275,11 @@ the_fetch_verb_requires_a_fetch_asset_grant(Config) ->
     {403, _} = get(Config, Path, [{"X-Agora-Grant", "subscribe:world/consensus-reality"}]),
     {422, _} = get(Config, Path, [{"X-Agora-Grant", "not-a-token"}]),
     {200, <<"guarded bytes">>} = get(Config, Path, [{"X-Agora-Grant", ?FETCH_GRANT}]),
+    %% The whole grant fits in the header, and one that has ended opens nothing (GOV-1).
+    Until = fun(End) -> [{"X-Agora-Grant", "{\"scope\":\"fetch:asset\",\"expires_at\":\"" ++ End ++ "\"}"}] end,
+    {200, <<"guarded bytes">>} = get(Config, Path, Until("2999-01-01T00:00:00.000Z")),
+    {403, _} = get(Config, Path, Until("2026-01-01T00:00:00.000Z")),
+    {422, _} = get(Config, Path, Until("2999-01-01")),
     ok.
 
 %% --- the router as a producer -----------------------------------------------
@@ -346,9 +380,23 @@ the_subscribe_endpoint_streams_server_sent_events(Config) ->
     Frame = read_until(Socket, Id, <<>>),
     true = binary:match(Frame, <<"event: delta">>) =/= nomatch,
     ok = gen_tcp:close(Socket),
+
+    %% A stream says why it closed when its grant ends.
+    {obj, Grant} = ends_in(500),
+    Ending = open_stream(Config, apr_json:encode({obj, [{<<"topic">>, ?WORLD},
+                                                        {<<"grant">>, {obj, Grant}}]})),
+    Closed = read_until(Ending, <<"grant-ended">>, <<>>),
+    true = binary:match(Closed, <<"event: closed">>) =/= nomatch,
+    ok = gen_tcp:close(Ending),
     ok.
 
 %% --- helpers ---
+
+%% A grant that ends this many milliseconds from now.
+ends_in(Ms) ->
+    End = calendar:system_time_to_rfc3339(erlang:system_time(millisecond) + Ms,
+                                          [{unit, millisecond}, {offset, "Z"}]),
+    {obj, [{<<"scope">>, ?GRANT}, {<<"expires_at">>, list_to_binary(End)}]}.
 
 %% A consumer process: accumulates the ids it was handed, in arrival order.
 collector(Delay) ->

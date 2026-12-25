@@ -118,8 +118,11 @@ conformance fixture pins byte-for-byte, and the AgentCard is left exactly as it 
   `capability/<name>` topic. Registration needs a grant covering `subscribe` on the topic's
   scope (§5), and the grant's `budget_units` ceiling is checked twice — once against what one
   event on a capability topic is projected to cost, so a grant that could never afford a
-  delivery is refused outright, and then event by event on the stream.
-- `GET /v1/assets/<digest>` is the `fetch` verb, gated by a `fetch:asset` grant. An asset that
+  delivery is refused outright, and then event by event on the stream. A grant that carries
+  `expires_at` is refused once that instant has come, and an open stream ends then, with a
+  `closed` event whose reason is `grant-ended`.
+- `GET /v1/assets/<digest>` is the `fetch` verb, gated by a `fetch:asset` grant in `X-Agora-Grant`:
+  the token, or the whole grant as JSON, whose `expires_at` is then honoured. An asset that
   has not propagated yet is a `404` carrying `"pending": true` — "not yet" and "never" are
   different answers, and delta L says a reference is *allowed* to outrun its bytes.
 
