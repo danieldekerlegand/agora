@@ -120,9 +120,12 @@ conformance fixture pins byte-for-byte, and the AgentCard is left exactly as it 
   event on a capability topic is projected to cost, so a grant that could never afford a
   delivery is refused outright, and then event by event on the stream. A grant that carries
   `expires_at` is refused once that instant has come, and an open stream ends then, with a
-  `closed` event whose reason is `grant-ended`. A second subscription asked for over an HTTP/1.1
-  connection whose first is still open is the exception: nothing of it arrives until the first
-  closes, and what was sent by then arrives with it.
+  `closed` event whose reason is `grant-ended`.
+  There are two exceptions. An HTTP/2 client that has stopped reading may still get one event per
+  stream after the end, once it reads again. And a second subscription asked for over an HTTP/1.1
+  connection whose first is still open arrives only when the first closes, with what was sent by
+  then. Any stream is also cut after 60 seconds in which the client itself sends nothing, with no
+  `closed` event.
 - `GET /v1/assets/<digest>` is the `fetch` verb, gated by a `fetch:asset` grant in `X-Agora-Grant`:
   the token, or the whole grant as JSON, whose `expires_at` is then honoured. An asset that
   has not propagated yet is a `404` carrying `"pending": true` — "not yet" and "never" are

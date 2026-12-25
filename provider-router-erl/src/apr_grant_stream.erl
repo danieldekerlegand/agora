@@ -10,7 +10,9 @@
 %%% anything, the next event is kept here, and is checked once the buffer is empty.
 %%%
 %%% What had begun to be written when the grant ended is finished: a stream cannot take half an
-%%% event back. One case is not covered. A client that asks for a second stream while the first is
+%%% event back. Two cases are not covered. Over HTTP/2, an event given to cowboy while its buffer is
+%%% empty but the client's window has no room is kept there whole, and goes out when the window
+%%% opens: at most one for each stream. And a client that asks for a second stream while the first is
 %%% still open on the same HTTP/1.1 connection gets the second only when the first closes, however
 %%% late that is, because cowboy keeps its answer back out of reach of this module.
 -module(apr_grant_stream).
