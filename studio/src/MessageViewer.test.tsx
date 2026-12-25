@@ -90,10 +90,13 @@ describe('MessageViewer', () => {
     expect(progress).toEqual(['0.5', '0']);
     const packets = document.querySelectorAll<HTMLElement>('.studio-message-packet');
     expect([...packets].map(({ style }) => style.left)).toEqual(['50%', '0%']);
+    const [, second] = screen.getAllByRole('button');
     clock = 1_120;
     rerender(view([span('first'), span('second'), span('third')]));
     const flying = screen.getAllByRole('button').map((item) => item.getAttribute('aria-label'));
     expect(flying).toEqual(['inspect message second', 'inspect message third']);
+    // The same element, or a click under way on it would be lost.
+    expect(screen.getAllByRole('button')[0]).toBe(second);
   });
 
   it('shows an in-flight message on the mapped edge and stays idle without telemetry', () => {

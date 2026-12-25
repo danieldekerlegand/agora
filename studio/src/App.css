@@ -184,8 +184,6 @@
 }
 
 .studio-messages {
-  /* Room for two, so messages coming and going do not move the page below. */
-  min-height: 6.5rem;
   margin-top: 1.25rem;
   border-top: 1px solid #e6e6e6;
   padding-top: 0.75rem;
@@ -200,8 +198,14 @@
   text-transform: uppercase;
 }
 
-.studio-messages ul {
+/* The list, or the line that stands in for it. Room for two messages, so that their coming and
+   going does not move the page below. */
+.studio-messages h2 + * {
+  min-height: 4.25rem;
   margin: 0;
+}
+
+.studio-messages ul {
   padding: 0;
   list-style: none;
 }

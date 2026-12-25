@@ -10,9 +10,9 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**26 of 84 items done** — 47 todo · 1 in-progress · 1 review · 6 decision owed · 1 blocked · 2 parked · 26 done. *Updated 2026-12-25 06:33.*
+**26 of 85 items done** — 48 todo · 1 in-progress · 1 review · 6 decision owed · 1 blocked · 2 parked · 26 done. *Updated 2026-12-25 06:41.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="26 of 84 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="26 of 85 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `studio-demo-build` | 4 | claude-code · cloud session | 2026-12-25 06:33 | The koine catch-up reached five rounds and is up for the operator's review with no known gaps. The Studio demo no longer jumps as it opens and is being reviewed again. Next: grant-expiry, then studio-wow. |
+| Backlog waves 2–4, then the UI track | ▶ active | `studio-demo-build` | 5 | claude-code · cloud session | 2026-12-25 06:41 | The Studio demo's page stays still after a message is clicked. Its fifth and last review is running. The koine catch-up is up for the operator's review. Next: grant-expiry, then studio-wow. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -34,7 +34,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="10 of 39"> 10 / 39 |
 | 4 | Replace hand-rolled parts | rosetta's adopt list: Hono, zod, OTP json, axum, csv | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 7"> 0 / 7 |
-| 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 4"> 0 / 4 |
+| 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 5"> 0 / 5 |
 | 7 | Later | Triggers and long-horizon rows | <img src=".github/roadmap/wave-7.svg" width="220" alt="0 of 2"> 0 / 2 |
 
 <details><summary><b>Every item, by wave</b></summary>
@@ -119,10 +119,11 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 5 | `wire-codec-breadth` | Widen the wire codec past 16 pairs (or adopt req_llm) | todo | feature | ROADMAP Ongoing |
 | 5 | `reprove-dispatch-guards` | Re-assert resolve_all / unpriced guards on each new rung | todo | fix | ROADMAP wishlist |
 | 5 | `trainer-records-fetch` | Trainer: a real fetch path for a job's preference records, so the stock service can run the dpo jobs it advertises | todo | feature | found by agora-main (runner.py reference_ladder defaults to no_records) |
-| 6 | `studio-demo-build` | Studio gets a build script, a populated demo page and README screenshots<br>*Done when: one command builds a Studio demo page, already populated from a sample config and with no typing or pasting, that shows peers, connections, health and messages, marked as sample data; the shipped Studio still starts empty with no config; the gate opens the demo in a real browser; and the README shows a screenshot of it. Dark mode belongs to studio-wow.* · rounds 8 → 9 → 8 (target 9) | in-progress | feature | studio/package.json |
+| 6 | `studio-demo-build` | Studio gets a build script, a populated demo page and README screenshots<br>*Done when: one command builds a Studio demo page, already populated from a sample config and with no typing or pasting, that shows peers, connections, health and messages, marked as sample data; the shipped Studio still starts empty with no config; the gate opens the demo in a real browser; and the README shows a screenshot of it. Dark mode belongs to studio-wow.* · rounds 8 → 9 → 8 → 8 (target 9) | in-progress | feature | studio/package.json |
 | 6 | `studio-wow` | Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed | todo | feature | owner request 2026-12-23 |
 | 6 | `console-wow` | Console UI gauntlet: scenarios, explorer and monitor, until the judge is wowed | todo | feature | owner request 2026-12-23 |
 | 6 | `message-shared-trace` | Studio counts two calls under one parent trace as one message | todo | fix | review of studio-demo-build |
+| 6 | `health-repeat-count` | Studio adds failures from separate outages into one count | todo | fix | found by agora-main |
 | 7 | `python-router-retirement` | Retire the Python router once Phase E preconditions 1–3 hold | parked | replace | ROADMAP Phase E |
 | 7 | `knowledge-volume` | Declare §4.2 volume on knowledge subscribe ports | parked | feature | versions.ts KCB row |
 

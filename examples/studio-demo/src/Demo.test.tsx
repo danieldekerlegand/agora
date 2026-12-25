@@ -55,20 +55,25 @@ describe('the demo page', () => {
     await waitFor(() => expect(screen.getAllByText(/^up$/).length).toBeGreaterThan(0));
   });
 
-  it('shows no new message to a peer from the moment it reads as down', async () => {
+  it('shows no message reaching a peer while it reads as down', async () => {
     vi.useFakeTimers();
     render(<Demo />);
     const analytics = () => screen.getByRole('region', { name: 'analytics dashboards' }).textContent;
     const calls = () => /classify\.sentiment: (\d+)/.exec(analytics() ?? '')?.[1];
     const total = () => Number(/(\d+) messages/.exec(analytics() ?? '')?.[1]);
+    const down = () => document.querySelector('.studio-connection-down');
     const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-    for (let n = 0; n < 60 && !screen.queryByText('connection refused'); n++) await pass(600);
+    for (let n = 0; n < 60 && !down(); n++) await pass(600);
     const [atOutage, before] = [calls(), total()];
     expect(atOutage).toBeDefined();
     for (let n = 0; n < 10; n++) await pass(600);
-    expect(screen.queryByText('connection refused')).not.toBeNull();
+    expect(down()).not.toBeNull();
     expect(calls()).toBe(atOutage);
     expect(total()).toBeGreaterThan(before);
+
+    for (let n = 0; n < 60 && calls() === atOutage; n++) await pass(600);
+    expect(calls()).not.toBe(atOutage);
+    expect(down()).toBeNull();
   });
 });

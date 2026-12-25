@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T06:33:39+00:00",
+  "updated": "2026-12-25T06:41:10+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -916,6 +916,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "The page still jumped as it opened, the screenshot was out of date, and a sort had no test. All fixed."
+        },
+        {
+          "at": "2026-12-25T06:39:58+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Clicking a message made the page below it bounce. Fixed, with two missing tests."
         }
       ]
     },
@@ -1563,6 +1570,14 @@
       "status": "todo",
       "category": "fix",
       "source": "review of studio-demo-build"
+    },
+    {
+      "wave": 6,
+      "id": "health-repeat-count",
+      "title": "Studio adds failures from separate outages into one count",
+      "status": "todo",
+      "category": "fix",
+      "source": "found by agora-main"
     }
   ],
   "loops": [
@@ -1573,9 +1588,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 4,
-      "updatedAt": "2026-12-25T06:33:39+00:00",
-      "summary": "The koine catch-up reached five rounds and is up for the operator's review with no known gaps. The Studio demo no longer jumps as it opens and is being reviewed again. Next: grant-expiry, then studio-wow."
+      "round": 5,
+      "updatedAt": "2026-12-25T06:41:10+00:00",
+      "summary": "The Studio demo's page stays still after a message is clicked. Its fifth and last review is running. The koine catch-up is up for the operator's review. Next: grant-expiry, then studio-wow."
     }
   ]
 }
