@@ -77,6 +77,10 @@ test/
   apr_testpaths.erl             finding console/ and schemas/ from a test run (skip if absent)
 ```
 
+The router refuses to generate for a web page until `AGORA_ALLOWED_ORIGINS` lists its origin. The
+format is in the Python router's
+[settings table](../provider-router/README.md#deploy-contract--the-standalone-config-surface).
+
 ## Conformance
 
 The supersession gate. `apr_conformance_SUITE` drives a request corpus over real HTTP against

@@ -145,12 +145,11 @@ configuration and stops there; the call is yours, and it goes straight to the ro
 
 The final move is proof. The **conformance console** runs a scenario against the *real*
 connections between services and asserts that the invariants held — it observes the actual wire,
-it is not a hub sitting in the middle. A browser only lets the page read a router that lists the
-page's origin, so stop the router from Step 1 and start it again with that set. Then bring up the
-UI (it discovers the router at `127.0.0.1:8000`) and run the round-trip that ships with it:
+it is not a hub sitting in the middle. A router refuses requests from web pages it was not told
+about, so stop the one from Step 1 and start it again with the console's origin listed. Then bring
+up the UI (it discovers the router at `127.0.0.1:8000`) and run the round-trip that ships with it:
 
 ```sh
-# The router refuses requests from web pages it was not told about; this lists the console's.
 AGORA_ALLOWED_ORIGINS=http://localhost:5173 uv run --project provider-router agora-provider-router
 
 # In a second terminal:

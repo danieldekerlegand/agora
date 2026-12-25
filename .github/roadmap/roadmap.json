@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T01:18:45+00:00",
+  "updated": "2026-12-25T01:23:53+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1207,6 +1207,13 @@
           "blockers": 1,
           "majors": 0,
           "note": "The Erlang generation routes took any method, so a GET or a browser's own preflight could still spend. They answer 405 now; ten browser attacks make no vendor call on either router."
+        },
+        {
+          "at": "2026-12-25T01:23:53+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "20 paths, 11 methods and 9 kinds of Origin on each router: only a post from a listed page, or from a caller that is not a page, reached a vendor."
         }
       ]
     },
@@ -1227,9 +1234,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 2,
-      "updatedAt": "2026-12-25T01:18:45+00:00",
-      "summary": "Both routers refuse writes from unlisted web pages, and only a POST can generate. Second review next."
+      "round": 3,
+      "updatedAt": "2026-12-25T01:23:53+00:00",
+      "summary": "Second review passed at 9. Confirming review next."
     }
   ]
 }

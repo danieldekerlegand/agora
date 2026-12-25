@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**14 of 62 items done** — 28 todo · 1 in-progress · 10 review · 6 decision owed · 1 blocked · 2 parked · 14 done. *Updated 2026-12-25 01:18.*
+**14 of 62 items done** — 28 todo · 1 in-progress · 10 review · 6 decision owed · 1 blocked · 2 parked · 14 done. *Updated 2026-12-25 01:23.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="14 of 62 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `router-origin-refusal` | 2 | claude-code · cloud session | 2026-12-25 01:18 | Both routers refuse writes from unlisted web pages, and only a POST can generate. Second review next. |
+| Backlog waves 2–4, then the UI track | ▶ active | `router-origin-refusal` | 3 | claude-code · cloud session | 2026-12-25 01:23 | Second review passed at 9. Confirming review next. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -82,7 +82,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `console-extension-label` | Show in the console report and UI which assertions are console extensions, not KCS §5<br>*Each assertion in a report names the clause its console extension covers; the page marks it beside the predicate and KCS §5 rows show nothing extra. Archives carry it and report ids are unchanged.* · rounds 8 → 8 → 9 → 9 | done | fix | found while closing DR-10: the docs say extensions are reported as such, and nothing does |
 | 3 | `console-browser-build` | The console does not load in a browser: @agora/registry pulls Node modules into its bundle, and no gate builds or opens it<br>*The console opens in a real browser from the dev server and a production build. Pages import /core entry points with no Node in them; make check-pages builds and opens the console and Studio on every run.* · rounds 9 → 9 | done | fix | found while screenshotting console-extension-label; on main since 2026-07-23 (afdf29c) |
 | 3 | `console-live-router` | The console page cannot reach a running router: the browser blocks the request, because no router sends Access-Control-Allow-Origin, so the README's live run shows four failures<br>*AGORA_ALLOWED_ORIGINS lists the web origins that may read either router's answers; unset, nothing changes. The console passes 4 of 4 against both routers in a real browser.* · rounds 7 → 8 → 9 → 9 | done | fix | critic round 1 on console-browser-build |
-| 3 | `router-origin-refusal` | Any web page can make a reachable router spend: both routers serve a POST whatever its Origin, and a browser sends a text/plain one without asking. MCP requires servers to validate Origin<br>*Done when: both routers refuse, before any rung is dialed, a request that can spend and carries an Origin that is not listed; a listed page and any caller that sends no Origin are served as before; a real browser page on an unlisted origin cannot make either router dial a vendor; both answer with the same bytes; and the docs say how to admit a page.* · rounds 4 | in-progress | fix | critic round 1 on console-live-router |
+| 3 | `router-origin-refusal` | Any web page can make a reachable router spend: both routers serve a POST whatever its Origin, and a browser sends a text/plain one without asking. MCP requires servers to validate Origin<br>*Done when: both routers refuse, before any rung is dialed, a request that can spend and carries an Origin that is not listed; a listed page and any caller that sends no Origin are served as before; a real browser page on an unlisted origin cannot make either router dial a vendor; both answer with the same bytes; and the docs say how to admit a page.* · rounds 4 → 9 | in-progress | fix | critic round 1 on console-live-router |
 | 3 | `service-origin-refusal` | Any web page can post to the other services too: the registry, grant issuer and trainer read a text/plain body from any Origin (confirmed), and knowledge and resolver share that code. A page could add or remove registry entries, mint a grant, or start a training job | todo | fix | found by agora-main on router-origin-refusal |
 | 4 | `hono-http` | Replace the three hand-rolled node:http servers with Hono | todo | replace | rosetta DECISIONS |
 | 4 | `zod-validators` | Collapse hand validators that duplicate ajv into zod | todo | replace | rosetta DECISIONS |
