@@ -9,8 +9,8 @@
 %%% Over HTTP/2 cowboy also buffers what the client's window has no room for yet. While it holds
 %%% anything, the next event is kept here, and is checked once the buffer is empty.
 %%%
-%%% It also writes the comment that keeps a quiet stream open ({@link keep_open/1}), under the same
-%%% rule: nothing is added to a buffer that the client is not emptying.
+%%% It also writes the comment that keeps a quiet stream open ({@link keep_open/1}), but adds none to
+%%% a buffer that the client is not emptying.
 %%%
 %%% What had begun to be written when the grant ended is finished: a stream cannot take half an
 %%% event back. Two cases are not covered. Over HTTP/2, an event given to cowboy while its buffer is
@@ -34,7 +34,8 @@ send(Frame, Grant, #{pid := Connection} = Req) ->
     receive {data_ack, Connection} -> ok end.
 
 %% Write a comment, which clients ignore, so that a stream with nothing to say is not taken for a
-%% dead one. Dropped while the client is not reading: its connection is then left to time out.
+%% dead one. Over HTTP/2 a client that has stopped reading is sent these too, until its window is
+%% full: only then can it be told from one that listens, and its connection left to time out.
 -spec keep_open(cowboy_req:req()) -> ok.
 keep_open(Req) ->
     cowboy_req:cast(keep_open, Req).

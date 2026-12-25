@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T08:54:31+00:00",
+  "updated": "2026-12-25T09:12:24+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1704,7 +1704,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "review of grant-expiry, round 5",
-      "note": "Done when: a client that subscribes and only listens still gets events after any quiet stretch, over HTTP/1.1 and HTTP/2; one that has stopped reading altogether does not hold its stream open for ever over HTTP/2; and tests show both, and fail without the fix."
+      "note": "Done when: a client that subscribes and only listens still gets events after any quiet stretch, over HTTP/1.1 and HTTP/2, and that test fails without the fix; an HTTP/2 client that has stopped reading is still cut off once its window is full, nothing piles up for it meanwhile, and the README says how long it may take. Changed after round 1: it first asked for such a client to be cut off promptly, but on a quiet stream cowboy cannot tell it from one that listens.",
+      "rounds": [
+        {
+          "at": "2026-12-25T09:12:24+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Listening clients stay connected. The docs claimed that an HTTP/2 client that stops reading is always cut off after 60 seconds; on a quiet stream it takes days."
+        }
+      ]
     },
     {
       "wave": 3,
@@ -1723,9 +1732,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-25T08:52:41+00:00",
-      "summary": "Studio is up for review at 8.5 of 10; now keeping quiet event subscriptions open"
+      "round": 2,
+      "updatedAt": "2026-12-25T09:12:24+00:00",
+      "summary": "Studio is up for review at 8.5 of 10; second review of keeping quiet event subscriptions open"
     }
   ]
 }

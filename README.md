@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**28 of 88 items done** — 48 todo · 1 in-progress · 2 review · 6 decision owed · 1 blocked · 2 parked · 28 done. *Updated 2026-12-25 08:54.*
+**28 of 88 items done** — 48 todo · 1 in-progress · 2 review · 6 decision owed · 1 blocked · 2 parked · 28 done. *Updated 2026-12-25 09:12.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="28 of 88 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `subscribe-idle-cutoff` | 1 | claude-code · cloud session | 2026-12-25 08:52 | Studio is up for review at 8.5 of 10; now keeping quiet event subscriptions open |
+| Backlog waves 2–4, then the UI track | ▶ active | `subscribe-idle-cutoff` | 2 | claude-code · cloud session | 2026-12-25 09:12 | Studio is up for review at 8.5 of 10; second review of keeping quiet event subscriptions open |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -126,7 +126,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `pack-verify-0-8` | The resolver accepts a grounding pack whose contents no longer match its id<br>*KGP 0.8.1 §2.1. koine's altered pack is ingested. Needs the canonical TSV and pack id.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `kgp-0-8-pin` | The rest of KGP 0.8.1, and the pin<br>*After kgp-0-7-licence-classes and pack-verify-0-8: the record shape, the tier rule and the dialect a pack declares, the two missing link relations, withdrawals, number and datetime spellings, record nodes and the w3id.org root. Then the pin, with KINP and KFT, whose schemas refer to each other.* | todo | unblock | review of koine-0-6-catchup |
 | 3 | `invoke-grant-check` | The router's card says invoke needs a grant, but no call is checked for one | todo | fix | found by agora-main |
-| 3 | `subscribe-idle-cutoff` | A subscription that only listens is cut after 60 seconds<br>*Done when: a client that subscribes and only listens still gets events after any quiet stretch, over HTTP/1.1 and HTTP/2; one that has stopped reading altogether does not hold its stream open for ever over HTTP/2; and tests show both, and fail without the fix.* | in-progress | fix | review of grant-expiry, round 5 |
+| 3 | `subscribe-idle-cutoff` | A subscription that only listens is cut after 60 seconds<br>*Done when: a client that subscribes and only listens still gets events after any quiet stretch, over HTTP/1.1 and HTTP/2, and that test fails without the fix; an HTTP/2 client that has stopped reading is still cut off once its window is full, nothing piles up for it meanwhile, and the README says how long it may take. Changed after round 1: it first asked for such a client to be cut off promptly, but on a quiet stream cowboy cannot tell it from one that listens.* · rounds 7 | in-progress | fix | review of grant-expiry, round 5 |
 | 3 | `ladder-idle-cutoff` | A generation that takes over 60 seconds, such as three slow providers in turn, may lose its answer | todo | fix | found while fixing subscribe-idle-cutoff; not yet reproduced |
 | 4 | `hono-http` | Replace the three hand-rolled node:http servers with Hono | todo | replace | rosetta DECISIONS |
 | 4 | `zod-validators` | Collapse hand validators that duplicate ajv into zod | todo | replace | rosetta DECISIONS |

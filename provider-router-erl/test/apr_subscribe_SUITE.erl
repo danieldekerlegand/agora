@@ -33,7 +33,8 @@
          a_backlog_is_dropped_at_once_when_the_grant_ends/1,
          a_stream_whose_grant_ends_far_off_stays_open/1,
          a_client_that_only_listens_is_not_cut_off/1,
-         an_http2_client_that_stops_reading_is_cut_off/1,
+         an_http2_client_whose_window_stays_full_is_cut_off/1,
+         no_comment_waits_for_a_client_whose_window_is_full/1,
          redelivery_is_idempotent_and_arrival_order_is_irrelevant/1,
          a_dangling_asset_reference_is_tolerated_and_fetched_lazily/1,
          the_fetch_verb_requires_a_fetch_asset_grant/1,
@@ -61,7 +62,8 @@ all() ->
      a_backlog_is_dropped_at_once_when_the_grant_ends,
      a_stream_whose_grant_ends_far_off_stays_open,
      a_client_that_only_listens_is_not_cut_off,
-     an_http2_client_that_stops_reading_is_cut_off,
+     an_http2_client_whose_window_stays_full_is_cut_off,
+     no_comment_waits_for_a_client_whose_window_is_full,
      redelivery_is_idempotent_and_arrival_order_is_irrelevant,
      a_dangling_asset_reference_is_tolerated_and_fetched_lazily,
      the_fetch_verb_requires_a_fetch_asset_grant,
@@ -353,6 +355,8 @@ http2_subscribe(Grant, Config) ->
     {ok, Socket} = gen_tcp:connect("127.0.0.1", ?config(port, Config),
                                    [binary, {active, false}, {packet, raw}], 5000),
     ok = gen_tcp:send(Socket, [<<"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n">>, cow_http2:settings(#{}),
+                               %% Without this cowboy hangs up after 5 seconds.
+                               cow_http2:settings_ack(),
                                http2_request(1, Grant)]),
     {Socket, read_until(Socket, <<"event: subscribed">>, <<>>)}.
 
@@ -391,7 +395,25 @@ a_client_that_only_listens_is_not_cut_off(Config) ->
               ok
       end).
 
-an_http2_client_that_stops_reading_is_cut_off(Config) ->
+no_comment_waits_for_a_client_whose_window_is_full(Config) ->
+    with_idle_timeout(
+      4000,
+      fun() ->
+              {Socket, Head} = http2_subscribe(?GRANT, Config),
+              ok = application:set_env(agora_provider_router, keep_open_ms, 20),
+              %% A first event fills the window. The handler is free again once it is handed over.
+              publish_big(1, 100000),
+              timer:sleep(2500),
+              Id = publish_delta(?WORLD, 1),
+              ok = open_window(Socket),
+              Read = read_until(Socket, Id, Head),
+              ok = gen_tcp:close(Socket),
+              [_, {At, _}] = binary:matches(Read, <<"event: delta">>),
+              %% One may have been written before the window was full, and one after it opened.
+              true = length(binary:matches(binary:part(Read, 0, At), <<":\n\n">>)) < 5
+      end).
+
+an_http2_client_whose_window_stays_full_is_cut_off(Config) ->
     with_idle_timeout(
       800,
       fun() ->
