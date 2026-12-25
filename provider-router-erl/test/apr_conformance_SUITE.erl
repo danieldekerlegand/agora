@@ -10,7 +10,7 @@
 %%% Python app itself (see `capture_python_surface.py' in the same directory, which carries
 %%% the regenerate command). It pins three environments — bare, where every modality falls to
 %%% the placeholder; keyed, where a ceiling of zero refuses the paid rung without dialing it;
-%%% and browser, where one web origin may read the answers. Between them they cover all five
+%%% and browser, where one web origin may use the router. Between them they cover all five
 %%% generation routes, the five reads and the legacy manifest redirect.
 %%%
 %%% The console's captured session

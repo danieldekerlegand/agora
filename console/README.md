@@ -83,8 +83,8 @@ npm run dev -w @agora/console     # against a live provider-router on 127.0.0.1:
 make check-console                # lint + typecheck + tests, then opens the page in Chrome
 ```
 
-A browser only lets the page read a router that has agreed to it, so start the router with the
-page's origin listed. Either of these, from the repo root:
+A router refuses requests from web pages it was not told about, so start it with this page's
+origin listed. Either of these, from the repo root:
 
 ```
 cd provider-router-erl && AGORA_ALLOWED_ORIGINS=http://localhost:5173 AGORA_PROVIDER_PORT=8000 \

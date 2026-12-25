@@ -150,6 +150,7 @@ page's origin, so stop the router from Step 1 and start it again with that set. 
 UI (it discovers the router at `127.0.0.1:8000`) and run the round-trip that ships with it:
 
 ```sh
+# The router refuses requests from web pages it was not told about; this lists the console's.
 AGORA_ALLOWED_ORIGINS=http://localhost:5173 uv run --project provider-router agora-provider-router
 
 # In a second terminal:

@@ -1,4 +1,4 @@
-"""Which pages may read the router. A listed page's answers are pinned to exact bytes by the
+"""Which pages may use the router. A listed page's answers are pinned to exact bytes by the
 corpus's ``browser`` environment; these are the cases it leaves out."""
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from agora_provider_router.app import app, get_router
 from agora_provider_router.cors import ALLOWED_ORIGINS_ENV, allowed_origins
+from agora_provider_router.router import Router
 from conftest import router_for
 
 PAGE = "http://localhost:5173"
@@ -33,6 +34,27 @@ def test_an_origin_that_is_not_listed_exactly_gets_no_permission(
     for response in (preflight, client.get("/health", headers={"Origin": PAGE})):
         assert not [name for name in response.headers if name.startswith("access-control-")]
         assert ("vary" in response.headers) == bool(listed)
+
+
+@pytest.mark.parametrize("path", ["/a2a", "/mcp", "/v1/chat/completions", "/v1/video/generations"])
+def test_an_unlisted_page_cannot_make_a_configured_router_dial(
+    path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The request a browser sends without asking first: a simple content type, and an Origin."""
+    monkeypatch.delenv(ALLOWED_ORIGINS_ENV, raising=False)
+
+    def no_router() -> Router:
+        raise AssertionError("the request reached a route")
+
+    app.dependency_overrides[get_router] = no_router
+    try:
+        response = TestClient(app).post(
+            path, content="{}", headers={"Origin": PAGE, "Content-Type": "text/plain"}
+        )
+    finally:
+        app.dependency_overrides.clear()
+    assert response.status_code == 403
+    assert ALLOWED_ORIGINS_ENV in response.json()["detail"]
 
 
 def test_a_repeated_origin_is_not_the_listed_one(

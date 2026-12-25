@@ -20,6 +20,76 @@
           "body": "{\"status\":\"ok\",\"identity\":\"agora:agent:provider-router\",\"version\":\"0.1.0\",\"kcb_version\":\"0.4.9\"}"
         },
         {
+          "method": "POST",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": {
+            "model": "placeholder-text",
+            "messages": [
+              {
+                "role": "user",
+                "content": "In one sentence, what is the agora commons?"
+              }
+            ],
+            "max_tokens": 64
+          },
+          "status": 403,
+          "response_headers": {},
+          "body": "{\"detail\":\"this router does not serve pages from this origin; list it in AGORA_ALLOWED_ORIGINS\"}"
+        },
+        {
+          "method": "POST",
+          "path": "/a2a",
+          "headers": {
+            "Origin": "null"
+          },
+          "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "message/send",
+            "params": {
+              "message": {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "what is the agora commons?"
+                  }
+                ],
+                "messageId": "agora-corpus-message",
+                "kind": "message",
+                "fromAgent": "agora-console"
+              }
+            }
+          },
+          "status": 403,
+          "response_headers": {},
+          "body": "{\"detail\":\"this router does not serve pages from this origin; list it in AGORA_ALLOWED_ORIGINS\"}"
+        },
+        {
+          "method": "POST",
+          "path": "/mcp",
+          "headers": {
+            "Origin": "https://a.example"
+          },
+          "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "generate.text",
+              "arguments": {
+                "prompt": "hi"
+              }
+            }
+          },
+          "status": 403,
+          "response_headers": {},
+          "body": "{\"detail\":\"this router does not serve pages from this origin; list it in AGORA_ALLOWED_ORIGINS\"}"
+        },
+        {
           "method": "GET",
           "path": "/health",
           "headers": {},
@@ -1190,6 +1260,82 @@
         "AGORA_ALLOWED_ORIGINS": "*, http://localhost:5173/"
       },
       "exchanges": [
+        {
+          "method": "POST",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": {
+            "model": "placeholder-text",
+            "messages": [
+              {
+                "role": "user",
+                "content": "In one sentence, what is the agora commons?"
+              }
+            ],
+            "max_tokens": 64
+          },
+          "status": 403,
+          "response_headers": {
+            "vary": "Origin"
+          },
+          "body": "{\"detail\":\"this router does not serve pages from this origin; list it in AGORA_ALLOWED_ORIGINS\"}"
+        },
+        {
+          "method": "POST",
+          "path": "/a2a",
+          "headers": {
+            "Origin": "null"
+          },
+          "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "message/send",
+            "params": {
+              "message": {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "what is the agora commons?"
+                  }
+                ],
+                "messageId": "agora-corpus-message",
+                "kind": "message",
+                "fromAgent": "agora-console"
+              }
+            }
+          },
+          "status": 403,
+          "response_headers": {
+            "vary": "Origin"
+          },
+          "body": "{\"detail\":\"this router does not serve pages from this origin; list it in AGORA_ALLOWED_ORIGINS\"}"
+        },
+        {
+          "method": "POST",
+          "path": "/mcp",
+          "headers": {
+            "Origin": "https://a.example"
+          },
+          "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+              "name": "generate.text",
+              "arguments": {
+                "prompt": "hi"
+              }
+            }
+          },
+          "status": 403,
+          "response_headers": {
+            "vary": "Origin"
+          },
+          "body": "{\"detail\":\"this router does not serve pages from this origin; list it in AGORA_ALLOWED_ORIGINS\"}"
+        },
         {
           "method": "GET",
           "path": "/.well-known/agent-card.json",

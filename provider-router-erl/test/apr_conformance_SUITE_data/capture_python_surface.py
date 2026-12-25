@@ -177,8 +177,15 @@ CEILINGS = [
 #: it also lists is there to show that it is not a wildcard.
 PAGE = "http://localhost:5173"
 BROWSER_ENV = {**BARE_ENV, "AGORA_ALLOWED_ORIGINS": f"*, {PAGE}/"}
+#: What a page may not send unless its origin is listed: anything that could spend.
+UNLISTED_POSTS = [
+    ("POST", "/v1/chat/completions", CONSOLE_REQUEST, {"Origin": "https://other.example"}),
+    ("POST", "/a2a", send("what is the agora commons?"), {"Origin": "null"}),
+    ("POST", "/mcp", tool_call("generate.text", {"prompt": "hi"}), {"Origin": "https://a.example"}),
+]
 PREFLIGHT = {"Origin": PAGE, "Access-Control-Request-Method": "POST"}
 BROWSER = [
+    *UNLISTED_POSTS,
     ("GET", "/.well-known/agent-card.json", None, {"Origin": PAGE}),
     ("GET", "/.well-known/agent-card.json", None, {"Origin": "http://localhost:5174"}),
     ("GET", "/health", None, {}),
@@ -201,6 +208,7 @@ ENVIRONMENTS = [
         BARE_ENV,
         [
             ("GET", "/health", None, {"Origin": PAGE}),
+            *UNLISTED_POSTS,
             *READS,
             *GENERATIONS,
             *CEILINGS,
