@@ -19,20 +19,28 @@
 %%% the whole point of the ceiling is that a caller who states one is not billed as if they
 %%% had not. Every other failure is a ladder concern and cannot reach here — the walk always
 %%% completes.
+%%%
+%%% Anything but a POST is a 405 before the body is read. A browser sends a GET or an OPTIONS for
+%%% any page that asks, and {@link apr_cors} lets those through because no read spends.
 -module(apr_generate_handler).
 -behaviour(cowboy_handler).
 
 -export([init/2]).
 
 -spec init(cowboy_req:req(), State) -> {ok, cowboy_req:req(), State} when State :: map().
-init(Req0, State) ->
-    Modality = maps:get(modality, State),
-    {Body, Req1} = read_body(Req0, <<>>),
-    Req = case decode_request(Body, Req1) of
-              {ok, Payload, Options} -> generate(Modality, Payload, Options, Req1);
-              {error, Message} -> unprocessable(Message, Req1)
-          end,
-    {ok, Req, State}.
+init(Req, State) ->
+    Replied = case cowboy_req:method(Req) of
+                  <<"POST">> -> posted(maps:get(modality, State), Req);
+                  _ -> not_allowed(Req)
+              end,
+    {ok, Replied, State}.
+
+posted(Modality, Req0) ->
+    {Body, Req} = read_body(Req0, <<>>),
+    case decode_request(Body, Req) of
+        {ok, Payload, Options} -> generate(Modality, Payload, Options, Req);
+        {error, Message} -> unprocessable(Message, Req)
+    end.
 
 generate(Modality, Payload, Options, Req) ->
     try apr_router:complete(Modality, Payload, Options) of
@@ -69,7 +77,13 @@ ok_response(Completion, Req) ->
     cowboy_req:reply(200, Headers, Body, Req).
 
 unprocessable(Message, Req) ->
-    cowboy_req:reply(422, #{<<"content-type">> => <<"application/json">>},
+    detail(422, #{}, Message, Req).
+
+not_allowed(Req) ->
+    detail(405, #{<<"allow">> => <<"POST">>}, <<"Method Not Allowed">>, Req).
+
+detail(Status, Headers, Message, Req) ->
+    cowboy_req:reply(Status, Headers#{<<"content-type">> => <<"application/json">>},
                      apr_json:encode({obj, [{<<"detail">>, Message}]}), Req).
 
 %% The body must be a JSON object (`app.py' types the payload as one), and the header ceiling

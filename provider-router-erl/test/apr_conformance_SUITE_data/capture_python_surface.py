@@ -183,6 +183,13 @@ UNLISTED_POSTS = [
     ("POST", "/a2a", send("what is the agora commons?"), {"Origin": "null"}),
     ("POST", "/mcp", tool_call("generate.text", {"prompt": "hi"}), {"Origin": "https://a.example"}),
 ]
+#: The generation routes take nothing but a POST, whoever asks: a browser sends these for any page.
+NOT_POSTS = [
+    (method, path, None, headers)
+    for _, path, _, _ in GENERATIONS
+    for method in ("GET", "HEAD", "OPTIONS")
+    for headers in ({}, {"Origin": "https://other.example"})
+]
 PREFLIGHT = {"Origin": PAGE, "Access-Control-Request-Method": "POST"}
 BROWSER = [
     *UNLISTED_POSTS,
@@ -209,6 +216,7 @@ ENVIRONMENTS = [
         [
             ("GET", "/health", None, {"Origin": PAGE}),
             *UNLISTED_POSTS,
+            *NOT_POSTS,
             *READS,
             *GENERATIONS,
             *CEILINGS,
@@ -228,6 +236,7 @@ REPORTED_HEADERS = (
     "x-agora-model",
     "x-agora-cost-units",
     "location",
+    "allow",
     "access-control-allow-origin",
     "access-control-allow-methods",
     "access-control-allow-headers",

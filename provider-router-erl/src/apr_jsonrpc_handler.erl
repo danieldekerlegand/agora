@@ -80,7 +80,7 @@ no_stream(Req) ->
     reply(405, apr_invoke:rpc_error(null, apr_invoke:method_not_found(), Message), Req).
 
 not_allowed(Req) ->
-    detail(405, <<"Method Not Allowed">>, Req).
+    detail(405, <<"Method Not Allowed">>, cowboy_req:set_resp_header(<<"allow">>, <<"POST">>, Req)).
 
 unprocessable(Message, Req) ->
     detail(422, Message, Req).

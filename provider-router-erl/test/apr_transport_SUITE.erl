@@ -41,6 +41,7 @@
          a_native_wire_rung_is_dialed_through_the_translator/1,
          the_vendors_usage_settles_the_actual_cost/1,
          the_generation_route_dials_the_vendor/1,
+         only_a_post_dials_the_vendor/1,
          a_vendor_that_refuses_the_key_is_a_dialed_attempt/1,
          a_vendor_nobody_is_listening_at_falls_through/1,
          a_vendor_that_never_answers_falls_through/1,
@@ -70,6 +71,7 @@ all() ->
      a_native_wire_rung_is_dialed_through_the_translator,
      the_vendors_usage_settles_the_actual_cost,
      the_generation_route_dials_the_vendor,
+     only_a_post_dials_the_vendor,
      a_vendor_that_refuses_the_key_is_a_dialed_attempt,
      a_vendor_nobody_is_listening_at_falls_through,
      a_vendor_that_never_answers_falls_through,
@@ -197,6 +199,20 @@ the_generation_route_dials_the_vendor(Config) ->
     [_Request] = apr_vendor:taken(),
     %% The key it dialed with is on no surface the caller can read.
     nomatch = binary:match(Body, list_to_binary(?KEY)),
+    ok.
+
+only_a_post_dials_the_vendor(Config) ->
+    %% A browser sends each of these for any page that asks, with no way to tell whose.
+    keyed_at_the_vendor(),
+    Base = "http://127.0.0.1:" ++ integer_to_list(?config(port, Config)),
+    lists:foreach(
+      fun({Method, Path}) ->
+              {ok, {{_, 405, _}, _, _}} = httpc:request(Method, {Base ++ Path, []}, [], [])
+      end,
+      [{Method, Path} || Method <- [get, head, options],
+                         Path <- ["/v1/chat/completions", "/v1/images/generations",
+                                  "/v1/audio/speech"]]),
+    [] = apr_vendor:taken(),
     ok.
 
 %% --- and none of the ways it can fail costs the request ---------------------

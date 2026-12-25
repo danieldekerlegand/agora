@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T01:09:51+00:00",
+  "updated": "2026-12-25T01:18:45+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1199,7 +1199,24 @@
       "status": "in-progress",
       "category": "fix",
       "source": "critic round 1 on console-live-router",
-      "note": "Done when: both routers refuse, before any rung is dialed, a request that can spend and carries an Origin that is not listed; a listed page and any caller that sends no Origin are served as before; a real browser page on an unlisted origin cannot make either router dial a vendor; both answer with the same bytes; and the docs say how to admit a page."
+      "note": "Done when: both routers refuse, before any rung is dialed, a request that can spend and carries an Origin that is not listed; a listed page and any caller that sends no Origin are served as before; a real browser page on an unlisted origin cannot make either router dial a vendor; both answer with the same bytes; and the docs say how to admit a page.",
+      "rounds": [
+        {
+          "at": "2026-12-25T01:18:44+00:00",
+          "score": 4,
+          "blockers": 1,
+          "majors": 0,
+          "note": "The Erlang generation routes took any method, so a GET or a browser's own preflight could still spend. They answer 405 now; ten browser attacks make no vendor call on either router."
+        }
+      ]
+    },
+    {
+      "wave": 3,
+      "id": "service-origin-refusal",
+      "title": "Any web page can post to the other services too: the registry, grant issuer and trainer read a text/plain body from any Origin (confirmed), and knowledge and resolver share that code. A page could add or remove registry entries, mint a grant, or start a training job",
+      "status": "todo",
+      "category": "fix",
+      "source": "found by agora-main on router-origin-refusal"
     }
   ],
   "loops": [
@@ -1210,9 +1227,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-25T01:09:51+00:00",
-      "summary": "Both routers refuse writes from unlisted web pages; review still to come. Adapter fixes opened as a separate pull request against main."
+      "round": 2,
+      "updatedAt": "2026-12-25T01:18:45+00:00",
+      "summary": "Both routers refuse writes from unlisted web pages, and only a POST can generate. Second review next."
     }
   ]
 }

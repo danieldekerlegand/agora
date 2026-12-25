@@ -349,5 +349,6 @@ request(Port, Exchange) ->
     {Status, ResponseHeaders, Body}.
 
 method(<<"GET">>) -> get;
+method(<<"HEAD">>) -> head;
 method(<<"POST">>) -> post;
 method(<<"OPTIONS">>) -> options.

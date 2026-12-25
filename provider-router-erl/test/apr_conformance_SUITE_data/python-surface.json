@@ -91,6 +91,366 @@
         },
         {
           "method": "GET",
+          "path": "/v1/chat/completions",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "HEAD",
+          "path": "/v1/chat/completions",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": ""
+        },
+        {
+          "method": "HEAD",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": ""
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/v1/chat/completions",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/images/generations",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/images/generations",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "HEAD",
+          "path": "/v1/images/generations",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": ""
+        },
+        {
+          "method": "HEAD",
+          "path": "/v1/images/generations",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": ""
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/v1/images/generations",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/v1/images/generations",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/audio/speech",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/audio/speech",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "HEAD",
+          "path": "/v1/audio/speech",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": ""
+        },
+        {
+          "method": "HEAD",
+          "path": "/v1/audio/speech",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": ""
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/v1/audio/speech",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/v1/audio/speech",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/audio/music-generations",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/audio/music-generations",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "HEAD",
+          "path": "/v1/audio/music-generations",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": ""
+        },
+        {
+          "method": "HEAD",
+          "path": "/v1/audio/music-generations",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": ""
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/v1/audio/music-generations",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/v1/audio/music-generations",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/video/generations",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/video/generations",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "HEAD",
+          "path": "/v1/video/generations",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": ""
+        },
+        {
+          "method": "HEAD",
+          "path": "/v1/video/generations",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": ""
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/v1/video/generations",
+          "headers": {},
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/v1/video/generations",
+          "headers": {
+            "Origin": "https://other.example"
+          },
+          "request": null,
+          "status": 405,
+          "response_headers": {
+            "allow": "POST"
+          },
+          "body": "{\"detail\":\"Method Not Allowed\"}"
+        },
+        {
+          "method": "GET",
           "path": "/health",
           "headers": {},
           "request": null,
@@ -1415,6 +1775,7 @@
           "request": null,
           "status": 405,
           "response_headers": {
+            "allow": "POST",
             "vary": "Origin"
           },
           "body": "{\"detail\":\"Method Not Allowed\"}"
@@ -1428,6 +1789,7 @@
           "request": null,
           "status": 405,
           "response_headers": {
+            "allow": "POST",
             "access-control-allow-origin": "http://localhost:5173",
             "access-control-expose-headers": "*",
             "vary": "Origin"
