@@ -121,17 +121,20 @@ well-known document.
 - `loadRelationRegistry(baseUrl, mappingsUrl, options?): Promise<LoadedRegistry>` — the same, plus
   a deployment's own `predicate-mapping.json`, checked against that vocabulary. The mapping says how
   particular projects' predicates cross into it, so koine does not publish one: `mappingsUrl` is
-  wherever your deployment keeps its file.
+  the address your deployment serves its file at. For a file on disk, pass an `options.fetch` that
+  reads it, since `globalThis.fetch` does not open `file:` addresses.
 - `indexRegistry(snapshot): LoadedRegistry` — the same indexes for a caller that fetched the
   snapshot with its own transport. No I/O.
 - `LoadedRegistry` adds to the vocabulary: `entries(project)`, `egressFor(project)`
   (KGP §7.2 class, most-restrictive wins), `dialectFor(project)` (KGP §5 tier, highest wins).
-- `RegistryFetchError` (carries the failing `url`); a validation or version mismatch throws
+- `RegistryFetchError` (carries the failing `url`) for a file that could not be fetched or a mapping
+  that is not JSON; a validation or version mismatch throws
   `@agora/schemas`'s `RegistryError`. Types `RegistryFetch` / `LoadOptions` /
   `LoadedVocabulary`.
 
 It **fetches; it never writes and never mirrors** — koine holds the vocabulary, a deployment holds
-its mapping, and agora holds the tooling (ADR-0001). A cached copy is yours, and editing one is how the registry forks.
+its mapping, and agora holds the tooling (ADR-0001). A cached copy is yours, and editing one is how
+the registry forks.
 
 ### Self-describing
 

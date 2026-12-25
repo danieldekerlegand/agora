@@ -2,8 +2,8 @@
  * The shared relation registry's schema and validator.
  *
  * The registry is data and none of it lives here (`relation-registry.ts` says where each half
- * does); this module is the tooling that reads it (ADR-0001). It validates the two artifacts together, because
- * neither is well-formed alone:
+ * does); this module is the tooling that reads it (ADR-0001). It validates the two artifacts
+ * together, because neither is well-formed alone:
  *
  * - the **vocabulary** — `relations.tsv` + `relations/<domain>.tsv`, nine tab-separated
  *   columns per row. A row's `relation · arity · ordered arg_roles · ordered arg_types ·

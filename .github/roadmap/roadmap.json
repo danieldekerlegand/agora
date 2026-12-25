@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T01:50:14+00:00",
+  "updated": "2026-12-25T01:58:25+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1280,7 +1280,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "critic round 4 on service-origin-refusal",
-      "note": "Done when: the SDK loads koine's vocabulary from koine and a deployment's own predicate mapping from wherever that deployment keeps it; the knowledge service starts and delivers a pack against koine as it is today; a test fails if the loader asks koine for a file koine does not have; and the docs say where each half lives."
+      "note": "Done when: the SDK loads koine's vocabulary from koine and a deployment's own predicate mapping from wherever that deployment keeps it; the knowledge service starts and delivers a pack against koine as it is today; a test fails if the loader asks koine for a file koine does not have; and the docs say where each half lives.",
+      "rounds": [
+        {
+          "at": "2026-12-25T01:58:25+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Works against the real koine; 12 of 12 mutations caught. Four lines still said koine keeps the mapping, a vocabulary filename could escape its folder, and some load failures did not say which address broke. All fixed for round 2."
+        }
+      ]
     }
   ],
   "loops": [
@@ -1291,9 +1300,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-25T01:50:14+00:00",
-      "summary": "service-origin-refusal is done. Next: the knowledge service cannot start against current koine."
+      "round": 2,
+      "updatedAt": "2026-12-25T01:58:25+00:00",
+      "summary": "The knowledge service starts against current koine again; the first review found four small things, now fixed."
     }
   ]
 }

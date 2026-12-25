@@ -60,8 +60,8 @@ export class RegistryFetchError extends Error {
   /** The address the load was attempting when it failed. */
   readonly url: string;
 
-  constructor(message: string, url: string) {
-    super(message);
+  constructor(message: string, url: string, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = 'RegistryFetchError';
     this.url = url;
   }
@@ -120,7 +120,7 @@ export async function loadRelationRegistry(
   options: LoadOptions = {},
 ): Promise<LoadedRegistry> {
   const get = fetchFrom(options, baseUrl);
-  const document = parseRegistry(JSON.parse(await text(get, mappingsUrl)));
+  const document = parseRegistry(json(await text(get, mappingsUrl), mappingsUrl));
   const relations = await vocabulary(get, baseUrl, vocabularyPaths(document));
   assertRelationsResolve(document, relations);
   return indexRegistry({ document, relations });
@@ -192,7 +192,7 @@ function vocabularyPaths(document: RegistryDocument): readonly string[] {
     );
   }
   const named = index.domains.map((path) => `${directory}/${path}`);
-  const foreign = named.find((path) => !/^registry\/relations\/[^/]+\.tsv$/.test(path));
+  const foreign = named.find((path) => !/^registry\/relations\/[\w-]+\.tsv$/.test(path));
   if (foreign !== undefined) {
     throw new RegistryError(`the mapping names a vocabulary file koine does not keep: ${foreign}`);
   }
@@ -200,11 +200,21 @@ function vocabularyPaths(document: RegistryDocument): readonly string[] {
 }
 
 async function text(get: RegistryFetch, url: string): Promise<string> {
-  const response = await get(url);
+  const response = await get(url).catch((cause: unknown) => {
+    throw new RegistryFetchError(`${url} could not be fetched`, url, { cause });
+  });
   if (!response.ok) {
     throw new RegistryFetchError(`${url} answered ${String(response.status)}`, url);
   }
   return response.text();
+}
+
+function json(body: string, url: string): unknown {
+  try {
+    return JSON.parse(body);
+  } catch (cause) {
+    throw new RegistryFetchError(`${url} did not answer with JSON`, url, { cause });
+  }
 }
 
 /**

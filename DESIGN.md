@@ -126,9 +126,10 @@ The shared relation vocabulary (`../koine/registry/relations.tsv` + `relations/<
 particular projects, so **each deployment keeps its own**; koine publishes none. agora holds the
 tooling — the schema, validator and loader — and never a vendored copy; a copy would be the second
 source of truth the registry exists to prevent. The mapping version this build reads, and koine's
-vocabulary paths, are pinned in `RELATION_REGISTRY` (`schemas/src/relation-registry.ts`). The only copy in this repo is the test snapshot under
-`schemas/src/fixtures/koine-registry/` — reachable as `@agora/schemas/fixtures`, never from the
-library surface — with a test asserting its `registryVersion` matches, so it cannot go stale.
+vocabulary paths, are pinned in `RELATION_REGISTRY` (`schemas/src/relation-registry.ts`). The only
+copy in this repo is the test snapshot, reachable as `@agora/schemas/fixtures` and never from the
+library surface. A test fails when its vocabulary differs from koine's. Its mapping is a sample, the
+last one koine published, so there is nothing current to compare it with.
 
 **The cast is the registry's data, not agora's.** A loaded document declares its own canonical
 host (`canonicalProject`) and bridged projects (the keys of its `projects` block,

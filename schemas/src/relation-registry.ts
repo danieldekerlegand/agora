@@ -13,7 +13,7 @@
  * - the **bridge mappings** (`predicate-mapping.json`) — how each bridged project's own
  *   predicates cross into the canonical node/edge vocabulary. It coins no relation names: a
  *   mapping that crosses as a claim names the vocabulary relation it normalizes to. It names
- *   particular projects, so each deployment keeps its own, wherever it likes.
+ *   particular projects, so each deployment keeps its own.
  *
  * **Which projects those two artifacts cover is the registry's own data, never this build's.**
  * A loaded document declares its cast — the canonical host it names in `canonicalProject`, the

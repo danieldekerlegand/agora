@@ -11,8 +11,8 @@
  * - `agent-card.ts` — the A2A AgentCard + KCB manifest extension (KCB §2), the served document
  * - `manifest.ts` — the KCB capability manifest (KCB §2), narrowed out of the card extension
  * - `scenario.ts` — the KCS conformance-scenario document (KCS §2/§3), what the console runs
- * - `relation-registry.ts` — where the shared relation registry lives (koine) and which
- *   `registryVersion` this build speaks
+ * - `relation-registry.ts` — where koine keeps the shared relation vocabulary, and which
+ *   `registryVersion` of a deployment's mapping this build reads
  * - `axes.ts`     — dialect (KGP §5) / egress (§7.2) / trust, and the egress enforcement
  * - `registry-schema.ts` — the registry's own schema and validator, over both its artifacts
  *

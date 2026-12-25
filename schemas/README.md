@@ -6,7 +6,8 @@ spec versions this build implements. Every other TypeScript area (registry, reso
 console) depends on it, and both provider-router implementations pin their `kcb_version` to the
 constant it exports, so the whole tree speaks **one** version of each spec.
 
-It vendors nothing it can help — the relation-registry *data* lives in koine — but it does carry
+It vendors nothing it can help — the relation vocabulary lives in koine and each predicate
+mapping in its own deployment — but it does carry
 byte-for-byte snapshots of koine's JSON Schemas and a test fixture, each with a `--check`
 regenerator so a drift fails a gate instead of shipping.
 

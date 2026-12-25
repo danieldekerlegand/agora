@@ -109,10 +109,21 @@ describe('loadRelationRegistry', () => {
   });
 
   it('reports a failed fetch as a RegistryFetchError naming the url', async () => {
-    const [fetch] = serving();
-    await expect(loadRelationRegistry(BASE, `${BASE}/registry/predicate-mapping.json`, { fetch })).rejects.toThrow(
-      RegistryFetchError,
-    );
+    const [fetch] = serving({ [`${BASE}/page.html`]: '<html>' });
+    const failing = async (url: string, get: RegistryFetch): Promise<unknown> =>
+      loadRelationRegistry(BASE, url, { fetch: get }).catch((error: unknown) => error);
+
+    // Two addresses can fail, so each way of failing has to say which one did.
+    const down: RegistryFetch = () => Promise.reject(new TypeError('fetch failed'));
+    for (const [url, get] of [
+      [`${BASE}/registry/predicate-mapping.json`, fetch],
+      [`${BASE}/page.html`, fetch],
+      [MAPPINGS, down],
+    ] as const) {
+      const error = await failing(url, get);
+      expect(error).toBeInstanceOf(RegistryFetchError);
+      expect(error).toMatchObject({ url, message: expect.stringContaining(url) as string });
+    }
   });
 
   it('refuses a registry whose version this build does not speak', async () => {
@@ -132,14 +143,18 @@ describe('loadRelationRegistry', () => {
     });
     await expect(loadRelationRegistry(BASE, MAPPINGS, { fetch })).rejects.toThrow(/core vocabulary/);
 
-    const [elsewhere] = serving({
-      [MAPPINGS]: doctored((draft) => {
-        (draft.relationRegistry as { domains: string[] }).domains.push('relations/../mine.tsv');
-      }),
-    });
-    await expect(loadRelationRegistry(BASE, MAPPINGS, { fetch: elsewhere })).rejects.toThrow(
-      /koine does not keep/,
-    );
+    // A backslash, `?` and `#` all change which address a URL parser ends up at.
+    for (const path of ['../mine.tsv', '..\\..\\mine.tsv', 'a?b.tsv', '#.tsv', '%2e%2e.tsv']) {
+      const [elsewhere, urls] = serving({
+        [MAPPINGS]: doctored((draft) => {
+          (draft.relationRegistry as { domains: string[] }).domains.push(`relations/${path}`);
+        }),
+      });
+      await expect(loadRelationRegistry(BASE, MAPPINGS, { fetch: elsewhere })).rejects.toThrow(
+        /koine does not keep/,
+      );
+      expect(urls).toEqual([MAPPINGS]);
+    }
   });
 
   it('loads a domain the mapping names before this build knows of it', async () => {

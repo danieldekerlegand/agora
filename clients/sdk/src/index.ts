@@ -11,8 +11,8 @@
  * *addresses*; the caller dials the provider itself, directly, over MCP/A2A/OpenAI. So this
  * surface is pure and synchronous but for three members that talk to the **control plane** and
  * nothing else — {@link loadRelationVocabulary} and {@link loadRelationRegistry}, which fetch the
- * relation registry's data, and {@link createDiscoveryClient}, which publishes your manifest to a KCB registry and asks it for
- * addresses. Neither carries a peer's payload: there is no `invoke`, no `call`, no `send`, and
+ * relation registry's data, and {@link createDiscoveryClient}, which publishes your manifest to a
+ * KCB registry and asks it for addresses. None carries a peer's payload: there is no `invoke`, no `call`, no `send`, and
  * there must never be one — an SDK that dialed on the caller's behalf would make the commons the
  * traffic hub the topology exists to avoid. {@link SDK_API} enumerates the surface and
  * `index.test.ts` fails the build if a relay-shaped name ever appears in it.

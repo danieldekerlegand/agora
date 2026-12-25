@@ -136,7 +136,7 @@ export interface IdBearing extends EgressMarking {
 export type EgressBearing = CsidBearing | IdBearing;
 
 /**
- * Egress class of a relation, per the shared registry — the koine mapping entry's `egress`.
+ * Egress class of a relation, per a deployment's predicate mapping — the entry's `egress`.
  * Supplied by the caller (the registry loader) so this module stays free of I/O.
  */
 export type RelationEgress = (relation: string) => EgressClass | undefined;

@@ -85,8 +85,8 @@
  *   refuse a different minor below 1.0, pre-1.0 minors being breaking by convention. Advancing that
  *   row makes every fixture still declaring the old minor unreadable, so a KCS bump moves its
  *   fixtures in the SAME change or the gates go red. The relation registry's
- *   own `registryVersion` follows the same rule (`isCompatibleRegistryVersion`) but is versioned by
- *   koine's registry data, not by this table.
+ *   own `registryVersion` follows the same rule (`isCompatibleRegistryVersion`) but is
+ *   declared by each deployment's own predicate mapping, not by this table.
  * - **No predicate at all.** KINP, KMI and KFT have no compatibility check in this build: KINP is
  *   reported in `resolver` health, KMI is stamped onto emitted OTIO metadata (`translation/`), and
  *   KFT is stamped on a finetune job — where `trainer` echoes the caller's `kft_version` when it
