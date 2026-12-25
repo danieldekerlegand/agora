@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T01:45:10+00:00",
+  "updated": "2026-12-25T01:50:14+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1229,10 +1229,10 @@
       "wave": 3,
       "id": "service-origin-refusal",
       "title": "Any web page can post to the other services too: the registry, grant issuer and trainer read a text/plain body from any Origin (confirmed), and knowledge and resolver share that code. A page could add or remove registry entries, mint a grant, or start a training job",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "found by agora-main on router-origin-refusal",
-      "note": "Done when: the registry, grant issuer, knowledge, resolver and trainer refuse every write a web page sends, before a route sees it; callers that are not web pages are served as before; a real browser page can neither change the registry, mint a grant nor start a job; and each service's docs say so.",
+      "note": "The registry, grant issuer, knowledge, resolver and trainer refuse any request from a web page that is not a GET, HEAD or OPTIONS.",
       "rounds": [
         {
           "at": "2026-12-25T01:38:07+00:00",
@@ -1254,8 +1254,16 @@
           "blockers": 0,
           "majors": 0,
           "note": "Nine kinds of browser request against four running services, with a job that really can start: every post was refused, and the same bodies from a program were served."
+        },
+        {
+          "at": "2026-12-25T01:50:02+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Confirmed with all five services running: the hostile page got through to every one of them before the fix, and to none after it."
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T01:50:02+00:00"
     },
     {
       "wave": 3,
@@ -1264,19 +1272,28 @@
       "status": "todo",
       "category": "fix",
       "source": "critic round 1 on service-origin-refusal"
+    },
+    {
+      "wave": 3,
+      "id": "registry-mapping-address",
+      "title": "The knowledge service cannot start against current koine, and neither can anything else that loads the relation registry through the SDK: the loader fetches predicate-mapping.json from koine, which moved it out as deployment data. The tests pass because they use a saved copy",
+      "status": "in-progress",
+      "category": "fix",
+      "source": "critic round 4 on service-origin-refusal",
+      "note": "Done when: the SDK loads koine's vocabulary from koine and a deployment's own predicate mapping from wherever that deployment keeps it; the knowledge service starts and delivers a pack against koine as it is today; a test fails if the loader asks koine for a file koine does not have; and the docs say where each half lives."
     }
   ],
   "loops": [
     {
       "id": "agora-main",
       "status": "active",
-      "item": "service-origin-refusal",
+      "item": "registry-mapping-address",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 4,
-      "updatedAt": "2026-12-25T01:45:10+00:00",
-      "summary": "Third review passed at 9. Confirming review next."
+      "round": 1,
+      "updatedAt": "2026-12-25T01:50:14+00:00",
+      "summary": "service-origin-refusal is done. Next: the knowledge service cannot start against current koine."
     }
   ]
 }
