@@ -229,13 +229,11 @@
 
 .studio-message-packet {
   position: absolute;
-  top: 0;
   bottom: 0;
-  left: 0;
-  width: 0.35rem;
-  border-radius: 50%;
+  width: 1rem;
+  height: 0.2rem;
+  border-radius: 0.1rem;
   background: #2f6f3e;
-  transition: transform 16ms linear;
 }
 
 .studio-message-inspector {

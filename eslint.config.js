@@ -42,7 +42,7 @@ export default tseslint.config(
   {
     // These run in a browser, which has none of Node's globals. `make check-pages` opens the
     // pages, but it only sees the code it reaches.
-    files: ['console/src/**/*.{ts,tsx}', 'studio/src/**/*.{ts,tsx}'],
+    files: ['{console,studio,examples/studio-demo}/src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}', 'console/src/live/**'],
     rules: { 'no-restricted-globals': ['error', 'process', 'Buffer', 'global', '__dirname'] },
   },

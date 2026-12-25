@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**25 of 83 items done** — 47 todo · 7 decision owed · 2 blocked · 2 parked · 25 done. *Updated 2026-12-25 02:39.*
+**25 of 83 items done** — 46 todo · 1 in-progress · 7 decision owed · 2 blocked · 2 parked · 25 done. *Updated 2026-12-25 02:44.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="25 of 83 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `koine-0-6-catchup` | 2 | claude-code · cloud session | 2026-12-25 02:32 | Round 1 scored 7; its nine findings are fixed and a second review is running. CI stays red on the copied schemas until the operator decides held-schema-copies or the work lands. |
+| Backlog waves 2–4, then the UI track | ▶ active | `studio-demo-build` | 1 | claude-code · cloud session | 2026-12-25 02:44 | make studio-demo serves Studio over a made-up fabric. Building it exposed a bug, now fixed: messages never moved and replayed forever. A review is running. CI is red only on the copied schemas (held-schema-copies). |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search) · `held-schema-copies` May a held version also hold its copied schemas, so CI is green while the work is done?
 
@@ -119,7 +119,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 5 | `wire-codec-breadth` | Widen the wire codec past 16 pairs (or adopt req_llm) | todo | feature | ROADMAP Ongoing |
 | 5 | `reprove-dispatch-guards` | Re-assert resolve_all / unpriced guards on each new rung | todo | fix | ROADMAP wishlist |
 | 5 | `trainer-records-fetch` | Trainer: a real fetch path for a job's preference records, so the stock service can run the dpo jobs it advertises | todo | feature | found by agora-main (runner.py reference_ladder defaults to no_records) |
-| 6 | `studio-demo-build` | Studio gets a build script, a populated demo page and README screenshots<br>*Done when: one command builds a Studio demo page, already populated from a sample config and with no typing or pasting, that shows peers, connections, health and messages, marked as sample data; the shipped Studio still starts empty with no config; the gate opens the demo in a real browser; and the README shows a screenshot of it. Dark mode belongs to studio-wow.* | todo | feature | studio/package.json |
+| 6 | `studio-demo-build` | Studio gets a build script, a populated demo page and README screenshots<br>*Done when: one command builds a Studio demo page, already populated from a sample config and with no typing or pasting, that shows peers, connections, health and messages, marked as sample data; the shipped Studio still starts empty with no config; the gate opens the demo in a real browser; and the README shows a screenshot of it. Dark mode belongs to studio-wow.* | in-progress | feature | studio/package.json |
 | 6 | `studio-wow` | Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed | todo | feature | owner request 2026-12-23 |
 | 6 | `console-wow` | Console UI gauntlet: scenarios, explorer and monitor, until the judge is wowed | todo | feature | owner request 2026-12-23 |
 | 7 | `python-router-retirement` | Retire the Python router once Phase E preconditions 1–3 hold | parked | replace | ROADMAP Phase E |
@@ -259,6 +259,11 @@ thin participants — an app and three services, each barely more than a local i
 
 - **[Thin local-inference examples](examples/local-inference/README.md)**
 
+To see Studio before you have anything running, `make studio-demo` builds and serves it over made-up
+data:
+
+[![Agora Studio showing five sample participants, their connections and messages](examples/studio-demo/studio-demo.jpg)](examples/studio-demo/README.md)
+
 ## Components
 
 Each component is an independent service you can run on its own.
@@ -299,6 +304,7 @@ since everything is reached over the wire, never imported across a language boun
 | `service-http/` | TypeScript | `make check-service-http` — the four services' shared `node:http` plumbing (private; transport only, no protocol) |
 | `examples/participant-starter/` | TypeScript | `make check-examples` — the copy-and-run participant starter |
 | `examples/local-inference/` | TypeScript | `make check-examples` — the thin sample cast (an app + three services) |
+| `examples/studio-demo/` | TypeScript + React | `make check-examples` — Studio over a made-up fabric (`make studio-demo` serves it) |
 | `translation/` | Rust (cargo) | `make check-translation` — build + clippy + test |
 
 There are two provider-router areas: the **Erlang app is the canonical one you deploy**, and the

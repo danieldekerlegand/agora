@@ -65,6 +65,9 @@ nobody, or no config at all, is the empty state above.
 
 ### Somebody else's fabric, to look at first
 
+`make studio-demo`, from the repo root, serves Studio already filled with a made-up fabric
+([`examples/studio-demo/`](../examples/studio-demo/)). Nothing in it is running. To watch a real one:
+
 `examples/local-inference/configs/*.studio.json` describe a small sample fabric — thin
 local-inference example peers, `example:` scoped, each file marked in its own `note` — so a first
 look at Studio can be a populated one. Start the cast (`node src/topologies.ts whole-cast` in

@@ -39,7 +39,19 @@ const PAGES = [
   },
   {
     name: 'studio',
-    works: (page) => page.getByRole('heading', { level: 1 }).waitFor(),
+    /** With no config it is empty, and says so. */
+    works: (page) => page.getByText('0 participants · 0 connections').waitFor(),
+  },
+  {
+    name: 'studio-demo',
+    dir: 'examples/studio-demo',
+    /** Populated on arrival: marked as sample data, peers up, and a message that opens. */
+    works: async (page) => {
+      await page.getByRole('note').filter({ hasText: 'Sample data.' }).waitFor();
+      await page.getByRole('region', { name: 'message flow' }).getByRole('button').first().click();
+      await page.getByRole('complementary', { name: 'message payload inspector' }).waitFor();
+      await page.getByText('up', { exact: true }).first().waitFor();
+    },
   },
 ];
 
@@ -84,7 +96,7 @@ async function open(browser, { name, works }, server, url) {
 }
 
 async function check(browser, entry) {
-  const root = fileURLToPath(new URL(`../${entry.name}`, import.meta.url));
+  const root = fileURLToPath(new URL(`../${entry.dir ?? entry.name}`, import.meta.url));
   const outDir = mkdtempSync(join(tmpdir(), `agora-${entry.name}-`));
   const shared = { root, logLevel: 'error', build: { outDir, emptyOutDir: true } };
   try {

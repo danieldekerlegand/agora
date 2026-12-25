@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T02:39:05+00:00",
+  "updated": "2026-12-25T02:44:05+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -889,7 +889,7 @@
     {
       "id": "studio-demo-build",
       "title": "Studio gets a build script, a populated demo page and README screenshots",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
       "source": "studio/package.json",
       "note": "Done when: one command builds a Studio demo page, already populated from a sample config and with no typing or pasting, that shows peers, connections, health and messages, marked as sample data; the shipped Studio still starts empty with no config; the gate opens the demo in a real browser; and the README shows a screenshot of it. Dark mode belongs to studio-wow.",
@@ -1516,13 +1516,13 @@
     {
       "id": "agora-main",
       "status": "active",
-      "item": "koine-0-6-catchup",
+      "item": "studio-demo-build",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 2,
-      "updatedAt": "2026-12-25T02:32:07+00:00",
-      "summary": "Round 1 scored 7; its nine findings are fixed and a second review is running. CI stays red on the copied schemas until the operator decides held-schema-copies or the work lands."
+      "round": 1,
+      "updatedAt": "2026-12-25T02:44:05+00:00",
+      "summary": "make studio-demo serves Studio over a made-up fabric. Building it exposed a bug, now fixed: messages never moved and replayed forever. A review is running. CI is red only on the copied schemas (held-schema-copies)."
     }
   ]
 }

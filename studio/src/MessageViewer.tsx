@@ -29,7 +29,8 @@ export class MessageAnimator {
   private readonly seenSpans = new WeakSet<object>();
 
   constructor(
-    private readonly topology: Topology,
+    /** The graph new messages are placed on. Replacing it replays nothing already seen. */
+    public topology: Topology,
     options: MessageAnimatorOptions = {},
   ) {
     this.durationMs = Math.max(1, options.durationMs ?? 1000);
@@ -124,14 +125,16 @@ export function useMessageAnimation(
   const readNow = useCallback(() => clockRef.current(), []);
   const animator = useMemo(
     () => new MessageAnimator(topology, options),
-    [topology, options.durationMs],
+    // Not `topology`: a new graph would forget what has already been played.
+    [options.durationMs],
   );
   const [animations, setAnimations] = useState<MessageAnimation[]>([]);
 
   useEffect(() => {
+    animator.topology = topology;
     animator.accept(spans, readNow());
     setAnimations(animator.snapshot(readNow()));
-  }, [animator, spans, readNow]);
+  }, [animator, topology, spans, readNow]);
 
   useEffect(() => {
     if (animations.length === 0) return undefined;
@@ -166,7 +169,7 @@ export function MessageViewer({
               className="studio-message"
               data-edge={`${message.edge.from}→${message.edge.to}`}
               data-progress={progress}
-              key={`${correlationOf(message.span) ?? 'message'}-${index}`}
+              key={correlationOf(message.span) ?? `message-${index}`}
             >
               <button
                 type="button"
@@ -176,7 +179,7 @@ export function MessageViewer({
               >
                 <span
                   className="studio-message-packet"
-                  style={{ transform: `translateX(${progress * 100}%)` }}
+                  style={{ left: `${progress * 100}%` }}
                 />
                 <span className="identity">{message.edge.from}</span> →{' '}
                 <span className="identity">{message.edge.to}</span>

@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import { MessageAnimator, MessageViewer } from './MessageViewer.tsx';
@@ -28,6 +28,8 @@ const span = (id: string, payload?: unknown): ExchangeRecord & { payload?: unkno
   ...(payload === undefined ? {} : { payload }),
 });
 
+afterEach(cleanup);
+
 describe('MessageAnimator', () => {
   it('starts a new span on its edge and clears it after the deterministic duration', () => {
     const animator = new MessageAnimator(graph, { durationMs: 100 });
@@ -52,6 +54,23 @@ describe('MessageAnimator', () => {
 });
 
 describe('MessageViewer', () => {
+  it('plays each message once, however often the page redraws or the graph is read again', () => {
+    let clock = 1_000;
+    const again = () => ({ nodes: [...graph.nodes], edges: [...graph.edges] });
+    const view = (spans: ExchangeRecord[]) => (
+      <MessageViewer topology={again()} spans={spans} durationMs={100} now={() => clock} />
+    );
+    const { rerender } = render(view([span('first')]));
+    clock = 1_050;
+    rerender(view([span('first'), span('second')]));
+    const progress = screen.getAllByRole('listitem').map((item) => item.dataset.progress);
+    expect(progress).toEqual(['0.5', '0']);
+    clock = 1_120;
+    rerender(view([span('first'), span('second'), span('third')]));
+    const flying = screen.getAllByRole('button').map((item) => item.getAttribute('aria-label'));
+    expect(flying).toEqual(['inspect message second', 'inspect message third']);
+  });
+
   it('shows an in-flight message on the mapped edge and stays idle without telemetry', () => {
     const { unmount } = render(
       <MessageViewer topology={graph} spans={[span('first')]} now={() => 2_000} />,

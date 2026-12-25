@@ -14,7 +14,7 @@ TRAINER_DIR := trainer
 UV_TRAINER  := cd $(TRAINER_DIR) && uv
 # npm workspace selectors for the TS areas.
 TS_AREAS := schemas clients/sdk registry resolver console examples/participant-starter \
-            examples/local-inference
+            examples/local-inference examples/studio-demo
 
 # The interchange artifact names — the shared list BOTH validators expose
 # (schemas/src/validator.ts ARTIFACT_SCHEMAS ⇔ artifact_validator.py). legacy's
@@ -124,7 +124,7 @@ check-ts: install-ts  ## Gate: lint + typecheck + test every TypeScript area
 # the console and Studio in Chrome, from the dev server and from a production build. With no Chrome
 # it says so and only builds them.
 .PHONY: check-pages
-check-pages: install-ts  ## Gate: the console and Studio build and open in a real browser
+check-pages: install-ts  ## Gate: the console, Studio and its demo build and open in a real browser
 	@$(NODE) scripts/check-pages.mjs
 
 # --- conformance CLI smoke (both ecosystems) ---
@@ -190,9 +190,9 @@ check-clients:  ## Gate: the client SDK only
 # starter's test starts it, fetches its AgentCard and dials it on the wire, and the thin
 # local-inference cast's tests do the same over both A2A and MCP. One target, because they make
 # one promise together — the published surface is enough to become a participant.
-check-examples:  ## Gate: the examples only (participant starter + the thin local-inference cast)
+check-examples:  ## Gate: the examples only (participant starter, the thin local-inference cast, the Studio demo)
 	@$(MAKE) --no-print-directory ts-area \
-		PKG="@agora/example-participant-starter @agora/example-local-inference"
+		PKG="@agora/example-participant-starter @agora/example-local-inference @agora/example-studio-demo"
 check-registry: check-path-index  ## Gate: the registry only (TS gate + the Rust path-index crate)
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/registry
 
@@ -252,6 +252,12 @@ check-kgp-roundtrip-evidence:  ## Gate: the committed §4.1 round-trip evidence 
 check-studio: check-pages  ## Gate: Agora Studio only
 	@$(MAKE) --no-print-directory ts-area PKG=@agora/studio
 
+# Studio over a made-up fabric. Studio ships with no cast, so the cast lives with the example.
+.PHONY: studio-demo
+studio-demo: install-ts  ## Build the Studio demo page (sample data) and serve it on http://127.0.0.1:4173
+	$(NPM) run build -w @agora/example-studio-demo
+	$(NPM) run preview -w @agora/example-studio-demo -- --host 127.0.0.1
+
 # --- translation (Rust — cargo workspace) ---
 # The native core (US-1), plus the wasm (US-4) and PyO3 (US-5) binding steps, which
 # skip cleanly until their crates land. Needs the Rust toolchain (cargo); no install-*.
@@ -302,5 +308,6 @@ fmt:  ## Auto-format the Python areas (the TS areas are lint-only)
 
 clean:  ## Remove build output and installed deps
 	rm -rf node_modules */node_modules clients/*/node_modules console/dist \
+		examples/studio-demo/dist \
 		schemas/dist schemas/.publish clients/sdk/dist clients/sdk/.publish \
 		$(PY_DIR)/dist $(PY_DIR)/.venv $(TRAINER_DIR)/dist $(TRAINER_DIR)/.venv
