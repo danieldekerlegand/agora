@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T01:58:25+00:00",
+  "updated": "2026-12-25T02:03:08+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -143,10 +143,10 @@
       "wave": 2,
       "id": "merge-koine-catchup",
       "title": "Merge feat/pl-agora-koine-catchup: provenance re-copy, KGP held 0.6.0, KCB declared 0.5.9",
-      "status": "review",
+      "status": "done",
       "category": "fix",
       "source": "origin/feat/pl-agora-koine-catchup",
-      "note": "Merged, gate green, done-when met. Five rounds: 7, 8, 8, 8, 8; no blocker, no major since round 1. Round 5's three minors were fixed after scoring. Operator decides.",
+      "note": "Accepted by the operator 2026-12-25.",
       "rounds": [
         {
           "at": "2026-12-24T09:29:31+00:00",
@@ -183,16 +183,17 @@
           "majors": 0,
           "note": "Critic: 'I would accept this item'; the KINP lag list missed the src-kind run ids"
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T02:03:07+00:00"
     },
     {
       "wave": 2,
       "id": "ci-gates-for-real",
       "title": "Hosted CI runs the real gates (24/24 runs failed; OTP missing in CI)",
-      "status": "review",
+      "status": "done",
       "category": "fix",
       "source": "rosetta gauntlet-loops/agora.md",
-      "note": "Hosted CI is green with koine, Erlang, wasm and PyO3 all run, and fails when anything skips. Five rounds: 7, 8, 8, 8, 9; one 9 where two in a row are needed. Operator decides.",
+      "note": "Accepted by the operator 2026-12-25.",
       "rounds": [
         {
           "at": "2026-12-24T17:39:11+00:00",
@@ -229,16 +230,17 @@
           "majors": 0,
           "note": "Critic: done-when met, every skip path in the tree caught; three optional minors logged as ci-skip-check-test"
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T02:03:07+00:00"
     },
     {
       "wave": 2,
       "id": "roadmap-reconcile",
       "title": "Mark the 87 row done; record counts 42→45; dates",
-      "status": "review",
+      "status": "done",
       "category": "fix",
       "source": "ROADMAP.md",
-      "note": "Five rounds: 5, 7, 8, 8, 6. Round 5's one major, the trainer wording, is fixed after scoring. Recommend accepting.",
+      "note": "Accepted by the operator 2026-12-25.",
       "rounds": [
         {
           "at": "2026-12-24T18:15:27+00:00",
@@ -275,16 +277,17 @@
           "majors": 1,
           "note": "The page says the shipped trainer runs small dpo jobs; the stock service refuses them for want of a records fetch path"
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T02:03:08+00:00"
     },
     {
       "wave": 2,
       "id": "readme-status-stale",
       "title": "README Status still calls the telemetry reader provisional; console README lists spans.ts as proposed",
-      "status": "review",
+      "status": "done",
       "category": "fix",
       "source": "README.md, console/README.md",
-      "note": "Five rounds: 6, 8, 8, 8, 6. Round 5's one major, the trainer wording, is fixed after scoring. Recommend accepting.",
+      "note": "Accepted by the operator 2026-12-25.",
       "rounds": [
         {
           "at": "2026-12-24T18:15:27+00:00",
@@ -321,7 +324,8 @@
           "majors": 1,
           "note": "Same trainer claim in the README; everything else is minor"
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T02:03:08+00:00"
     },
     {
       "wave": 2,
@@ -353,10 +357,10 @@
       "wave": 2,
       "id": "prior-art-reverify",
       "title": "90-day prior-art re-check (due 2026-11-11); triage the 11 watched gateways",
-      "status": "review",
+      "status": "todo",
       "category": "fix",
       "source": "ROADMAP Ongoing; rosetta COMPETITORS",
-      "note": "Five review rounds: 5, 5, 6, 6, 6. Each found one or two wrong facts about other gateways; all are corrected, the last set not re-reviewed. Accept as is, or ask for another round?",
+      "note": "The operator sent it back for another review on 2026-12-25. Every review so far found a wrong fact about another gateway; the last corrections need checking.",
       "rounds": [
         {
           "at": "2026-12-24T19:31:20+00:00",
@@ -399,10 +403,10 @@
       "wave": 2,
       "id": "studio-endpoint-transports",
       "title": "Studio: endpointFor sees only mcp/a2a, so other transports read 'unwatchable'",
-      "status": "review",
+      "status": "done",
       "category": "fix",
       "source": "issue #1",
-      "note": "Five rounds, last 8 with no majors. Meets its done-when. Open minor: endpoints given in config are ignored for a peer the index holds without any.",
+      "note": "Accepted by the operator 2026-12-25. Known gap: endpoints given in config are ignored for a peer the index holds without any.",
       "rounds": [
         {
           "at": "2026-12-24T18:26:25+00:00",
@@ -439,16 +443,17 @@
           "majors": 0,
           "note": "Watched at whatever it publishes, and the row says where"
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T02:03:08+00:00"
     },
     {
       "wave": 2,
       "id": "studio-outage-reclassified",
       "title": "Studio: a peer that goes down becomes 'unknown' after re-discovery and leaves no trace",
-      "status": "review",
+      "status": "done",
       "category": "fix",
       "source": "issue #2",
-      "note": "Five rounds, last 6 with one major, fixed after the round and not re-judged: a failed resolver no longer reads as an outage whatever the canonical id. Open minor: two links that came apart can show the same text.",
+      "note": "Accepted by the operator 2026-12-25. Known gap: two links that came apart can show the same text.",
       "rounds": [
         {
           "at": "2026-12-24T18:26:25+00:00",
@@ -485,7 +490,8 @@
           "majors": 1,
           "note": "A resolver failure still read as an outage when the peer's canonical id is not the indexed one; fixed after the round"
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T02:03:08+00:00"
     },
     {
       "wave": 2,
@@ -538,10 +544,10 @@
       "wave": 2,
       "id": "studio-visibility-vocab",
       "title": "Studio: tell a deliberately closed peer from one that is down",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "issue #4",
-      "note": "Five rounds, last 9 with nothing left to fix; it came one round too late for two in a row.",
+      "note": "Accepted by the operator 2026-12-25.",
       "rounds": [
         {
           "at": "2026-12-24T18:26:25+00:00",
@@ -578,7 +584,8 @@
           "majors": 0,
           "note": "Marks work on every path, aliases included"
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T02:03:07+00:00"
     },
     {
       "wave": 3,
@@ -608,10 +615,10 @@
       "wave": 3,
       "id": "kcb-0-5-reader",
       "title": "Read KCB 0.5 cards as koine writes them",
-      "status": "review",
+      "status": "done",
       "category": "unblock",
       "source": "ROADMAP; koine AG-1/AG-2",
-      "note": "Done when: a card written to koine's own KCB §2 example at 0.5.9 is read and indexed, 0.3 and 0.4 cards still are, and the new entry and port fields are typed and checked. Fixtures need no move, because koine says readers and cards across these minors interoperate. The emitted version and the pin move last, in kcb-0-5-pin. Five review rounds: 6, 6, 6, 7, 7. The reader itself held up; each round found a card shape the console could not call. All are fixed, the last not re-reviewed. Accept as is, or ask for another round?",
+      "note": "Accepted by the operator 2026-12-25; the last fix, for a card shape the console could not call, was not re-reviewed.",
       "rounds": [
         {
           "at": "2026-12-24T19:51:35+00:00",
@@ -648,7 +655,8 @@
           "majors": 1,
           "note": "The console cannot call an A2A-only provider written in koine's card shape, and reports it as a refusal"
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T02:03:08+00:00"
     },
     {
       "wave": 3,
@@ -970,10 +978,10 @@
       "wave": 2,
       "id": "litellm-extra-in-ci",
       "title": "Run the Python router's 20 [litellm] tests somewhere: no gate installs the extra, so they always skip",
-      "status": "review",
+      "status": "todo",
       "category": "fix",
       "source": "found by agora-main",
-      "note": "Five review rounds: 6, 6, 4, 6, 6. The tests run in the gate and none skips. They and the reviews caught a key leak and several ways past the ceiling; all are fixed, the last three not re-reviewed. Accept as is, or ask for another round?",
+      "note": "The operator sent it back for another review on 2026-12-25. The tests run in the gate and none skips. The last three fixes, for a key leak and ways past the ceiling, need a fresh review.",
       "rounds": [
         {
           "at": "2026-12-24T19:29:41+00:00",
