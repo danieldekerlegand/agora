@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T08:03:57+00:00",
+  "updated": "2026-12-25T08:05:16+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -942,7 +942,21 @@
       "source": "owner request 2026-12-23",
       "target": 9,
       "wave": 6,
-      "note": "Done when: a drawn map shows every participant, connection, status and message as it moves; the page has navigation, light and dark themes, and says something useful when empty, broken or very full; and a judge shown screenshots without being told which is new scores every screen 9 or more, twice."
+      "note": "Done when: a drawn map shows every participant, connection, status and message as it moves; the page has navigation, light and dark themes, and says something useful when empty, broken or very full; and a judge shown screenshots without being told which is new scores every screen 9 or more, twice.",
+      "shots": [
+        {
+          "before": ".github/roadmap/shots/studio-wow/before-light-1440.jpg",
+          "after": ".github/roadmap/shots/studio-wow/after-light-1440.jpg",
+          "caption": "Studio over the sample fabric, before and after the first round",
+          "at": "2026-12-25T08:05:16+00:00"
+        },
+        {
+          "before": ".github/roadmap/shots/studio-wow/before-dark-1440.jpg",
+          "after": ".github/roadmap/shots/studio-wow/after-dark-1440.jpg",
+          "caption": "The same for a reader whose system is dark: there was no dark theme",
+          "at": "2026-12-25T08:05:16+00:00"
+        }
+      ]
     },
     {
       "id": "console-wow",

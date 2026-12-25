@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**28 of 86 items done** — 47 todo · 2 in-progress · 6 decision owed · 1 blocked · 2 parked · 28 done. *Updated 2026-12-25 08:03.*
+**28 of 86 items done** — 47 todo · 2 in-progress · 6 decision owed · 1 blocked · 2 parked · 28 done. *Updated 2026-12-25 08:05.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="28 of 86 items done">
 
@@ -36,6 +36,20 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="1 of 5"> 1 / 5 |
 | 7 | Later | Triggers and long-horizon rows | <img src=".github/roadmap/wave-7.svg" width="220" alt="0 of 2"> 0 / 2 |
+
+### Before / after
+
+**`studio-wow`** — The same for a reader whose system is dark: there was no dark theme
+
+| Before | After |
+|---|---|
+| <img src=".github/roadmap/shots/studio-wow/before-dark-1440.jpg" width="400" alt="before"> | <img src=".github/roadmap/shots/studio-wow/after-dark-1440.jpg" width="400" alt="after"> |
+
+**`studio-wow`** — Studio over the sample fabric, before and after the first round
+
+| Before | After |
+|---|---|
+| <img src=".github/roadmap/shots/studio-wow/before-light-1440.jpg" width="400" alt="before"> | <img src=".github/roadmap/shots/studio-wow/after-light-1440.jpg" width="400" alt="after"> |
 
 <details><summary><b>Every item, by wave</b></summary>
 
