@@ -1,13 +1,14 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createRegistry } from '@agora/registry';
 import type { ScenarioDocument } from '@agora/schemas';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './App.tsx';
 import { runConformance, type ConformanceRun, type Discovery } from './commons.ts';
 import { CAPTURED_FROM, replaySession } from './fixtures/session.ts';
 import { bundledFixtures, monitorStandins } from './fixtures/standins.ts';
 import { FabricMonitor } from './monitor/monitor.ts';
+import { Monitor } from './monitor/Monitor.tsx';
 import { SCENARIO_LIBRARY } from './scenarios/library.ts';
 import { PROVIDER_ROUTER_ROUNDTRIP } from './scenarios/provider-router-roundtrip.ts';
 import { SAMPLE_PIPELINE } from './scenarios/sample-pipeline.ts';
@@ -106,7 +107,7 @@ describe('the scenario library', () => {
     });
     const report = reportSection();
     // Three projects, none of them on the bus — the report has to say so out loud.
-    expect(report.textContent).toContain('recordings stood in for all of them');
+    expect(report.textContent).toContain('recordings, not live peers');
     expect(within(report).getByRole('heading', { name: SAMPLE_PIPELINE.title })).toBeTruthy();
     expect(within(report).getByTestId('verdict').textContent).toBe('Passed');
   });
@@ -134,6 +135,26 @@ describe('the scenario library', () => {
     expect(screen.getByRole('article', { name: 'step' }).textContent).toContain(
       'analyzer:agent:pipeline',
     );
+  });
+
+  it('counts the same steps in a check as over the report', async () => {
+    render(<App run={replay} scenario={SAMPLE_PIPELINE} />);
+    await screen.findByTestId('verdict');
+    // Its checks are written between its steps, and are not steps.
+    expect(screen.getByRole('region', { name: 'at a glance' }).textContent).toContain('Steps10');
+    expect(screen.getByRole('list', { name: 'assertions' }).textContent).toContain(
+      'all 10 steps completed',
+    );
+  });
+
+  it('narrows the checks to the ones that say something', async () => {
+    render(<App run={replay} scenario={SAMPLE_PIPELINE} />);
+    await screen.findByTestId('verdict');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'find in the checks' }), {
+      target: { value: 'firewall' },
+    });
+    const checks = screen.getByRole('list', { name: 'assertions' });
+    expect(within(checks).getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('goes from a check to the step it rests on, and back', async () => {
@@ -230,7 +251,7 @@ describe('the capability explorer (manual mode)', () => {
     // Routing, cost and grant come back through the same views a scenario's do.
     expect((await screen.findByTestId('tier-manual')).textContent).toBe('paid-model');
     expect(screen.getByTestId('cost-manual').textContent).toBe('24 budget units');
-    expect(screen.getByTestId('manual-grant').textContent).toBe('the provider served the call');
+    expect(screen.getByTestId('manual-grant').textContent).toBe('the call was served');
     const answer = screen.getByTestId('manual-answer').textContent;
     press('Request');
     expect(screen.getByTestId('manual-request').textContent).toContain('"capability": "compose"');
@@ -241,6 +262,33 @@ describe('the capability explorer (manual mode)', () => {
       0,
     );
     expect(within(report).getAllByTestId(/^observation-/).length).toBeGreaterThan(1);
+  });
+
+  it('fills the form from a request a scenario makes, and only when one is picked', async () => {
+    render(<App mode="manual" run={replay} discover={noRegistrations} />);
+    const examples = await screen.findByRole('region', { name: 'examples' });
+    expect(screen.queryByDisplayValue(/baritone/)).toBeNull();
+    fireEvent.click(within(examples).getByRole('button', { name: /^narrate/ }));
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: /provider/i }).value).toBe(
+      'analyzer:agent:pipeline',
+    );
+    expect(screen.getByDisplayValue(/baritone/)).toBeTruthy();
+    press('Send');
+    expect((await screen.findByTestId('verdict')).textContent).toBe('Answered');
+  });
+
+  it('keeps each answer to go back to', async () => {
+    render(<App mode="manual" run={replay} discover={noRegistrations} />);
+    const examples = await screen.findByRole('region', { name: 'examples' });
+    fireEvent.click(within(examples).getByRole('button', { name: /^narrate/ }));
+    press('Send');
+    await screen.findByTestId('verdict');
+    chooseSampleProvider();
+    press('Send');
+    const sent = await screen.findByRole('region', { name: 'sent from here' });
+    expect(within(sent).getAllByRole('button')).toHaveLength(2);
+    fireEvent.click(within(sent).getByRole('button', { name: /^narrate/ }));
+    expect(within(reportSection()).getByRole('heading', { name: /^narrate, asked of/ })).toBeTruthy();
   });
 
   it('refuses to send a port payload that is not JSON, before anybody is dialed', async () => {
@@ -300,9 +348,7 @@ describe('the live fabric monitor (passive mode)', () => {
   it('renders every emitted control-plane field and leaves a silent provider absent', async () => {
     render(<App mode="monitor" run={replay} observe={watchStandins} />);
     const feed = await sweptFeed();
-    expect(within(feed).getAllByText('processor:agent:ingest').length).toBeGreaterThan(0);
-    expect(within(feed).getAllByText('consumer:agent:composer').length).toBeGreaterThan(0);
-    expect(within(feed).getAllByText('invoke').length).toBeGreaterThan(0);
+    expect(within(feed).getByText('invoke media.analyse@1.2.0')).toBeTruthy();
     // KCS §9(e): `tier` is the provenance trust tier and no other axis — this emitter used
     // to put a ladder rung (`local-model`) in it, which is a non-conformant record. And the
     // spend is printed in the unit the emitter stated (§9c), never in the observer's own.
@@ -349,19 +395,58 @@ describe('the live fabric monitor (passive mode)', () => {
     fireEvent.change(screen.getByRole('combobox', { name: /participant/ }), {
       target: { value: '' },
     });
-    fireEvent.change(screen.getByRole('textbox', { name: 'since' }), {
+    fireEvent.change(screen.getByRole('combobox', { name: 'since' }), {
+      target: { value: 'a time…' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'since when' }), {
       target: { value: '2026-07-23T00:00:00.000Z' },
     });
     expect(screen.getByTestId('feed-count').textContent).toBe('0 of 4');
   });
 
-  it('accumulates across sweeps rather than replacing what is on screen', async () => {
+  it('counts a record read twice as one event, and says it was read again', async () => {
     render(<App mode="monitor" run={replay} observe={watchStandins} />);
     await sweptFeed();
     fireEvent.click(screen.getByRole('button', { name: 'Look again' }));
     await waitFor(() => {
-      expect(screen.getByTestId('feed-count').textContent).toBe('8 of 8');
+      expect(screen.getAllByText('read 2 times, unchanged')).toHaveLength(4);
     });
+    expect(screen.getByTestId('feed-count').textContent).toBe('4 of 4');
+  });
+
+  it('shows the whole record of the event that is picked', async () => {
+    render(<App mode="monitor" run={replay} observe={watchStandins} />);
+    await sweptFeed();
+    press('invoke media.analyse@1.2.0');
+    expect(screen.getByRole('region', { name: 'event' }).textContent).toContain(
+      '4bf92f3577b34da6a3ce929d0e0e4736',
+    );
+  });
+
+  it('looks by itself once it is live, and stops when paused', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    try {
+      const onRefresh = vi.fn();
+      render(<Monitor sources={[]} events={[]} busy={false} onRefresh={onRefresh} />);
+      // Nothing it watches is live, so it does not ask on a timer until it is told to.
+      act(() => void vi.advanceTimersByTime(20_000));
+      expect(onRefresh).not.toHaveBeenCalled();
+      press('Go live');
+      act(() => void vi.advanceTimersByTime(20_000));
+      expect(onRefresh).toHaveBeenCalledTimes(4);
+      press('Pause');
+      act(() => void vi.advanceTimersByTime(20_000));
+      expect(onRefresh).toHaveBeenCalledTimes(4);
+      // And a tab that was left open stops by itself.
+      press('Go live');
+      act(() => void vi.advanceTimersByTime(600_000));
+      const looked = onRefresh.mock.calls.length;
+      act(() => void vi.advanceTimersByTime(600_000));
+      expect(onRefresh).toHaveBeenCalledTimes(looked);
+      expect(screen.getByRole('button', { name: 'Go live' })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -403,7 +488,7 @@ describe('the shipped scenario, rendered', () => {
   it('renders the observation timeline, stamped and with the ids each entry touched', async () => {
     render(<App run={replay} />);
     await screen.findByTestId('verdict');
-    press(/Everything recorded/);
+    press(/^Log/);
     const timeline = screen.getByRole('table', { name: 'observation timeline' });
     const first = within(timeline).getByTestId('observation-1');
     expect(first.querySelector('time')?.dateTime).toBe('2026-07-22T00:00:00.000Z');

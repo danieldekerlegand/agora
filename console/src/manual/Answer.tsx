@@ -17,7 +17,7 @@ import { Amount, Tile } from '../report/Report.tsx';
 import { MANUAL_STEP_ID, type ManualRequest } from './request.ts';
 
 /** What was asked, of whom. */
-function titleOf(request: ManualRequest): string {
+export function titleOf(request: ManualRequest): string {
   switch (request.verb) {
     case 'invoke':
       return `${request.capability}, asked of ${request.participant}`;
@@ -69,11 +69,14 @@ export function Answer({ run, request }: { run: ConformanceRun; request: ManualR
       )}
 
       <div className="studio-tiles">
-        <Tile name="Grant" value={step?.refused === undefined ? 'Granted' : `Refused ${step.refused.status}`}>
+        <Tile
+          name="Access"
+          value={step?.refused === undefined ? 'Not refused' : `Refused ${step.refused.status}`}
+        >
           <span data-testid="manual-grant">
             {step?.refused === undefined
               ? outcome === 'Answered'
-                ? 'the provider served the call'
+                ? 'the call was served'
                 : 'nothing refused it'
               : step.refused.reason}
           </span>

@@ -1,4 +1,6 @@
 /** Every scenario on offer, and how each one last went. */
+import { useState } from 'react';
+
 import { counted } from '@agora/studio/ui';
 
 import type { ConformanceRun } from '../commons.ts';
@@ -42,28 +44,73 @@ export function Library({
   const all = library.map((entry) => standing(runs[entry.scenario.id]));
   const count = (of: MarkOf): number => all.filter((each) => each === of).length;
   const failed = count('fail');
-  const left = count('waiting') + count('running');
+  const [wanted, setWanted] = useState('');
+  const [failedOnly, setFailedOnly] = useState(false);
+  // One column has no room for the list beside a report, so there it opens over the page.
+  const [open, setOpen] = useState(false);
+  const at = library.findIndex((entry) => entry.scenario.id === selected);
+  const onlyFailed = failedOnly && failed > 0;
+  const shown = library.filter(({ scenario }, index) => {
+    const words = `${scenario.title} ${scenario.id}`.toLowerCase();
+    return words.includes(wanted.trim().toLowerCase()) && (!onlyFailed || all[index] === 'fail');
+  });
   const groups = [
-    { name: 'Samples', entries: library.filter((entry) => entry.source === undefined) },
-    { name: 'From the specifications', entries: library.filter((entry) => entry.source !== undefined) },
+    { name: 'Samples', entries: shown.filter((entry) => entry.source === undefined) },
+    { name: 'From the specifications', entries: shown.filter((entry) => entry.source !== undefined) },
   ];
   return (
-    <nav aria-label="scenario library" className="library">
+    <nav aria-label="scenario library" className={open ? 'library is-open' : 'library'}>
+      <button
+        type="button"
+        className="library-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span>
+          Scenario {at + 1} of {library.length}
+        </span>
+        <b>{open ? 'Close' : 'Choose another'}</b>
+      </button>
       <div className="library-head">
         <h2>{counted(library.length, 'scenario')}</h2>
         <button type="button" className="studio-button" disabled={busy} onClick={onRunAll}>
           {busy ? 'Running…' : 'Run all'}
         </button>
         <p role="status">
-          {failed > 0 && <b className="is-fail">{failed} failed, </b>}
-          {count('pass')} passed{left > 0 && `, ${left} not run yet`}
+          {[
+            [count('fail'), 'failed'] as const,
+            [count('pass'), 'passed'] as const,
+            [count('running'), 'running'] as const,
+            [count('waiting'), 'not run yet'] as const,
+          ]
+            .filter(([many]) => many > 0)
+            .map(([many, what]) => `${many} ${what}`)
+            .join(', ')}
         </p>
         <div className="progress" aria-hidden="true">
           {all.map((each, index) => (
             <i key={index} className={`is-${each}`} />
           ))}
         </div>
+        <input
+          type="search"
+          aria-label="find a scenario"
+          placeholder="Find a scenario"
+          value={wanted}
+          onChange={(event) => setWanted(event.target.value)}
+        />
+        {failed > 0 && (
+          <button
+            type="button"
+            className="studio-button failed-only"
+            aria-pressed={failedOnly}
+            onClick={() => setFailedOnly(!failedOnly)}
+          >
+            Failed only
+          </button>
+        )}
       </div>
+      {shown.length === 0 && <p className="studio-none none-found">No scenario matches.</p>}
       {groups
         .filter((group) => group.entries.length > 0)
         .map((group) => (
@@ -78,7 +125,11 @@ export function Library({
                     <button
                       type="button"
                       aria-current={scenario.id === selected}
-                      onClick={() => onSelect(scenario.id)}
+                      title={scenario.title}
+                      onClick={() => {
+                        setOpen(false);
+                        onSelect(scenario.id);
+                      }}
                     >
                       <Mark of={stands} />
                       <span className="entry-title">{scenario.title}</span>

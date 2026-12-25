@@ -6,15 +6,24 @@
  */
 import { useState, type ReactNode } from 'react';
 
-import { CopyButton, counted, Identity, Json } from '@agora/studio/ui';
+import { clockTime, CopyButton, counted, Identity, Json, took } from '@agora/studio/ui';
 import type { ScenarioDocument } from '@agora/schemas';
 
 import type { ConformanceRun } from '../commons.ts';
-import { routings, type AssertionOutcome, type ConformanceReport } from '../kcs/outcome.ts';
+import {
+  routings,
+  type AssertionOutcome,
+  type ConformanceReport,
+  type StepOutcome,
+} from '../kcs/outcome.ts';
+import { useNarrow } from '../useNarrow.ts';
 import { Detail, Log, Way } from './Log.tsx';
 import { Mark } from './Mark.tsx';
 import { actsOf, outcomeOf, phrase, standingOf, unit, type Act } from './read.ts';
 import { RunMap } from './RunMap.tsx';
+
+/** A list this short is quicker to read than to search. */
+const FEW = 8;
 
 const TABS = ['checks', 'steps', 'participants', 'log'] as const;
 type Tab = (typeof TABS)[number];
@@ -47,8 +56,30 @@ export function Report({ run, scenario, summary, source, onAgain }: ReportProps)
     if (next === 'steps') setPicked(acts[0]?.step.id);
   };
 
+  const narrow = useNarrow();
+  const [wanted, setWanted] = useState('');
+  const says = (...words: (string | undefined)[]): boolean =>
+    words.join(' ').toLowerCase().includes(wanted.trim().toLowerCase());
+  const shownChecks = checks.filter((each) => says(phrase(each.id), each.predicate, each.detail));
+  const shownActs = acts.filter(({ step, who }) =>
+    says(phrase(step.id), step.kind, who, outcomeOf(step)),
+  );
+  const found = { checks: shownChecks, steps: shownActs, participants: [], log: [] }[tab];
   const check = checks.find((each) => each.id === picked);
   const act = acts.find((each) => each.step.id === picked);
+  const checkDetail = check !== undefined && (
+    <CheckDetail
+      key={check.id}
+      check={check}
+      why={report.steps.find((step) => step.id === check.id)?.title}
+      acts={acts}
+      onStep={pick}
+    />
+  );
+  const stepDetail = act !== undefined && (
+    <StepDetail key={act.step.id} act={act} report={report} onCheck={pick} />
+  );
+  const began = report.observations[0]?.at;
   const counts: Record<Tab, number> = {
     checks: checks.length,
     steps: acts.length,
@@ -59,7 +90,7 @@ export function Report({ run, scenario, summary, source, onAgain }: ReportProps)
     checks: 'Checks',
     steps: 'Steps',
     participants: 'Participants',
-    log: 'Everything recorded',
+    log: 'Log',
   };
 
   return (
@@ -76,6 +107,11 @@ export function Report({ run, scenario, summary, source, onAgain }: ReportProps)
       >
         <span data-testid="report-scenario">{report.scenario}</span>
         {source !== undefined && <span>{source}</span>}
+        {began !== undefined && (
+          <span>
+            ran at {clockTime(began)} in {took(report.durationMs)}
+          </span>
+        )}
         <span className="address">
           report <code data-testid="report-id">{archive.report_id}</code>
           <CopyButton text={archive.report_id} what="the report's address" />
@@ -99,37 +135,42 @@ export function Report({ run, scenario, summary, source, onAgain }: ReportProps)
               {names[each]} <span className="count">{counts[each]}</span>
             </button>
           ))}
+          {(tab === 'checks' || tab === 'steps') && counts[tab] > FEW && (
+            <input
+              type="search"
+              aria-label={`find in the ${tab}`}
+              placeholder={`Find in the ${tab}`}
+              value={wanted}
+              onChange={(event) => setWanted(event.target.value)}
+            />
+          )}
         </div>
+        {wanted.trim() !== '' && (tab === 'checks' || tab === 'steps') && found.length === 0 && (
+          <p className="studio-none none-found">Nothing here matches “{wanted.trim()}”.</p>
+        )}
         {tab === 'log' && <Log entries={report.observations} onStep={pick} />}
         {tab === 'participants' && <Participants report={report} acts={acts} />}
         {tab === 'checks' && (
           <div className="split">
             <ul aria-label="assertions" className="rows">
-              {checks.map((each) => (
+              {shownChecks.map((each) => (
                 <li key={each.id} className={each.ok ? 'pass' : 'fail'}>
                   <button type="button" aria-current={each.id === picked} onClick={() => pick(each.id)}>
                     <Mark of={each.ok ? 'pass' : 'fail'} />
                     <span className="row-name">{phrase(each.id)}</span>
                     <span className="row-more">{each.detail}</span>
                   </button>
+                  {narrow && each.id === picked && checkDetail}
                 </li>
               ))}
             </ul>
-            {check !== undefined && (
-              <CheckDetail
-                key={check.id}
-                check={check}
-                why={report.steps.find((step) => step.id === check.id)?.title}
-                acts={acts}
-                onStep={pick}
-              />
-            )}
+            {!narrow && checkDetail}
           </div>
         )}
         {tab === 'steps' && (
           <div className="split">
             <ol aria-label="steps" className="rows">
-              {acts.map((each) => (
+              {shownActs.map((each) => (
                 <li key={each.step.id} className={each.step.status}>
                   <button
                     type="button"
@@ -144,16 +185,47 @@ export function Report({ run, scenario, summary, source, onAgain }: ReportProps)
                       <b>{each.step.kind}</b> {each.who} · {outcomeOf(each.step)}
                     </span>
                   </button>
+                  {narrow && each.step.id === picked && stepDetail}
                 </li>
               ))}
             </ol>
-            {act !== undefined && (
-              <StepDetail key={act.step.id} act={act} report={report} onCheck={pick} />
-            )}
+            {!narrow && stepDetail}
           </div>
         )}
       </section>
     </section>
+  );
+}
+
+/** The same page while it runs: who will be asked and in what order, with nothing answered yet. */
+export function Underway({ scenario }: { scenario: ScenarioDocument }) {
+  const steps = [...(scenario.setup ?? []), ...scenario.steps, ...(scenario.teardown ?? [])];
+  const report = {
+    observations: [],
+    steps: steps.map(
+      ({ id, kind }): StepOutcome => ({ id, kind, status: 'skipped', expected: 'ok', durationMs: 0 }),
+    ),
+  };
+  const acts = actsOf(report, scenario);
+  const checks = steps.length - acts.length;
+  return (
+    <>
+      <p role="status" className="studio-panel underway">
+        <Mark of="running" /> Asking {counted(scenario.participants.length, 'participant')},{' '}
+        {counted(acts.length, 'step')} in turn, then judging {counted(checks, 'check')}…
+      </p>
+      <RunMap
+        acts={acts}
+        checks={[]}
+        participants={scenario.participants.map(({ identity }) => ({
+          identity,
+          stubbed: false,
+          discovered: false,
+        }))}
+        picked={undefined}
+        onPick={() => undefined}
+      />
+    </>
   );
 }
 
@@ -222,6 +294,12 @@ function WentWrong({
           , failed: {first.step.error ?? first.step.refused?.reason}
         </p>
       )}
+      {problems.length > 0 && (
+        <p>
+          Check that it is running, and that it lets this page call it: start it with{' '}
+          <code>AGORA_ALLOWED_ORIGINS={location.origin}</code>. Then run this again.
+        </p>
+      )}
       {failed.length > 1 && <p>{counted(failed.length - 1, 'later step')} failed too.</p>}
     </div>
   );
@@ -268,7 +346,7 @@ function Tiles({ report, acts }: { report: ConformanceReport; acts: readonly Act
         {failed > 0
           ? `${failed} failed`
           : refused > 0
-            ? `${refused} refused, as ${refused === 1 ? 'it' : 'they'} should be`
+            ? `${refused} refused as expected`
             : 'all answered'}
       </Tile>
       <Tile name="Participants" value={cast}>
@@ -277,8 +355,8 @@ function Tiles({ report, acts }: { report: ConformanceReport; acts: readonly Act
           : absent === 0
             ? 'dialed directly'
             : absent === cast
-              ? 'recordings stood in for all of them'
-              : `recordings stood in for ${absent}`}
+              ? 'recordings, not live peers'
+              : `${absent} of them recordings`}
       </Tile>
       <Tile
         name="Spent"
@@ -298,7 +376,7 @@ function Tiles({ report, acts }: { report: ConformanceReport; acts: readonly Act
       >
         {routed.length === 0
           ? 'no model was called'
-          : `${counted(routed.length, 'routed call')}, ${[...new Set(routed.map((each) => each.tier))].join(', ')} tier`}
+          : `by the ${[...new Set(routed.map((each) => each.tier))].join(', ')} tier`}
       </Tile>
     </div>
   );
@@ -458,7 +536,7 @@ function StepDetail({
       {answer !== undefined && answer !== null && (
         <>
           <h4>Answer</h4>
-          <pre>
+          <pre tabIndex={0} aria-label="the answer">
             <Json text={JSON.stringify(answer, null, 2)} />
           </pre>
         </>

@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
+import type { ObservedClaim } from '../kcs/facts.ts';
 import { ObservationLog } from '../kcs/log.ts';
 import { readFacts } from '../kcs/facts.ts';
 import { readExchangeRecord } from '../kcs/exchange.ts';
-import { eventsFrom, feedFacets, filterFeed } from './feed.ts';
+import {
+  activity,
+  eventsFrom,
+  feedFacets,
+  filterFeed,
+  onceEach,
+  type FabricEvent,
+} from './feed.ts';
 
 const CLAIM = {
   id: 'processor:claim:sha256-1d90ee',
@@ -163,5 +171,52 @@ describe('filtering the feed', () => {
       planes: ['knowledge', 'media', 'control'],
       participants: ['producer:agent:publisher', 'processor:agent:ingest'],
     });
+  });
+});
+
+describe('a feed that is read again and again', () => {
+  const event = (at: string, said: Partial<ObservedClaim>, participant = 'a:agent:one'): FabricEvent => ({
+    id: at,
+    seq: 1,
+    at,
+    plane: 'knowledge',
+    kind: 'claim',
+    participant,
+    standin: false,
+    ids: [],
+    summary: '',
+    record: { subject: 's', relation: 'p', ...said },
+  });
+
+  it('keeps one row for each record, newest first, dated when it was first read', () => {
+    const rows = onceEach([
+      event('2026-07-22T11:00:00.000Z', { id: 'x' }),
+      event('2026-07-22T11:00:01.000Z', { id: 'y' }),
+      event('2026-07-22T11:00:05.000Z', { id: 'x' }),
+    ]);
+    expect(rows.map((row) => [row.at.slice(17, 19), row.times])).toEqual([
+      ['01', 1],
+      ['00', 2],
+    ]);
+  });
+
+  it('keeps apart a record that changed, and the same one from two peers', () => {
+    const at = '2026-07-22T11:00:00.000Z';
+    const FIRST = { id: 'x', relation: 'p' };
+    expect(
+      onceEach([
+        event(at, FIRST),
+        event(at, { ...FIRST, relation: 'q' }),
+        event(at, FIRST, 'a:agent:two'),
+      ]),
+    ).toHaveLength(3);
+  });
+
+  it('counts each event in one slice, the last instant included, and nothing outside', () => {
+    const from = Date.parse('2026-07-22T11:00:00.000Z');
+    const events = ['10:59:59', '11:00:00', '11:00:30', '11:01:00', '11:01:01'].map((time) =>
+      event(`2026-07-22T${time}.000Z`, { id: time }),
+    );
+    expect(activity(events, from, from + 60_000, 2).map((slice) => slice.claim)).toEqual([1, 2]);
   });
 });

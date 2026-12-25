@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T10:25:25+00:00",
+  "updated": "2026-12-25T10:42:50+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1015,7 +1015,37 @@
       "source": "owner request 2026-12-23",
       "target": 9,
       "wave": 6,
-      "note": "Done when: the console opens on something that says what was checked and whether it held; a scenario's steps can be read and followed; the page has light and dark themes and works at 1100 px and on a phone; and a judge shown screenshots without being told which is new scores every screen 9 or more, twice."
+      "note": "Done when: the console opens on something that says what was checked and whether it held; a scenario's steps can be read and followed; the page has light and dark themes and works at 1100 px and on a phone; and a judge shown screenshots without being told which is new scores every screen 9 or more, twice.",
+      "rounds": [
+        {
+          "at": "2026-12-25T10:27:00+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 5,
+          "note": "Two blind judges both scored the redesign 7 and the old page 2 to 2.5. Wanted: one count of steps everywhere, a phone page that can pick a scenario and read the map, a monitor that keeps itself current, and Send always in view."
+        },
+        {
+          "at": "2026-12-25T10:42:50+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 4,
+          "note": "Two blind judges put the new console at 8 to 8.5 a screen against 1 to 3.5 for the old. Left: a failed call is hard to see in the monitor, check titles read like code, only one check shows at 1100×720, and the spending limit hides behind Send there."
+        }
+      ],
+      "shots": [
+        {
+          "before": ".github/roadmap/shots/console-wow/before-report.jpg",
+          "after": ".github/roadmap/shots/console-wow/after-report.jpg",
+          "caption": "The console's report page, before and after",
+          "at": "2026-12-25T10:42:50+00:00"
+        },
+        {
+          "before": ".github/roadmap/shots/console-wow/before-monitor.jpg",
+          "after": ".github/roadmap/shots/console-wow/after-monitor.jpg",
+          "caption": "The console's monitor page, before and after",
+          "at": "2026-12-25T10:42:50+00:00"
+        }
+      ]
     },
     {
       "wave": 7,
@@ -1755,9 +1785,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-25T10:25:25+00:00",
-      "summary": "The conformance console is redesigned; two judges are scoring the screenshots without knowing which is new."
+      "round": 3,
+      "updatedAt": "2026-12-25T10:42:50+00:00",
+      "summary": "Console redesign scored 8 from two blind judges; fixing the four flaws they agree on"
     }
   ]
 }

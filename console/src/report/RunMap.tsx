@@ -19,6 +19,8 @@ export interface RunMapProps {
   onPick: (id: string) => void;
 }
 
+const NAMED = 5;
+
 /** One stop for the whole row under Tab, and the arrows move along it. */
 function alongTheRow(event: KeyboardEvent<HTMLElement>): void {
   const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
@@ -41,6 +43,8 @@ export function RunMap({ acts, checks, participants, picked, onPick }: RunMapPro
     ...(acts.some((act) => act.who === CONSOLE) ? [{ identity: CONSOLE, stubbed: false }] : []),
     ...participants,
   ];
+  // A short run has the room to say what each step was, right where it is drawn.
+  const named = acts.length <= NAMED;
   const stop = (id: string, index: number, all: readonly { id: string }[]): number =>
     (all.some((each) => each.id === picked) ? id === picked : index === 0) ? 0 : -1;
 
@@ -49,7 +53,9 @@ export function RunMap({ acts, checks, participants, picked, onPick }: RunMapPro
       <div className="studio-panel-head">
         <h2>Who was asked, in order</h2>
         <ul className="legend">
-          <li><i className="dot is-pass" /> answered</li>
+          {acts.some(({ step }) => standingOf(step) === 'pass') && (
+            <li><i className="dot is-pass" /> answered</li>
+          )}
           {acts.some(({ step }) => standingOf(step) === 'refused') && (
             <li><i className="dot is-refused" /> refused, as it should</li>
           )}
@@ -57,18 +63,18 @@ export function RunMap({ acts, checks, participants, picked, onPick }: RunMapPro
             <li><i className="dot is-fail" /> failed</li>
           )}
           {acts.some(({ step }) => standingOf(step) === 'skipped') && (
-            <li><i className="dot is-skipped" /> not run</li>
+            <li><i className="dot is-skipped" /> not asked</li>
           )}
           {under !== undefined && (
             <li><i className="dot aside" /> not what the picked check rests on</li>
           )}
         </ul>
       </div>
-      <div className="lanes">
+      <div className={named ? 'lanes named' : 'lanes'}>
         <ul className="lane-names" aria-label="participants on the map">
           {lanes.map(({ identity }) => (
             <li key={identity}>
-              <Identity>{identity}</Identity>
+              {identity === CONSOLE ? 'this console' : <Identity>{identity}</Identity>}
             </li>
           ))}
         </ul>
@@ -89,6 +95,11 @@ export function RunMap({ acts, checks, participants, picked, onPick }: RunMapPro
               className={under?.has(step.id) ? 'column lit' : 'column'}
               onClick={() => onPick(step.id)}
             >
+              {named && (
+                <b>
+                  {number}. {phrase(step.id)}
+                </b>
+              )}
               {lanes.map(({ identity }) => (
                 <span key={identity}>
                   {identity === who && <i className={`dot is-${standingOf(step)}`} />}
@@ -99,7 +110,7 @@ export function RunMap({ acts, checks, participants, picked, onPick }: RunMapPro
         </div>
         {checks.length > 0 && (
           <>
-            <p className="lane-checks">{counted(checks.length, 'check')} on that traffic</p>
+            <p className="lane-checks">{counted(checks.length, 'check')}</p>
             <div className="squares" role="group" aria-label="checks" onKeyDown={alongTheRow}>
               {checks.map((each, index) => (
                 <button

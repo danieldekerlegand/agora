@@ -11,13 +11,16 @@
  * plane is visible today. A monitor that quietly showed an empty invoke-level view would read
  * as "no invocations happened" when it means "nobody emitted telemetry".
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
-import { clockTime, counted, exactTime, Identity } from '@agora/studio/ui';
+import { clockTime, counted, exactTime, Identity, Json } from '@agora/studio/ui';
 
 import { describeMonitor, type MonitorSource } from './monitor.ts';
+import { unit } from '../report/read.ts';
 import { Tile } from '../report/Report.tsx';
-import { feedFacets, filterFeed, type FabricEvent, type FeedPlane } from './feed.ts';
+import { useNarrow } from '../useNarrow.ts';
+import { Activity, KINDS } from './Activity.tsx';
+import { feedFacets, filterFeed, onceEach, type FabricEvent, type FeedPlane, type SeenEvent } from './feed.ts';
 
 export interface MonitorProps {
   sources: readonly MonitorSource[];
@@ -26,17 +29,62 @@ export interface MonitorProps {
   problems?: readonly string[];
   /** True while a sweep is in flight. */
   busy: boolean;
+  /** When it last looked, ISO-8601. Absent until it has. */
+  lookedAt?: string | undefined;
   onRefresh: () => void;
 }
 
 /** The filter's "no clause" option — `''` because that is what an empty `<select>` reads as. */
 const ANY = '';
 
-export function Monitor({ sources, events, problems = [], busy, onRefresh }: MonitorProps) {
+/** How far back to look, in milliseconds. */
+const SPANS: Record<string, number> = {
+  'the last minute': 60_000,
+  'the last 5 minutes': 300_000,
+  'the last hour': 3_600_000,
+};
+const FROM = 'a time…';
+
+/** How often it looks while it is live, and when it stops so that a forgotten tab does too. */
+const EVERY_MS = 5_000;
+const STOP_MS = 600_000;
+
+export function Monitor({
+  sources,
+  events: read,
+  problems = [],
+  busy,
+  lookedAt,
+  onRefresh,
+}: MonitorProps) {
   const [world, setWorld] = useState(ANY);
   const [plane, setPlane] = useState<FeedPlane | ''>(ANY);
   const [participant, setParticipant] = useState(ANY);
-  const [since, setSince] = useState(ANY);
+  const [span, setSpan] = useState(ANY);
+  const [from, setFrom] = useState('');
+  const [picked, setPicked] = useState<string>();
+  const [pages, setPages] = useState(1);
+  const [filtering, setFiltering] = useState(false);
+  const narrow = useNarrow();
+  const page = pages * (narrow ? 10 : 50);
+
+  // A recording says the same thing every time, so on its own it is not worth asking again.
+  const [asked, setAsked] = useState<boolean>();
+  const live = asked ?? sources.some((source) => source.standin === undefined);
+  useEffect(() => {
+    if (!live) return;
+    const looking = setInterval(onRefresh, EVERY_MS);
+    const stopping = setTimeout(() => setAsked(false), STOP_MS);
+    return () => {
+      clearInterval(looking);
+      clearTimeout(stopping);
+    };
+  }, [live, onRefresh]);
+
+  const events = useMemo(() => onceEach(read), [read]);
+  const now = lookedAt === undefined ? Date.now() : Date.parse(lookedAt);
+  const back = SPANS[span];
+  const since = back === undefined ? (span === FROM ? from.trim() : '') : new Date(now - back).toISOString();
   const facets = useMemo(() => feedFacets(events), [events]);
   const shown = useMemo(
     () =>
@@ -44,7 +92,7 @@ export function Monitor({ sources, events, problems = [], busy, onRefresh }: Mon
         ...(world === ANY ? {} : { world }),
         ...(plane === ANY ? {} : { plane }),
         ...(participant === ANY ? {} : { participant }),
-        ...(since.trim() === ANY ? {} : { since: since.trim() }),
+        ...(since === '' ? {} : { since }),
       }),
     [events, world, plane, participant, since],
   );
@@ -52,7 +100,8 @@ export function Monitor({ sources, events, problems = [], busy, onRefresh }: Mon
 
   const calls = events.filter((event) => event.kind === 'exchange');
   const telling = sources.filter((source) => source.emitsTelemetry).length;
-  const last = events.at(-1);
+  const [last] = events;
+  const open = shown.find((event) => event.id === picked);
   const narrowed = shown.length < events.length;
 
   return (
@@ -60,9 +109,18 @@ export function Monitor({ sources, events, problems = [], busy, onRefresh }: Mon
       <header className="run-head">
         <div className="run-title">
           <h2>What is crossing the fabric</h2>
-          <button type="button" className="studio-button" disabled={busy} onClick={onRefresh}>
-            {busy ? 'Looking…' : 'Look again'}
-          </button>
+          <span className={live ? 'live is-live' : 'live'} role="status">
+            {live ? 'Live' : 'Paused'}
+          </span>
+          <span className="live-controls">
+            {lookedAt !== undefined && <span>looked at {clockTime(lookedAt)}</span>}
+            <button type="button" className="studio-button" onClick={() => setAsked(!live)}>
+              {live ? 'Pause' : 'Go live'}
+            </button>
+            <button type="button" className="studio-button" disabled={busy} onClick={onRefresh}>
+              Look again
+            </button>
+          </span>
         </div>
         <p>
           What the peers on the watch list publish, whoever caused it. The console only listens
@@ -92,9 +150,11 @@ export function Monitor({ sources, events, problems = [], busy, onRefresh }: Mon
         <Tile name="Streams watched" value={sources.length}>
           {sources.length === 0
             ? 'no peer publishes one'
-            : `${telling} of ${sources.length} ${telling === 1 ? 'records' : 'record'} its calls`}
+            : `${telling} of ${sources.length} ${telling === 1 ? 'records its' : 'record their'} calls`}
         </Tile>
       </div>
+
+      {events.length > 0 && <Activity events={events} until={now} />}
 
       <div className="monitor-columns">
         <section className="studio-panel" aria-label="events">
@@ -105,68 +165,90 @@ export function Monitor({ sources, events, problems = [], busy, onRefresh }: Mon
                 {shown.length} of {events.length}
               </span>
             </h2>
-            <label>
-              <span>Kind of traffic</span>
-              <select
-                aria-label="plane"
-                value={plane}
-                onChange={(event) => {
-                  setPlane(event.target.value as FeedPlane | '');
-                }}
+            {narrow && (
+              <button
+                type="button"
+                className="studio-button"
+                aria-expanded={filtering}
+                onClick={() => setFiltering(!filtering)}
               >
-                <option value={ANY}>any</option>
-                {facets.planes.map((entry) => (
-                  <option key={entry} value={entry}>
-                    {entry}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>From</span>
-              <select
-                aria-label="participant"
-                value={participant}
-                onChange={(event) => {
-                  setParticipant(event.target.value);
-                }}
-              >
-                <option value={ANY}>anyone</option>
-                {facets.participants.map((entry) => (
-                  <option key={entry} value={entry}>
-                    {entry}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>World</span>
-              <select
-                aria-label="world"
-                value={world}
-                onChange={(event) => {
-                  setWorld(event.target.value);
-                }}
-              >
-                <option value={ANY}>any</option>
-                {facets.worlds.map((entry) => (
-                  <option key={entry} value={entry}>
-                    {entry}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Since</span>
-              <input
-                aria-label="since"
-                placeholder="2026-07-22T11:00Z"
-                value={since}
-                onChange={(event) => {
-                  setSince(event.target.value);
-                }}
-              />
-            </label>
+                Filter
+              </button>
+            )}
+            {(!narrow || filtering) && (
+              <>
+                <label>
+                  <span>Plane</span>
+                  <select
+                    aria-label="plane"
+                    value={plane}
+                    onChange={(event) => {
+                      setPlane(event.target.value as FeedPlane | '');
+                    }}
+                  >
+                    <option value={ANY}>any</option>
+                    {facets.planes.map((entry) => (
+                      <option key={entry} value={entry}>
+                        {entry}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>From</span>
+                  <select
+                    aria-label="participant"
+                    value={participant}
+                    onChange={(event) => {
+                      setParticipant(event.target.value);
+                    }}
+                  >
+                    <option value={ANY}>anyone</option>
+                    {facets.participants.map((entry) => (
+                      <option key={entry} value={entry}>
+                        {entry}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>World</span>
+                  <select
+                    aria-label="world"
+                    value={world}
+                    onChange={(event) => {
+                      setWorld(event.target.value);
+                    }}
+                  >
+                    <option value={ANY}>any</option>
+                    {facets.worlds.map((entry) => (
+                      <option key={entry} value={entry}>
+                        {entry}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>Since</span>
+                  <select aria-label="since" value={span} onChange={(event) => setSpan(event.target.value)}>
+                    <option value={ANY}>it started</option>
+                    {[...Object.keys(SPANS), FROM].map((entry) => (
+                      <option key={entry} value={entry}>
+                        {entry}
+                      </option>
+                    ))}
+                  </select>
+                  {span === FROM && (
+                    <input
+                      aria-label="since when"
+                      placeholder="2026-07-22T11:00Z"
+                      value={from}
+                      onChange={(event) => setFrom(event.target.value)}
+                    />
+                  )}
+                </label>
+              </>
+            )}
           </div>
 
           {shown.length === 0 ? (
@@ -179,66 +261,97 @@ export function Monitor({ sources, events, problems = [], busy, onRefresh }: Mon
               </p>
             </div>
           ) : (
-            <table aria-label="fabric events" className="feed">
-              <thead>
-                <tr>
-                  <th scope="col">Time</th>
-                  <th scope="col">Kind</th>
-                  <th scope="col">What</th>
-                  <th scope="col">Published by</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((event) => (
-                  <Row key={event.id} event={event} />
-                ))}
-              </tbody>
-            </table>
+            <>
+              <table aria-label="fabric events" className="feed">
+                <thead>
+                  <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Kind</th>
+                    <th scope="col">What</th>
+                    <th scope="col">Published by</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.slice(0, page).map((event) => (
+                    <Row
+                      key={event.id}
+                      event={event}
+                      picked={event.id === picked}
+                      onPick={() => setPicked(event.id === picked ? undefined : event.id)}
+                      inline={narrow}
+                    />
+                  ))}
+                </tbody>
+              </table>
+              {shown.length > page && (
+                <button type="button" className="more" onClick={() => setPages(pages + 1)}>
+                  Show older, {shown.length - page} left
+                </button>
+              )}
+            </>
           )}
         </section>
 
-        <aside className="studio-panel" aria-label="watch list">
-          <div className="studio-panel-head">
-            <h2>Watching</h2>
-          </div>
-          <ul aria-label="monitored sources" className="sources">
-            {sources.length === 0 && <li>No peer publishes a stream to watch.</li>}
-            {sources.map((source) => (
-              <li key={source.identity} data-testid={`source-${source.identity}`}>
-                <Identity>{source.identity}</Identity>
-                <p>
-                  {source.standin === undefined
-                    ? (source.endpoint ?? 'no address')
-                    : 'a recording, not a live connection'}
-                </p>
-                <p>{source.worlds.length === 0 ? 'its whole stream' : source.worlds.join(', ')}</p>
-                <p>
-                  {source.emitsTelemetry ? 'records its calls' : 'does not record its calls'}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <details className="limits">
-            <summary>What cannot be seen from here</summary>
-            <p data-testid="monitor-limitation">{monitor.limitation}</p>
-          </details>
+        <aside>
+          {open !== undefined && !narrow && (
+            <section className="studio-panel" aria-label="event">
+              <div className="studio-panel-head">
+                <h2>{KINDS[open.kind].name}</h2>
+                <button type="button" className="studio-button" onClick={() => setPicked(undefined)}>
+                  Close
+                </button>
+              </div>
+              <EventDetail event={open} />
+            </section>
+          )}
+          <section className="studio-panel" aria-label="watch list">
+            <div className="studio-panel-head">
+              <h2>Watching</h2>
+            </div>
+            <ul aria-label="monitored sources" className="sources">
+              {sources.length === 0 && <li>No peer publishes a stream to watch.</li>}
+              {sources.map((source) => (
+                <li key={source.identity} data-testid={`source-${source.identity}`}>
+                  <Identity>{source.identity}</Identity>
+                  <p>
+                    {source.standin === undefined
+                      ? (source.endpoint ?? 'no address')
+                      : 'a recording, not a live connection'}
+                  </p>
+                  <p>{source.worlds.length === 0 ? 'its whole stream' : source.worlds.join(', ')}</p>
+                  <p>
+                    {source.emitsTelemetry ? 'records its calls' : 'does not record its calls'}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <details className="limits">
+              <summary>What cannot be seen from here</summary>
+              <p data-testid="monitor-limitation">{monitor.limitation}</p>
+            </details>
+          </section>
         </aside>
       </div>
     </section>
   );
 }
 
-const KINDS: Record<FabricEvent['kind'], { name: string; icon: string }> = {
-  claim: { name: 'Claim', icon: 'M3 4h10M3 8h10M3 12h6' },
-  asset: { name: 'Media', icon: 'M3 3h10v10H3zM7 6l3 2-3 2z' },
-  exchange: { name: 'Call', icon: 'M2 5.5h11l-3-3M14 10.5H3l3 3' },
-};
-
 /** One event. A call says who called whom, for what, and how it ended, in the peer's own terms. */
-function Row({ event }: { event: FabricEvent }) {
-  const call = event.kind === 'exchange';
+function Row({
+  event,
+  picked,
+  onPick,
+  inline,
+}: {
+  event: SeenEvent;
+  picked: boolean;
+  onPick: () => void;
+  /** Whether what is picked opens in the row, there being nowhere beside it. */
+  inline: boolean;
+}) {
+  const ended = event.kind === 'exchange' && event.status !== undefined && event.status !== 'ok';
   return (
-    <tr data-testid={`event-${event.id}`}>
+    <tr data-testid={`event-${event.id}`} className={picked ? 'is-picked' : undefined} onClick={onPick}>
       <td className="studio-number">
         <time dateTime={event.at} title={event.at}>
           {exactTime(event.at)}
@@ -253,16 +366,26 @@ function Row({ event }: { event: FabricEvent }) {
         </span>
       </td>
       <td>
-        {call ? (
+        <button
+          type="button"
+          className="what"
+          aria-expanded={picked}
+          onClick={(click) => {
+            click.stopPropagation();
+            onPick();
+          }}
+        >
+          {event.kind === 'exchange'
+            ? `${event.verb ?? 'called'} ${event.capability ?? 'something unstated'}`
+            : event.summary}
+        </button>
+        {event.kind === 'exchange' && (
           <>
-            <p className="what">
-              <span>{event.verb ?? 'called'}</span> <code>{event.capability ?? 'no capability stated'}</code>
-            </p>
             <p className="ids">
               {event.caller ?? 'someone'} → {event.provider ?? 'someone'}
             </p>
             <dl className="said">
-              <div>
+              <div className={ended ? 'refusal' : undefined}>
                 <dt>ended</dt>
                 <dd>{event.status ?? 'unstated'}</dd>
               </div>
@@ -271,7 +394,7 @@ function Row({ event }: { event: FabricEvent }) {
                 <dd>
                   {event.cost === undefined
                     ? 'unstated'
-                    : `${event.cost} ${event.costUnit ?? 'units (no unit stated)'}`}
+                    : `${event.cost} ${event.costUnit === undefined ? 'units (no unit stated)' : unit(event.costUnit)}`}
                 </dd>
               </div>
               <div>
@@ -280,25 +403,34 @@ function Row({ event }: { event: FabricEvent }) {
               </div>
             </dl>
           </>
-        ) : (
-          <p className="what">{event.summary}</p>
         )}
-        <details className="touched">
-          <summary>
-            {event.world === undefined ? 'no world stated' : `in ${event.world}`},{' '}
-            {counted(event.ids.length, 'id')}
-          </summary>
-          <p className="ids">
-            {event.ids.map((id) => (
-              <code key={id}>{id}</code>
-            ))}
-          </p>
-        </details>
+        {event.times > 1 && <p className="studio-note">read {event.times} times, unchanged</p>}
+        {picked && inline && <EventDetail event={event} />}
       </td>
       <td>
         <Identity>{event.participant}</Identity>
         {event.standin && <p className="studio-note">from a recording</p>}
       </td>
     </tr>
+  );
+}
+
+/** Everything one event said: the ids it touches, and the record as it was read. */
+function EventDetail({ event }: { event: FabricEvent }) {
+  return (
+    <div className="event-detail">
+      <h3>World</h3>
+      <p className="ids">{event.world ?? 'none stated'}</p>
+      <h3>Ids it touches</h3>
+      <ul className="ids">
+        {event.ids.map((id) => (
+          <li key={id}>{id}</li>
+        ))}
+      </ul>
+      <h3>As it was read</h3>
+      <pre tabIndex={0} aria-label="the record">
+        <Json text={JSON.stringify(event.record, null, 2)} />
+      </pre>
+    </div>
   );
 }

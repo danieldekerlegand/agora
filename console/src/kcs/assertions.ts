@@ -110,14 +110,13 @@ const EVALUATORS: Record<string, Evaluator> = {
    * Takes no argument — `always_completes(scenario)` is about the run, not a step.
    */
   always_completes(_args, context) {
-    const failed = [...context.outcomes.values()].filter(
-      (outcome) => outcome.kind !== 'assert' && outcome.status !== 'passed',
-    );
+    const steps = [...context.outcomes.values()].filter((outcome) => outcome.kind !== 'assert');
+    const failed = steps.filter((outcome) => outcome.status !== 'passed');
     return {
       ok: failed.length === 0,
       detail:
         failed.length === 0
-          ? `all ${context.outcomes.size} steps completed`
+          ? `all ${steps.length} steps completed`
           : `${failed.map((outcome) => outcome.id).join(', ')} did not complete`,
       support: context.log.entries().slice(),
     };

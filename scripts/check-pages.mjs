@@ -23,12 +23,12 @@ const PAGES = [
     name: 'console',
     /** All three panels open, and a scenario replays to a verdict. */
     works: async (page) => {
-      const panel = (name) => page.getByRole('navigation').getByRole('button', { name }).click();
-      await panel('fabric monitor');
+      const panel = (name) => page.getByRole('navigation', { name: 'console mode' }).getByRole('button', { name }).click();
+      await panel('Monitor');
       await page.getByRole('region', { name: 'fabric monitor' }).waitFor();
-      await panel('capability explorer');
+      await panel('Explorer');
       await page.getByRole('region', { name: 'capability explorer' }).waitFor();
-      await panel('scenario library');
+      await panel('Scenarios');
       await page.getByRole('listitem').filter({ hasText: 'kcs:multi-authority' }).getByRole('button').first().click();
       const rows = page.getByRole('list', { name: 'assertions' }).getByRole('listitem');
       await rows.first().waitFor();

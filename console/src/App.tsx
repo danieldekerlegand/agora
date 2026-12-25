@@ -19,12 +19,12 @@
  * `run`, `discover` and `observe` are props so a test can replay a captured session instead of
  * opening a socket — the seam is the transport, never the logic under test.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { describeRegistry } from '@agora/registry/core';
 import { describeResolver } from '@agora/resolver/core';
 import { SPEC_VERSIONS, type ScenarioDocument } from '@agora/schemas';
-import { counted, ThemeSwitch } from '@agora/studio/ui';
+import { clockTime, ThemeSwitch } from '@agora/studio/ui';
 
 import '@agora/studio/ui.css';
 import './App.css';
@@ -37,15 +37,17 @@ import {
 } from './commons.ts';
 import { bundledFixtures, bundledStandins, monitorStandins } from './fixtures/standins.ts';
 import { Explorer } from './manual/Explorer.tsx';
+import { examplesFrom, type Draft } from './manual/examples.ts';
 import { catalogue, type CataloguedProvider } from './manual/catalogue.ts';
-import { Answer } from './manual/Answer.tsx';
+import { Answer, titleOf } from './manual/Answer.tsx';
 import { manualScenario, type ManualRequest } from './manual/request.ts';
 import { Monitor } from './monitor/Monitor.tsx';
 import type { FabricEvent } from './monitor/feed.ts';
 import type { FabricMonitor, MonitorSource } from './monitor/monitor.ts';
 import { Library, type RunState } from './report/Library.tsx';
-import { Head, Report } from './report/Report.tsx';
-import { Mark } from './report/Mark.tsx';
+import { Head, Report, Underway } from './report/Report.tsx';
+import { Mark, type MarkOf } from './report/Mark.tsx';
+import { phrase } from './report/read.ts';
 import { SCENARIO_LIBRARY, type LibraryEntry } from './scenarios/library.ts';
 
 /**
@@ -56,9 +58,9 @@ export type Mode = 'library' | 'manual' | 'monitor';
 
 /** What each panel's button says. */
 const PANELS: Record<Mode, string> = {
-  library: 'Scenario library',
-  manual: 'Capability explorer',
-  monitor: 'Fabric monitor',
+  library: 'Scenarios',
+  manual: 'Explorer',
+  monitor: 'Monitor',
 };
 
 export interface AppProps {
@@ -81,16 +83,24 @@ interface Watch {
   sources: MonitorSource[];
   events: FabricEvent[];
   problems: string[];
+  /** When it was read. */
+  at?: string;
 }
 
 const EMPTY_WATCH: Watch = { sources: [], events: [], problems: [] };
 
 function snapshot(monitor: FabricMonitor): Watch {
-  return { sources: monitor.sources(), events: monitor.events(), problems: monitor.unwatched() };
+  return { sources: monitor.sources(), events: monitor.events(), problems: monitor.unwatched(), at: new Date().toISOString() };
 }
 
 /** The one request the explorer has out, or its answer. */
-type Sent = RunState & { request: ManualRequest; scenario: ScenarioDocument };
+type Sent = RunState & { request: ManualRequest; at: string };
+
+/** How a request that went out ended. */
+function endOf(sent: Sent): MarkOf {
+  if (sent.phase === 'running') return 'running';
+  return sent.phase === 'done' && sent.run.report.green ? 'pass' : 'fail';
+}
 
 const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -126,7 +136,11 @@ export function App({
   // Kept for each scenario, so that moving through the library does not run it all again, and
   // so that running all of it leaves something to read.
   const [runs, setRuns] = useState<Readonly<Record<string, RunState>>>({});
-  const [sent, setSent] = useState<Sent>();
+  // Newest first. An answer is worth going back to when the next one differs.
+  const [history, setHistory] = useState<readonly Sent[]>([]);
+  const [viewed, setViewed] = useState(0);
+  const sent = history[viewed];
+  const [draft, setDraft] = useState<{ from: number; draft: Draft }>();
   const [providers, setProviders] = useState<readonly CataloguedProvider[]>([]);
   const [problems, setProblems] = useState<readonly string[]>([]);
   // The monitor instance is kept, not its snapshot: it owns the observation log, so sweeping
@@ -141,6 +155,8 @@ export function App({
     // The button is under the form, which can be a screen away from where the answer starts.
     if (sent?.phase === 'done') answer.current?.scrollIntoView?.({ block: 'start' });
   }, [sent]);
+
+  const examples = useMemo(() => examplesFrom(library, providers), [library, providers]);
 
   const underWay = useRef(new Set<string>());
 
@@ -210,10 +226,14 @@ export function App({
     };
   }, [observe, mode, monitor]);
 
+  const looking = useRef(false);
   const sweep = useCallback((): void => {
-    if (monitor === undefined) return;
+    // It looks on a timer, and a peer may take longer to answer than the timer does to come round.
+    if (monitor === undefined || looking.current) return;
+    looking.current = true;
     setSweeping(true);
     void monitor.sweep().then(() => {
+      looking.current = false;
       setWatch(snapshot(monitor));
       setSweeping(false);
     });
@@ -222,8 +242,11 @@ export function App({
   const send = useCallback(
     (request: ManualRequest): void => {
       const composed = manualScenario(request);
-      const keep = (state: RunState): void => setSent({ ...state, request, scenario: composed });
-      keep({ phase: 'running' });
+      const at = new Date().toISOString();
+      const keep = (state: RunState): void =>
+        setHistory(([, ...earlier]) => [{ ...state, request, at }, ...earlier]);
+      setHistory((earlier) => [{ phase: 'running', request, at }, ...earlier]);
+      setViewed(0);
       run(composed)
         .then((result) => keep({ phase: 'done', run: result }))
         .catch((error: unknown) => keep({ phase: 'error', error: said(error) }));
@@ -283,19 +306,46 @@ export function App({
       {mode === 'manual' && (
         <main className="page explorer">
           <Explorer
+            key={draft?.from ?? 0}
+            draft={draft?.draft}
             providers={providers}
             problems={problems}
-            busy={sent?.phase === 'running'}
+            busy={history[0]?.phase === 'running'}
             onSend={send}
           />
           <section aria-label="answer" className="answer" ref={answer}>
             {sent === undefined && (
-              <div className="studio-panel blank">
-                <h2>Nothing has been sent yet</h2>
-                <p>
-                  Pick a capability, fill in what it takes and send it. The answer shows here word
-                  for word, with what it cost and what the console recorded.
-                </p>
+              <div className="studio-panel">
+                <div className="blank">
+                  <h2>Nothing has been sent yet</h2>
+                  <p>
+                    The answer shows here word for word, with what it cost and what the console
+                    recorded.
+                  </p>
+                </div>
+                {examples.length > 0 && (
+                  <section aria-label="examples" className="examples">
+                    <h3>Or start from a request one of the scenarios makes</h3>
+                    <ul>
+                      {examples.map((example) => (
+                        <li key={example.key}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraft((before) => ({ from: (before?.from ?? 0) + 1, draft: example }))
+                            }
+                          >
+                            <code>{example.name}</code>
+                            <span className="identity">{example.provider}</span>
+                            <span className="row-more">
+                              {phrase(example.step)}, from “{example.scenario}”
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
               </div>
             )}
             {sent?.phase === 'running' && (
@@ -308,7 +358,31 @@ export function App({
                 The request could not be sent: {sent.error}
               </p>
             )}
-            {sent?.phase === 'done' && <Answer run={sent.run} request={sent.request} />}
+            {sent?.phase === 'done' && (
+              <Answer key={sent.at} run={sent.run} request={sent.request} />
+            )}
+            {history.length > 1 && (
+              <section className="studio-panel earlier" aria-label="sent from here">
+                <div className="studio-panel-head">
+                  <h2>Sent from here</h2>
+                </div>
+                <ul className="rows">
+                  {history.map((each, index) => (
+                    <li key={each.at}>
+                      <button
+                        type="button"
+                        aria-current={index === viewed}
+                        onClick={() => setViewed(index)}
+                      >
+                        <Mark of={endOf(each)} />
+                        <span className="row-name">{titleOf(each.request)}</span>
+                        <span className="row-more">{clockTime(each.at)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </section>
         </main>
       )}
@@ -320,6 +394,7 @@ export function App({
             sources={watch.sources}
             events={watch.events}
             problems={watch.problems}
+            lookedAt={watch.at}
             busy={sweeping}
             onRefresh={sweep}
           />
@@ -390,10 +465,7 @@ function Result({
           The scenario could not be run: {state.error}
         </p>
       ) : (
-        <p role="status" className="studio-panel blank">
-          <Mark of="running" /> Running {counted(scenario.steps.length, 'step')} with{' '}
-          {counted(scenario.participants.length, 'participant')}…
-        </p>
+        <Underway scenario={scenario} />
       )}
     </section>
   );

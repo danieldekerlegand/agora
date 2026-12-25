@@ -37,6 +37,7 @@ neither does anything else, because the console only ever dials on its own behal
 | `src/manual/catalogue.ts` | what the registry advertises, arranged to browse; the port-driven form |
 | `src/manual/request.ts` | a hand-composed request, compiled to a one-step scenario |
 | `src/manual/Explorer.tsx` | the manual composer UI |
+| `src/manual/examples.ts` | requests the scenarios already make, to start one from |
 | `src/monitor/monitor.ts` | the passive watch: subscribe to what providers publish, never dial |
 | `src/monitor/feed.ts` | the observation log projected into filterable fabric events |
 | `src/monitor/Monitor.tsx` | the live feed UI |
@@ -103,9 +104,9 @@ the command in that test's failure message rather than editing it.
 
 ## The UI
 
-Three pages over one engine, in light and dark. The **scenario library** runs the scenario you
-pick, or all of them, and keeps each result; the **capability explorer** composes a single request
-by hand; the **fabric monitor** drives nothing at all and watches.
+Three pages over one engine, in light and dark. The **scenario library** (Scenarios) runs the scenario you
+pick, or all of them, and keeps each result; the **capability explorer** (Explorer) composes a single request
+by hand; the **fabric monitor** (Monitor) drives nothing at all and watches.
 
 A scenario's report opens on whether it held. Under that is a map of the run: a line for each
 participant, a column for each step, and a square for each check. Pick a check and the steps whose
@@ -214,8 +215,10 @@ Four things fall out of that design, and each is a decision rather than an accid
   port, labelled with the port's own type vocabulary. Whether a field takes JSON or a KINP id
   comes from the port's plane: entity and media ports reference, because KCS §3 says payloads
   "reference things by KINP id … never inline blobs".
-- **Nothing is prefilled.** A skeleton payload is a guess at what the operator meant, and the
-  console would then be observing traffic it half-authored.
+- **Nothing is prefilled until you ask.** A skeleton payload is a guess at what the operator
+  meant, and the console would then be observing traffic it half-authored. What it does offer
+  (`src/manual/examples.ts`) is the requests the library's own scenarios make: picking one fills
+  the form with it, and you still press Send.
 - **The compiled scenario carries no assertions.** A manual call proves the call went through,
   not that the fabric holds any property — green here means "the peer answered". Asserting more
   than that is what the library is for.
@@ -238,6 +241,11 @@ It works by being a **consumer**, not a tap. KCB §4's `subscribe` is a first-cl
 for a world or a capability, receive KGP deltas (KGP §6) and media events as they occur — so the
 monitor registers like any other consumer and renders what arrives. It has exactly one verb
 (`describeMonitor().verbs`, asserted against the class's own methods), and it is `subscribe`.
+
+While it is live it reads its streams again every five seconds, and it goes live by itself only when
+at least one of them is a real peer rather than a recording. It pauses itself after ten minutes, so a
+forgotten tab stops asking. A record that comes back unchanged stays one row that says how many times
+it was read.
 
 The reason it cannot simply be "show me everything" is ADR-0001 decision 7. A passive observer may
 not read the wire between two other peers; that is precisely the payload-aware proxy this topology

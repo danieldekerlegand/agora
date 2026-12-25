@@ -14,9 +14,9 @@
  */
 import type { Plane } from '@agora/schemas';
 
-import { worldOf } from '../kcs/facts.ts';
+import { worldOf, type Facts } from '../kcs/facts.ts';
 import type { Observation } from '../kcs/log.ts';
-import { capabilityLabel, summariseExchange } from '../kcs/exchange.ts';
+import { capabilityLabel, summariseExchange, type ExchangeRecord } from '../kcs/exchange.ts';
 
 /**
  * A feed row's plane. `control` is not a KCB `Plane` (§2.1 types ports by the three data
@@ -61,9 +61,14 @@ export interface FabricEvent {
   status?: string | undefined;
   /** KCB §7.1's pair as `name@version`, or the bare name where none was stated. */
   capability?: string | undefined;
+  /** What was read off the stream, as it was read: a claim, an asset or an exchange record. */
+  record: ClaimRecord | AssetRecord | ExchangeRecord;
   /** True when it came from a stand-in fixture rather than a live producer (KCS delta N). */
   standin: boolean;
 }
+
+type ClaimRecord = Facts['claims'][number];
+type AssetRecord = Facts['assets'][number];
 
 /** Project a log into the feed, in the order the console observed it. */
 export function eventsFrom(entries: readonly Observation[]): FabricEvent[] {
@@ -86,6 +91,7 @@ export function eventsFrom(entries: readonly Observation[]): FabricEvent[] {
       push({
         plane: 'knowledge',
         kind: 'claim',
+        record: claim,
         // A claim that stated no world is still scoped by the grammar of its subject's id
         // (KINP §5) — reading that is not a guess, it is where the id says it lives.
         world: claim.world ?? worldOf(claim.subject),
@@ -99,6 +105,7 @@ export function eventsFrom(entries: readonly Observation[]): FabricEvent[] {
       push({
         plane: 'media',
         kind: 'asset',
+        record: asset,
         // `null` is the envelope's positive "depicts no world" (KMI delta H) and must not
         // become a world; `undefined` is an envelope that said nothing.
         world: typeof asset.source_world === 'string' ? asset.source_world : undefined,
@@ -114,6 +121,7 @@ export function eventsFrom(entries: readonly Observation[]): FabricEvent[] {
       push({
         plane: 'control',
         kind: 'exchange',
+        record,
         world,
         ids: [record.callee, record.caller, world, ...record.refs].filter(isId),
         summary: summariseExchange(record),
@@ -131,6 +139,46 @@ export function eventsFrom(entries: readonly Observation[]): FabricEvent[] {
   return events;
 }
 
+/** An event, and how often the same record has been read off the same stream. */
+export interface SeenEvent extends FabricEvent {
+  times: number;
+}
+
+/**
+ * The feed with each record in it once, newest first.
+ *
+ * A producer that serves a snapshot delivers the same records every time it is looked at. That
+ * is one event published once, so it keeps the time it was first seen, and the count says it was
+ * read again. Two calls that differ anywhere, in when they started or in their trace, stay two.
+ */
+export function onceEach(events: readonly FabricEvent[]): SeenEvent[] {
+  const seen = new Map<string, SeenEvent>();
+  for (const event of events) {
+    const key = JSON.stringify([event.participant, event.kind, event.record]);
+    const before = seen.get(key);
+    if (before === undefined) seen.set(key, { ...event, times: 1 });
+    else before.times += 1;
+  }
+  return [...seen.values()].reverse();
+}
+
+/** How many events of each kind were first seen in each equal slice between two times. */
+export function activity(
+  events: readonly FabricEvent[],
+  from: number,
+  to: number,
+  slices: number,
+): Record<FabricEvent['kind'], number>[] {
+  const counts = Array.from({ length: slices }, () => ({ claim: 0, asset: 0, exchange: 0 }));
+  for (const event of events) {
+    const at = Date.parse(event.at);
+    if (!(at >= from && at <= to)) continue;
+    const slice = counts[Math.min(slices - 1, Math.floor(((at - from) / (to - from)) * slices))];
+    if (slice !== undefined) slice[event.kind] += 1;
+  }
+  return counts;
+}
+
 /** Every axis the feed can be narrowed on. An absent clause does not narrow. */
 export interface FeedFilter {
   world?: string | undefined;
@@ -142,10 +190,10 @@ export interface FeedFilter {
 }
 
 /** The rows a filter admits. Every stated clause must hold. */
-export function filterFeed(
-  events: readonly FabricEvent[],
+export function filterFeed<E extends FabricEvent>(
+  events: readonly E[],
   filter: FeedFilter = {},
-): FabricEvent[] {
+): E[] {
   return events.filter((event) => {
     if (filter.world !== undefined && event.world !== filter.world) return false;
     if (filter.plane !== undefined && event.plane !== filter.plane) return false;

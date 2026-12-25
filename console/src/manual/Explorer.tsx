@@ -13,14 +13,16 @@
  * changed one — and the operator would find out by sending the wrong thing.
  */
 import type { JsonObject } from '@agora/schemas';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import {
   fieldsFor,
   type CataloguedCapability,
   type CataloguedProvider,
+  type PortField,
   type ManualVerb,
 } from './catalogue.ts';
+import type { Draft } from './examples.ts';
 import {
   ManualRequestError,
   portValuesFrom,
@@ -34,29 +36,32 @@ export interface ExplorerProps {
   /** Why a provider is missing, when one is (from the same discovery a run uses). */
   problems?: readonly string[];
   onSend: (request: ManualRequest) => void;
+  /** What the form starts from. Another one is another form, so it comes with a new `key`. */
+  draft?: Draft | undefined;
 }
 
-export function Explorer({ providers, busy, problems = [], onSend }: ExplorerProps) {
-  const [identity, setIdentity] = useState(providers[0]?.identity);
+export function Explorer({ providers, busy, problems = [], onSend, draft }: ExplorerProps) {
+  const [identity, setIdentity] = useState(draft?.provider);
   const provider = providers.find((entry) => entry.identity === identity) ?? providers[0];
   const [verb, setVerb] = useState<ManualVerb>('invoke');
   // By position: two versions of one capability share a name (KCB §7.1).
-  const [chosen, setChosen] = useState(0);
+  const [chosen, setChosen] = useState(draft?.capability ?? 0);
   const capability =
     provider?.capabilities[chosen] ?? provider?.capabilities[0];
   const position = capability === undefined ? 0 : (provider?.capabilities.indexOf(capability) ?? 0);
   const fields = useMemo(() => (capability === undefined ? [] : fieldsFor(capability)), [capability]);
-  const [texts, setTexts] = useState<string[]>([]);
-  const [budget, setBudget] = useState('');
+  const [texts, setTexts] = useState<string[]>(draft?.texts ?? []);
+  const [budget, setBudget] = useState(draft?.budget ?? '');
   const [asset, setAsset] = useState('');
   const [entityId, setEntityId] = useState('');
   const [problem, setProblem] = useState<string>();
 
   // A new capability is a new form. Carrying the old text over would post one capability's
   // payload into another's ports, which the port types would not necessarily catch.
-  useEffect(() => {
-    setTexts(fields.map(() => ''));
-  }, [fields]);
+  const choose = (position: number): void => {
+    setChosen(position);
+    setTexts([]);
+  };
 
   // `resolve` is the console's own verb; every other one needs a provider that serves it.
   const verbs: ManualVerb[] = [...(provider?.verbs ?? []), 'resolve'];
@@ -135,7 +140,7 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
               value={provider?.identity ?? ''}
               onChange={(event) => {
                 setIdentity(event.target.value);
-                setChosen(0);
+                choose(0);
               }}
             >
               {providers.map((entry) => (
@@ -146,8 +151,6 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
               ))}
             </select>
           </label>
-          {provider !== undefined && <ProviderDetail provider={provider} />}
-
           <div className="pair">
             <label className="field">
               <span>Verb</span>
@@ -171,7 +174,7 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
                 <select
                   value={position}
                   onChange={(event) => {
-                    setChosen(Number(event.target.value));
+                    choose(Number(event.target.value));
                   }}
                 >
                   {provider?.capabilities.map((entry, index) => (
@@ -185,9 +188,12 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
             )}
           </div>
 
+          {provider !== undefined && (
+            <Facts provider={provider} capability={offered === 'invoke' ? capability : undefined} />
+          )}
+
           {offered === 'invoke' && capability !== undefined && (
             <>
-              <CapabilityDetail capability={capability} />
               {fields.map((field, index) => (
                 <label key={`${field.label}-${index}`} className="field">
                   <span>
@@ -198,13 +204,15 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
                     placeholder={field.placeholder}
                     rows={field.entry === 'ref' ? 1 : 4}
                     spellCheck={false}
+                    aria-invalid={isBroken(field, texts[index]) || undefined}
                     value={texts[index] ?? ''}
                     onChange={(event) => {
                       setTexts((current) =>
-                        current.map((text, at) => (at === index ? event.target.value : text)),
+                        fields.map((_, at) => (at === index ? event.target.value : (current[at] ?? ''))),
                       );
                     }}
                   />
+                  {isBroken(field, texts[index]) && <small className="broken">Not valid JSON yet</small>}
                 </label>
               ))}
               <label className="field">
@@ -259,9 +267,11 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
             </p>
           )}
 
-          <button type="submit" className="send" disabled={busy}>
-            Send
-          </button>
+          <div className="send-bar">
+            <button type="submit" className="send" disabled={busy}>
+              Send
+            </button>
+          </div>
         </form>
       )}
     </section>
@@ -277,46 +287,69 @@ function selectorFor(entry: CataloguedCapability): JsonObject {
   };
 }
 
-/** What the provider published about itself — including what it will demand of a caller. */
-function ProviderDetail({ provider }: { provider: CataloguedProvider }) {
-  return (
-    <dl className="facts" aria-label="provider detail">
-      <dt>Reached at</dt>
-      <dd>
-        {Object.entries(provider.endpoints)
-          .map(([name, url]) => `${name}: ${url}`)
-          .join(', ') || 'none published'}
-      </dd>
-      <dt>Needs a grant for</dt>
-      <dd data-testid="grants-required">
-        {provider.grantsRequired.length === 0 ? 'none stated' : provider.grantsRequired.join(', ')}
-      </dd>
-      {provider.standin !== undefined && (
-        <>
-          <dt>Stand-in</dt>
-          <dd>This peer cannot be dialed. A recording answers for it.</dd>
-        </>
-      )}
-    </dl>
-  );
+function isBroken(field: PortField, text = ''): boolean {
+  if (field.entry === 'ref' || text.trim() === '') return false;
+  try {
+    JSON.parse(text);
+    return false;
+  } catch {
+    return true;
+  }
 }
 
-/** The capability as its manifest declares it: where it is dialed, its ports, its price. */
-function CapabilityDetail({ capability }: { capability: CataloguedCapability }) {
+/** What its manifest says about the call being composed, and everything else it says folded away. */
+function Facts({
+  provider,
+  capability,
+}: {
+  provider: CataloguedProvider;
+  capability: CataloguedCapability | undefined;
+}) {
+  const { grantsRequired, endpoints, standin } = provider;
+  // KCB §2 `auth` names a verb and what it is used on, and may name neither.
+  const forThis = grantsRequired.filter((grant) => grant === `invoke:${capability?.name}`);
+  const grants = forThis.length > 0 ? forThis : grantsRequired;
+  const addresses = Object.entries(endpoints);
   return (
-    <dl className="facts" aria-label="capability detail">
-      <dt>Dials</dt>
-      <dd data-testid="capability-endpoint">{capability.endpoint ?? 'no address published'}</dd>
-      <dt>Planes</dt>
-      <dd>{capability.planes.join(', ') || 'none declared'}</dd>
-      <dt>Expected cost</dt>
-      <dd data-testid="capability-cost">
-        {capability.unpriced
-          ? 'unpriced, which is not the same as free'
-          : `${capability.estUnits ?? 0} budget units${
-              capability.tier === undefined ? '' : ` at tier ${capability.tier}`
-            }${capability.basis === undefined ? '' : ` (${capability.basis})`}`}
-      </dd>
-    </dl>
+    <div className="about" aria-label="what it publishes" role="group">
+      <dl className="facts">
+        {standin !== undefined && (
+          <>
+            <dt>Stand-in</dt>
+            <dd>This peer cannot be dialed. A recording answers for it.</dd>
+          </>
+        )}
+        {capability !== undefined && (
+          <>
+            <dt>Dials</dt>
+            <dd data-testid="capability-endpoint">{capability.endpoint ?? 'no address published'}</dd>
+            <dt>Planes</dt>
+            <dd>{capability.planes.join(', ') || 'none declared'}</dd>
+            <dt>Expected cost</dt>
+            <dd data-testid="capability-cost">
+              {capability.unpriced
+                ? 'unpriced, which is not the same as free'
+                : `${capability.estUnits ?? 0} budget units${
+                    capability.tier === undefined ? '' : ` at tier ${capability.tier}`
+                  }${capability.basis === undefined ? '' : ` (${capability.basis})`}`}
+            </dd>
+          </>
+        )}
+        <dt>Grant needed</dt>
+        <dd data-testid="grants-required">{grants.length === 0 ? 'none stated' : grants.join(', ')}</dd>
+      </dl>
+      {addresses.length > 1 && (
+        <details>
+          <summary>All {addresses.length} addresses</summary>
+          <ul>
+            {addresses.map(([name, url]) => (
+              <li key={name}>
+                {name} <code>{url}</code>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }

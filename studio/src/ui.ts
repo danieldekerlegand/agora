@@ -4,7 +4,7 @@
  * so the two pages read as one set of tools and are restyled in one place.
  */
 export { CopyButton } from './CopyButton.tsx';
-export { clockTime, counted, exactTime } from './format.ts';
+export { clockTime, counted, exactTime, took } from './format.ts';
 export { Identity } from './Identity.tsx';
 export { Json } from './Json.tsx';
 export { ThemeSwitch } from './ThemeSwitch.tsx';

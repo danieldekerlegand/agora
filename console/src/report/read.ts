@@ -18,7 +18,10 @@ export interface Act {
 
 export const CONSOLE = 'agora:agent:console';
 
-export function actsOf(report: ConformanceReport, scenario: ScenarioDocument): Act[] {
+export function actsOf(
+  report: Pick<ConformanceReport, 'steps' | 'observations'>,
+  scenario: ScenarioDocument,
+): Act[] {
   const asked = new Map(
     [...(scenario.setup ?? []), ...scenario.steps, ...(scenario.teardown ?? [])].map((step) => [
       step.id,
@@ -53,7 +56,7 @@ export function outcomeOf(step: StepOutcome): string {
     case 'refused':
       return `refused ${step.refused?.status ?? ''}, as expected`;
     case 'skipped':
-      return 'not run';
+      return 'not asked';
     case 'fail':
       return step.refused === undefined ? 'failed' : `refused ${step.refused.status}`;
   }
