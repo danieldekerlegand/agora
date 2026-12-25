@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T06:19:16+00:00",
+  "updated": "2026-12-25T06:25:28+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -608,7 +608,7 @@
     {
       "wave": 3,
       "id": "kmi-0-3-8",
-      "title": "KMI 0.3.6–0.3.8: activity spelling, §7.1(f) carrier, most-restrictive pair",
+      "title": "KMI 0.4.0: activity spelling, §7.1(f) carrier, most-restrictive pairs, OTIO refusals",
       "status": "todo",
       "category": "unblock",
       "source": "ROADMAP koine-pins row",
@@ -1378,6 +1378,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "A pin could move while its schema copies stayed held. Fixed with the rest."
+        },
+        {
+          "at": "2026-12-25T06:25:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "First pass of the schema hold; hosted CI is green against koine 2dd5c96. Four small points fixed."
         }
       ]
     },
@@ -1548,13 +1555,13 @@
     {
       "id": "agora-main",
       "status": "active",
-      "item": "studio-demo-build",
+      "item": "koine-0-6-catchup",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 3,
-      "updatedAt": "2026-12-25T06:19:16+00:00",
-      "summary": "Hosted CI is green against koine 2dd5c96 and main is up to date. The Studio demo passed once at 9; the schema hold scored 8 and its gap is closed. Final reviews of both are running."
+      "round": 5,
+      "updatedAt": "2026-12-25T06:25:28+00:00",
+      "summary": "The schema hold passed once at 9 with hosted CI green, and main is up to date. One more review of it, and the Studio demo's second, remain."
     }
   ]
 }

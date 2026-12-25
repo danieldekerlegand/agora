@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { HELD_SCHEMAS } from './held-schemas.ts';
 import { DECLARED_LAGS, SPEC_VERSIONS, type DeclaredLag } from '../versions.ts';
 import {
   findKoineSpecsDir,
@@ -130,6 +131,13 @@ describe('with no koine sibling, the gate skips loudly rather than passing', () 
     expect(err).toContain('clone koine next to agora');
     // Nothing in the notice can be mistaken for the ENFORCED pass line.
     expect(err).not.toContain('pins match koine');
+  });
+
+  it('lists every held schema copy, with koine and without', () => {
+    for (const find of [noKoine, () => koineSpecsDir]) {
+      const { err } = runCli([], find);
+      for (const file of Object.keys(HELD_SCHEMAS)) expect(err).toContain(file);
+    }
   });
 
   it('prints the notice on stderr, where a CI log will not fold it away', () => {

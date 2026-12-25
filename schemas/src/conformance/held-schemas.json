@@ -37,6 +37,8 @@
     },
     "finetune-job.schema.json": {
       "rows": [
+        "kinp",
+        "kgp",
         "kft"
       ],
       "koine": "2dd5c96",
@@ -45,6 +47,7 @@
     },
     "grounding-pack.schema.json": {
       "rows": [
+        "kinp",
         "kgp"
       ],
       "koine": "2dd5c96",

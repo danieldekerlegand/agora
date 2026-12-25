@@ -55,7 +55,7 @@ export function schemaCopyProblem(
     return ours === theirs ? undefined : 'differs from koine: regenerate it (npm run -w @agora/schemas regen:koine-schemas)';
   }
   if (ours === theirs) return 'matches koine but is still declared held: delete its entry';
-  if (theirs !== held.read) return 'is held, but koine has changed the file since it was read: read it, then record its new hash';
+  if (theirs !== held.read) return 'is held, but koine has changed the file since it was read: read it, then record its new hash and koine commit';
   if (ours !== held.copy) return 'is held, but the copy was edited: restore it';
   const moved = held.rows.filter((row) => !(row in lags));
   if (moved.length > 0) return `is held, but the ${moved.join(', ')} pin no longer is: regenerate it`;

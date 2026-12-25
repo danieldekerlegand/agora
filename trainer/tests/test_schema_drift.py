@@ -1,4 +1,4 @@
-"""The vendored koine schemas are pinned byte-for-byte to the koine sibling checkout.
+"""The vendored koine schemas are koine's, byte for byte, or held at a version that was read.
 
 The trainer ships a copy of ``finetune-job.schema.json`` (+ the two schemas it refs) so a
 deployed service validates jobs without a ``../koine`` beside it (ADR-0001). That copy is a
@@ -76,7 +76,9 @@ def test_vendored_schema_is_koines_or_held(name: str) -> None:
     if held is not None:
         # The TypeScript gate also checks that the hold is still justified.
         assert vendored != canonical, f"{name} matches koine: delete its entry in held-schemas.json"
-        assert _sha256(canonical) == held["read"], f"koine changed {name} since it was read"
+        assert _sha256(canonical) == held["read"], (
+            f"koine changed {name} since it was read: read it, then record its new hash and commit"
+        )
         assert _sha256(vendored) == held["copy"], f"the held copy of {name} was edited"
         return
     assert vendored == canonical, (

@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**26 of 84 items done** — 47 todo · 2 in-progress · 6 decision owed · 1 blocked · 2 parked · 26 done. *Updated 2026-12-25 06:19.*
+**26 of 84 items done** — 47 todo · 2 in-progress · 6 decision owed · 1 blocked · 2 parked · 26 done. *Updated 2026-12-25 06:25.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="26 of 84 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `studio-demo-build` | 3 | claude-code · cloud session | 2026-12-25 06:19 | Hosted CI is green against koine 2dd5c96 and main is up to date. The Studio demo passed once at 9; the schema hold scored 8 and its gap is closed. Final reviews of both are running. |
+| Backlog waves 2–4, then the UI track | ▶ active | `koine-0-6-catchup` | 5 | claude-code · cloud session | 2026-12-25 06:25 | The schema hold passed once at 9 with hosted CI green, and main is up to date. One more review of it, and the Studio demo's second, remain. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -65,10 +65,10 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 2 | `trainer-unlabelled-input` | Trainer: an unlabelled base, pack or media input is skipped by the licence union, and all-unlabelled reads as public-domain<br>*Done when: an input with no licence counts as the most restrictive class at admission, a deployment's allowlist refuses it by name, and the model's lineage says a licence was missing instead of omitting it.* · rounds 7 → 6 → 8 → 9 → 9 | done | fix | found by agora-main (resolve.py union_license, licensing.py union_class) |
 | 2 | `litellm-extra-in-ci` | Run the Python router's 20 [litellm] tests somewhere: no gate installs the extra, so they always skip<br>*The operator sent it back for another review on 2026-12-25. The tests run in the gate and none skips. The last three fixes, for a key leak and ways past the ceiling, need a fresh review.* · rounds 6 → 6 → 4 → 6 → 6 | todo | fix | found by agora-main |
 | 2 | `ci-skip-check-test` | Test check-no-skips.mjs against one line per skip form; add a scheduled CI run so koine moving turns main red by itself<br>*Done when: each skip form the script claims to catch has a test that fails without it, and main is checked daily without a push.* · rounds 8 → 9 → 9 | done | fix | ci-gates-for-real round 5 |
-| 2 | `koine-0-6-catchup` | make check is red against koine again: koine merged new versions of all six specs on 2026-12-25<br>*All six pins and their schema copies are held with reasons. One more review, of the schema hold, then hosted CI.* · rounds 7 → 9 → 8 | in-progress | fix | hosted CI on 7a7930b |
+| 2 | `koine-0-6-catchup` | make check is red against koine again: koine merged new versions of all six specs on 2026-12-25<br>*All six pins and their schema copies are held with reasons. One more review, of the schema hold, then hosted CI.* · rounds 7 → 9 → 8 → 9 | in-progress | fix | hosted CI on 7a7930b |
 | 3 | `kgp-0-7-licence-classes` | KGP 0.7: multi-class licence classifier and kgp:holdsLicenseClass (TS + Python)<br>*The licence part of KGP 0.8.1: a licence can be in several classes, from koine's policy file, in TypeScript and Python. See DECLARED_LAGS.kgp.* | todo | unblock | koine INT-8 |
 | 3 | `kinp-0-5-activity-kind` | KINP 0.5: add the activity kind; stop minting run/ spellings<br>*Now against KINP 0.6.0: the activity kind, one §3.5 id grammar for reading and writing, the IRI form, and embedding_model checked. The pin moves in one change with KGP and KFT, whose schemas refer to each other. See DECLARED_LAGS.kinp.* | todo | unblock | schemas/src/versions.ts DECLARED_LAGS |
-| 3 | `kmi-0-3-8` | KMI 0.3.6–0.3.8: activity spelling, §7.1(f) carrier, most-restrictive pair<br>*Now against KMI 0.4.0. See DECLARED_LAGS.kmi.* | todo | unblock | ROADMAP koine-pins row |
+| 3 | `kmi-0-3-8` | KMI 0.4.0: activity spelling, §7.1(f) carrier, most-restrictive pairs, OTIO refusals<br>*Now against KMI 0.4.0. See DECLARED_LAGS.kmi.* | todo | unblock | ROADMAP koine-pins row |
 | 3 | `kcb-0-5-reader` | Read KCB 0.5 cards as koine writes them<br>*Accepted by the operator 2026-12-25; the last fix, for a card shape the console could not call, was not re-reviewed.* · rounds 6 → 6 → 6 → 7 → 7 | done | unblock | ROADMAP; koine AG-1/AG-2 |
 | 3 | `kcb-agentcard-crawl` | Registry crawls the AgentCard extension, not the removed standalone manifest<br>*The registry reads providers off /.well-known/agent-card.json, with no fallback to the file KCB 0.5.0 removed. Ten running services were crawled and indexed by each of four reviewers (7, 7, 9, 9).* · rounds 7 → 7 → 9 → 9 | done | replace | koine AG-1 |
 | 3 | `kcb-version-schema-id` | Carry capability version, deprecation and port schema_id in the registry<br>*Includes §7.3d: a returned entry carries `deprecated` and `removal_version`, and a deprecated one ranks lower. Path steps too, in both engines. Also §7.1: recompute a port's `schema_id` (`kcb1` and `kcb2`) and report one that does not match, which is §7.2's silent mutation.* | todo | unblock | koine AG-2 |

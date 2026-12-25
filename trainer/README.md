@@ -74,7 +74,8 @@ includes the trainer's own `/docs` page. Other callers send no `Origin` and are 
 training-telemetry over the same request:
 
 - **Admission** validates the payload against the vendored `finetune-job.schema.json` (KFT §3;
-  the copy under `src/agora_trainer/schemas/` is pinned byte-for-byte to koine) and then checks
+  the copy under `src/agora_trainer/schemas/` is koine's byte for byte, or held by
+  `held-schemas.json` until the trainer implements the newer one) and then checks
   the `modality × method` combination (KFT §3.1, FT-F) — an incompatible pair (e.g.
   `dpo × text-to-image`) is rejected *before* any engine runs. The verdict is a structured report
   with exit-code semantics matching agora's validators: **0** ok / **1** invalid / **2** usage —

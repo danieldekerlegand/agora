@@ -371,7 +371,7 @@ export const DECLARED_LAGS = {
       'spellings still accepted on read) are met by `trainer/`, using the slices of KINP §3.5, KGP §7.1 and KMI §7.1 ' +
       'they rest on; the three scenarios are re-read; and the pin, the `finetune-job`, ' +
       "`dataset-jsonl-header` and `provenance` mirrors in both languages, and every job fixture " +
-      'move in one change.',
+      'move in one change, together with the KINP and KGP pins and the other schema copies.',
   },
   kmi: {
     pinned: '0.3.5',
