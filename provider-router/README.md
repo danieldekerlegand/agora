@@ -175,8 +175,27 @@ Anthropic and Gemini then resolve to real text rungs and Runway to a real video 
 models `claude-sonnet-4-5`, `gemini-2.5-flash` and `gen4_turbo`, overridable with
 `AGORA_PROVIDER_<NAME>_MODEL`). The other four stay `pending-adapter`: LiteLLM does not cover them
 *in the modality this router routes them for*, and an honest refusal beats a translation nobody
-verified — the gaps are listed in
-[`docs/archive/litellm-dispatch-adapter.md`](../docs/archive/litellm-dispatch-adapter.md).
+verified. The gaps are listed at the top of
+[`litellm_dispatch.py`](src/agora_provider_router/litellm_dispatch.py).
+
+Only ordinary request fields such as `messages` and `size` reach LiteLLM (`REQUEST_FIELDS`). The
+rest of the body is dropped:
+
+- `api_base`, `fallbacks` and the like, which LiteLLM would read as instructions about where to send
+  your key.
+- `n` and `reasoning_effort` on a text request, and a vendor's own tools such as web search. They cost
+  money the ceiling did not count. Your own `function` tools are passed through.
+
+A request always states the length it was priced at: yours, or 1024 tokens of text or 5 seconds of
+video.
+
+Keep LiteLLM's default HTTP transport. With its own `DISABLE_AIOHTTP_TRANSPORT` set, it resends a call
+after a dropped connection, so one ceiling could be paid twice.
+
+**Images and files given as a URL** can be fetched by the router itself: always for Gemini
+images, and for Anthropic with an `http://` image or a file URL. LiteLLM refuses an address inside
+your network, and no key is sent. If callers should not be able to make the router fetch public URLs
+either, leave the adapter off.
 
 It is **off by default and optional** for two reasons: 86 dependencies and ~166 MB is a
 deployment's call to make, and the canonical router is Erlang (ADR-0004), whose conformance suite
@@ -307,7 +326,7 @@ make check-provider-router      # from the repo root
 which is:
 
 ```sh
-uv sync --extra dev
+uv sync --extra dev --extra litellm
 uv run ruff check .
 uv run mypy
 uv run pytest -q
@@ -327,8 +346,8 @@ built, installed into a clean venv, and run with no sibling area present:
 provider-router/scripts/standalone-test.sh    # builds the wheel, installs it, runs pytest
 ```
 
-It reports `144 passed, 39 skipped`: the cross-area guards above, plus the cases that need
-the optional `litellm` extra the standalone wheel is not installed with.
+It installs the `litellm` extra too, at the locked version, so the only skips are the cross-area
+guards above.
 
 ## Status
 

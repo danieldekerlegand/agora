@@ -119,7 +119,7 @@ unit_of(_Other) -> <<"unit">>.
 %% always-completes ladder, and any provider absent from the table prices as `unpriced'.
 -spec rates(modality()) -> #{binary() => float()}.
 rates(text) ->
-    #{<<"openai">> => 0.06, <<"anthropic">> => 1.5, <<"groq">> => 0.06, <<"gemini">> => 0.03};
+    #{<<"openai">> => 0.06, <<"anthropic">> => 1.5, <<"groq">> => 0.06, <<"gemini">> => 0.25};
 rates(image) ->
     #{<<"openai">> => 8000.0, <<"replicate">> => 4000.0};
 rates(speech) ->

@@ -18,6 +18,7 @@ is absent.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -266,20 +267,17 @@ class TestAnAbsentSourceIsNotAnError:
 
 
 class TestAgainstTheRealLibrary:
-    """Skipped when the extra is not installed — the same rule an absent sibling area gets."""
-
-    @pytest.fixture(autouse=True)
-    def _require_litellm(self) -> None:
-        pytest.importorskip("litellm", reason="the [litellm] extra is not installed")
+    """Against the installed extra, which the gate installs."""
 
     def test_the_shipped_default_models_are_priced_by_the_real_map(self) -> None:
         """The keys agora looks up are keys the real map actually carries."""
         for provider, model in (("anthropic", "claude-sonnet-4-5"), ("openai", "gpt-4o-mini")):
             assert usd_rate_for("text", provider, model, SOURCED) is not None
 
-    def test_the_real_map_loads_without_reaching_the_network(self) -> None:
+    def test_the_real_map_loads_without_reaching_the_network(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """LiteLLM refreshes its map over HTTP at import unless told to use the bundled one."""
+        monkeypatch.delenv(LOCAL_MAP_ENV)
         litellm_prices._price_map()
-        import os
-
         assert os.environ[LOCAL_MAP_ENV] == "True"

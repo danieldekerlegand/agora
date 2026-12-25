@@ -28,26 +28,26 @@ adapter on cannot make a zero-budget request spend anything.
 
 Which vendors are actually covered
 ----------------------------------
-The spike found LiteLLM adapters for five of the seven native-wire vendors, but coverage has
-to line up with the *modality agora routes each vendor for* (:data:`PAID_PROVIDERS`), and on
-that test three of the seven survive — re-checked against ``litellm==1.95.0``, the version
-the extra floors at:
+Coverage has to line up with the *modality agora routes each vendor for*
+(:data:`~agora_provider_router.backends.PAID_PROVIDERS`), not merely with the vendor. Checked
+against ``litellm==1.95.0``, the version the extra floors at:
 
-===========  ==============================  ====================================================
-vendor       agora routes it for             status
-===========  ==============================  ====================================================
-anthropic    text                            **covered** — ``anthropic/`` chat
-gemini       text                            **covered** — ``gemini/`` chat
-runway       video                           **covered** — ``runwayml/`` video generation
-replicate    image, music                    gap: LiteLLM files replicate under *chat* only
-minimax      video                           gap: LiteLLM covers its chat and speech, not video
-elevenlabs   speech                          gap: LiteLLM does dial ElevenLabs TTS, but
-                                             ``aspeech`` answers with a binary stream where this
-                                             router's ``/v1/audio/speech`` relays a JSON body
-luma         video                           gap: not a LiteLLM provider at all
-===========  ==============================  ====================================================
+===========  ======================  ============================================================
+vendor       covered                 gap
+===========  ======================  ============================================================
+anthropic    text
+gemini       text                    image: possible, not added
+runway       video                   image: possible, not added
+replicate                            text: possible, not added; the rest: LiteLLM has chat only
+minimax                              speech: a binary stream (below); music, video: not listed
+elevenlabs                           speech: a binary stream (below)
+luma                                 image, video: not a LiteLLM provider at all
+===========  ======================  ============================================================
 
-Note the two names in the runway row: agora's vendor is ``runway`` and LiteLLM's provider
+The two speech gaps are not for want of an adapter. ``litellm.aspeech`` answers with a binary
+stream where this router's ``/v1/audio/speech`` relays a JSON body.
+
+Runway has two names: agora's vendor is ``runway`` and LiteLLM's provider
 prefix is ``runwayml``, which is exactly what :attr:`Adapter.provider` is for — the vendor
 vocabulary ``/v1/providers`` publishes is shared with the Erlang router and does not move
 because a borrowed library spells one of them differently.
@@ -72,12 +72,15 @@ extra (``pip install 'agora-provider-router[litellm]'``), for two reasons:
 
 from __future__ import annotations
 
+import asyncio
 import importlib
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from .ladder import LOCAL_TIERS
+from .litellm_prices import LOCAL_MAP_ENV
 
 if TYPE_CHECKING:  # pragma: no cover — imported for types only, so there is no import cycle
     from .backends import Backend
@@ -104,7 +107,7 @@ class Adapter:
 
 
 #: agora vendor name → its LiteLLM adapter. Only the vendor/modality pairs verified against
-#: the library are listed; see the module docstring for the five that are not, and why.
+#: the library are listed; see the module docstring for the ones that are not, and why.
 NATIVE_ADAPTERS: dict[str, Adapter] = {
     "anthropic": Adapter("anthropic", ("text",)),
     "gemini": Adapter("gemini", ("text",)),
@@ -113,9 +116,12 @@ NATIVE_ADAPTERS: dict[str, Adapter] = {
     "runway": Adapter("runwayml", ("video",)),
 }
 
+#: Keeps LiteLLM's Anthropic beta headers those of the installed version.
+LOCAL_BETA_HEADERS_ENV = "LITELLM_LOCAL_ANTHROPIC_BETA_HEADERS"
+
 #: agora modality → the LiteLLM coroutine that serves it. ``speech`` is absent because
 #: ``litellm.aspeech`` answers with a binary stream rather than the JSON body this router
-#: relays — LiteLLM *does* carry an ElevenLabs text-to-speech adapter, so that gap is a
+#: relays — LiteLLM *does* carry ElevenLabs and MiniMax text-to-speech, so that gap is a
 #: response-shape one and not a missing-vendor one — and ``music`` because LiteLLM has no
 #: music-generation surface at all (spike exp 9): ``/v1/audio/music-generations`` is agora's
 #: own route over its own vendors.
@@ -123,6 +129,36 @@ CALLS: dict[str, str] = {
     "text": "acompletion",
     "image": "aimage_generation",
     "video": "avideo_generation",
+}
+
+#: agora modality → the request fields handed to LiteLLM. An allow-list, because LiteLLM takes its
+#: own controls as arguments beside the vendor's: passing a caller's body whole would let the caller
+#: send the operator's key to another host (``api_base``), switch to a model the ceiling never
+#: priced (``fallbacks``) or fake a paid answer (``mock_response``). For text, ``n`` and
+#: ``reasoning_effort`` are left out as well: both buy output the ceiling did not count, and the
+#: canonical router's codec sends neither.
+REQUEST_FIELDS: dict[str, frozenset[str]] = {
+    "text": frozenset(
+        {
+            "frequency_penalty",
+            "logit_bias",
+            "logprobs",
+            "messages",
+            "parallel_tool_calls",
+            "presence_penalty",
+            "response_format",
+            "seed",
+            "stop",
+            "temperature",
+            "tool_choice",
+            "tools",
+            "top_logprobs",
+            "top_p",
+            "user",
+        }
+    ),
+    "image": frozenset({"n", "prompt", "quality", "response_format", "size", "style", "user"}),
+    "video": frozenset({"input_reference", "prompt", "seconds", "size", "user"}),
 }
 
 #: What to tell a deployer that set :data:`ENABLE_ENV` without installing the extra. It
@@ -187,20 +223,83 @@ async def _via_litellm(
     # The model is taken from the *backend*, never from the body: the ladder chose this rung,
     # and LiteLLM routes on a provider-qualified id a caller's `model` field cannot spell.
     request: dict[str, Any] = {
-        **payload,
+        **_request_fields(backend, payload),
         "model": model_id(backend),
         "timeout": timeout,
-        # An OpenAI-shaped body reaching a native vendor may carry parameters it has no
-        # equivalent for; dropping them beats failing the rung over a `logit_bias`.
-        "drop_params": True,
+        # Always stated, so that LiteLLM's own variables (``ANTHROPIC_API_BASE`` and its kin)
+        # cannot move a rung somewhere `/doctor` does not show.
+        "api_base": _address(backend),
     }
     if backend.api_key is not None:
         request["api_key"] = backend.api_key.get_secret_value()
-    if backend.base_url:
-        # Only ever an explicitly configured override — LiteLLM knows each vendor's own
-        # address, and the default in `PAID_VENDORS` is vocabulary for `/v1/providers`.
-        request["api_base"] = backend.base_url
-    return _as_dict(await getattr(litellm, call)(**request))
+    # Bounded here because ``timeout`` above reaches one HTTP call at most, and LiteLLM can make
+    # several.
+    try:
+        response = await asyncio.wait_for(getattr(litellm, call)(**request), timeout)
+    except Exception as exc:
+        # LiteLLM's messages can quote the caller's own, and this one reaches the log.
+        status = getattr(exc, "status_code", None)
+        detail = type(exc).__name__ if status is None else f"{type(exc).__name__} (HTTP {status})"
+        raise RuntimeError(f"litellm: {detail}") from None
+    return _as_dict(response)
+
+
+def _request_fields(backend: Backend, payload: Mapping[str, Any]) -> dict[str, Any]:
+    """The caller's fields LiteLLM may see, saying the same length the ceiling was priced on.
+
+    A length is stated even when the caller gave none, because LiteLLM's own default can
+    cost more than was priced: for Anthropic, the model's maximum length.
+    """
+    from .cost import completion_tokens, measure  # imported late: `cost` imports `backends`
+
+    allowed = REQUEST_FIELDS[backend.modality]
+    fields = {key: value for key, value in payload.items() if key in allowed}
+    if backend.modality == "video":
+        fields["seconds"] = int(measure("video", {**payload, "n": 1}))
+    if backend.modality == "text":
+        fields["max_tokens"] = int(completion_tokens(payload))
+        fields.update(_function_tools(fields.pop("tools", None)))
+        if "tools" not in fields:
+            fields.pop("tool_choice", None)
+            fields.pop("parallel_tool_calls", None)
+        if "messages" not in fields and isinstance(payload.get("prompt"), str):
+            fields["messages"] = [{"role": "user", "content": payload["prompt"]}]
+        if backend.provider == "gemini":
+            # LiteLLM would create a cached prompt first, at an address it builds wrongly.
+            fields["messages"] = _without(fields.get("messages"), "cache_control")
+    return fields
+
+
+def _function_tools(tools: Any) -> dict[str, Any]:
+    """The caller's own function tools. A vendor's tools, such as web search, are billed apart
+    from tokens, so no ceiling here would have counted them."""
+    kept = [
+        {"type": "function", "function": tool["function"]}
+        for tool in (tools if isinstance(tools, list) else [])
+        if isinstance(tool, Mapping) and "function" in tool
+    ]
+    return {"tools": kept} if kept else {}
+
+
+def _without(value: Any, key: str) -> Any:
+    """``value`` with every ``key`` removed, at any depth."""
+    if isinstance(value, Mapping):
+        return {k: _without(v, key) for k, v in value.items() if k != key}
+    if isinstance(value, list):
+        return [_without(item, key) for item in value]
+    return value
+
+
+def _address(backend: Backend) -> str:
+    """The ``api_base`` that makes LiteLLM dial this rung's address.
+
+    A base URL means the same here as in the Erlang router: the vendor's path is appended to it
+    as it stands. LiteLLM wants Anthropic's whole URL, path included.
+    """
+    from .backends import PAID_VENDORS  # imported late: `backends` imports this module
+
+    base = (backend.base_url or PAID_VENDORS[backend.provider].base_url or "").rstrip("/")
+    return f"{base}/messages" if backend.provider == "anthropic" else base
 
 
 def _load() -> Any:
@@ -208,11 +307,29 @@ def _load() -> Any:
 
     Lazy on purpose: the import costs seconds and ~166 MB of dependency, and a router that
     never enables the adapter must pay neither.
+
+    Enabling a vendor adapter is not leave to dial a host nobody configured, and LiteLLM dials
+    GitHub on its own: at import, for a fresher price map, and again for the beta headers an
+    Anthropic request may need. Each has an offline copy, which is what it is told to use.
     """
+    os.environ.setdefault(LOCAL_MAP_ENV, "True")
+    os.environ.setdefault(LOCAL_BETA_HEADERS_ENV, "True")
+    # On, this makes every call an OpenAI-shaped one, which no vendor here speaks.
+    os.environ["USE_LITELLM_PROXY"] = "False"
     try:
-        return importlib.import_module("litellm")
+        litellm: Any = importlib.import_module("litellm")
     except ImportError as exc:
         raise RuntimeError(MISSING_MESSAGE) from exc
+    # An OpenAI-shaped body may carry parameters a vendor has no equivalent for; dropping them
+    # beats failing the rung over a `logit_bias`. Set here because the video call forwards the
+    # per-request form to the vendor.
+    litellm.drop_params = True
+    # Gemini and Anthropic images given as a URL are fetched from here, not by the vendor. This is
+    # LiteLLM's guard against one that points inside the operator's network.
+    litellm.user_url_validation = True
+    # `_address` states Anthropic's whole URL.
+    os.environ["LITELLM_ANTHROPIC_DISABLE_URL_SUFFIX"] = "True"
+    return litellm
 
 
 def _as_dict(response: Any) -> dict[str, Any]:

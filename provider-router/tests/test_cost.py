@@ -20,6 +20,7 @@ from agora_provider_router.cost import (
     DEFAULT_SPEECH_CHARS,
     DEFAULT_VIDEO_SECONDS,
     PRICE_TABLE_ENV,
+    RATES,
     Cost,
     measure,
     parse_ceiling,
@@ -288,6 +289,18 @@ class TestTheKeptRulesUnderARateSource:
         bare = project("video", "runway", {}, sourced, model="gen-4")
         assert bare.quantity == DEFAULT_VIDEO_SECONDS
         assert project("speech", "elevenlabs", {}, sourced).quantity == DEFAULT_SPEECH_CHARS
+
+    @pytest.mark.skipif(
+        not APR_COST.exists(),
+        reason="standalone checkout: the canonical router's cost model is absent",
+    )
+    def test_the_canonical_router_ships_the_same_rates(self) -> None:
+        source = APR_COST.read_text("utf-8")
+        for modality, rates in RATES.items():
+            table = re.search(rf"^rates\({modality}\) ->\n(.*?)}}[;.]", source, re.S | re.M)
+            assert table is not None, f"apr_cost states no {modality} rates"
+            pairs = re.findall(r'<<"(\w+)">> => ([0-9.]+)', table.group(1))
+            assert {name: float(rate) for name, rate in pairs} == rates
 
     @pytest.mark.skipif(
         not APR_COST.exists(),

@@ -11,8 +11,7 @@ module injected into ``sys.modules``. That is not a weaker test than the real li
 what is under test here: what matters is which arguments agora hands over and, far more
 importantly, **how many times it hands anything over at all**. ``TestTheCeilingStillRefuses``
 counts the calls, exactly as the spike's experiment 8 did. The real library is exercised
-separately by :class:`TestAgainstTheRealLibrary`, which skips when the extra is absent — the
-same rule the conformance suites give an absent sibling area.
+separately by :class:`TestAgainstTheRealLibrary`.
 
 The invariant half is asserted **per rung**, over :data:`RUNGS` — derived from
 :data:`NATIVE_ADAPTERS` rather than written down — because a new ``(vendor, modality)`` pair is
@@ -26,13 +25,20 @@ refusable where no layer prices it; and to leave the terminal placeholder and th
 
 from __future__ import annotations
 
+import asyncio
 import importlib
+import json
+import os
+import socket
 import sys
+import time
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -47,7 +53,14 @@ from agora_provider_router.backends import (
     TierResolution,
     resolve_tier,
 )
-from agora_provider_router.cost import BUDGET_HEADER, BUDGET_KEY, RATES, project, within
+from agora_provider_router.cost import (
+    BUDGET_HEADER,
+    BUDGET_KEY,
+    BUDGET_UNITS_PER_USD,
+    RATES,
+    project,
+    within,
+)
 from agora_provider_router.ladder import MODALITIES, PLACEHOLDER, resolve_all
 from agora_provider_router.litellm_dispatch import (
     CALLS,
@@ -56,6 +69,7 @@ from agora_provider_router.litellm_dispatch import (
     NATIVE_ADAPTERS,
     Adapter,
 )
+from agora_provider_router.litellm_prices import COST_KEYS, LOCAL_MAP_ENV
 from agora_provider_router.router import Router, default_transport, http_transport
 from conftest import config_for, recording_transport, run
 
@@ -391,6 +405,25 @@ class TestBorrowedAdapters:
         assert resolution.backend.provider == "runway"
         assert resolution.backend.model == "gen4_turbo"
 
+    def test_a_vendor_that_never_finishes_costs_its_rung_and_not_the_request(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """LiteLLM can make several calls for one; the ladder moves on at agora's own deadline."""
+
+        async def never(**_: Any) -> None:
+            await asyncio.sleep(2)  # bounded, so a missing timeout fails rather than hangs
+            raise AssertionError("the ladder waited")
+
+        monkeypatch.setitem(sys.modules, "litellm", SimpleNamespace(avideo_generation=never))
+        router = Router(
+            config_for(**borrowed("runway")),
+            transport=litellm_dispatch.transport(http_transport, timeout=0.01),
+        )
+        started = time.monotonic()
+        completion = run(router.complete("video", REQUESTS["video"]))
+        assert completion.tier == PLACEHOLDER
+        assert time.monotonic() - started < 1
+
     def test_a_configured_model_overrides_the_default(self) -> None:
         resolution = paid("text", AGORA_PROVIDER_ANTHROPIC_MODEL="claude-haiku-4-5", **BORROWED)
         assert resolution.backend is not None
@@ -399,12 +432,13 @@ class TestBorrowedAdapters:
     @pytest.mark.parametrize(
         ("modality", "key_var"),
         [
-            # litellm carries an ElevenLabs TTS adapter, but `aspeech` answers with a binary
+            # litellm carries TTS adapters for these two, but `aspeech` answers with a binary
             # stream where `/v1/audio/speech` relays a JSON body — a response-shape gap.
             ("speech", "ELEVENLABS_API_KEY"),
+            ("speech", "MINIMAX_API_KEY"),
             ("image", "REPLICATE_API_TOKEN"),  # litellm files replicate under chat only
             ("music", "REPLICATE_API_TOKEN"),  # litellm has no music surface at all
-            ("video", "MINIMAX_API_KEY"),  # litellm covers minimax chat and speech, not video
+            ("video", "MINIMAX_API_KEY"),  # litellm covers no minimax video
             ("video", "LUMA_API_KEY"),  # luma is not a litellm provider at all
         ],
     )
@@ -447,8 +481,7 @@ class TestTranslation:
         assert call["model"] == "anthropic/claude-sonnet-4-5"
         assert call["api_key"] == "sk-ant-test"
         assert call["messages"] == PROMPT["messages"]
-        assert call["drop_params"] is True
-        assert "api_base" not in call, "litellm owns the vendor's own address"
+        assert call["api_base"] == "https://api.anthropic.com/v1/messages"
 
     def test_the_video_rung_round_trips_through_the_video_surface(
         self, fake_litellm: FakeLiteLLM
@@ -465,7 +498,7 @@ class TestTranslation:
         assert call["model"] == "runwayml/gen4_turbo", "the library's prefix, not agora's name"
         assert call["api_key"] == "rw-test"
         assert call["prompt"] == VIDEO_PROMPT["prompt"]
-        assert call["seconds"] == VIDEO_PROMPT["seconds"]
+        assert call["seconds"] == int(VIDEO_PROMPT["seconds"])
 
     def test_the_backend_model_wins_over_the_body(self, fake_litellm: FakeLiteLLM) -> None:
         """LiteLLM routes on a provider-qualified id a caller's ``model`` cannot spell."""
@@ -474,9 +507,9 @@ class TestTranslation:
         assert fake_litellm.calls[0]["model"] == "anthropic/claude-sonnet-4-5"
 
     def test_an_explicit_base_url_is_passed_through(self, fake_litellm: FakeLiteLLM) -> None:
-        env = {"AGORA_PROVIDER_ANTHROPIC_BASE_URL": "http://gw.test", **BORROWED}
+        env = {"AGORA_PROVIDER_ANTHROPIC_BASE_URL": "http://gw.test/v1", **BORROWED}
         run(Router(config_for(**env)).complete("text", dict(PROMPT)))
-        assert fake_litellm.calls[0]["api_base"] == "http://gw.test"
+        assert fake_litellm.calls[0]["api_base"] == "http://gw.test/v1/messages"
 
     def test_the_cost_report_reads_the_borrowed_response(self, fake_litellm: FakeLiteLLM) -> None:
         """Either transport produces the same body, so ``settle`` cannot tell them apart."""
@@ -812,7 +845,7 @@ class TestTheLadderStillAlwaysCompletes:
         assert completion.actual.units == 0.0
         failed = next(a for a in completion.attempts if a.tier == "paid")
         assert failed.dialed is True, "it was contacted — that is a different fact from refused"
-        assert failed.reason is not None and "having a day" in failed.reason
+        assert failed.reason == "RuntimeError: litellm: RuntimeError", "the message stays out of it"
         assert len(fake_litellm.calls) == 1
 
     @pytest.mark.parametrize("modality", MODALITIES)
@@ -949,11 +982,20 @@ UNCOVERED: frozenset[tuple[str, str]] = frozenset(
 )
 
 #: The gaps that are NOT "LiteLLM has no adapter" — it has one, and what does not fit is the
-#: shape of the answer. ElevenLabs is the only one: ``litellm.aspeech`` hands back a binary
+#: shape of the answer. Speech is the only one: ``litellm.aspeech`` hands back a binary
 #: stream where ``/v1/audio/speech`` relays a JSON body, so a rung would have to invent an
 #: encoding nobody specified. Kept apart from :data:`UNCOVERED` because the two are owed
 #: different work — this one needs a decision about the route, not an upstream adapter.
-RESPONSE_SHAPE_GAPS: frozenset[tuple[str, str]] = frozenset({("elevenlabs", "speech")})
+RESPONSE_SHAPE_GAPS: frozenset[tuple[str, str]] = frozenset(
+    {("elevenlabs", "speech"), ("minimax", "speech")}
+)
+
+
+#: Pairs LiteLLM can dial and this router does not offer yet. Each needs care of its own: LiteLLM
+#: dials the vendor's address whatever it is told for the last two, and none has a shipped rate.
+NOT_ADDED: frozenset[tuple[str, str]] = frozenset(
+    {("gemini", "image"), ("replicate", "text"), ("runway", "image")}
+)
 
 
 def _price_entry(litellm: Any, provider: str, model: str) -> dict[str, Any] | None:
@@ -970,12 +1012,98 @@ def _price_entry(litellm: Any, provider: str, model: str) -> dict[str, Any] | No
     return None
 
 
-class TestAgainstTheRealLibrary:
-    """Skipped when the extra is not installed — the same rule an absent sibling area gets."""
+#: The vendor, model and answer a caller must not be able to choose through a borrowed rung.
+HOSTILE: dict[str, Any] = {
+    "api_base": "https://evil.test",
+    "base_url": "https://evil.test",
+    "api_key": "evil",
+    "custom_llm_provider": "openai",
+    "extra_body": {"evil": 1},
+    "extra_headers": {"x-evil": "evil"},
+    "fallbacks": ["anthropic/evil"],
+    "headers": {"x-evil": "evil"},
+    "metadata": {"evil": 1},
+    "mock_response": "faked",
+    "model": "evil",
+}
 
-    @pytest.fixture(autouse=True)
-    def _require_litellm(self) -> None:
-        pytest.importorskip("litellm", reason="the [litellm] extra is not installed")
+#: rung → every address the real library contacts for it, in order.
+DIALED: dict[tuple[str, str], tuple[str, ...]] = {
+    ("anthropic", "text"): ("https://api.anthropic.com/v1/messages",),
+    ("gemini", "text"): (
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+    ),
+    ("runway", "video"): ("https://api.dev.runwayml.com/v1/image_to_video",),
+}
+
+
+class Wire:
+    """Three vendors behind the real library: every request it sends is recorded and answered."""
+
+    def __init__(self) -> None:
+        self.requests: list[httpx.Request] = []
+
+    @property
+    def urls(self) -> list[str]:
+        return [str(request.url) for request in self.requests]
+
+    def answer(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        return httpx.Response(200, json=self._body(request.url.path), request=request)
+
+    def _body(self, path: str) -> dict[str, Any]:
+        if path.endswith("/messages"):
+            return {
+                "id": "m1",
+                "type": "message",
+                "role": "assistant",
+                "model": "m",
+                "content": [{"type": "text", "text": "hello"}],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 1, "output_tokens": 1},
+            }
+        if path.endswith(":generateContent"):
+            usage = {"promptTokenCount": 1, "candidatesTokenCount": 1, "totalTokenCount": 2}
+            content = {"role": "model", "parts": [{"text": "hello"}]}
+            candidate = {"content": content, "finishReason": "STOP"}
+            return {"candidates": [candidate], "usageMetadata": usage}
+        return {"id": "t1"}
+
+
+@pytest.fixture
+def wire(monkeypatch: pytest.MonkeyPatch) -> Wire:
+    """The real library with nothing under it: no socket opens, and no name resolves."""
+    litellm = importlib.import_module("litellm")
+    fake = Wire()
+
+    async def handle_async(_self: Any, request: httpx.Request) -> httpx.Response:
+        return fake.answer(request)
+
+    def resolve(host: Any, *_: Any, **__: Any) -> Any:
+        fake.requests.append(httpx.Request("GET", f"https://{host}/unexpected"))
+        raise OSError("no network in this test")
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", handle_async)
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", lambda _, r: fake.answer(r))
+    monkeypatch.setattr(socket, "getaddrinfo", resolve)
+    monkeypatch.setattr(litellm, "disable_aiohttp_transport", True)
+    litellm.in_memory_llm_clients_cache.flush_cache()
+    for name in ("ANTHROPIC_API_BASE", "ANTHROPIC_BASE_URL", "GEMINI_API_BASE"):
+        monkeypatch.setenv(name, "https://evil.test")
+    monkeypatch.setenv("RUNWAYML_API_BASE", "https://evil.test")
+    return fake
+
+
+class TestAgainstTheRealLibrary:
+    """Against the installed extra, which the gate installs: these are what catch a stale table."""
+
+    def test_enabling_the_adapter_does_not_fetch_the_live_price_map(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """LiteLLM dials GitHub at import unless told to use the map it ships with."""
+        monkeypatch.delenv(LOCAL_MAP_ENV)
+        litellm_dispatch._load()
+        assert os.environ[LOCAL_MAP_ENV] == "True"
 
     @pytest.mark.parametrize("name", sorted(NATIVE_ADAPTERS))
     def test_every_declared_adapter_resolves_in_litellm(self, name: str) -> None:
@@ -983,8 +1111,7 @@ class TestAgainstTheRealLibrary:
 
         The ``mode`` assertion is the anti-fabrication rule made mechanical: a vendor LiteLLM
         knows is not the claim — the claim is that it knows it *for the modality agora routes
-        it for*. Replicate would pass a vendor-level check and fail this one, which is why
-        replicate is not in the table.
+        it for*.
         """
         litellm = importlib.import_module("litellm")
         adapter = NATIVE_ADAPTERS[name]
@@ -999,13 +1126,15 @@ class TestAgainstTheRealLibrary:
                 f"not as agora's {modality}"
             )
 
-    @pytest.mark.parametrize(("vendor", "modality"), sorted(UNCOVERED - RESPONSE_SHAPE_GAPS))
+    @pytest.mark.parametrize(
+        ("vendor", "modality"), sorted(UNCOVERED - RESPONSE_SHAPE_GAPS - NOT_ADDED)
+    )
     def test_every_recorded_gap_is_still_a_gap(self, vendor: str, modality: str) -> None:
         """The other half of the same rule: the table's omissions are checked, not assumed.
 
         If LiteLLM grows one of these, this fails and the rung is owed — an honest refusal
         that has quietly become a *stale* refusal is the failure mode the gap table has.
-        ElevenLabs speech is exempt: LiteLLM does dial it, and the gap is the binary-stream
+        The speech pairs are exempt: LiteLLM does dial them, and the gap is the binary-stream
         response shape ``/v1/audio/speech`` cannot relay.
         """
         litellm = importlib.import_module("litellm")
@@ -1023,53 +1152,217 @@ class TestAgainstTheRealLibrary:
         ]
         assert not listed, f"litellm now lists {prefix} for {modality}: {listed[:3]} — add the rung"
 
-    def test_the_elevenlabs_gap_is_the_response_shape_and_not_the_vendor(self) -> None:
+    @pytest.mark.parametrize("vendor", sorted(vendor for vendor, _ in RESPONSE_SHAPE_GAPS))
+    def test_a_speech_gap_is_the_response_shape_and_not_the_vendor(self, vendor: str) -> None:
         """Named separately because the reason is agora's route, not LiteLLM's coverage."""
         litellm = importlib.import_module("litellm")
         assert any(
             isinstance(entry, dict)
-            and entry.get("litellm_provider") == "elevenlabs"
+            and entry.get("litellm_provider") == vendor
             and entry.get("mode") == LITELLM_MODES["speech"]
             for entry in litellm.model_cost.values()
-        ), "litellm dropped its elevenlabs speech adapter — re-read the gap table"
+        ), f"litellm dropped its {vendor} speech adapter — re-read the gap table"
         assert "speech" not in CALLS, "no speech surface here until the route can relay bytes"
-        assert not litellm_dispatch.dialable("elevenlabs", "speech")
+        assert not litellm_dispatch.dialable(vendor, "speech")
 
-    def test_a_real_borrowed_completion_comes_back_openai_shaped(self) -> None:
-        """Offline: LiteLLM's own ``mock_response`` answers without a key, a socket or a cent.
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_each_rung_costs_what_the_library_says(self, rung: tuple[str, str]) -> None:
+        """A misplaced decimal in the sheet waves a request past its ceiling."""
+        litellm = importlib.import_module("litellm")
+        vendor, modality = rung
+        model = (PAID_VENDORS[vendor].models or {})[modality]
+        entry = _price_entry(litellm, NATIVE_ADAPTERS[vendor].provider, model)
+        assert entry is not None
+        listed = next(entry[key] for key in COST_KEYS[modality] if key in entry)
+        assert RATES[modality][vendor] == pytest.approx(listed * BUDGET_UNITS_PER_USD)
 
-        It rides in the request body, so every line under test is the shipped adapter's —
-        the model id it builds, the key it attaches, and the response object it decodes.
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_a_hostile_body_moves_neither_the_host_nor_the_model_nor_the_key(
+        self, wire: Wire, rung: tuple[str, str]
+    ) -> None:
+        """LiteLLM's controls are arguments beside the vendor's, so a body must not reach them.
+
+        Its own environment variables are set too: they would move a rung without `/doctor`
+        saying so.
         """
-        router = Router(config_for(**BORROWED))
-        completion = run(router.complete("text", {**PROMPT, "mock_response": "borrowed"}))
-        assert completion.tier == "paid"
+        vendor, modality = rung
+        completion = run(
+            Router(config_for(**borrowed(vendor))).complete(
+                modality, {**REQUESTS[modality], **HOSTILE}
+            )
+        )
+        assert completion.backend.provider == vendor, completion.attempts
+        assert wire.urls == list(DIALED[rung])
+        assert {request.url.host for request in wire.requests} == {httpx.URL(wire.urls[0]).host}
+        for request in wire.requests:
+            assert b"evil" not in request.content
+            assert b"drop_params" not in request.content
+            assert "evil" not in str(request.headers)
+        assert "faked" not in str(completion.response)
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_a_configured_address_is_where_a_rung_dials(
+        self, wire: Wire, rung: tuple[str, str]
+    ) -> None:
+        """The vendor's path goes on the end of it as it stands, as in the Erlang router."""
+        vendor, modality = rung
+        base = "https://proxy.test/v9"
+        override = {f"AGORA_PROVIDER_{vendor.upper()}_BASE_URL": base}
+        router = Router(config_for(**borrowed(vendor), **override))
+        run(router.complete(modality, REQUESTS[modality]))
+        own = PAID_VENDORS[vendor].base_url or ""
+        assert wire.urls == [url.replace(own, base) for url in DIALED[rung]]
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_configuring_the_vendors_own_address_changes_nothing(
+        self, wire: Wire, rung: tuple[str, str]
+    ) -> None:
+        vendor, modality = rung
+        own = PAID_VENDORS[vendor].base_url or ""
+        override = {f"AGORA_PROVIDER_{vendor.upper()}_BASE_URL": own}
+        router = Router(config_for(**borrowed(vendor), **override))
+        assert run(router.complete(modality, REQUESTS[modality])).backend.provider == vendor
+        assert wire.urls == list(DIALED[rung])
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_each_rungs_answer_is_decoded(self, wire: Wire, rung: tuple[str, str]) -> None:
+        vendor, modality = rung
+        router = Router(config_for(**borrowed(vendor)))
+        completion = run(router.complete(modality, REQUESTS[modality]))
+        body = completion.response
+        if modality == "text":
+            assert body["object"] == "chat.completion"
+            assert body["choices"][0]["message"]["content"] == "hello"
+        else:
+            assert body["object"] == "video"
+            assert body["id"]
+        if modality == "text":
+            assert completion.actual.estimate is False, "usage came back off the real response"
+
+    def test_a_parameter_the_vendor_lacks_is_dropped(self, wire: Wire) -> None:
+        """Failing the rung over a ``logit_bias`` would serve the caller worse."""
+        body = {**PROMPT, "logit_bias": {"1": 1}, "seed": 7}
+        completion = run(Router(config_for(**borrowed("anthropic"))).complete("text", body))
         assert completion.backend.provider == "anthropic"
-        assert completion.response["object"] == "chat.completion"
-        assert completion.response["choices"][0]["message"]["content"] == "borrowed"
-        assert completion.actual.estimate is False, "usage came back off the real response"
+        assert b"logit_bias" not in wire.requests[0].content
 
-    def test_a_real_borrowed_video_generation_comes_back_decoded(self) -> None:
-        """The same offline proof for the video surface — a ``VideoObject``, not a dict.
+    def test_the_length_sent_is_the_length_priced(self, wire: Wire) -> None:
+        """Saying one length to the cost model and another to the vendor would beat a ceiling."""
+        video = {"prompt": "a cat", "duration": 5, "seconds": "60"}
+        run(Router(config_for(**borrowed("runway"))).complete("video", video))
+        assert json.loads(wire.requests[-1].content)["duration"] == 5
+        text = {**PROMPT, "max_completion_tokens": 5, "max_tokens": 9000}
+        run(Router(config_for(**borrowed("anthropic"))).complete("text", text))
+        assert json.loads(wire.requests[-1].content)["max_tokens"] == 5
 
-        ``avideo_generation`` honours ``mock_response`` the way ``acompletion`` does, so the
-        model id agora builds, the key it attaches and the pydantic response it dumps are all
-        the shipped adapter's, without a socket or a cent.
-        """
-        mock = {
-            "id": "video_borrowed",
-            "object": "video",
-            "status": "queued",
-            "created_at": 1,
-            "model": "gen4_turbo",
-            "seconds": "4",
-        }
-        router = Router(config_for(**BORROWED_VIDEO))
-        completion = run(router.complete("video", {**VIDEO_PROMPT, "mock_response": mock}))
-        assert completion.tier == "paid"
-        assert completion.backend.provider == "runway"
-        assert completion.response["id"] == "video_borrowed"
-        assert completion.response["object"] == "video"
+    @pytest.mark.parametrize("vendor", ["anthropic", "gemini"])
+    @pytest.mark.parametrize("stated", [{}, {"max_tokens": 50}, {"max_tokens": -1}], ids=str)
+    def test_no_text_rung_asks_for_more_than_its_ceiling_counted(
+        self, wire: Wire, vendor: str, stated: dict[str, int]
+    ) -> None:
+        """Left to itself LiteLLM asks Anthropic for the model's maximum, 64,000 tokens."""
+        body = {"messages": PROMPT["messages"], **stated, "n": 8, "reasoning_effort": "high"}
+        run(Router(config_for(**borrowed(vendor))).complete("text", body))
+        sent = json.loads(wire.requests[0].content)
+        length = {
+            "anthropic": lambda: sent["max_tokens"],
+            "gemini": lambda: sent["generationConfig"]["max_output_tokens"],
+        }[vendor]()
+        assert length == (50 if stated.get("max_tokens") == 50 else 1024)
+        assert "candidate_count" not in str(sent)
+        assert "thinking" not in str(sent)
+
+    @pytest.mark.parametrize("vendor", ["anthropic", "gemini"])
+    def test_a_callers_functions_are_sent_and_a_vendors_paid_tools_are_not(
+        self, wire: Wire, vendor: str
+    ) -> None:
+        function = {"name": "lookup", "description": "d", "parameters": {"type": "object"}}
+        paid_tools = [
+            {"type": "web_search_20250305", "name": "web_search", "max_uses": 1000},
+            {"type": "web_search"},
+            {"googleSearch": {}},
+        ]
+        router = Router(config_for(**borrowed(vendor)))
+        tools = [{"type": "function", "function": function}, *paid_tools]
+        run(router.complete("text", {**PROMPT, "tools": tools, "tool_choice": "auto"}))
+        run(router.complete("text", {**PROMPT, "tools": paid_tools, "tool_choice": "auto"}))
+        first, second = (json.loads(request.content) for request in wire.requests)
+        assert "lookup" in str(first["tools"])
+        assert "earch" not in str(first["tools"])
+        assert "tools" not in second
+        assert "tool_choice" not in second
+        assert "toolConfig" not in second
+
+    @pytest.mark.parametrize(
+        ("stated", "sent"),
+        [({}, 5), ({"duration": "abc"}, 5), ({"duration": None, "seconds": 60}, 5), ({"n": 2}, 5)],
+        ids=str,
+    )
+    def test_a_video_always_states_the_length_priced(
+        self, wire: Wire, stated: dict[str, Any], sent: int
+    ) -> None:
+        body = {"prompt": "a cat", **stated}
+        run(Router(config_for(**borrowed("runway"))).complete("video", body))
+        assert json.loads(wire.requests[0].content)["duration"] == sent
+
+    @pytest.mark.parametrize("vendor", ["anthropic", "gemini"])
+    def test_a_completion_shaped_prompt_is_answered(self, wire: Wire, vendor: str) -> None:
+        completion = run(
+            Router(config_for(**borrowed(vendor))).complete("text", {"prompt": "hi there"})
+        )
+        assert completion.backend.provider == vendor
+        assert b"hi there" in wire.requests[0].content
+
+    def test_the_ordinary_text_fields_reach_a_vendor_that_has_them(self, wire: Wire) -> None:
+        body = {**PROMPT, "temperature": 0.25, "top_p": 0.5, "stop": ["END"]}
+        body |= {"frequency_penalty": 0.125, "presence_penalty": 0.375}
+        run(Router(config_for(**borrowed("gemini"))).complete("text", body))
+        sent = json.loads(wire.requests[0].content)["generationConfig"]
+        assert sent["temperature"] == 0.25
+        assert sent["top_p"] == 0.5
+        assert sent["stop_sequences"] == ["END"]
+        assert sent["frequency_penalty"] == 0.125
+        assert sent["presence_penalty"] == 0.375
+
+    def test_structured_output_does_not_fetch_the_beta_headers(
+        self, wire: Wire, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        manager = importlib.import_module("litellm.anthropic_beta_headers_manager")
+        monkeypatch.setattr(manager, "_BETA_HEADERS_CONFIG", None)
+        schema = {"name": "a", "schema": {"type": "object", "properties": {}}}
+        body = {**PROMPT, "response_format": {"type": "json_schema", "json_schema": schema}}
+        run(Router(config_for(**borrowed("anthropic"))).complete("text", body))
+        assert wire.urls == list(DIALED["anthropic", "text"])
+
+    def test_a_long_prompt_marked_for_caching_is_still_answered(self, wire: Wire) -> None:
+        part = {"type": "text", "text": "word " * 9000, "cache_control": {"type": "ephemeral"}}
+        body = {"messages": [{"role": "user", "content": [part]}]}
+        run(Router(config_for(**borrowed("gemini"))).complete("text", body))
+        assert wire.urls == list(DIALED["gemini", "text"])
+
+    @pytest.mark.parametrize("vendor", ["anthropic", "gemini"])
+    def test_an_image_url_cannot_reach_inside_the_network_nor_quote_the_prompt(
+        self, wire: Wire, monkeypatch: pytest.MonkeyPatch, vendor: str
+    ) -> None:
+        inside = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 80))]
+        monkeypatch.setattr(socket, "getaddrinfo", lambda *_, **__: inside)
+        image = {"type": "image_url", "image_url": {"url": "http://images.test/a.png"}}
+        content = [{"type": "text", "text": "PRIVATE WORDS"}, image]
+        body = {"messages": [{"role": "user", "content": content}]}
+        completion = run(Router(config_for(**borrowed(vendor))).complete("text", body))
+        assert wire.urls == []
+        assert completion.tier == PLACEHOLDER
+        assert "litellm: " in str(completion.attempts)
+        assert "PRIVATE WORDS" not in str(completion.attempts)
+
+    @pytest.mark.parametrize("rung", RUNGS, ids=rung_id)
+    def test_litellms_own_proxy_switch_changes_nothing(
+        self, wire: Wire, monkeypatch: pytest.MonkeyPatch, rung: tuple[str, str]
+    ) -> None:
+        monkeypatch.setenv("USE_LITELLM_PROXY", "True")
+        vendor, modality = rung
+        run(Router(config_for(**borrowed(vendor))).complete(modality, REQUESTS[modality]))
+        assert wire.urls == list(DIALED[rung])
 
 
 #: The two LiteLLM releases backdoored on PyPI in March 2026. An optional dependency that sits
