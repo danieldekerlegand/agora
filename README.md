@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**28 of 87 items done** — 48 todo · 1 in-progress · 1 review · 6 decision owed · 1 blocked · 2 parked · 28 done. *Updated 2026-12-25 08:37.*
+**28 of 87 items done** — 48 todo · 1 in-progress · 1 review · 6 decision owed · 1 blocked · 2 parked · 28 done. *Updated 2026-12-25 08:51.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="28 of 87 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `studio-wow` | 4 | claude-code · cloud session | 2026-12-25 08:37 | Studio round 4: calls replay on a timeline, crowded maps read clearly; two blind reviews running |
+| Backlog waves 2–4, then the UI track | ▶ active | `studio-wow` | 5 | claude-code · cloud session | 2026-12-25 08:51 | Studio's last round: failed calls can be followed on the list and the map, errors are shown in full; two blind reviews running |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -136,7 +136,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 5 | `reprove-dispatch-guards` | Re-assert resolve_all / unpriced guards on each new rung | todo | fix | ROADMAP wishlist |
 | 5 | `trainer-records-fetch` | Trainer: a real fetch path for a job's preference records, so the stock service can run the dpo jobs it advertises | todo | feature | found by agora-main (runner.py reference_ladder defaults to no_records) |
 | 6 | `studio-demo-build` | Studio gets a build script, a populated demo page and README screenshots<br>*Accepted by the operator on 2026-12-25 after five rounds (8, 9, 8, 8, 9). make studio-demo serves Studio over a sample fabric; the shipped Studio still starts empty, and the gate opens both in a browser.* · rounds 8 → 9 → 8 → 8 → 9 (target 9) | done | feature | studio/package.json |
-| 6 | `studio-wow` | Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed<br>*Done when: a drawn map shows every participant, connection, status and message as it moves; the page has navigation, light and dark themes, and says something useful when empty, broken or very full; and a judge shown screenshots without being told which is new scores every screen 9 or more, twice.* · rounds 7 → 7 → 8 (target 9) | in-progress | feature | owner request 2026-12-23 |
+| 6 | `studio-wow` | Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed<br>*Done when: a drawn map shows every participant, connection, status and message as it moves; the page has navigation, light and dark themes, and says something useful when empty, broken or very full; and a judge shown screenshots without being told which is new scores every screen 9 or more, twice.* · rounds 7 → 7 → 8 → 8 (target 9) | in-progress | feature | owner request 2026-12-23 |
 | 6 | `console-wow` | Console UI gauntlet: scenarios, explorer and monitor, until the judge is wowed | todo | feature | owner request 2026-12-23 |
 | 6 | `message-shared-trace` | Studio counts two calls under one parent trace as one message | todo | fix | review of studio-demo-build |
 | 6 | `health-repeat-count` | Studio adds failures from separate outages into one count | todo | fix | found by agora-main |

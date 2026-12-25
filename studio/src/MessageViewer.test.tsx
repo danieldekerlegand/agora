@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import { MessageAnimator, MessageViewer, useMessageAnimation } from './MessageViewer.tsx';
 import { TopologyGraph } from './TopologyGraph.tsx';
+import { messagesOnTopology } from './messages.ts';
 import { topologyOf } from './topology.ts';
 
 const graph = topologyOf({
@@ -105,6 +106,18 @@ describe('messages on the map', () => {
       ['second', 0.7],
       ['third', 0],
     ]);
+  });
+
+  it('does not play old messages again when a message is closed', async () => {
+    const spans = [span('old')];
+    const props = { topology: graph, spans };
+    const [message] = messagesOnTopology(spans, graph).messages;
+    const { rerender } = render(<TopologyGraph {...props} />);
+    expect(packets()).toHaveLength(1);
+    await waitFor(() => expect(packets()).toHaveLength(0), { timeout: 5_000 });
+    rerender(<TopologyGraph {...props} call={[message!]} />);
+    rerender(<TopologyGraph {...props} />);
+    expect(packets()).toHaveLength(0);
   });
 
   it('plays only the newest of a backlog on each connection', () => {

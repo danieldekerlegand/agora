@@ -90,7 +90,7 @@ describe('the spec viewer', () => {
     render(<SpecViewer topology={observed} />);
 
     const panel = screen.getByRole('region', { name: 'spec viewer' });
-    expect(panel.textContent).toContain('advertises no specs');
+    expect(panel.textContent).toContain('No documents yet');
     expect(within(panel).queryByRole('list', { name: 'advertised documents' })).toBeNull();
   });
 

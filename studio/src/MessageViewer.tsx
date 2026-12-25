@@ -4,7 +4,7 @@ import { correlationOf, durationMs as exchangeDurationMs, type ExchangeRecord } 
 import { clockTime, exactTime, namesIn, took } from './format.ts';
 import { Name } from './Identity.tsx';
 import { StatusIcon } from './StatusIcon.tsx';
-import {
+import { hasFailed,
   isSameMessage,
   messageId,
   messagesOnTopology,
@@ -84,7 +84,13 @@ export interface MessageViewerProps {
   /** The message to show in full, where the host follows it. Otherwise the list keeps its own. */
   selected?: TopologyMessage | null;
   onSelect?: (message: TopologyMessage | null) => void;
+  /** Whether to list only what failed or was refused. */
+  failedOnly?: boolean;
+  onFailedOnly?: (only: boolean) => void;
 }
+
+/** Past this many characters no row has both names on one line, so that all rows look alike. */
+const LONG = 28;
 
 type InspectableSpan = ExchangeRecord & {
   /** Payload is optional because the reader preserves only fields emitted by telemetry. */
@@ -141,6 +147,12 @@ function MessageInspector({
           ×
         </button>
       </div>
+      {hasFailed(span) ? (
+        <p className="studio-failure">
+          <Outcome of={span} />
+          {span.status_detail ?? 'It did not say why.'}
+        </p>
+      ) : null}
       {steps.length > 1 ? (
         <ol className="studio-steps" aria-label="the whole call">
           {steps.map((step, at) => {
@@ -168,19 +180,21 @@ function MessageInspector({
       ) : null}
       <dl>
         <Fact name="Asked for">{span.capability?.name ?? 'not reported'}</Fact>
-        <Fact name="Outcome">
-          {span.status}
-          {span.status_detail ? `: ${span.status_detail}` : ''}
-        </Fact>
+        {hasFailed(span) ? null : (
+          <Fact name="Outcome">
+            {span.status}
+            {span.status_detail ? `: ${span.status_detail}` : ''}
+          </Fact>
+        )}
         <Fact name="Took">{duration === undefined ? 'not reported' : took(duration)}</Fact>
-        <Fact name="Over">{edge.transport ?? 'not reported'}</Fact>
+        <Fact name="Protocol">{edge.transport ?? 'not reported'}</Fact>
         <Fact name="Started">
           <time title={span.started_at}>{exactTime(span.started_at)}</time>
         </Fact>
         <Fact name="Trace">
           <span className="identity">{correlationOf(span) ?? 'not reported'}</span>
         </Fact>
-        <Fact name="Payload">
+        <Fact name="Payload" wide={payloadOf(span) !== undefined}>
           {payloadOf(span) === undefined ? (
             'not included in telemetry'
           ) : (
@@ -192,9 +206,9 @@ function MessageInspector({
   );
 }
 
-function Fact({ name, children }: { name: string; children: ReactNode }) {
+function Fact({ name, wide, children }: { name: string; wide?: boolean; children: ReactNode }) {
   return (
-    <div>
+    <div className={wide ? 'studio-wide' : undefined}>
       <dt>{name}</dt>
       <dd>{children}</dd>
     </div>
@@ -237,9 +251,17 @@ export function useMessageAnimation(
  * The list holds still while somebody points at it or tabs through it: a row that moves away as it
  * is clicked cannot be read.
  */
-export function MessageViewer({ topology, spans, selected: given, onSelect }: MessageViewerProps) {
+export function MessageViewer({
+  topology,
+  spans,
+  selected: given,
+  onSelect,
+  failedOnly = false,
+  onFailedOnly,
+}: MessageViewerProps) {
   const { messages } = messagesOnTopology(spans, topology);
-  const latest = messages.slice(-LISTED).reverse();
+  const failures = messages.filter(({ span }) => hasFailed(span));
+  const latest = (failedOnly ? failures : messages).slice(-LISTED).reverse();
   const [held, setHeld] = useState<readonly TopologyMessage[] | null>(null);
   const [own, setOwn] = useState<TopologyMessage | null>(null);
   const selected = given === undefined ? own : given;
@@ -248,9 +270,19 @@ export function MessageViewer({ topology, spans, selected: given, onSelect }: Me
     onSelect?.(message);
   };
   const name = namesIn(topology);
+  // A list held still is let go when a different one is asked for.
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    setHeld(null);
+    if (list.current) list.current.scrollTop = 0;
+  }, [failedOnly]);
+  useEffect(() => {
+    if (selected) list.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [selected]);
 
   const shown = held ?? latest;
   const reached = latest.findIndex((message) => isSameMessage(message, shown[0]));
+  const stacked = shown.some(({ edge }) => `${name(edge.from)}${name(edge.to)}`.length > LONG);
   const missed = reached < 0 ? latest.length : reached;
   const hold = () => setHeld((before) => before ?? latest);
 
@@ -268,6 +300,17 @@ export function MessageViewer({ topology, spans, selected: given, onSelect }: Me
         {held ? (
           <p className="studio-held">Paused{missed > 0 ? ` · ${missed} new` : ''}</p>
         ) : null}
+        {onFailedOnly && failures.length > 0 ? (
+          <button
+            type="button"
+            className="studio-button studio-failed-only"
+            aria-pressed={failedOnly}
+            onClick={() => onFailedOnly(!failedOnly)}
+          >
+            Failed {failures.length}
+            {failedOnly ? <span aria-hidden="true"> ×</span> : null}
+          </button>
+        ) : null}
       </div>
       {shown.length === 0 ? (
         <p className="studio-none">
@@ -275,6 +318,8 @@ export function MessageViewer({ topology, spans, selected: given, onSelect }: Me
         </p>
       ) : (
         <ul
+          ref={list}
+          className={stacked ? 'studio-stacked' : undefined}
           aria-label="messages, newest first"
           onPointerEnter={hold}
           onPointerLeave={(event) => {

@@ -136,7 +136,12 @@ export function App({
       </header>
 
       <main className="studio-stage" aria-label="studio stage">
-        <Problems discovery={problem} watching={unwatchable} config={problems} />
+        <Problems
+          discovery={problem}
+          answered={topology.nodes.length > 0}
+          watching={unwatchable}
+          config={problems}
+        />
         <Stage
           view={view}
           backbone={fabric}

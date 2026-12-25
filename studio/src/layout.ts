@@ -68,7 +68,9 @@ export function layoutOf(topology: Topology, available: number, tall = 0): MapLa
   const rows = Math.max(1, ...columns.map((column) => column.length));
   const isAround = (path: readonly string[]) =>
     path.length > 0 && rank.get(path[0]!)! - rank.get(path.at(-1)!)! > 1;
-  const around = stops.filter(isAround).length * AROUND;
+  const goingAround = stops.filter(isAround).length;
+  // And half as much again below the last, for the label on it.
+  const around = goingAround && (goingAround + 0.5) * AROUND;
   const rowsFit = tall > 0 ? (tall - around - 2 * PAD) / rows : ROOMY.row.min + 10;
   const compact = narrow || rowsFit < ROOMY.row.min;
   const { height: cardHeight, row } = narrow ? PHONE : compact ? COMPACT : ROOMY;

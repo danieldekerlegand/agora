@@ -2,15 +2,13 @@
  * What the stage shows for a backbone — the empty first-run state, and a cast that is exactly
  * the data the caller passed in.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { Stage } from './Stage.tsx';
 import { backboneOf, EMPTY_BACKBONE } from './backbone.ts';
 
-afterEach(() => {
-  document.body.innerHTML = '';
-});
+afterEach(cleanup);
 
 describe('an unconfigured stage', () => {
   it('says plainly that there is nothing, rather than pretending to load', () => {
@@ -51,18 +49,17 @@ describe('a configured stage', () => {
     expect(edges[0]).toContain('a2a');
     // One button for each participant, which picks what the page shows. None acts on the fabric.
     const [alpha, beta, ...more] = screen.getAllByRole('button');
-    const listed = within(screen.getByRole('list', { name: 'whose documents' }));
-    expect(more).toEqual(listed.getAllByRole('button'));
+    expect(more).toEqual([]);
     for (const link of screen.queryAllByRole('link')) {
-      expect(link.getAttribute('href')).toMatch(/^#studio-/);
+      expect(link.getAttribute('href')).toMatch(/^#studio-|\/studio#readme$/);
     }
 
     fireEvent.click(beta!);
     const chosen = screen.getByRole('region', { name: 'selected participant' });
     expect(chosen.textContent).toContain('Called byAlpha');
-    expect(more.map((each) => each.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    expect(beta?.getAttribute('aria-pressed')).toBe('true');
 
-    fireEvent.click(more[0]!);
+    fireEvent.click(alpha!);
     expect(alpha?.getAttribute('aria-pressed')).toBe('true');
     expect(chosen.textContent).toContain('Callsexample:service:beta');
     fireEvent.click(alpha!);
@@ -107,6 +104,42 @@ describe('a configured stage', () => {
     // Picking a participant puts the call away.
     fireEvent.click(screen.getByRole('button', { name: /^c, not watched/ }));
     expect(labels()).toEqual([]);
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('goes from how many failed to which they were, on the list and on the map', () => {
+    const span = (callee: string, status: 'ok' | 'failed', second: number) => ({
+      caller: 'example:agent:alpha',
+      callee,
+      status,
+      ...(status === 'failed' ? { status_detail: 'out of time' } : {}),
+      started_at: `2026-08-21T19:00:0${second}.000Z`,
+      refs: [],
+      defects: [],
+    });
+    const fabric = backboneOf({
+      participants: [...backbone.participants, { identity: 'example:service:gamma' }],
+      connections: [
+        ...backbone.connections,
+        { from: 'example:agent:alpha', to: 'example:service:gamma' },
+      ],
+    });
+    const spans = [span('example:service:beta', 'ok', 1), span('example:service:gamma', 'failed', 2)];
+    render(<Stage backbone={fabric} spans={spans} />);
+    const listed = () =>
+      within(screen.getByRole('list', { name: 'messages, newest first' })).getAllByRole('button');
+    expect(listed()).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: '1 failed or refused' }));
+    expect(listed()).toHaveLength(1);
+    const faded = [...document.querySelectorAll('.studio-node')].map((e) => e.getAttribute('data-faded'));
+    expect(faded).toEqual(['false', 'true', 'false']);
+    expect(document.querySelector('.studio-line-step')?.textContent).toBe('1');
+
+    fireEvent.click(listed()[0]!);
+    expect(screen.getByRole('complementary').textContent).toContain('failed out of time');
+    fireEvent.click(screen.getByRole('button', { name: /^Failed 1/ }));
+    expect(listed()).toHaveLength(2);
     expect(screen.queryByRole('complementary')).toBeNull();
   });
 });

@@ -28,7 +28,7 @@ import { CallTimeline, Replay } from './CallTimeline.tsx';
 import { Identity, Name } from './Identity.tsx';
 import { connectionKey, type ConnectionRecord } from './history.ts';
 import { layoutOf, pathOf, pointAlong, type Curve, type MapLayout } from './layout.ts';
-import { messageId, scheduleOf, type TopologyMessage } from './messages.ts';
+import { hasFailed, messageId, scheduleOf, type TopologyMessage } from './messages.ts';
 import type { Topology, TopologyEdge, TopologyNode } from './topology.ts';
 
 export interface TopologyGraphProps {
@@ -40,6 +40,10 @@ export interface TopologyGraphProps {
   spans?: readonly ExchangeRecord[] | null;
   /** One whole call, step by step, to pick out and replay. */
   call?: readonly TopologyMessage[];
+  /** The step of that call being read. */
+  message?: TopologyMessage | null;
+  /** How many calls failed on each connection, by `connectionKey`, to mark while nothing is selected. */
+  failures?: ReadonlyMap<string, number>;
   /** The participant whose own connections are picked out. */
   selected?: string | null;
   onSelect?: (identity: string | null) => void;
@@ -59,6 +63,8 @@ export function TopologyGraph({
   connections = [],
   spans = null,
   call = [],
+  message = null,
+  failures,
   selected = null,
   onSelect,
 }: TopologyGraphProps) {
@@ -81,7 +87,7 @@ export function TopologyGraph({
     const before = steps.get(connectionKey(edge)) ?? { at: [], failed: false };
     steps.set(connectionKey(edge), {
       at: [...before.at, at + 1],
-      failed: before.failed || span.status === 'failed' || span.status === 'refused',
+      failed: before.failed || hasFailed(span),
     });
   });
   // The map's marks are how things are now, and a call is how they were.
@@ -99,10 +105,13 @@ export function TopologyGraph({
   const countOf = (status: ConnectionStatus) =>
     [...statuses.values()].filter((each) => each === status).length;
   // A status is picked out only while nothing else is, and while there is any of it.
-  const wanted = chosen || call.length > 0 || !only || countOf(only) === 0 ? null : only;
-  const focused = chosen !== undefined || call.length > 0 || wanted !== null;
-  const isNear = (edge: TopologyEdge) =>
+  const idle = !chosen && call.length === 0;
+  const marked = idle ? failures : undefined;
+  const wanted = !idle || marked || !only || countOf(only) === 0 ? null : only;
+  const focused = chosen !== undefined || call.length > 0 || wanted !== null || marked !== undefined;
+  const isNear = (edge: TopologyEdge): boolean =>
     steps.has(connectionKey(edge)) ||
+    marked?.has(connectionKey(edge)) ||
     (wanted !== null && statuses.get(connectionKey(edge)) === wanted) ||
     (chosen !== undefined && (edge.from === chosen.identity || edge.to === chosen.identity));
   const near = new Set([chosen?.identity, ...edges.filter(isNear).flatMap(({ from, to }) => [from, to])]);
@@ -143,7 +152,7 @@ export function TopologyGraph({
         >
           <svg className="studio-lines" width={layout.width} height={layout.height} aria-hidden="true">
             <defs>
-              {(['rest', 'near', 'degraded', 'down'] as const).map((status) => (
+              {(['rest', 'near', 'degraded', 'down', 'failed'] as const).map((status) => (
                 <marker
                   key={status}
                   id={`studio-arrow-${status}`}
@@ -163,7 +172,8 @@ export function TopologyGraph({
             {edges.map((edge) => {
               const key = connectionKey(edge);
               const status = statuses.get(key);
-              const look = status === 'down' || status === 'degraded' ? status : 'rest';
+              const unwell = status === 'down' || status === 'degraded' ? status : 'rest';
+              const look = marked?.has(key) ? 'failed' : unwell;
               const picked = isNear(edge);
               return (
                 <path
@@ -183,15 +193,21 @@ export function TopologyGraph({
                 began={began}
                 routes={call.map(({ edge }) => routes.get(connectionKey(edge)) ?? [])}
               />
-            ) : (
-              <Packets topology={topology} spans={spans} routes={routes} />
-            )}
+            ) : null}
+            <Packets
+              topology={topology}
+              spans={spans}
+              routes={routes}
+              hidden={call.length > 0 || marked !== undefined}
+            />
           </svg>
 
           {edges.map((edge) => {
             const key = connectionKey(edge);
             const step = steps.get(key);
-            const text = step ? step.at.join(', ') : layout.narrow || (edges.length > CROWDED && !isNear(edge)) ? undefined : edge.transport;
+            const failed = marked?.get(key);
+            const plain = layout.narrow || (edges.length > CROWDED && !isNear(edge)) ? undefined : edge.transport;
+            const text = step ? step.at.join(', ') : failed !== undefined ? String(failed) : plain;
             if (!text) return null;
             // Nearer the end that has fewer lines, where it is clear which one it is on.
             const share = calls(edge.from, 'from') >= calls(edge.to, 'to') ? 0.66 : 0.34;
@@ -199,9 +215,9 @@ export function TopologyGraph({
             return (
               <span
                 key={key}
-                className={step ? 'studio-line-label studio-line-step' : 'studio-line-label'}
+                className={step || failed !== undefined ? 'studio-line-label studio-line-step' : 'studio-line-label'}
                 aria-hidden="true"
-                data-failed={step?.failed}
+                data-failed={step ? step.failed : failed !== undefined}
                 data-faded={focused && !isNear(edge)}
                 style={{ left: x, top: y }}
               >
@@ -257,7 +273,7 @@ export function TopologyGraph({
         <div className="studio-strip">
           {call.length > 0 ? (
             <>
-              <CallTimeline call={call} schedule={schedule} began={began} />
+              <CallTimeline call={call} schedule={schedule} began={began} selected={message} />
               {failingSince.length > 0 ? (
                 <p className="studio-note">
                   This call was answered by {failingSince.join(' and ')}, which has gone down since.
@@ -269,7 +285,15 @@ export function TopologyGraph({
           ) : (
             <>
               <p className="studio-note">
-                Select a participant to see what it offers and who it talks to.
+                {marked
+                  ? 'Each number is how many calls failed or were refused on that connection.'
+                  : 'Select a participant to see what it offers and who it talks to.'}
+                {edges.length > 0 && statuses.size > 0 && countOf('unknown') === statuses.size ? (
+                  <>
+                    {' '}
+                    Nothing is checking the connections yet: <MonitorHelp />.
+                  </>
+                ) : null}
               </p>
               <ul className="studio-key" aria-label="key">
                 {KEY.map((status) => (
@@ -280,7 +304,8 @@ export function TopologyGraph({
                         aria-pressed={wanted === status}
                         onClick={() => setOnly(only === status ? null : status)}
                       >
-                        <StatusIcon status={status} /> show the {countOf(status)} {STATUS_WORDS[status]}
+                        <StatusIcon status={status} /> {STATUS_WORDS[status]} {countOf(status)}{' '}
+                        <span className="studio-hidden">on the map</span>
                       </button>
                     ) : (
                       <>
@@ -305,20 +330,35 @@ export function TopologyGraph({
   );
 }
 
-/** The messages in flight, each a dot on the line it is travelling. */
+/** Where to read how a host has the connections checked. */
+export function MonitorHelp() {
+  return (
+    <a href="https://github.com/danieldekerlegand/agora/tree/main/studio#readme">
+      how to have them checked
+    </a>
+  );
+}
+
+/**
+ * The messages in flight, each a dot on the line it is travelling. It stays on the page while hidden:
+ * put back, it would take every message it is given for one that has just arrived.
+ */
 function Packets({
   topology,
   spans,
   routes,
+  hidden,
 }: Pick<TopologyGraphProps, 'topology' | 'spans'> & {
   routes: ReadonlyMap<string, readonly Curve[]>;
+  hidden: boolean;
 }) {
   const animations = useMessageAnimation(spans, topology);
+  if (hidden) return null;
   return animations.map(({ message, progress }, index) => {
     const route = routes.get(connectionKey(message.edge));
     if (!route) return null;
     const { x, y } = pointAlong(route, progress);
-    const failed = message.span.status === 'failed' || message.span.status === 'refused';
+    const failed = hasFailed(message.span);
     return (
       <circle
         key={messageId(message.span) ?? `message-${index}`}

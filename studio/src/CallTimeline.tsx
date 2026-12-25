@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { durationMs } from '../../console/src/kcs/exchange.ts';
 import { counted, took } from './format.ts';
 import { pointAlong, type Curve } from './layout.ts';
-import { messageId, type CallSchedule, type TopologyMessage } from './messages.ts';
+import { hasFailed, isSameMessage, messageId, type CallSchedule, type TopologyMessage } from './messages.ts';
 
 export interface ReplayProps {
   call: readonly TopologyMessage[];
@@ -43,10 +43,14 @@ export function Replay({ routes, ...replay }: ReplayProps & { routes: readonly (
   });
 }
 
-export function CallTimeline(replay: ReplayProps) {
+/** `selected` is the step being read, and stands out from the others. */
+export function CallTimeline({
+  selected,
+  ...replay
+}: ReplayProps & { selected?: TopologyMessage | null }) {
   const { call, schedule } = replay;
   const lanes = lanesOf(schedule);
-  const failed = call.filter(({ span }) => hasFailed(span.status)).length;
+  const failed = call.filter(({ span }) => hasFailed(span)).length;
   return (
     <section className="studio-timeline" aria-label="call timeline">
       <p>
@@ -54,18 +58,20 @@ export function CallTimeline(replay: ReplayProps) {
           {call.length === 1 ? 'One call' : `One call in ${counted(call.length, 'step')}`}
         </strong>
         {schedule.tookMs === undefined ? '' : `, ${took(schedule.tookMs)} from start to end`}
-        {failed > 0 ? `, ${failed} failed or refused` : ''}
+        {failed > 0 ? `, ${call.length === 1 ? call[0]!.span.status : `${failed} failed or refused`}` : ''}
       </p>
       {schedule.tookMs === undefined ? null : (
         <div className="studio-track" style={{ height: `${Math.max(...lanes) * 1.25 + 1.25}rem` }}>
-          {call.map(({ span }, at) => {
+          {call.map((step, at) => {
+            const { span } = step;
             const { start, end } = schedule.steps[at]!;
             const taken = durationMs(span);
             return (
               <span
                 key={messageId(span) ?? at}
                 className="studio-span"
-                data-failed={hasFailed(span.status)}
+                data-failed={hasFailed(span)}
+                data-selected={!selected || isSameMessage(step, selected)}
                 style={{
                   top: `${lanes[at]! * 1.25}rem`,
                   left: `${start * 100}%`,
@@ -87,8 +93,6 @@ export function CallTimeline(replay: ReplayProps) {
 function Playhead(replay: ReplayProps) {
   return <span className="studio-playhead" style={{ left: `${useReplay(replay) * 100}%` }} />;
 }
-
-const hasFailed = (status: string) => status === 'failed' || status === 'refused';
 
 /** The first row each bar fits in without touching the one before it. */
 function lanesOf({ steps }: CallSchedule): number[] {

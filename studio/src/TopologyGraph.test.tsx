@@ -366,9 +366,9 @@ describe('a map with something down on it', () => {
     const faded = () =>
       [...document.querySelectorAll('.studio-node')].map((each) => each.getAttribute('data-faded'));
     expect(faded()).toEqual(['false', 'false', 'false']);
-    fireEvent.click(screen.getByRole('button', { name: 'show the 1 down' }));
+    fireEvent.click(screen.getByRole('button', { name: 'down 1 on the map' }));
     expect(faded()).toEqual(['false', 'true', 'false']);
-    fireEvent.click(screen.getByRole('button', { name: 'show the 1 down' }));
+    fireEvent.click(screen.getByRole('button', { name: 'down 1 on the map' }));
     expect(faded()).toEqual(['false', 'false', 'false']);
   });
 });

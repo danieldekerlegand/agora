@@ -35,8 +35,8 @@ import type { Backbone } from './backbone.ts';
 import { STUDIO_CONFIG_FORMAT } from './config.ts';
 import { unwatchedConnections } from './connection.ts';
 import { namesIn } from './format.ts';
-import { trackConnections, type ConnectionRecord } from './history.ts';
-import { messagesOnTopology, wholeCall, type TopologyMessage } from './messages.ts';
+import { connectionKey, trackConnections, type ConnectionRecord } from './history.ts';
+import { hasFailed, messagesOnTopology, wholeCall, type TopologyMessage } from './messages.ts';
 import { topologyOf, type Topology } from './topology.ts';
 
 /** One view of the fabric, by the id of its main panel. */
@@ -72,7 +72,20 @@ export function Stage({ view, backbone, topology, connections, cards = {}, spans
   // One thing at a time: a participant, or a message and the call it was part of.
   const [selected, setSelected] = useState<string | null>(null);
   const [message, setMessage] = useState<TopologyMessage | null>(null);
-  const call = message ? wholeCall(message, messagesOnTopology(spans, graph).messages) : [];
+  const [failedOnly, setFailedOnly] = useState(false);
+  const { messages } = messagesOnTopology(spans, graph);
+  const call = message ? wholeCall(message, messages) : [];
+  const failures = messages.filter(({ span }) => hasFailed(span));
+  const showFailed = failedOnly && failures.length > 0;
+  const failedOn = new Map<string, number>();
+  for (const { edge } of failures) {
+    failedOn.set(connectionKey(edge), (failedOn.get(connectionKey(edge)) ?? 0) + 1);
+  }
+  const selectFailed = (only: boolean) => {
+    setFailedOnly(only);
+    setSelected(null);
+    setMessage(null);
+  };
   const selectParticipant = (identity: string | null) => {
     setSelected(identity);
     setMessage(null);
@@ -97,8 +110,10 @@ export function Stage({ view, backbone, topology, connections, cards = {}, spans
           Tell Studio which participants you run and which of them call each other. Put this in
           the page that loads Studio, above its script, with your own names. Then reload.
         </p>
-        <div className="studio-code">
-          <CopyButton text={SAMPLE_CONFIG} what="the sample config" />
+        <div className="studio-code studio-code-framed">
+          <p>
+            In your page <CopyButton text={SAMPLE_CONFIG} what="the sample config" />
+          </p>
           <pre tabIndex={0}>
             <Json text={SAMPLE_CONFIG} />
           </pre>
@@ -114,13 +129,21 @@ export function Stage({ view, backbone, topology, connections, cards = {}, spans
   return (
     <>
       <div className="studio-view" hidden={away('studio-map')}>
-        <Analytics figures={figures} connections={watching} spans={spans} />
+        <Analytics
+          figures={figures}
+          connections={watching}
+          spans={spans}
+          failed={failures.length}
+          onFailed={() => selectFailed(true)}
+        />
         <div className={graph.nodes.length > MANY ? 'studio-live studio-live-tall' : 'studio-live'}>
           <TopologyGraph
             topology={graph}
             connections={watching}
             spans={spans}
             call={call}
+            message={message}
+            {...(showFailed ? { failures: failedOn } : {})}
             selected={selected}
             onSelect={selectParticipant}
           />
@@ -129,6 +152,8 @@ export function Stage({ view, backbone, topology, connections, cards = {}, spans
             spans={spans}
             selected={message}
             onSelect={selectMessage}
+            failedOnly={showFailed}
+            onFailedOnly={selectFailed}
           />
         </div>
       </div>

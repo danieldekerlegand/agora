@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T08:37:30+00:00",
+  "updated": "2026-12-25T08:51:05+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -978,6 +978,13 @@
           "blockers": 0,
           "majors": 3,
           "note": "Blind: 8.1 against 7.1 for the round before. Still wanted: a crowded map as clear as a small one, documents before contracts, and a timeline that replays a call."
+        },
+        {
+          "at": "2026-12-25T08:40:10+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 3,
+          "note": "Two blind judges: 8.1 and 8.4, against 7.4 and 7.7 for the round before. Still wanted: a way from the failure count to the failed calls, and errors shown rather than folded away."
         }
       ]
     },
@@ -1688,9 +1695,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 4,
-      "updatedAt": "2026-12-25T08:37:30+00:00",
-      "summary": "Studio round 4: calls replay on a timeline, crowded maps read clearly; two blind reviews running"
+      "round": 5,
+      "updatedAt": "2026-12-25T08:51:05+00:00",
+      "summary": "Studio's last round: failed calls can be followed on the list and the map, errors are shown in full; two blind reviews running"
     }
   ]
 }

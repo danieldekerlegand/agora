@@ -23,6 +23,7 @@ import { elapsed, STATUS_WORDS, took } from './format.ts';
 import { uptimeOf, type ConnectionError, type ConnectionRecord } from './history.ts';
 import { Identity, Name } from './Identity.tsx';
 import { StatusIcon } from './StatusIcon.tsx';
+import { MonitorHelp } from './TopologyGraph.tsx';
 
 export interface ConnectionsProps {
   /** The connections to report on — the last monitoring pass, folded (`trackConnections`). */
@@ -68,7 +69,7 @@ export function Connections({
         {connections.length > 0 ? (
           <p className="studio-note">
             {unwatched
-              ? 'Nothing is checking these yet. Give Studio a monitor, as its README shows, to see which of them answer.'
+              ? ['Nothing is checking these yet: ', <MonitorHelp key="help" />, '.']
               : 'Status is what the called side answered. It does not say whether the calling side is running.'}
           </p>
         ) : null}
@@ -100,7 +101,7 @@ export function Connections({
       {connections.length === 0 ? (
         <p className="studio-none">no connections to watch</p>
       ) : (
-        <div className="studio-table" role="group" aria-label="connections table" tabIndex={0}>
+        <div className={uneven ? 'studio-table' : 'studio-table studio-table-even'} role="group" aria-label="connections table" tabIndex={0}>
           <div className="studio-row studio-columns" aria-hidden="true">
             <span>Status</span>
             <span>From</span>
@@ -193,10 +194,14 @@ function ConnectionRow({
                 <span> just came back</span>
               ) : null}
               {probed !== undefined ? (
-                <span className="studio-second"> asked at its {probed} address</span>
+                <span title={`Asked at its ${probed} address`}>
+                  {held === undefined ? '' : ','} via {probed}
+                </span>
               ) : null}
               {hosted && health.unwatched === undefined ? (
-                <span className="studio-second"> asked at the capability’s own address</span>
+                <span title="Asked at the capability’s own address">
+                  {held === undefined ? '' : ','} via the capability
+                </span>
               ) : null}
               {health.unwatched !== undefined && health.unwatched !== 'not-probed' && health.detail ? <span> {health.detail}</span> : null}
             </span>

@@ -12,11 +12,13 @@ export interface ProblemsProps {
   discovery?: string | undefined;
   /** Why the connections could not be checked. */
   watching?: string | undefined;
+  /** Whether discovery had answered before, so that its last answer is what is on the page. */
+  answered?: boolean;
   /** What could not be read in the config. */
   config: readonly string[];
 }
 
-export function Problems({ discovery, watching, config }: ProblemsProps) {
+export function Problems({ discovery, watching, answered = false, config }: ProblemsProps) {
   const count = [discovery, watching].filter(Boolean).length + config.length;
   if (count === 0) return null;
   return (
@@ -31,7 +33,7 @@ export function Problems({ discovery, watching, config }: ProblemsProps) {
         <Problem
           title="Discovery did not answer"
           said={discovery}
-          next="Is the registry running? Until it answers, this is its last answer, or your config."
+          next={`Is the registry running? Below is ${answered ? 'its last answer' : 'what your config says'}.`}
         />
       ) : null}
       {watching ? (
@@ -43,19 +45,31 @@ export function Problems({ discovery, watching, config }: ProblemsProps) {
       ) : null}
       {config.length > 0 ? (
         <section aria-label="config problems">
-          <h3>Some of your config was not read</h3>{' '}
+          <h3>{counted(config.length, 'part')} of your config not read</h3>{' '}
           <p>Fix it and reload the page. Everything else in it is shown.</p>
-          <details>
-            <summary>What was not read</summary>
-            <ul>
-              {config.map((each) => (
-                <li key={each}>{each}</li>
-              ))}
-            </ul>
-          </details>
+          <Listed items={config.slice(0, SHOWN)} />
+          {config.length > SHOWN ? (
+            <details>
+              <summary>and {config.length - SHOWN} more</summary>
+              <Listed items={config.slice(SHOWN)} />
+            </details>
+          ) : null}
         </section>
       ) : null}
     </section>
+  );
+}
+
+/** How many parts of a config are named before the rest are folded away. */
+const SHOWN = 3;
+
+function Listed({ items }: { items: readonly string[] }) {
+  return (
+    <ul>
+      {items.map((each) => (
+        <li key={each}>{each}</li>
+      ))}
+    </ul>
   );
 }
 
@@ -65,10 +79,7 @@ function Problem({ title, said, next }: { title: string; said: string; next: Rea
   return (
     <div role="alert">
       <h3>{title}</h3> <p>{next}</p>
-      <details>
-        <summary>What it said</summary>
-        <p className="studio-said">{why}</p>
-      </details>
+      <p className="studio-said">{why}</p>
     </div>
   );
 }

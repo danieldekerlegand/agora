@@ -87,6 +87,10 @@ export function messagesOnTopology(
   return { messages, dropped };
 }
 
+/** Whether an exchange ended without what was asked for. */
+export const hasFailed = ({ status }: Pick<ExchangeRecord, 'status'>): boolean =>
+  status === 'failed' || status === 'refused';
+
 /** When each step of a call ran, as shares of the whole of it. */
 export interface CallSchedule {
   steps: readonly { start: number; end: number }[];

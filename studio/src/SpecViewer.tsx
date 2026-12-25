@@ -27,7 +27,7 @@
 import { useMemo, useState } from 'react';
 
 import { CopyButton } from './CopyButton.tsx';
-import { Identity, Name } from './Identity.tsx';
+import { Name } from './Identity.tsx';
 import { Json } from './Json.tsx';
 
 import { labelOf } from './backbone.ts';
@@ -93,6 +93,10 @@ export function SpecViewer({ topology, cards = {}, selected, onSelect }: SpecVie
       </div>
       {chosen === undefined ? (
         <p className="studio-none">no participant to read</p>
+      ) : views.every(({ view }) => isEmptyView(view)) ? (
+        <NoDocuments title="No documents yet">
+          Nothing your participants publish has reached Studio.
+        </NoDocuments>
       ) : (
         <div className="studio-spec-columns">
           <ul className="studio-spec-list" aria-label="whose documents">
@@ -120,10 +124,27 @@ export function SpecViewer({ topology, cards = {}, selected, onSelect }: SpecVie
               </li>
             ))}
           </ul>
-          <SpecPanel key={chosen.node.identity} view={chosen.view} />
+          <SpecPanel
+            key={chosen.node.identity}
+            name={labelOf(chosen.node)}
+            view={chosen.view}
+          />
         </div>
       )}
     </section>
+  );
+}
+
+/** Nothing to read, and where something would come from. */
+function NoDocuments({ title, children }: { title: string; children: string }) {
+  return (
+    <div className="studio-no-documents">
+      <h3>{title}</h3>
+      <p>
+        {children} Studio reads documents from three places: the discovery registry, the{' '}
+        <code>cards</code> in your config, and the <code>cards</code> given to it by the page it is on.
+      </p>
+    </div>
   );
 }
 
@@ -132,13 +153,12 @@ export function SpecViewer({ topology, cards = {}, selected, onSelect }: SpecVie
  * what `@agora/schemas` made of each. The claim and the ruling on it are never shown apart —
  * a document printed without its verdict reads as vouched for, and Studio vouches for nothing.
  */
-function SpecPanel({ view }: { view: SpecView }) {
+function SpecPanel({ name, view }: { name: string; view: SpecView }) {
   if (isEmptyView(view)) {
     return (
-      <p className="studio-none">
-        <Identity>{view.identity}</Identity> advertises no specs that Studio was
-        given: discovery holds no manifest for it, and no agent card was read.
-      </p>
+      <NoDocuments title={`No documents from ${name}`}>
+        Discovery holds no manifest for it, and no agent card of its own was read.
+      </NoDocuments>
     );
   }
 
@@ -243,7 +263,7 @@ function ArtifactRow({
         <Verdict check={check} />
       </span>
       <Reasons check={check} />
-      <details open={open}>
+      <details className="studio-document" open={open}>
         <summary>
           <span className="studio-when-closed">Show the document</span>
           <span className="studio-when-open">Hide the document</span>

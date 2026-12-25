@@ -16,9 +16,12 @@ export interface AnalyticsProps {
   figures: Figures;
   connections?: readonly ConnectionRecord[];
   spans?: readonly ExchangeRecord[] | null;
+  /** How many of the messages listed failed or were refused, and how to see just those. */
+  failed?: number;
+  onFailed?: () => void;
 }
 
-export function Analytics({ figures, connections = [], spans }: AnalyticsProps) {
+export function Analytics({ figures, connections = [], spans, failed = 0, onFailed }: AnalyticsProps) {
   const { traffic, latency, cost } = figures;
   const withStatus = (status: string) =>
     connections.filter(({ health }) => health.status === status).length;
@@ -26,7 +29,6 @@ export function Analytics({ figures, connections = [], spans }: AnalyticsProps) 
   const unread = connections.length - up - down - degraded;
   const watched = up + down + degraded;
   const rate = traffic.ratePerSecond;
-  const failed = (spans ?? []).filter(({ status }) => status === 'failed' || status === 'refused').length;
   const times = (spans ?? []).flatMap((span) => durationMs(span) ?? []).slice(-40);
 
   return (
@@ -64,7 +66,11 @@ export function Analytics({ figures, connections = [], spans }: AnalyticsProps) 
                 ? `${Math.round(rate * 60)} a minute`
                 : `${rate.toFixed(1)} a second`}
         </span>
-        {failed > 0 ? <span className="studio-is-down">{failed} failed or refused</span> : null}
+        {failed > 0 ? (
+          <button type="button" className="studio-link studio-is-down" onClick={onFailed}>
+            {failed} failed or refused
+          </button>
+        ) : null}
       </Tile>
       <Tile
         name="Usual response"
@@ -77,10 +83,12 @@ export function Analytics({ figures, connections = [], spans }: AnalyticsProps) 
         <span>
           {cost.pricedCount > 0
             ? `budget units, about ${(cost.units / cost.pricedCount).toFixed(1)} a call`
-            : 'no priced calls'}
+            : cost.unpricedCount > 0
+              ? `${counted(cost.unpricedCount, 'call')}, none priced`
+              : 'no calls yet'}
         </span>
         {cost.estimatedCount > 0 ? <span>{cost.estimatedCount} estimated</span> : null}
-        {cost.unpricedCount > 0 ? <span>{cost.unpricedCount} without a price</span> : null}
+        {cost.pricedCount > 0 && cost.unpricedCount > 0 ? <span>{cost.unpricedCount} without a price</span> : null}
       </Tile>
     </section>
   );
