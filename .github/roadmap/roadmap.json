@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T07:30:48+00:00",
+  "updated": "2026-12-25T07:43:16+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -889,10 +889,10 @@
     {
       "id": "studio-demo-build",
       "title": "Studio gets a build script, a populated demo page and README screenshots",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "studio/package.json",
-      "note": "Five rounds scored 8, 9, 8, 8, 9, so it never passed twice running. The last review found every part of the done-when met and nothing major; its three small points are fixed. Try it with make studio-demo. Its looks belong to studio-wow.",
+      "note": "Accepted by the operator on 2026-12-25 after five rounds (8, 9, 8, 8, 9). make studio-demo serves Studio over a sample fabric; the shipped Studio still starts empty, and the gate opens both in a browser.",
       "target": 9,
       "wave": 6,
       "rounds": [
@@ -931,7 +931,8 @@
           "majors": 0,
           "note": "Every done-when clause is met. Three small points fixed: narrow windows, a missing test and a line of the README."
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T07:43:16+00:00"
     },
     {
       "id": "studio-wow",
@@ -1616,13 +1617,13 @@
     {
       "id": "agora-main",
       "status": "active",
-      "item": "grant-expiry",
+      "item": "studio-wow",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 3,
-      "updatedAt": "2026-12-25T07:30:48+00:00",
-      "summary": "Nothing is sent to a slow client after its grant ends, over HTTP/1.1 or HTTP/2; the third review is next. The Studio demo is up for the operator's review. Next: studio-wow."
+      "round": 0,
+      "updatedAt": "2026-12-25T07:43:16+00:00",
+      "summary": "The operator accepted the Studio demo. Studio's redesign (studio-wow) is starting while grant-expiry has its third review."
     }
   ]
 }
