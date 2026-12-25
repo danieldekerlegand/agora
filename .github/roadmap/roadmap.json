@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T07:01:34+00:00",
+  "updated": "2026-12-25T07:30:48+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1441,6 +1441,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "A slow reader still got the events that were queued when its grant ended. Fixed, with the missing tests."
+        },
+        {
+          "at": "2026-12-25T07:30:48+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Cowboy itself could still hold events past the end: up to 8 MB over HTTP/2, and one event over HTTP/1.1. Both closed and tested."
         }
       ]
     },
@@ -1613,9 +1620,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 2,
-      "updatedAt": "2026-12-25T07:01:34+00:00",
-      "summary": "A slow reader no longer receives queued events after its grant ends. The Studio demo has had its five rounds and is up for the operator's review. Next: finish grant-expiry, then studio-wow."
+      "round": 3,
+      "updatedAt": "2026-12-25T07:30:48+00:00",
+      "summary": "Nothing is sent to a slow client after its grant ends, over HTTP/1.1 or HTTP/2; the third review is next. The Studio demo is up for the operator's review. Next: studio-wow."
     }
   ]
 }

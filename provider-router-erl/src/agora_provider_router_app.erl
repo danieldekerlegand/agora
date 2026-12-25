@@ -16,6 +16,9 @@ start(_StartType, _StartArgs) ->
                 ?LISTENER,
                 [{port, apr:port()}],
                 #{env => #{dispatch => Dispatch},
+                  %% HTTP/2 would hold 8 MB of a stream for a slow client, and deliver it after
+                  %% the grant had ended. The subscribe handler waits instead.
+                  max_stream_buffer_size => 1,
                   middlewares => [apr_cors, cowboy_router, cowboy_handler]}),
     agora_provider_router_sup:start_link().
 

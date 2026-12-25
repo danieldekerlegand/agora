@@ -227,15 +227,15 @@ export const DECLARED_LAGS = {
       '(2026-12-25): a patch that says where everything on the held fold travels (§4.7) and defines ' +
       "§3.2's query and answer documents. Unlike the nine before it, it also reaches what agora " +
       "already ships. §5's `subscribe:world/` takes a whole KINP world id, which `grants/` refuses " +
-      "to mint because it contains a colon; " +
-      '§3.2 forbids ignoring a member of a query, and `registry/` ignores every one it does ' +
+      "to mint because it contains a colon; §5 refuses an ended grant on an `invoke` too, where the " +
+      'router checks no grant; §3.2 forbids ignoring a member of a query, and `registry/` ignores every one it does ' +
       "not know; §2.1's world patterns and §3.2's port comparison differ from `ports.ts` and its " +
       "Rust twin; and §4.5a's outcome names have a fixed place the asset route does not fill. Those " +
-      'four are defects to fix ahead of the pin, not fields to be silent about.',
+      'five are defects to fix ahead of the pin, not fields to be silent about.',
     until:
       'the seven folds are implemented or declared-absent where §7.1 lets them be, ' +
       'and 0.5.1…0.5.10 are read on the same terms: `grants/` mints whole world ids, ' +
-      "`registry/` answers §3.2's documents and refuses a member " +
+      "`invoke` refuses an ended grant, `registry/` answers §3.2's documents and refuses a member " +
       "it does not know, §2.1's world patterns and §3.2's port comparison hold in both path engines, " +
       "`fetch` names its outcome, and §4.7's carriers land with the §4 operands " +
       'they carry. The reader came first, so each ' +

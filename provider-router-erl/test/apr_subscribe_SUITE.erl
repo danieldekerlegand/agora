@@ -27,6 +27,7 @@
          a_quiet_stream_ends_when_its_grant_does/1,
          a_busy_stream_delivers_nothing_after_its_grant_ends/1,
          a_slow_reader_gets_no_backlog_after_its_grant_ends/1,
+         an_http2_client_gets_no_backlog_after_its_grant_ends/1,
          a_stream_whose_grant_ends_far_off_stays_open/1,
          redelivery_is_idempotent_and_arrival_order_is_irrelevant/1,
          a_dangling_asset_reference_is_tolerated_and_fetched_lazily/1,
@@ -49,6 +50,7 @@ all() ->
      a_quiet_stream_ends_when_its_grant_does,
      a_busy_stream_delivers_nothing_after_its_grant_ends,
      a_slow_reader_gets_no_backlog_after_its_grant_ends,
+     an_http2_client_gets_no_backlog_after_its_grant_ends,
      a_stream_whose_grant_ends_far_off_stays_open,
      redelivery_is_idempotent_and_arrival_order_is_irrelevant,
      a_dangling_asset_reference_is_tolerated_and_fetched_lazily,
@@ -202,7 +204,7 @@ the_grants_ceiling_is_enforced_on_the_stream(_Config) ->
 
 a_quiet_stream_ends_when_its_grant_does(_Config) ->
     Consumer = collector(0),
-    {ok, #{pid := Pid}} = apr_bus:subscribe(?WORLD, ends_in(400), #{deliver_to => Consumer}),
+    {ok, #{pid := Pid}} = apr_bus:subscribe(?WORLD, ends_in(2000), #{deliver_to => Consumer}),
     Id = publish_delta(?WORLD, 1),
     %% Nothing else is published: the end itself closes the stream.
     [Id, {closed, 'grant-ended'}] = await_ids(Consumer, 2),
@@ -216,9 +218,9 @@ a_busy_stream_delivers_nothing_after_its_grant_ends(_Config) ->
     Self = self(),
     Deliver = fun(#{kind := <<"closed">>, json := Json}) ->
                       Self ! {closed, apr_json:get(<<"reason">>, Json)};
-                 (#{id := Id}) -> Self ! {delivered, Id}, timer:sleep(600)
+                 (#{id := Id}) -> Self ! {delivered, Id}, timer:sleep(2300)
               end,
-    {ok, _} = apr_bus:subscribe(?WORLD, ends_in(300), #{deliver => Deliver}),
+    {ok, _} = apr_bus:subscribe(?WORLD, ends_in(2000), #{deliver => Deliver}),
     First = publish_delta(?WORLD, 1),
     _Second = publish_delta(?WORLD, 2),
     {delivered, First} = receive M1 -> M1 after 5000 -> timeout end,
@@ -226,18 +228,61 @@ a_busy_stream_delivers_nothing_after_its_grant_ends(_Config) ->
     ok.
 
 a_slow_reader_gets_no_backlog_after_its_grant_ends(Config) ->
-    %% The client reads nothing until the grant is over, so most events are still waiting in the
-    %% router. What the sockets already hold has been sent; the rest must not follow it.
-    Socket = open_stream(Config, subscribe_body(ends_in(1500))),
+    %% The client reads nothing until the grant is over, so events are still waiting in the
+    %% router. What it had begun to send may finish, but no other event may be sent.
+    Grant = ends_in(3000),
+    {ok, #{ends_at := EndsAt} = Parsed} = apr_grant:parse(Grant),
+    Socket = open_stream(Config, subscribe_body(Grant)),
     _ = read_until(Socket, <<"event: subscribed">>, <<>>),
-    Big = binary:copy(<<"x">>, 100000),
-    Total = 120,
-    _ = [{ok, 1} = publish(?WORLD, {obj, [{<<"n">>, N}, {<<"big">>, Big}]})
-         || N <- lists:seq(1, Total)],
-    timer:sleep(1700),
-    Read = read_until(Socket, <<"grant-ended">>, <<>>),
-    true = length(binary:matches(Read, <<"event: delta">>)) < Total,
+    1 = erlang:trace_pattern({ranch_tcp, send, 2}, true, []),
+    _ = erlang:trace(all, true, [call, timestamp]),
+    publish_big(4, 3000000),
+    timer:sleep(apr_grant:remaining(Parsed) + 1000),
+    ok = skip_until(Socket, <<"grant-ended">>, <<>>),
+    _ = erlang:trace(all, false, [call, timestamp]),
+    Sent = sends([]),
+    true = lists:any(fun({_At, Size}) -> Size > 1000000 end, Sent),
+    %% Half a second allows for a send being handed over just as the grant ends.
+    [] = [Send || {At, Size} = Send <- Sent, At > EndsAt + 500, Size > 1000],
     ok = gen_tcp:close(Socket),
+    ok.
+
+%% When each traced send began, in ms since the epoch, and its size.
+sends(Acc) ->
+    receive
+        {trace_ts, _Pid, call, {ranch_tcp, send, [_Socket, Data]}, {Mega, Sec, Micro}} ->
+            At = (Mega * 1000000 + Sec) * 1000 + Micro div 1000,
+            sends([{At, iolist_size(Data)} | Acc])
+    after 500 -> Acc
+    end.
+
+an_http2_client_gets_no_backlog_after_its_grant_ends(Config) ->
+    %% An HTTP/2 client can hold a stream back without the socket filling up.
+    Grant = ends_in(2000),
+    {ok, Parsed} = apr_grant:parse(Grant),
+    Body = iolist_to_binary(subscribe_body(Grant)),
+    {Headers, _} = cow_hpack:encode([{<<":method">>, <<"POST">>}, {<<":scheme">>, <<"http">>},
+                                     {<<":authority">>, <<"127.0.0.1">>},
+                                     {<<":path">>, <<"/v1/subscribe">>}]),
+    {ok, Socket} = gen_tcp:connect("127.0.0.1", ?config(port, Config),
+                                   [binary, {active, false}, {packet, raw}], 5000),
+    ok = gen_tcp:send(Socket, [<<"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n">>, cow_http2:settings(#{}),
+                               cow_http2:headers(1, nofin, Headers),
+                               cow_http2:data(1, fin, Body)]),
+    Head = read_until(Socket, <<"event: subscribed">>, <<>>),
+    publish_big(20, 100000),
+    timer:sleep(apr_grant:remaining(Parsed) + 300),
+    ok = gen_tcp:send(Socket, [cow_http2:window_update(16#3fffffff),
+                               cow_http2:window_update(1, 16#3fffffff)]),
+    Read = read_until(Socket, <<"grant-ended">>, Head),
+    %% Only the event that the client's window had cut short.
+    1 = length(binary:matches(Read, <<"event: delta">>)),
+    ok = gen_tcp:close(Socket),
+    ok.
+
+publish_big(Count, Size) ->
+    Big = binary:copy(<<"x">>, Size),
+    _ = [publish(?WORLD, {obj, [{<<"n">>, N}, {<<"big">>, Big}]}) || N <- lists:seq(1, Count)],
     ok.
 
 a_stream_whose_grant_ends_far_off_stays_open(_Config) ->
@@ -424,7 +469,7 @@ the_subscribe_endpoint_streams_server_sent_events(Config) ->
     ok = gen_tcp:close(Socket),
 
     %% A stream says why it closed when its grant ends.
-    Ending = open_stream(Config, subscribe_body(ends_in(500))),
+    Ending = open_stream(Config, subscribe_body(ends_in(2000))),
     Closed = read_until(Ending, <<"grant-ended">>, <<>>),
     true = binary:match(Closed, <<"event: closed">>) =/= nomatch,
     ok = gen_tcp:close(Ending),
@@ -575,4 +620,15 @@ read_until(Socket, Marker, Acc) ->
             end;
         _Found ->
             Acc
+    end.
+
+%% As `read_until/3', for more data than is worth keeping: only the end is held.
+skip_until(Socket, Marker, Tail) ->
+    case binary:match(Tail, Marker) of
+        nomatch ->
+            {ok, Data} = gen_tcp:recv(Socket, 0, 5000),
+            Keep = min(byte_size(Tail), byte_size(Marker)),
+            skip_until(Socket, Marker,
+                       <<(binary:part(Tail, byte_size(Tail), -Keep))/binary, Data/binary>>);
+        _Found -> ok
     end.

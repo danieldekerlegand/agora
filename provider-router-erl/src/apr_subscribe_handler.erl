@@ -81,17 +81,24 @@ stream(Ref, Topic, Req0, State) ->
 -spec info(term(), cowboy_req:req(), map()) ->
           {ok, cowboy_req:req(), map()} | {stop, cowboy_req:req(), map()}.
 info({kcb_event, _Ref, Envelope}, Req, #{grant := Grant} = State) ->
+    #{id := Id, kind := Kind, json := Json} = Envelope,
+    Frame = cow_sse:events([#{event => Kind, id => Id, data => apr_json:encode(Json)}]),
     %% A client that reads slowly leaves events waiting here, and the grant may end meanwhile.
     %% They are dropped then: the message that closes the stream is behind them.
+    %% Checked last, since encoding a large event takes time too.
+    ok = written(Req),
     case apr_grant:remaining(Grant) of
         0 -> ok;
-        _Left ->
-            #{id := Id, kind := Kind, json := Json} = Envelope,
-            ok = cowboy_req:stream_events(
-                   #{event => Kind, id => Id, data => apr_json:encode(Json)}, nofin, Req)
+        _Left -> ok = cowboy_req:stream_body(Frame, nofin, Req)
     end,
     {ok, Req, State};
-info({kcb_closed, Ref, Reason}, Req, State) ->
+info({kcb_closed, Ref, Why}, Req, #{grant := Grant} = State) ->
+    %% The grant may have ended after the subscription closed for another reason, and then that
+    %% is why the events before this message were dropped.
+    Reason = case apr_grant:remaining(Grant) of
+                 0 -> 'grant-ended';
+                 _Left -> Why
+             end,
     Closed = {obj, [{<<"subscription">>, Ref},
                     {<<"reason">>, atom_to_binary(Reason, utf8)}]},
     ok = cowboy_req:stream_events(
@@ -99,6 +106,13 @@ info({kcb_closed, Ref, Reason}, Req, State) ->
     {stop, Req, State};
 info(_Message, Req, State) ->
     {ok, Req, State}.
+
+%% Wait until everything sent so far has been written. Cowboy answers a send before it writes it,
+%% so the last one may still be stuck behind a slow client. An empty send puts nothing on the
+%% wire, and is answered once the one before it is done.
+written(#{pid := Pid} = Req) ->
+    ok = cowboy_req:cast({data, self(), nofin, <<>>}, Req),
+    receive {data_ack, Pid} -> ok end.
 
 -spec terminate(term(), cowboy_req:req(), map()) -> ok.
 terminate(_Reason, _Req, #{subscription := Ref}) ->
