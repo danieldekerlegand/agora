@@ -16,8 +16,12 @@
  * unconfigured Studio draws an empty stage.
  */
 import type { EdgeAnalytics } from './analytics.ts';
-import { counted, elapsed, took } from './format.ts';
+import { useState } from 'react';
+
+import type { ConnectionStatus } from './connection.ts';
+import { counted, elapsed, STATUS_WORDS, took } from './format.ts';
 import { uptimeOf, type ConnectionError, type ConnectionRecord } from './history.ts';
+import { Identity } from './Identity.tsx';
 import { StatusIcon } from './StatusIcon.tsx';
 
 export interface ConnectionsProps {
@@ -29,22 +33,68 @@ export interface ConnectionsProps {
   name?: (identity: string) => string;
 }
 
+/** Past this many, the table can be narrowed. */
+const MANY = 8;
+const STATUSES = ['down', 'degraded', 'up', 'unknown', 'unwatchable'] as const;
+/** What is listed first. The rest keep the order they were described in. */
+const URGENT = ['down', 'degraded', null] as const;
+
 export function Connections({
   connections,
   traffic = [],
   name = (identity) => identity,
 }: ConnectionsProps) {
   const busiest = Math.max(1, ...traffic.map((each) => each.traffic.count));
+  const [only, setOnly] = useState<ConnectionStatus | null>(null);
+  const [typed, setTyped] = useState('');
+  const count = (status: ConnectionStatus) =>
+    connections.filter(({ health }) => health.status === status).length;
+  const wanted = typed.trim().toLowerCase();
+  const matches = ({ from, to, health }: ConnectionRecord) =>
+    (only === null || count(only) === 0 || health.status === only) &&
+    [from, to, name(from), name(to)].some((text) => text.toLowerCase().includes(wanted));
+  const shown = URGENT.flatMap((urgent) =>
+    connections.filter((each) => (URGENT.find((s) => s === each.health.status) ?? null) === urgent),
+  ).filter(matches);
+  const unwatched =
+    connections.length > 0 && connections.every(({ health }) => health.unwatched === 'not-probed');
+
   return (
     <section className="studio-panel studio-health" id="studio-connections">
       <div className="studio-panel-head">
         <h2 id="studio-connection-health">Connections</h2>
         {connections.length > 0 ? (
           <p className="studio-note">
-            Status is what the called side answered. It does not say whether the near end is running.
+            {unwatched
+              ? 'Nothing is checking these yet. Pass Studio a monitor to see which of them answer.'
+              : 'Status is what the called side answered. It does not say whether the near end is running.'}
           </p>
         ) : null}
       </div>
+      {connections.length > MANY ? (
+        <div className="studio-filters">
+          <button type="button" aria-pressed={only === null} onClick={() => setOnly(null)}>
+            All {connections.length}
+          </button>
+          {STATUSES.filter((status) => count(status) > 0).map((status) => (
+            <button
+              key={status}
+              type="button"
+              aria-pressed={only === status}
+              onClick={() => setOnly(only === status ? null : status)}
+            >
+              <StatusIcon status={status} /> <span>{STATUS_WORDS[status]}</span> {count(status)}
+            </button>
+          ))}
+          <input
+            type="search"
+            aria-label="find a participant"
+            placeholder="Find a participant"
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+          />
+        </div>
+      ) : null}
       {connections.length === 0 ? (
         <p className="studio-none">no connections to watch</p>
       ) : (
@@ -58,7 +108,7 @@ export function Connections({
             <span>Usual response</span>
           </div>
           <ul aria-label="connection health">
-            {connections.map((connection) => (
+            {shown.map((connection) => (
               <li
                 key={connection.key}
                 className={`studio-connection studio-connection-${connection.health.status}`}
@@ -74,6 +124,9 @@ export function Connections({
               </li>
             ))}
           </ul>
+          {shown.length === 0 ? (
+            <p className="studio-none">No connection matches what you are looking for.</p>
+          ) : null}
         </div>
       )}
     </section>
@@ -129,7 +182,7 @@ function ConnectionRow({
             {health.unwatched !== 'by-design' ? (
               <span className="studio-hidden"> far end</span>
             ) : null}
-            <span className="status"> {health.status}</span>
+            <span className="status"> {STATUS_WORDS[health.status]}</span>
             <span className="studio-status-more">
               {probed !== undefined ? <span> at its {probed} address</span> : null}
               {hosted && health.unwatched === undefined ? (
@@ -138,7 +191,7 @@ function ConnectionRow({
               {held !== undefined ? (
                 <span className={uptime !== undefined ? 'uptime' : 'held'}> for {elapsed(held)}</span>
               ) : null}
-              {health.unwatched !== undefined && health.detail ? <span> {health.detail}</span> : null}
+              {health.unwatched !== undefined && health.unwatched !== 'not-probed' && health.detail ? <span> {health.detail}</span> : null}
             </span>
           </span>
         </span>
@@ -169,7 +222,7 @@ function ConnectionRow({
         <ul className="studio-errors" aria-label="recent failures">
           {errors.map((error, index) => (
             <li key={index}>
-              <ErrorRow error={error} />
+              <ErrorRow error={error} now={health.status} />
             </li>
           ))}
         </ul>
@@ -181,10 +234,13 @@ function ConnectionRow({
 /** One end of a connection: its name, and its identity under that where the two differ. */
 function End({ identity, name }: { identity: string; name: (identity: string) => string }) {
   const called = name(identity);
-  if (called === identity) return <span className="identity">{identity}</span>;
+  if (called === identity) return <Identity>{identity}</Identity>;
   return (
     <>
-      <span className="label">{called}</span> <span className="identity">{identity}</span>
+      <span className="label" title={called}>
+        {called}
+      </span>{' '}
+      <Identity>{identity}</Identity>
     </>
   );
 }
@@ -209,10 +265,11 @@ export function Bar({ share }: { share: number }) {
 }
 
 /** One failure, in the far end's words — with how many readings in a row have said it. */
-function ErrorRow({ error }: { error: ConnectionError }) {
+function ErrorRow({ error, now }: { error: ConnectionError; now: ConnectionStatus }) {
   return (
     <>
-      <span className="error-status">{error.status}:</span>{' '}
+      <span className="error-status">{error.status === now ? '' : 'Earlier, '}
+        {error.status}:</span>{' '}
       <span className="error-detail">{error.detail}</span>
       {error.count > 1 ? (
         <span className="error-count" title={`${counted(error.count, 'reading')} said so`}>

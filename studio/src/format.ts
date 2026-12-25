@@ -1,5 +1,6 @@
 /** How names, times and durations read on the page. */
 import { labelOf } from './backbone.ts';
+import type { ConnectionStatus } from './connection.ts';
 import type { Topology } from './topology.ts';
 
 /** What to call each participant: its label, or its identity where nobody gave it one. */
@@ -7,6 +8,15 @@ export function namesIn({ nodes }: Pick<Topology, 'nodes'>): (identity: string) 
   const names = new Map(nodes.map((node) => [node.identity, labelOf(node)]));
   return (identity) => names.get(identity) ?? identity;
 }
+
+/** What each status is called, wherever it is shown. */
+export const STATUS_WORDS: Record<ConnectionStatus, string> = {
+  up: 'up',
+  degraded: 'degraded',
+  down: 'down',
+  unknown: 'not watched',
+  unwatchable: 'unwatchable',
+};
 
 /** A duration a human reads at a glance. Coarse on purpose: uptime is not a stopwatch. */
 export function elapsed(ms: number): string {

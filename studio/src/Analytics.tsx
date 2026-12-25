@@ -34,8 +34,16 @@ export function Analytics({ figures, connections = [], spans }: AnalyticsProps) 
         value={connections.length > 0 ? `${up} of ${connections.length}` : '–'}
       >
         {connections.length === 0 ? <span>none seen yet</span> : null}
-        {down > 0 ? <strong className="studio-is-down">{down} down</strong> : null}
-        {degraded > 0 ? <strong className="studio-is-degraded">{degraded} degraded</strong> : null}
+        {down > 0 ? (
+          <a className="studio-is-down" href="#studio-connections">
+            {down} down
+          </a>
+        ) : null}
+        {degraded > 0 ? (
+          <a className="studio-is-degraded" href="#studio-connections">
+            {degraded} degraded
+          </a>
+        ) : null}
         {unread > 0 ? <span>{unread} not watched</span> : null}
         {connections.length > 0 && up === connections.length ? <span>all answering</span> : null}
       </Tile>
@@ -60,7 +68,7 @@ export function Analytics({ figures, connections = [], spans }: AnalyticsProps) 
       <Tile name="Spend" value={cost.pricedCount > 0 ? cost.units.toLocaleString() : '–'}>
         <span>
           {cost.pricedCount > 0
-            ? `budget units over ${counted(cost.pricedCount, 'call')}`
+            ? `budget units, about ${(cost.units / cost.pricedCount).toFixed(1)} a call`
             : 'no priced calls'}
         </span>
         {cost.estimatedCount > 0 ? <span>{cost.estimatedCount} estimated</span> : null}
@@ -99,9 +107,12 @@ function Sparkline({ values }: { values: readonly number[] }) {
     return `${x.toFixed(1)},${(34 - (value / top) * 30).toFixed(1)}`;
   });
   return (
-    <svg className="studio-sparkline" viewBox="0 0 100 36" aria-hidden="true">
-      <polyline points={points.join(' ')} />
-    </svg>
+    <span className="studio-sparkline" aria-hidden="true">
+      <svg viewBox="0 0 100 36">
+        <polyline points={points.join(' ')} />
+      </svg>
+      last {values.length}
+    </span>
   );
 }
 

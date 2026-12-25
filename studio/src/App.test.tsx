@@ -85,14 +85,14 @@ describe('studio shell', () => {
   it('wears the theme that is picked, and the system one until then', () => {
     const { unmount } = render(<App />);
     const theme = () => document.documentElement.dataset.theme;
-    const pick = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Theme' });
+    const pick = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
     expect(theme()).toBeUndefined();
-    fireEvent.change(pick(), { target: { value: 'dark' } });
+    fireEvent.click(pick('Dark'));
     expect(theme()).toBe('dark');
     unmount();
     render(<App />);
-    expect(pick().value).toBe('dark');
-    fireEvent.change(pick(), { target: { value: 'system' } });
+    expect(pick('Dark').checked).toBe(true);
+    fireEvent.click(pick('Same as the system'));
     expect(theme()).toBeUndefined();
   });
 

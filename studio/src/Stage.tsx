@@ -26,6 +26,8 @@ import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import { analyticsOf } from './analytics.ts';
 import { Analytics, Capabilities } from './Analytics.tsx';
 import { Connections } from './Connections.tsx';
+import { CopyButton } from './CopyButton.tsx';
+import { Json } from './Json.tsx';
 import { MessageViewer } from './MessageViewer.tsx';
 import { SpecViewer } from './SpecViewer.tsx';
 import { TopologyGraph } from './TopologyGraph.tsx';
@@ -34,6 +36,7 @@ import { STUDIO_CONFIG_FORMAT } from './config.ts';
 import { unwatchedConnections } from './connection.ts';
 import { namesIn } from './format.ts';
 import { trackConnections, type ConnectionRecord } from './history.ts';
+import { messagesOnTopology, wholeCall, type TopologyMessage } from './messages.ts';
 import { topologyOf, type Topology } from './topology.ts';
 
 export interface StageProps {
@@ -61,7 +64,18 @@ export interface StageProps {
 
 export function Stage({ backbone, topology, connections, cards = {}, spans = [] }: StageProps) {
   const graph = useMemo(() => graphOf(backbone, topology), [backbone, topology]);
+  // One thing at a time: a participant, or a message and the call it was part of.
   const [selected, setSelected] = useState<string | null>(null);
+  const [message, setMessage] = useState<TopologyMessage | null>(null);
+  const call = message ? wholeCall(message, messagesOnTopology(spans, graph).messages) : [];
+  const selectParticipant = (identity: string | null) => {
+    setSelected(identity);
+    setMessage(null);
+  };
+  const selectMessage = (next: TopologyMessage | null) => {
+    setMessage(next);
+    if (next) setSelected(null);
+  };
 
   if (graph.nodes.length === 0 && graph.edges.length === 0) {
     return (
@@ -78,7 +92,12 @@ export function Stage({ backbone, topology, connections, cards = {}, spans = [] 
           Studio draws the fabric you describe to it, and ships with none of its own. Put your
           participants in a config and embed it in this page:
         </p>
-        <pre tabIndex={0}>{SAMPLE_CONFIG}</pre>
+        <div className="studio-code">
+          <CopyButton text={SAMPLE_CONFIG} what="the sample config" />
+          <pre tabIndex={0}>
+            <Json text={SAMPLE_CONFIG} />
+          </pre>
+        </div>
       </div>
     );
   }
@@ -88,24 +107,31 @@ export function Stage({ backbone, topology, connections, cards = {}, spans = [] 
   return (
     <>
       <Analytics figures={figures} connections={watching} spans={spans} />
-      <div className="studio-columns-2 studio-live">
+      <div className={graph.nodes.length > MANY ? 'studio-live studio-live-tall' : 'studio-live'}>
         <TopologyGraph
           topology={graph}
           connections={watching}
           spans={spans}
+          call={call}
           selected={selected}
-          onSelect={setSelected}
+          onSelect={selectParticipant}
         />
-        <MessageViewer topology={graph} spans={spans} />
+        <MessageViewer
+          topology={graph}
+          spans={spans}
+          selected={message}
+          onSelect={selectMessage}
+        />
       </div>
-      <div className="studio-columns-2 studio-detail">
-        <Connections connections={watching} traffic={figures.edges} name={namesIn(graph)} />
-        <Capabilities usage={figures.capabilities} calls={figures.traffic.count} />
-      </div>
-      <SpecViewer topology={graph} cards={cards} selected={selected} onSelect={setSelected} />
+      <Connections connections={watching} traffic={figures.edges} name={namesIn(graph)} />
+      <Capabilities usage={figures.capabilities} calls={figures.traffic.count} />
+      <SpecViewer topology={graph} cards={cards} selected={selected} onSelect={selectParticipant} />
     </>
   );
 }
+
+/** Past this many participants the map is given more of the page. */
+const MANY = 12;
 
 /** The smallest config that draws something. */
 const SAMPLE_CONFIG = `<script type="application/json" id="studio-config">

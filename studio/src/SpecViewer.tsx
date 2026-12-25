@@ -26,6 +26,10 @@
  */
 import { useState } from 'react';
 
+import { CopyButton } from './CopyButton.tsx';
+import { Identity } from './Identity.tsx';
+import { Json } from './Json.tsx';
+
 import { labelOf } from './backbone.ts';
 import { checkView, type ArtifactCheck, type ContractCheck } from './checks.ts';
 import {
@@ -37,6 +41,16 @@ import {
   type SpecView,
 } from './specs.ts';
 import type { Topology } from './topology.ts';
+
+/** What each contract is for. Its initials alone say nothing to a newcomer. */
+const CONTRACTS: Record<SpecAdvertisement['spec'], string> = {
+  kinp: 'Identity and names',
+  kgp: 'Knowledge exchange',
+  kcb: 'Capability bus',
+  kmi: 'Media interchange',
+  kcs: 'Conformance scenarios',
+  kft: 'Fine-tuning',
+};
 
 export interface SpecViewerProps {
   /** The fabric to pick a participant from — the same graph everything else on the stage draws. */
@@ -102,7 +116,7 @@ function SpecPanel({ view }: { view: SpecView }) {
   if (isEmptyView(view)) {
     return (
       <p className="studio-none">
-        <span className="identity">{view.identity}</span> advertises no specs that Studio was
+        <Identity>{view.identity}</Identity> advertises no specs that Studio was
         given: discovery holds no manifest for it, and no agent card was read.
       </p>
     );
@@ -158,25 +172,20 @@ function SpecPanel({ view }: { view: SpecView }) {
  * A contract advertised without a version (usually KMI) shows the blank it actually has.
  */
 function ContractRow({ contract, check }: { contract: SpecAdvertisement; check: ContractCheck | undefined }) {
+  const { spec, declared, pinned, evidence } = contract;
   return (
     <>
       <span className="studio-spec-line">
-        <span className="spec">{contract.spec}</span>
+        <span className="spec">{spec}</span>
+        <span className="studio-contract-name">{CONTRACTS[spec]}</span>
         <Verdict check={check} />
-        <span className="studio-versions">
-          {contract.declared ? `advertises ${contract.declared}` : 'version unstated'}
-          {contract.pinned
-            ? ` · this build speaks ${contract.pinned}`
-            : ' · this build pins no version'}
-        </span>
       </span>
-      <Ruling check={check} />
-      <span className="evidence" title={contract.evidence.join('\n')}>
-        {' '}
-        Stated at {contract.evidence[0]}
-        {contract.evidence.length > 1 ? ` and ${contract.evidence.length - 1} more` : ''}
-        <span className="studio-hidden"> {contract.evidence.slice(1).join(' · ')}</span>
-      </span>
+      <p className="studio-versions">
+        {declared ? `It says version ${declared}. ` : 'It does not say which version. '}
+        {pinned ? `This build speaks ${pinned}.` : 'This build speaks no version of it.'}
+      </p>
+      <Reasons check={check} />
+      <Details check={check} at={evidence} />
     </>
   );
 }
@@ -193,26 +202,37 @@ function ContractRow({ contract, check }: { contract: SpecAdvertisement; check: 
  * the ruling has the bytes it was reached from, right there, to check it against.
  */
 function ArtifactRow({ artifact, check }: { artifact: SpecArtifact; check: ArtifactCheck | undefined }) {
+  const text = show(artifact.document);
   return (
     <>
       <span className="studio-spec-line">
-        <span className="kind">{artifact.kind}</span>
+        <span className="kind">{KINDS[artifact.kind]}</span>
         <Verdict check={check} />
-        <span className="studio-versions">
-          {artifact.source === 'served' ? 'served by the participant' : 'indexed by discovery'}
-        </span>
       </span>
-      <Ruling check={check} />
+      <p className="studio-versions">
+        {artifact.source === 'served'
+          ? 'Served by the participant itself.'
+          : 'The copy indexed by discovery, or given in your config.'}
+      </p>
+      <Reasons check={check} />
       <details>
         <summary>Show the document</summary>
-        <p className="evidence">{artifact.at}</p>
-        <pre className="document" tabIndex={0}>
-          {show(artifact.document)}
-        </pre>
+        <div className="studio-code">
+          <CopyButton text={text} what={`the ${KINDS[artifact.kind].toLowerCase()}`} />
+          <pre className="document" tabIndex={0}>
+            <Json text={text} />
+          </pre>
+        </div>
       </details>
+      <Details check={check} at={[artifact.at]} />
     </>
   );
 }
+
+const KINDS: Record<SpecArtifact['kind'], string> = {
+  'agent-card': 'Agent card',
+  'kcb-manifest': 'Capability manifest',
+};
 
 /**
  * What the schemas package concluded, and why.
@@ -222,19 +242,36 @@ function ArtifactRow({ artifact, check }: { artifact: SpecArtifact; check: Artif
  * that ruled is named too, because the rule lives in `@agora/schemas` and a reader is entitled
  * to go read the rule rather than take this panel's word for it.
  */
-function Ruling({ check }: { check: ContractCheck | ArtifactCheck | undefined }) {
-  if (!check) return null;
+function Reasons({ check }: { check: Check | undefined }) {
+  // With no version stated there is nothing to add to the line above it.
+  if (!check || (check.verdict === 'unjudged' && !('declared' in check))) return null;
+  return check.reasons.length > 0 ? <p className="reason">{check.reasons.join('; ')}</p> : null;
+}
+
+/** Where it was read and which rule was applied, for whoever wants to check the check. */
+function Details({ check, at }: { check: Check | undefined; at: readonly string[] }) {
   return (
-    <span className="studio-ruling">
-      {check.reasons.length > 0 ? <span className="reason"> {check.reasons.join('; ')}</span> : null}
-      <span className="checker"> Checked by {check.by}</span>
-    </span>
+    <details className="studio-details">
+      <summary>Details</summary>
+      <p className="checker">Checked by {check?.by}</p>
+      {at.map((path) => (
+        <p key={path} className="evidence">
+          {path}
+        </p>
+      ))}
+    </details>
   );
 }
 
-function Verdict({ check }: { check: ContractCheck | ArtifactCheck | undefined }) {
-  return check ? <span className={`verdict ${check.verdict}`}>{check.verdict}</span> : null;
+function Verdict({ check }: { check: Check | undefined }) {
+  if (!check) return null;
+  const { verdict } = check;
+  return (
+    <span className={`verdict ${verdict}`}>{verdict === 'unjudged' ? 'not checked' : verdict}</span>
+  );
 }
+
+type Check = ContractCheck | ArtifactCheck;
 
 /** A document as text. Anything JSON cannot carry is shown as what it is, not as an empty box. */
 function show(document: unknown): string {

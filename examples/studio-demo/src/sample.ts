@@ -27,8 +27,8 @@ function wobble(seed: string, n: number): number {
   return (hash % 97) / 96;
 }
 
-/** How many exchanges go by between looks at the fabric. */
-export const PER_LOOK = 5;
+/** How many exchanges go by between looks at the fabric. They are the steps of one call. */
+export const PER_LOOK = 4;
 
 /** One peer drops out for a few looks and then comes back. */
 const isDown = (identity: string, look: number): boolean =>
@@ -44,8 +44,9 @@ export function probeAt(look: number): ConnectionProbe {
 
 /** The `n`th exchange on the fabric, ending at `now`. Nothing is sent to a peer that is down. */
 export function exchangeAt(n: number, now: number): Exchange {
-  const up = served.filter(({ to }) => !isDown(to, Math.floor(n / PER_LOOK)));
-  const link = up[n % up.length];
+  const look = Math.floor(n / PER_LOOK);
+  const up = served.filter(({ to }) => !isDown(to, look));
+  const link = up[(n % PER_LOOK) % up.length];
   if (!link) throw new Error('studio-demo: the sample config has no connection to show');
   const took = Math.round(20 + 160 * wobble(link.to, n));
   return {
@@ -59,7 +60,7 @@ export function exchangeAt(n: number, now: number): Exchange {
     started_at: new Date(now - took).toISOString(),
     ended_at: new Date(now).toISOString(),
     refs: [],
-    trace: { trace_id: `sample-${n}` },
+    trace: { trace_id: `sample-${look}` },
     defects: [],
   };
 }

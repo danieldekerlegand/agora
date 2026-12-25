@@ -44,6 +44,20 @@ describe('layoutOf', () => {
     expect(layoutOf(fabric('a>b b>c c>d'), 300).width).toBeGreaterThan(4 * 172);
   });
 
+  it('gives lines that share the side of a card a place each, in the order they go', () => {
+    const { routes } = layoutOf(fabric('a>b a>c a>d'), 900);
+    const starts = routes.map((route) => pointAlong(route, 0).y);
+    const ends = routes.map((route) => pointAlong(route, 1).y);
+    const byEnd = [0, 1, 2].sort((a, b) => ends[a]! - ends[b]!);
+    expect(new Set(starts).size).toBe(3);
+    expect([...starts].sort((a, b) => a - b)).toEqual(byEnd.map((at) => starts[at]));
+  });
+
+  it('fits more in when it is asked to', () => {
+    const wide = fabric('a>b a>c a>d a>e a>f a>g');
+    expect(layoutOf(wide, 900, true).height).toBeLessThan(layoutOf(wide, 900).height * 0.6);
+  });
+
   it('draws nothing for an empty fabric', () => {
     expect(layoutOf(fabric(''), 900).routes).toEqual([]);
   });
@@ -54,8 +68,13 @@ describe('pointAlong', () => {
     const { card, cards, routes } = layoutOf(fabric('a>b b>c a>c'), 900);
     const [from, to] = [cards.get('a')!, cards.get('c')!];
     const route = routes[2]!;
-    expect(pointAlong(route, 0)).toEqual({ x: from.x + card.width, y: from.y + card.height / 2 });
-    expect(pointAlong(route, 1)).toEqual({ x: to.x, y: to.y + card.height / 2 });
+    const [start, end] = [pointAlong(route, 0), pointAlong(route, 1)];
+    expect(start.x).toBeCloseTo(from.x + card.width);
+    expect(end.x).toBeCloseTo(to.x);
+    for (const [point, corner] of [[start, from], [end, to]] as const) {
+      expect(point.y).toBeGreaterThan(corner.y);
+      expect(point.y).toBeLessThan(corner.y + card.height);
+    }
     expect(pointAlong(route, 0.5).x).toBeGreaterThan(from.x + card.width);
   });
 });

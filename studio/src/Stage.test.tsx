@@ -65,4 +65,42 @@ describe('a configured stage', () => {
     fireEvent.click(alpha!);
     expect(screen.queryByRole('region', { name: 'selected participant' })).toBeNull();
   });
+
+  it('follows a whole call across the map from any message in it', () => {
+    const step = (id: string, caller: string, callee: string, second: number) => ({
+      caller,
+      callee,
+      status: 'ok' as const,
+      started_at: `2026-08-21T19:00:0${second}.000Z`,
+      ended_at: `2026-08-21T19:00:0${second}.040Z`,
+      refs: [],
+      defects: [],
+      trace: { trace_id: id },
+    });
+    const fabric = backboneOf({
+      participants: ['a', 'b', 'c'].map((identity) => ({ identity })),
+      connections: [
+        { from: 'a', to: 'b' },
+        { from: 'b', to: 'c' },
+        { from: 'a', to: 'c' },
+      ],
+    });
+    // Listed out of order, with another request's message among them.
+    const spans = [step('one', 'b', 'c', 2), step('two', 'a', 'c', 1), step('one', 'a', 'b', 0)];
+    render(<Stage backbone={fabric} spans={spans} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^b → c/ }));
+    const steps = within(screen.getByRole('list', { name: 'the whole call' }));
+    expect(steps.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      '1 a → b 40 ms',
+      '2 b → c 40 ms',
+    ]);
+    const labels = () => [...document.querySelectorAll('.studio-line-step')].map((e) => e.textContent);
+    expect(labels()).toEqual(['1 · 40 ms', '2 · 40 ms']);
+
+    // Picking a participant puts the call away.
+    fireEvent.click(screen.getByRole('button', { name: /^c, not watched/ }));
+    expect(labels()).toEqual([]);
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
 });

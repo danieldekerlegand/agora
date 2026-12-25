@@ -89,13 +89,14 @@ keeps them examples, which is that with no config Studio is still empty.
 | `src/backbone.ts` | the runtime picture — participants, connections, and the normalizer over whatever the caller handed in (defaults to empty) |
 | `src/Stage.tsx` | what the stage shows: the empty first-run state, else the graph (discovery's answer when there is one, else the configured cast projected into the same shape): the headline numbers, the map beside the messages, the connections, and the documents. Holds which participant is selected |
 | `src/TopologyGraph.tsx` | the map: a card for each participant, a line for each connection coloured by its health, messages moving along the lines, and what is known about the selected participant. The same connections are listed in words for screen readers |
+| `src/Problems.tsx` | what went wrong while reading, and what to do about it |
 | `src/layout.ts` | where the map puts each card, and the path of each line between them |
 | `src/connection.ts` | per-connection health: where a *peer* dials each link, the probe seam, and the status one observation implies (`up` / `degraded` / `down` / `unknown` / `unwatchable`) |
 | `src/history.ts` | the connection log — the pure fold that turns a sequence of passes into uptime and a bounded list of recent failures |
 | `src/useConnections.ts` | `useConnections` — one monitoring pass per graph, folded into that log; the health half of the churn seam |
 | `src/Connections.tsx` | the connections table: one row each, with its status, how long it has held it, what crossed it and what the far end said when it broke |
 | `src/messages.ts` | emitted exchange telemetry projected onto the topology's already-known connections — a span is drawable only when both its ends identify an edge, and an unknown participant is omitted rather than invented |
-| `src/MessageViewer.tsx` | the message list, newest first, which holds still while it is pointed at; the inspector; and the animator the map plays messages with |
+| `src/MessageViewer.tsx` | the message list, newest first, which holds still while it is pointed at; the inspector, with the other steps of the same call; and the animator the map plays messages with |
 | `src/analytics.ts` | the analytics folds over the same spans — cost, latency (min/max/mean/p50/p95), traffic and capability usage |
 | `src/Analytics.tsx` | the headline numbers and the calls to each capability; `spans` is a prop, so no spans means tiles that say so rather than wrong ones |
 | `src/specs.ts` | the spec reading: which koine contracts a participant advertises, read off its own AgentCard / KCB manifest and cited to the path in it that says so |
@@ -104,7 +105,8 @@ keeps them examples, which is that with no config Studio is still empty.
 | `src/App.css` | every style, over one set of colours for light and one for dark |
 | `src/ThemeSwitch.tsx` | picks light, dark or the system's choice, and remembers it |
 | `src/StatusIcon.tsx` | a shape for each status, so none is told by colour alone |
-| `src/format.ts` | how names, times and durations read |
+| `src/format.ts` | how names, times, statuses and durations read |
+| `src/Identity.tsx`, `src/Json.tsx`, `src/CopyButton.tsx` | an identity cut in the middle, coloured JSON, and copying it |
 | `src/useTopology.ts` | `useTopology` — one pass over the lookup surfaces per snapshot, re-run when the host's query moves or it calls `refresh()`; this is the churn seam |
 | `src/index.ts` | the package surface (source-first — nothing is emitted) |
 | `src/main.tsx` | the browser entry point (`npm run dev -w @agora/studio`) — reads the page's embedded config, if it has one |

@@ -11,7 +11,7 @@
 import { createRegistry } from '@agora/registry';
 import type { ResolvedIdentity } from '@agora/resolver';
 import { SPEC_VERSIONS, type CapabilityManifest } from '@agora/schemas';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from './App.tsx';
@@ -163,8 +163,8 @@ describe('a connection nobody watched', () => {
     render(<Stage backbone={EMPTY_BACKBONE} topology={fabric()} />);
 
     const [link] = rows();
-    expect(link).toContain('unknown');
-    expect(link).toContain('not probed');
+    expect(link).toContain('not watched');
+    expect(screen.getByText(/nothing is checking these yet/i)).toBeTruthy();
     expect(link).not.toContain('up ');
   });
 });
@@ -191,8 +191,34 @@ describe('a far end watched some other way, or not meant to be', () => {
   it('says a peer is unwatchable by design, of nobody’s far end', async () => {
     const link = await panelFor({ expected: 'unwatchable' });
     expect(link).toContain('unwatchable by design');
-    expect(link).not.toContain('unknown');
+    expect(link).not.toContain('not watched');
     expect(link).not.toContain('far end');
+  });
+});
+
+describe('a table too long to read at once', () => {
+  it('lists what is wrong first, and narrows to a status or a name', async () => {
+    const peers = Array.from({ length: 10 }, (_, at) => ({ identity: `sample:agent:peer-${at}` }));
+    const graph = topologyOf({
+      observed: {
+        participants: peers.map((peer) => ({ ...peer, endpoints: { a2a: 'https://peer.example' } })),
+        connections: peers.slice(1).map(({ identity }) => ({ from: peers[0]!.identity, to: identity })),
+      },
+    });
+    const pass = await monitorConnections(graph, {
+      probe: ({ identity }) => ({ answered: !/[57]$/.test(identity), status: 200 }),
+    });
+    render(<Connections connections={trackConnections(null, pass)} />);
+    const ends = () => rows().map((row) => /peer-0 → sample:agent:peer-(\d)/.exec(row)?.[1]).join('');
+    expect(ends()).toMatch(/^57/);
+    expect(ends()).toHaveLength(9);
+
+    fireEvent.click(screen.getByRole('button', { name: 'down 2' }));
+    expect(ends()).toBe('57');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'PEER-7' } });
+    expect(ends()).toBe('7');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'nobody' } });
+    expect(screen.getByText(/no connection matches/i)).toBeTruthy();
   });
 });
 
@@ -346,7 +372,7 @@ describe('the panel follows the statuses as they change', () => {
     const { rerender } = render(app(knowing));
     await waitFor(() => expect(rows()[0]).toContain('far end up'));
     rerender(app(failing));
-    await waitFor(() => expect(rows()[0]).toContain('far end unknown'));
+    await waitFor(() => expect(rows()[0]).toContain('far end not watched'));
     expect(document.querySelectorAll('.studio-errors li')).toHaveLength(0);
   });
 

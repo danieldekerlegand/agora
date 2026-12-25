@@ -5,7 +5,7 @@
  * second observability plane. A span is drawable only when its caller and provider identify the
  * two ends of an edge in the current topology; unknown participants are intentionally omitted.
  */
-import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
+import { correlationOf, type ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 
 import type { Topology, TopologyEdge } from './topology.ts';
 
@@ -13,6 +13,38 @@ import type { Topology, TopologyEdge } from './topology.ts';
 export interface TopologyMessage {
   span: ExchangeRecord;
   edge: TopologyEdge;
+}
+
+/**
+ * What tells one message from another, however often the host reads its records afresh. Several
+ * calls made for one request share a trace and a parent, so the trace alone does not.
+ */
+export function messageId(span: ExchangeRecord): string | undefined {
+  const trace = correlationOf(span);
+  if (trace === undefined) return undefined;
+  const { caller, callee, capability, started_at: startedAt } = span;
+  return JSON.stringify([trace, caller, callee, capability?.name, startedAt]);
+}
+
+/** Whether two readings are of one message. */
+export function isSameMessage(a: TopologyMessage, b: TopologyMessage | null | undefined): boolean {
+  if (!b) return false;
+  const id = messageId(a.span);
+  return a.span === b.span || (id !== undefined && id === messageId(b.span));
+}
+
+/** Every message made for the same request as this one, in the order they started. */
+export function wholeCall(
+  message: TopologyMessage,
+  among: readonly TopologyMessage[],
+): readonly TopologyMessage[] {
+  const trace = message.span.trace?.trace_id;
+  const steps = among.filter(
+    (each) => trace !== undefined && each.span.trace?.trace_id === trace,
+  );
+  if (!steps.some((each) => isSameMessage(each, message))) steps.push(message);
+  const start = ({ span }: TopologyMessage) => Date.parse(span.started_at ?? '') || 0;
+  return steps.sort((a, b) => start(a) - start(b));
 }
 
 /** The projected messages and the number of telemetry records with no drawable edge. */

@@ -1659,9 +1659,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-25T08:03:57+00:00",
-      "summary": "Studio has a new look: a live map, a message list, themes and navigation. A blind judge is comparing it with the old one."
+      "round": 2,
+      "updatedAt": "2026-12-25T08:17:16+00:00",
+      "summary": "Studio round 2: whole-call view, problems first, full map; blind review running"
     }
   ]
 }

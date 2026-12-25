@@ -21,6 +21,7 @@ import { SPEC_VERSIONS } from '@agora/schemas';
 
 import './App.css';
 import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
+import { Problems } from './Problems.tsx';
 import { Stage } from './Stage.tsx';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 import { backboneOf, type Backbone } from './backbone.ts';
@@ -130,23 +131,7 @@ export function App({
       </header>
 
       <main className="studio-stage" aria-label="studio stage">
-        {[problem, unwatchable].map((each) =>
-          each ? (
-            <p key={each} className="studio-alert" role="alert">
-              {each}
-            </p>
-          ) : null,
-        )}
-        {problems.length > 0 ? (
-          <section className="studio-alert" aria-label="config problems">
-            <h2>Some of your config was not read</h2>
-            <ul>
-              {problems.map((each) => (
-                <li key={each}>{each}</li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+        <Problems discovery={problem} watching={unwatchable} config={problems} />
         <Stage backbone={fabric} topology={topology} connections={connections} cards={cards} spans={spans} />
       </main>
 

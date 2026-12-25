@@ -58,7 +58,7 @@ describe('the spec viewer', () => {
 
     expect(listed()).toEqual(['kinp', 'kcb', 'kmi']);
     const panel = screen.getByRole('region', { name: 'spec viewer' });
-    expect(panel.textContent).toContain(`this build speaks ${SPEC_VERSIONS.kcb}`);
+    expect(panel.textContent).toContain(`This build speaks ${SPEC_VERSIONS.kcb}`);
     expect(panel.textContent).toContain('manifest.capabilities[0].inputs[0].plane');
   });
 
@@ -76,8 +76,8 @@ describe('the spec viewer', () => {
 
     const documents = within(screen.getByRole('list', { name: 'advertised documents' }));
     const [document] = documents.getAllByRole('listitem');
-    expect(document?.textContent).toContain('kcb-manifest');
-    expect(document?.textContent).toContain('indexed');
+    expect(document?.textContent).toContain('Capability manifest');
+    expect(document?.textContent).toContain('indexed by discovery');
     expect(document?.querySelector('.document')?.textContent).toBe(
       JSON.stringify(LIBRARIAN, null, 2),
     );
@@ -132,7 +132,7 @@ describe('the spec viewer', () => {
     expect(panel.textContent).toContain('9.9.9 is not readable by this build');
   });
 
-  it('says unjudged where no rule exists, rather than passing the claim quietly', async () => {
+  it('says it was not checked where no rule exists, rather than passing the claim quietly', async () => {
     render(<SpecViewer topology={await graph(LIBRARIAN)} />);
 
     const contracts = within(
@@ -147,14 +147,16 @@ describe('the spec viewer', () => {
 
     // KCB is stamped and this build has a rule for it; KINP and KGP are advertised without a
     // version, and nothing is claimed about what was never stated.
-    expect(verdicts).toEqual({ kinp: 'unjudged', kgp: 'unjudged', kcb: 'valid' });
+    expect(verdicts).toEqual({ kinp: 'not checked', kgp: 'not checked', kcb: 'valid' });
   });
 
-  it('reads specs and never drives them: no button, no link, on any of it', async () => {
+  it('reads specs and never drives them: it can be copied, and nothing else', async () => {
     render(<SpecViewer topology={await graph(RENDERER, LIBRARIAN)} />);
 
     const panel = screen.getByRole('region', { name: 'spec viewer' });
-    expect(within(panel).queryAllByRole('button')).toEqual([]);
+    for (const button of within(panel).queryAllByRole('button')) {
+      expect(button.getAttribute('aria-label')).toMatch(/^Copy the /);
+    }
     expect(within(panel).queryAllByRole('link')).toEqual([]);
   });
 

@@ -6,8 +6,11 @@
  */
 import type { Topology } from './topology.ts';
 
-const HEIGHT = 60;
-const ROW = 82;
+const ROOMY = { height: 60, row: 82 };
+/** Names alone, for a map that would not fit otherwise. */
+const COMPACT = { height: 34, row: 44 };
+/** How far apart two lines leave the side of a card, where there is room for it. */
+const PORT = 12;
 const CARD = { min: 172, max: 240 };
 const PAD = 16;
 const GAP = { min: 72, max: 200 };
@@ -23,6 +26,8 @@ export type Curve = readonly [Point, Point, Point, Point];
 export interface MapLayout {
   width: number;
   height: number;
+  /** Whether each card holds a name and nothing else. */
+  compact: boolean;
   /** The size of every participant's card. */
   card: { width: number; height: number };
   /** The top left corner of each participant's card. */
@@ -31,7 +36,8 @@ export interface MapLayout {
   routes: readonly (readonly Curve[])[];
 }
 
-export function layoutOf(topology: Topology, available: number): MapLayout {
+export function layoutOf(topology: Topology, available: number, compact = false): MapLayout {
+  const { height: cardHeight, row: rowHeight } = compact ? COMPACT : ROOMY;
   const ids = topology.nodes.map(({ identity }) => identity);
   const rank = ranksOf(ids, topology.edges);
   const columns: string[][] = Array.from({ length: Math.max(0, ...rank.values()) + 1 }, () => []);
@@ -54,27 +60,49 @@ export function layoutOf(topology: Topology, available: number): MapLayout {
   const rows = Math.max(1, ...columns.map((column) => column.length));
   const gaps = Math.max(1, columns.length - 1);
   const roomy = (available - 2 * PAD - (columns.length - 1) * GAP.min) / columns.length;
-  const card = { width: Math.min(CARD.max, Math.max(CARD.min, Math.floor(roomy))), height: HEIGHT };
+  const card = { width: Math.min(CARD.max, Math.max(CARD.min, Math.floor(roomy))), height: cardHeight };
   const cardsWide = columns.length * card.width + 2 * PAD;
   const gap = Math.min(GAP.max, Math.max(GAP.min, (available - cardsWide) / gaps));
   const needed = cardsWide + (columns.length - 1) * gap;
   const width = Math.max(available, needed);
-  const height = rows * ROW + 2 * PAD;
+  const height = rows * rowHeight + 2 * PAD;
 
   const at = new Map<string, Point>();
   columns.forEach((column, c) => {
-    const top = (height - column.length * ROW + ROW - card.height) / 2;
+    const top = (height - column.length * rowHeight + rowHeight - card.height) / 2;
     column.forEach((id, row) => {
-      at.set(id, { x: (width - needed) / 2 + PAD + c * (card.width + gap), y: top + row * ROW });
+      at.set(id, { x: (width - needed) / 2 + PAD + c * (card.width + gap), y: top + row * rowHeight });
     });
   });
+
+  // Lines share the side of a card in the order of where they go, so they do not cross there.
+  const leaving = new Map<string, { edge: number; toward: number }[]>();
+  const arriving = new Map<string, { edge: number; toward: number }[]>();
+  stops.forEach((path, edge) => {
+    if (path.length === 0) return;
+    const [from, to] = [path[0]!, path.at(-1)!];
+    const next = { edge, toward: at.get(path[1]!)!.y };
+    const last = { edge, toward: at.get(path.at(-2)!)!.y };
+    leaving.set(from, [...(leaving.get(from) ?? []), next]);
+    arriving.set(to, [...(arriving.get(to) ?? []), last]);
+  });
+  const shift = (lines: { edge: number; toward: number }[], edge: number): number => {
+    const order = [...lines].sort((a, b) => a.toward - b.toward).findIndex((line) => line.edge === edge);
+    const apart = Math.min(PORT, (card.height - 16) / lines.length);
+    return (order - (lines.length - 1) / 2) * apart;
+  };
 
   return {
     width,
     height,
+    compact,
     card,
     cards: new Map(ids.map((id) => [id, at.get(id)!])),
-    routes: stops.map((path) => routeOf(path.map((stop) => at.get(stop)!), card)),
+    routes: stops.map((path, edge) => {
+      if (path.length === 0) return [];
+      const ends = [shift(leaving.get(path[0]!)!, edge), shift(arriving.get(path.at(-1)!)!, edge)];
+      return routeOf(path.map((stop) => at.get(stop)!), card, ends as [number, number]);
+    }),
   };
 }
 
@@ -143,20 +171,24 @@ function untangle(columns: string[][], stops: readonly (readonly string[])[]): v
 }
 
 /** The curves through a connection's stops, given the top left corner of each. */
-function routeOf(corners: readonly Point[], card: MapLayout['card']): Curve[] {
+function routeOf(
+  corners: readonly Point[],
+  card: MapLayout['card'],
+  [leaves, arrives]: readonly [number, number],
+): Curve[] {
   const curves: Curve[] = [];
   const middle = card.height / 2;
   for (let at = 1; at < corners.length; at++) {
     const [a, b] = [corners[at - 1]!, corners[at]!];
-    const start = { x: a.x + card.width, y: a.y + middle };
-    const end = { x: b.x, y: b.y + middle };
+    const start = { x: a.x + card.width, y: a.y + middle + (at === 1 ? leaves : 0) };
+    const end = { x: b.x, y: b.y + middle + (at === corners.length - 1 ? arrives : 0) };
     if (end.x > start.x) {
       if (at > 1) curves.push(line({ x: a.x, y: start.y }, start));
       const bend = (end.x - start.x) / 2;
       curves.push([start, { x: start.x + bend, y: start.y }, { x: end.x - bend, y: end.y }, end]);
     } else {
       // A call back to an earlier participant, or to itself, loops underneath.
-      const below = Math.max(a.y, b.y) + ROW * 1.3;
+      const below = Math.max(a.y, b.y) + card.height * 1.8;
       curves.push([start, { x: start.x + 60, y: below }, { x: end.x - 60, y: below }, end]);
     }
   }

@@ -16,17 +16,19 @@
  * participant and an edge *is* a connection, only with what discovery knows attached. The lines
  * are drawn for the eye, and listed in words for anyone who cannot see them.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
-import { correlationOf } from '../../console/src/kcs/exchange.ts';
+import { durationMs } from '../../console/src/kcs/exchange.ts';
 import { useMessageAnimation } from './MessageViewer.tsx';
 import { StatusIcon } from './StatusIcon.tsx';
 import { labelOf } from './backbone.ts';
 import type { ConnectionStatus } from './connection.ts';
-import { counted, namesIn } from './format.ts';
+import { counted, namesIn, STATUS_WORDS, took } from './format.ts';
+import { Identity } from './Identity.tsx';
 import { connectionKey, type ConnectionRecord } from './history.ts';
 import { layoutOf, pathOf, pointAlong, type Curve, type MapLayout } from './layout.ts';
+import { messageId, type TopologyMessage } from './messages.ts';
 import type { Topology, TopologyEdge, TopologyNode } from './topology.ts';
 
 export interface TopologyGraphProps {
@@ -36,6 +38,8 @@ export interface TopologyGraphProps {
   connections?: readonly ConnectionRecord[];
   /** The exchanges to play along the lines. */
   spans?: readonly ExchangeRecord[] | null;
+  /** One whole call, step by step, to pick out and replay. */
+  call?: readonly TopologyMessage[];
   /** The participant whose own connections are picked out. */
   selected?: string | null;
   onSelect?: (identity: string | null) => void;
@@ -46,9 +50,9 @@ const WORST: readonly ConnectionStatus[] = ['down', 'degraded', 'up', 'unknown',
 
 /** What the marks on the map mean. */
 const KEY: readonly [ConnectionStatus, string][] = [
-  ['up', 'answers'],
-  ['degraded', 'answers with an error'],
-  ['down', 'does not answer'],
+  ['up', 'up'],
+  ['degraded', 'degraded: answers with an error'],
+  ['down', 'down: no answer'],
   ['unknown', 'not watched'],
 ];
 
@@ -56,13 +60,17 @@ export function TopologyGraph({
   topology,
   connections = [],
   spans = null,
+  call = [],
   selected = null,
   onSelect,
 }: TopologyGraphProps) {
   const { nodes, edges } = topology;
   const [canvas, room] = useRoom();
-  const layout = useMemo(() => layoutOf(topology, room.width), [topology, room.width]);
-  const { zoom, zoomed, by } = useZoom(canvas, room, layout);
+  const layout = useMemo(() => {
+    const roomy = layoutOf(topology, room.width);
+    return roomy.height > room.height ? layoutOf(topology, room.width, true) : roomy;
+  }, [topology, room]);
+  const { zoom, zoomed, by, fit } = useZoom(room, layout);
   const routes = useMemo(
     () => new Map(edges.map((edge, at) => [connectionKey(edge), layout.routes[at]!])),
     [edges, layout],
@@ -73,10 +81,21 @@ export function TopologyGraph({
     return WORST.find((status) => seen.includes(status));
   };
   const chosen = nodes.find(({ identity }) => identity === selected);
-  const near = new Set(
-    edges.flatMap(({ from, to }) => (from === selected || to === selected ? [from, to] : [])),
-  );
-  const faded = (...ends: string[]) => chosen !== undefined && !ends.includes(chosen.identity);
+  const steps = new Map<string, { at: number[]; took: number }>();
+  call.forEach(({ edge, span }, at) => {
+    const before = steps.get(connectionKey(edge)) ?? { at: [], took: 0 };
+    steps.set(connectionKey(edge), {
+      at: [...before.at, at + 1],
+      took: before.took + (durationMs(span) ?? 0),
+    });
+  });
+  const focused = chosen !== undefined || call.length > 0;
+  const isNear = (edge: TopologyEdge) =>
+    steps.has(connectionKey(edge)) ||
+    (chosen !== undefined && (edge.from === chosen.identity || edge.to === chosen.identity));
+  const near = new Set([chosen?.identity, ...edges.filter(isNear).flatMap(({ from, to }) => [from, to])]);
+  const calls = (identity: string, end: 'from' | 'to') =>
+    edges.filter((edge) => edge[end] === identity).length;
 
   return (
     <section className="studio-panel studio-graph" id="studio-map" aria-labelledby="studio-map-title">
@@ -93,12 +112,17 @@ export function TopologyGraph({
             <button type="button" aria-label="Zoom in" disabled={zoom >= 1} onClick={() => by(0.2)}>
               +
             </button>
+            <button type="button" className="studio-fit" onClick={fit}>
+              Fit
+            </button>
           </div>
         ) : null}
       </div>
 
       <div className="studio-canvas" ref={canvas}>
-        <div className="studio-drawing" style={{ width: layout.width, height: layout.height, zoom }}>
+        <div
+          className={layout.compact ? 'studio-drawing studio-compact' : 'studio-drawing'}
+          style={{ width: layout.width, height: layout.height, zoom }}>
           <svg className="studio-lines" width={layout.width} height={layout.height} aria-hidden="true">
             <defs>
               {(['rest', 'near', 'degraded', 'down'] as const).map((status) => (
@@ -122,34 +146,48 @@ export function TopologyGraph({
               const key = connectionKey(edge);
               const status = statuses.get(key);
               const look = status === 'down' || status === 'degraded' ? status : 'rest';
-              const isNear = chosen !== undefined && !faded(edge.from, edge.to);
+              const picked = isNear(edge);
               return (
                 <path
                   key={key}
                   className={`studio-line studio-line-${look}`}
-                  data-faded={faded(edge.from, edge.to)}
-                  data-near={isNear}
+                  data-faded={focused && !picked}
+                  data-near={picked}
                   d={pathOf(routes.get(key) ?? [])}
-                  markerEnd={`url(#studio-arrow-${isNear && look === 'rest' ? 'near' : look})`}
+                  markerEnd={`url(#studio-arrow-${picked && look === 'rest' ? 'near' : look})`}
                 />
               );
             })}
-            <Packets topology={topology} spans={spans} routes={routes} />
+            {call.length > 0 ? (
+              <Replay
+                key={call.map(({ span }) => messageId(span)).join()}
+                path={call.map(({ edge }) => pathOf(routes.get(connectionKey(edge)) ?? [])).join('')}
+                steps={call.length}
+              />
+            ) : (
+              <Packets topology={topology} spans={spans} routes={routes} />
+            )}
           </svg>
 
           {edges.map((edge) => {
-            const { x, y } = pointAlong(routes.get(connectionKey(edge)) ?? [], 0.5);
-            return edge.transport ? (
+            const key = connectionKey(edge);
+            const step = steps.get(key);
+            const text = step ? `${step.at.join(', ')} · ${took(step.took)}` : edge.transport;
+            if (!text) return null;
+            // Nearer the end that has fewer lines, where it is clear which one it is on.
+            const share = calls(edge.from, 'from') >= calls(edge.to, 'to') ? 0.66 : 0.34;
+            const { x, y } = pointAlong(routes.get(key) ?? [], share);
+            return (
               <span
-                key={connectionKey(edge)}
-                className="studio-line-label"
+                key={key}
+                className={step ? 'studio-line-label studio-line-step' : 'studio-line-label'}
                 aria-hidden="true"
-                data-faded={faded(edge.from, edge.to)}
+                data-faded={focused && !isNear(edge)}
                 style={{ left: x, top: y }}
               >
-                {edge.transport}
+                {text}
               </span>
-            ) : null;
+            );
           })}
 
           <ul aria-label="participants">
@@ -161,7 +199,7 @@ export function TopologyGraph({
                 <li
                   key={node.identity}
                   className="studio-node"
-                  data-faded={faded(node.identity) && !near.has(node.identity)}
+                  data-faded={focused && !near.has(node.identity)}
                   style={{ left: x, top: y, ...layout.card }}
                 >
                   {onSelect ? (
@@ -197,7 +235,14 @@ export function TopologyGraph({
 
       {onSelect ? (
         <div className="studio-strip">
-          {chosen ? (
+          {call.length > 0 ? (
+            <p className="studio-note">
+              <strong>
+                One call in {counted(call.length, 'step')}.
+              </strong>{' '}
+              The numbers on the lines are the order the steps started in, with how long each took.
+            </p>
+          ) : chosen ? (
             <Chosen node={chosen} topology={topology} onClose={() => onSelect(null)} />
           ) : (
             <>
@@ -216,6 +261,7 @@ export function TopologyGraph({
                   </svg>{' '}
                   a message on its way
                 </li>
+                <li>no mark: nobody calls it</li>
               </ul>
             </>
           )}
@@ -241,7 +287,7 @@ function Packets({
     const failed = message.span.status === 'failed' || message.span.status === 'refused';
     return (
       <circle
-        key={correlationOf(message.span) ?? `message-${index}`}
+        key={messageId(message.span) ?? `message-${index}`}
         className={failed ? 'studio-packet studio-packet-failed' : 'studio-packet'}
         data-progress={progress}
         cx={x}
@@ -250,6 +296,15 @@ function Packets({
       />
     );
   });
+}
+
+/** One dot that makes the whole call over again, step after step. */
+function Replay({ path, steps }: { path: string; steps: number }) {
+  return (
+    <circle className="studio-packet" r={6}>
+      <animateMotion path={path} dur={`${steps * 0.9}s`} repeatCount="indefinite" />
+    </circle>
+  );
 }
 
 /** The room there is to draw in, followed as the page is resized. */
@@ -269,28 +324,16 @@ function useRoom() {
   return [ref, room] as const;
 }
 
-/** How small the map may be drawn, and how small it starts: any smaller is hard to read. */
-const ZOOM = { min: 0.2, start: 0.6 };
+/** How small the map may be drawn: any smaller and no name on it can be read. */
+const ZOOM = { min: 0.4 };
 
-/**
- * A map too big for its room is drawn smaller, down to what can still be read. Past that it opens
- * on the callers, and the rest is there to scroll to or to zoom out to.
- */
-function useZoom(
-  canvas: RefObject<HTMLDivElement | null>,
-  room: { width: number; height: number },
-  { width, height }: MapLayout,
-) {
+/** A map too big for its room opens drawn smaller, so that all of it is in view. */
+function useZoom(room: { width: number; height: number }, { width, height }: MapLayout) {
   const [chosen, setChosen] = useState<number | null>(null);
-  const fit = Math.min(1, room.width / width, room.height / height);
-  const zoom = chosen ?? Math.max(ZOOM.start, fit);
-  useLayoutEffect(() => {
-    const element = canvas.current;
-    if (element) element.scrollTop = (element.scrollHeight - element.clientHeight) / 2;
-  }, [canvas, zoom, height]);
-  const by = (step: number) =>
-    setChosen(Math.round(Math.min(1, Math.max(ZOOM.min, zoom + step)) * 10) / 10);
-  return { zoom, zoomed: fit < 0.9, by };
+  const whole = Math.max(ZOOM.min, Math.min(1, room.width / width, room.height / height));
+  const zoom = chosen ?? whole;
+  const by = (step: number) => setChosen(Math.min(1, Math.max(ZOOM.min, zoom + step)));
+  return { zoom, zoomed: whole < 0.95, by, fit: () => setChosen(null) };
 }
 
 /**
@@ -313,13 +356,17 @@ function NodeCard({ node, status }: { node: TopologyNode; status: ConnectionStat
         <span className="label" title={label}>
           {label}
         </span>
-        {status ? <span className="studio-hidden"> {status}</span> : null}
+        {status ? <span className="studio-hidden">, {STATUS_WORDS[status]}</span> : null}
       </span>{' '}
-      <span className="studio-card-more" title={node.identity}>
-        {state ? <span className="state">{state}</span> : null}
-        <span className={state ? 'studio-hidden' : 'identity'}>
-          {node.identity === label ? '' : node.identity}
-        </span>
+      <span className="studio-card-more">
+        {state ? (
+          <>
+            <span className="state">{state}</span>
+            <span className="studio-hidden"> {node.identity}</span>
+          </>
+        ) : node.identity === label ? null : (
+          <Identity>{node.identity}</Identity>
+        )}
       </span>
       <span className="studio-hidden">
         {' '}
@@ -355,7 +402,7 @@ function Chosen({
     <section className="studio-chosen" aria-label="selected participant">
       <div className="studio-chosen-head">
         <h3>{labelOf(node)}</h3>
-        <span className="identity">{node.identity}</span>
+        <Identity>{node.identity}</Identity>
         <a href="#studio-participants">Read its documents</a>
         <button type="button" className="studio-close" aria-label="Clear selection" onClick={onClose}>
           ×
