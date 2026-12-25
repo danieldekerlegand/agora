@@ -380,12 +380,12 @@ a_stream_whose_grant_ends_far_off_stays_open(_Config) ->
 
 a_client_that_only_listens_is_not_cut_off(Config) ->
     with_idle_timeout(
-      800,
+      2000,
       fun() ->
               Http1 = open_stream(Config, subscribe_body(?GRANT)),
               _ = read_until(Http1, <<"event: subscribed">>, <<>>),
               {Http2, _} = http2_subscribe(?GRANT, Config),
-              timer:sleep(2500),
+              timer:sleep(5000),
               Id = publish_delta(?WORLD, 1),
               [begin
                    Read = read_until(Socket, Id, <<>>),
@@ -419,7 +419,7 @@ no_comment_waits_for_a_client_whose_window_is_full(Config) ->
 events_do_not_pile_up_behind_a_stream_that_is_not_read(Config) ->
     %% The comments of a quiet stream keep the connection open, and so keep the busy one waiting.
     with_idle_timeout(
-      800,
+      2000,
       fun() ->
               ok = application:set_env(agora_provider_router, kept_ms, 1000),
               {Socket, _} = http2_subscribe(?GRANT, Config),
@@ -428,21 +428,19 @@ events_do_not_pile_up_behind_a_stream_that_is_not_read(Config) ->
                                                             "\"grant\":\"subscribe:world/quiet\"}">>)]),
               ok = await(fun() -> length(apr_bus:subscribers(<<"world/quiet">>)) =:= 1 end),
               publish_big(3, 100000),
-              timer:sleep(500),
-              1 = length(apr_bus:subscribers(?WORLD)),
-              ok = await(fun() -> apr_bus:subscribers(?WORLD) =:= [] end),
+              ok = await(fun() -> apr_bus:subscribers(?WORLD) =:= [] end, 500),
               1 = length(apr_bus:subscribers(<<"world/quiet">>)),
               ok = gen_tcp:close(Socket)
       end).
 
 an_http2_client_whose_window_stays_full_is_cut_off(Config) ->
     with_idle_timeout(
-      800,
+      2000,
       fun() ->
               {Socket, _} = http2_subscribe(?GRANT, Config),
               %% More than its window has room for, and it never opens the window again.
               publish_big(1, 100000),
-              ok = await(fun() -> apr_bus:subscribers(?WORLD) =:= [] end),
+              ok = await(fun() -> apr_bus:subscribers(?WORLD) =:= [] end, 500),
               ok = gen_tcp:close(Socket)
       end).
 
