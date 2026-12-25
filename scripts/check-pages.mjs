@@ -50,10 +50,12 @@ const PAGES = [
       await page.getByRole('note').filter({ hasText: 'Sample data.' }).waitFor();
       await page.getByRole('region', { name: 'message flow' }).getByRole('button').first().click();
       await page.getByRole('complementary', { name: 'message payload inspector' }).waitFor();
-      await page.getByText('up', { exact: true }).first().waitFor();
       // It opens with 20; more means they keep coming.
       const tiles = page.getByRole('region', { name: 'at a glance' });
       await tiles.filter({ hasText: /Messages(2[1-9]|[3-6]\d)/ }).waitFor();
+      await page.getByRole('navigation').getByRole('link', { name: 'Connections' }).click();
+      const health = page.getByRole('list', { name: 'connection health' });
+      await health.getByText('up', { exact: true }).first().waitFor();
     },
   },
 ];

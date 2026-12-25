@@ -6,14 +6,16 @@
  */
 import type { Topology } from './topology.ts';
 
-const ROOMY = { height: 60, row: 82 };
+/** How tall a card is, and how far apart the rows may be, squeezed or with room to spare. */
+const ROOMY = { height: 60, row: { min: 72, max: 104 } };
 /** Names alone, for a map that would not fit otherwise. */
-const COMPACT = { height: 34, row: 44 };
+const COMPACT = { height: 34, row: { min: 44, max: 60 } };
 /** How far apart two lines leave the side of a card, where there is room for it. */
 const PORT = 12;
-const CARD = { min: 172, max: 240 };
-const PAD = 16;
-const GAP = { min: 72, max: 200 };
+const WIDE = { card: { min: 172, max: 240 }, gap: { min: 72, max: 200 }, pad: 16 };
+/** On a phone: names over two lines, and nothing written on the lines. */
+const NARROW = { card: { min: 92, max: 160 }, gap: { min: 20, max: 60 }, pad: 8 };
+const PHONE = { below: 480, height: 48, row: { min: 58, max: 84 } };
 
 export interface Point {
   x: number;
@@ -28,6 +30,8 @@ export interface MapLayout {
   height: number;
   /** Whether each card holds a name and nothing else. */
   compact: boolean;
+  /** Whether it is drawn for a phone, where there is no room for words on the lines. */
+  narrow: boolean;
   /** The size of every participant's card. */
   card: { width: number; height: number };
   /** The top left corner of each participant's card. */
@@ -36,8 +40,10 @@ export interface MapLayout {
   routes: readonly (readonly Curve[])[];
 }
 
-export function layoutOf(topology: Topology, available: number, compact = false): MapLayout {
-  const { height: cardHeight, row: rowHeight } = compact ? COMPACT : ROOMY;
+/** The map for this much room. What will not fit in it is drawn at its smallest and overflows. */
+export function layoutOf(topology: Topology, available: number, tall = 0): MapLayout {
+  const narrow = available < PHONE.below;
+  const { card: CARD, gap: GAP, pad: PAD } = narrow ? NARROW : WIDE;
   const ids = topology.nodes.map(({ identity }) => identity);
   const rank = ranksOf(ids, topology.edges);
   const columns: string[][] = Array.from({ length: Math.max(0, ...rank.values()) + 1 }, () => []);
@@ -58,6 +64,10 @@ export function layoutOf(topology: Topology, available: number, compact = false)
   untangle(columns, stops);
 
   const rows = Math.max(1, ...columns.map((column) => column.length));
+  const rowsFit = tall > 0 ? (tall - 2 * PAD) / rows : ROOMY.row.min + 10;
+  const compact = narrow || rowsFit < ROOMY.row.min;
+  const { height: cardHeight, row } = narrow ? PHONE : compact ? COMPACT : ROOMY;
+  const rowHeight = Math.min(row.max, Math.max(row.min, rowsFit));
   const gaps = Math.max(1, columns.length - 1);
   const roomy = (available - 2 * PAD - (columns.length - 1) * GAP.min) / columns.length;
   const card = { width: Math.min(CARD.max, Math.max(CARD.min, Math.floor(roomy))), height: cardHeight };
@@ -96,6 +106,7 @@ export function layoutOf(topology: Topology, available: number, compact = false)
     width,
     height,
     compact,
+    narrow,
     card,
     cards: new Map(ids.map((id) => [id, at.get(id)!])),
     routes: stops.map((path, edge) => {

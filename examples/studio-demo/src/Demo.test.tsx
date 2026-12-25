@@ -58,7 +58,7 @@ describe('the demo page', () => {
   it('shows no message reaching a peer while it reads as down', { timeout: 20_000 }, async () => {
     vi.useFakeTimers();
     render(<Demo />);
-    const text = (name: string) => screen.getByRole('region', { name }).textContent ?? '';
+    const text = (name: string) => screen.getByRole('region', { name, hidden: true }).textContent ?? '';
     const calls = () => /classify\.sentiment (\d+) call/.exec(text('Capabilities used'))?.[1];
     const total = () => Number(/Messages(\d\d)/.exec(text('at a glance'))?.[1]);
     const down = () => document.querySelector('.studio-connection-down');

@@ -96,7 +96,7 @@ describe('a configured stage', () => {
       '2 b → c 40 ms',
     ]);
     const labels = () => [...document.querySelectorAll('.studio-line-step')].map((e) => e.textContent);
-    expect(labels()).toEqual(['1 · 40 ms', '2 · 40 ms']);
+    expect(labels()).toEqual(['1', '2']);
 
     // Picking a participant puts the call away.
     fireEvent.click(screen.getByRole('button', { name: /^c, not watched/ }));

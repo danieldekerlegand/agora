@@ -39,7 +39,12 @@ import { trackConnections, type ConnectionRecord } from './history.ts';
 import { messagesOnTopology, wholeCall, type TopologyMessage } from './messages.ts';
 import { topologyOf, type Topology } from './topology.ts';
 
+/** One view of the fabric, by the id of its main panel. */
+export type View = 'studio-map' | 'studio-connections' | 'studio-participants';
+
 export interface StageProps {
+  /** The view to show. All of them, one under the other, where the host does not say. */
+  view?: View;
   /** The picture to draw. Whatever was observed or configured — never anything from here. */
   backbone: Backbone;
   /**
@@ -62,7 +67,7 @@ export interface StageProps {
   spans?: readonly ExchangeRecord[] | null;
 }
 
-export function Stage({ backbone, topology, connections, cards = {}, spans = [] }: StageProps) {
+export function Stage({ view, backbone, topology, connections, cards = {}, spans = [] }: StageProps) {
   const graph = useMemo(() => graphOf(backbone, topology), [backbone, topology]);
   // One thing at a time: a participant, or a message and the call it was part of.
   const [selected, setSelected] = useState<string | null>(null);
@@ -89,8 +94,8 @@ export function Stage({ backbone, topology, connections, cards = {}, spans = [] 
         <h2>Nothing to show yet</h2>
         <p className="studio-counts">0 participants · 0 connections</p>
         <p>
-          Studio draws the fabric you describe to it, and ships with none of its own. Put your
-          participants in a config and embed it in this page:
+          Tell Studio which participants you run and which of them call each other. Put this in
+          the page, with your own names:
         </p>
         <div className="studio-code">
           <CopyButton text={SAMPLE_CONFIG} what="the sample config" />
@@ -104,28 +109,36 @@ export function Stage({ backbone, topology, connections, cards = {}, spans = [] 
 
   const watching = watched(graph, connections);
   const figures = analyticsOf(spans, graph);
+  // The other views stay on the page, so that a search or a selection is still there on return.
+  const away = (id: View) => view !== undefined && view !== id;
   return (
     <>
-      <Analytics figures={figures} connections={watching} spans={spans} />
-      <div className={graph.nodes.length > MANY ? 'studio-live studio-live-tall' : 'studio-live'}>
-        <TopologyGraph
-          topology={graph}
-          connections={watching}
-          spans={spans}
-          call={call}
-          selected={selected}
-          onSelect={selectParticipant}
-        />
-        <MessageViewer
-          topology={graph}
-          spans={spans}
-          selected={message}
-          onSelect={selectMessage}
-        />
+      <div className="studio-view" hidden={away('studio-map')}>
+        <Analytics figures={figures} connections={watching} spans={spans} />
+        <div className={graph.nodes.length > MANY ? 'studio-live studio-live-tall' : 'studio-live'}>
+          <TopologyGraph
+            topology={graph}
+            connections={watching}
+            spans={spans}
+            call={call}
+            selected={selected}
+            onSelect={selectParticipant}
+          />
+          <MessageViewer
+            topology={graph}
+            spans={spans}
+            selected={message}
+            onSelect={selectMessage}
+          />
+        </div>
       </div>
-      <Connections connections={watching} traffic={figures.edges} name={namesIn(graph)} />
-      <Capabilities usage={figures.capabilities} calls={figures.traffic.count} />
-      <SpecViewer topology={graph} cards={cards} selected={selected} onSelect={selectParticipant} />
+      <div className="studio-view" hidden={away('studio-connections')}>
+        <Connections connections={watching} traffic={figures.edges} name={namesIn(graph)} />
+        <Capabilities usage={figures.capabilities} calls={figures.traffic.count} />
+      </div>
+      <div className="studio-view" hidden={away('studio-participants')}>
+        <SpecViewer topology={graph} cards={cards} selected={selected} onSelect={selectParticipant} />
+      </div>
     </>
   );
 }

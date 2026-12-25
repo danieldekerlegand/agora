@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { SPEC_VERSIONS } from '@agora/schemas';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -7,6 +7,7 @@ import { readStudioConfig } from './config.ts';
 
 afterEach(() => {
   document.body.innerHTML = '';
+  window.location.hash = '';
 });
 
 describe('studio shell', () => {
@@ -73,13 +74,24 @@ describe('studio shell', () => {
     expect(within(stage).getByRole('status').textContent).toContain('0 participants');
   });
 
-  it('offers somewhere to go only once there is something to see', () => {
+  it('shows one view at a time, the one its address names, once there is something to see', async () => {
     const { rerender } = render(<App />);
     expect(screen.queryByRole('navigation')).toBeNull();
     rerender(<App backbone={{ participants: [{ identity: 'example:agent:alpha' }], connections: [] }} />);
-    for (const link of within(screen.getByRole('navigation')).getAllByRole('link')) {
-      expect(document.getElementById(link.getAttribute('href')!.slice(1))).not.toBeNull();
-    }
+    const seen = () =>
+      ['Map', 'Connections', 'What each participant says it is'].filter((name) =>
+        screen.queryByRole('heading', { name }),
+      );
+    expect(seen()).toEqual(['Map']);
+
+    const links = within(screen.getByRole('navigation')).getAllByRole('link');
+    expect(links.map((link) => link.textContent?.trim())).toEqual(['Map', 'Connections', 'Documents']);
+    fireEvent.click(links[2]!);
+    await waitFor(() => expect(seen()).toEqual(['What each participant says it is']));
+    expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([null, null, 'page']);
+    // An address that names no view is somebody else's, and the map is what opens.
+    window.location.hash = '#elsewhere';
+    await waitFor(() => expect(seen()).toEqual(['Map']));
   });
 
   it('wears the theme that is picked, and the system one until then', () => {

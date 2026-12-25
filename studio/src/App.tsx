@@ -16,13 +16,13 @@
  * in the lookup surfaces and it draws whoever discovery answers with, re-drawn on the next
  * answer, so a fabric that churns needs no reload and leaves nothing stale behind.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { SPEC_VERSIONS } from '@agora/schemas';
 
 import './App.css';
 import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
 import { Problems } from './Problems.tsx';
-import { Stage } from './Stage.tsx';
+import { Stage, type View } from './Stage.tsx';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 import { backboneOf, type Backbone } from './backbone.ts';
 import { topologyOf, type TopologyQuery } from './topology.ts';
@@ -32,12 +32,12 @@ import { useTopology } from './useTopology.ts';
 /** The koine contracts a Studio build speaks, in the order the footer lists them. */
 const CONTRACTS = Object.entries(SPEC_VERSIONS);
 
-/** The parts of the page the header links to, by element id. */
-const SECTIONS = [
+/** The views the header links to, by the address of each. */
+const VIEWS: readonly (readonly [View, string])[] = [
   ['studio-map', 'Map'],
   ['studio-connections', 'Connections'],
   ['studio-participants', 'Documents'],
-] as const;
+];
 
 export interface AppProps {
   /**
@@ -106,7 +106,12 @@ export function App({
   );
 
   const drawn = [fabric.participants, topology.nodes].some((cast) => cast.length > 0);
-  const section = useSection(drawn);
+  const view = useView();
+  const failing = connections.filter(({ health }) => health.status === 'down').length;
+  const extras: Partial<Record<View, ReactNode>> = {
+    'studio-connections':
+      failing > 0 ? <span className="studio-count">{failing} down</span> : null,
+  };
 
   return (
     <div className="studio">
@@ -119,10 +124,10 @@ export function App({
         </svg>
         <h1>Agora Studio</h1>
         {drawn ? (
-          <nav aria-label="sections">
-            {SECTIONS.map(([id, title]) => (
-              <a key={id} href={`#${id}`} aria-current={id === section ? 'true' : undefined}>
-                {title}
+          <nav aria-label="views">
+            {VIEWS.map(([id, title]) => (
+              <a key={id} href={`#${id}`} aria-current={id === view ? 'page' : undefined}>
+                {title} {extras[id]}
               </a>
             ))}
           </nav>
@@ -132,39 +137,47 @@ export function App({
 
       <main className="studio-stage" aria-label="studio stage">
         <Problems discovery={problem} watching={unwatchable} config={problems} />
-        <Stage backbone={fabric} topology={topology} connections={connections} cards={cards} spans={spans} />
+        <Stage
+          view={view}
+          backbone={fabric}
+          topology={topology}
+          connections={connections}
+          cards={cards}
+          spans={spans}
+        />
       </main>
 
       <footer className="studio-footer">
-        <h2>This build speaks</h2>
-        <ul>
-          {CONTRACTS.map(([spec, version]) => (
-            <li key={spec}>
-              <span className="spec">{spec}</span> <span className="version">{version}</span>
-            </li>
-          ))}
-        </ul>
+        <p>Studio watches your participants. It never calls them or carries their messages.</p>
+        <details>
+          <summary>Protocol versions this build speaks</summary>
+          <ul>
+            {CONTRACTS.map(([spec, version]) => (
+              <li key={spec}>
+                <span className="spec">{spec}</span> <span className="version">{version}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       </footer>
     </div>
   );
 }
 
-/** The last section to have reached the top of the window, or the last of all at the end. */
-function useSection(drawn: boolean): string {
-  const [section, setSection] = useState<string>(SECTIONS[0][0]);
+/** The view the address names, so that a link and the back button both work. The map, if none. */
+function useView(): View {
+  const [view, setView] = useState(viewNamed);
   useEffect(() => {
-    if (!drawn) return undefined;
     const read = () => {
-      const page = document.documentElement;
-      const atEnd = window.scrollY > 0 && window.scrollY + window.innerHeight >= page.scrollHeight - 2;
-      const reached = SECTIONS.filter(([id]) => {
-        const top = document.getElementById(id)?.getBoundingClientRect().top;
-        return top !== undefined && top < window.innerHeight / 3;
-      });
-      setSection((atEnd ? SECTIONS.at(-1) : reached.at(-1))?.[0] ?? SECTIONS[0][0]);
+      setView(viewNamed());
+      window.scrollTo?.(0, 0);
     };
-    window.addEventListener('scroll', read, { passive: true });
-    return () => window.removeEventListener('scroll', read);
-  }, [drawn]);
-  return section;
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
+  return view;
+}
+
+function viewNamed(): View {
+  return VIEWS.find(([id]) => `#${id}` === window.location.hash)?.[0] ?? 'studio-map';
 }

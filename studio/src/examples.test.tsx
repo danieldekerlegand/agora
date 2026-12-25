@@ -132,15 +132,15 @@ describe('loading one populates the stage', () => {
       )} connections`,
     );
     expect(
-      within(stage).getAllByRole('listitem').length,
+      within(stage).getAllByRole('listitem', { hidden: true }).length,
     ).toBeGreaterThanOrEqual(backbone.participants.length + backbone.connections.length);
 
     // Every described link is on the health panel — unwatched until a host hands in a probe,
     // which is the honest reading and not a green one.
-    const health = within(stage).getByRole('list', { name: 'connection health' });
-    expect(within(health).getAllByRole('listitem')).toHaveLength(backbone.connections.length);
+    const health = within(stage).getByRole('list', { name: 'connection health', hidden: true });
+    expect(within(health).getAllByRole('listitem', { hidden: true })).toHaveLength(backbone.connections.length);
 
-    const specs = within(stage).getByRole('region', { name: 'spec viewer' });
+    const specs = within(stage).getByRole('region', { name: 'spec viewer', hidden: true });
     expect(specs.textContent).toContain('kcb');
     expect(within(stage).queryByRole('region', { name: 'config problems' })).toBeNull();
   });

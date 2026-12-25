@@ -83,11 +83,11 @@ keeps them examples, which is that with no config Studio is still empty.
 
 | Module | What it is |
 |---|---|
-| `src/App.tsx` | the shell: header, links to each part of the page, the stage a view mounts into, the contract footer |
+| `src/App.tsx` | the shell: the header, which view the address names (map, connections or documents), the stage they mount into, and the footer |
 | `src/config.ts` | ingestion: a user's config in, a backbone — plus their copies of the participants' own documents, and whatever could not be read — out |
 | `src/topology.ts` | the graph: a KCB discovery answer (`find`, cost-ranked) and the registry's planned routes projected into drawable nodes + typed edges, with node identity settled by the KINP resolver |
 | `src/backbone.ts` | the runtime picture — participants, connections, and the normalizer over whatever the caller handed in (defaults to empty) |
-| `src/Stage.tsx` | what the stage shows: the empty first-run state, else the graph (discovery's answer when there is one, else the configured cast projected into the same shape): the headline numbers, the map beside the messages, the connections, and the documents. Holds which participant is selected |
+| `src/Stage.tsx` | what the stage shows: the empty first-run state, else the graph (discovery's answer when there is one, else the configured cast projected into the same shape): the headline numbers, the map beside the messages, the connections, and the documents. Shows one view when told which, and all of them otherwise. Holds which participant or message is selected |
 | `src/TopologyGraph.tsx` | the map: a card for each participant, a line for each connection coloured by its health, messages moving along the lines, and what is known about the selected participant. The same connections are listed in words for screen readers |
 | `src/Problems.tsx` | what went wrong while reading, and what to do about it |
 | `src/layout.ts` | where the map puts each card, and the path of each line between them |

@@ -19,12 +19,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
-import { durationMs } from '../../console/src/kcs/exchange.ts';
 import { useMessageAnimation } from './MessageViewer.tsx';
 import { StatusIcon } from './StatusIcon.tsx';
 import { labelOf } from './backbone.ts';
 import type { ConnectionStatus } from './connection.ts';
-import { counted, namesIn, STATUS_WORDS, took } from './format.ts';
+import { counted, namesIn, STATUS_WORDS } from './format.ts';
 import { Identity } from './Identity.tsx';
 import { connectionKey, type ConnectionRecord } from './history.ts';
 import { layoutOf, pathOf, pointAlong, type Curve, type MapLayout } from './layout.ts';
@@ -49,12 +48,7 @@ export interface TopologyGraphProps {
 const WORST: readonly ConnectionStatus[] = ['down', 'degraded', 'up', 'unknown', 'unwatchable'];
 
 /** What the marks on the map mean. */
-const KEY: readonly [ConnectionStatus, string][] = [
-  ['up', 'up'],
-  ['degraded', 'degraded: answers with an error'],
-  ['down', 'down: no answer'],
-  ['unknown', 'not watched'],
-];
+const KEY: readonly ConnectionStatus[] = ['up', 'degraded', 'down', 'unknown'];
 
 export function TopologyGraph({
   topology,
@@ -66,10 +60,7 @@ export function TopologyGraph({
 }: TopologyGraphProps) {
   const { nodes, edges } = topology;
   const [canvas, room] = useRoom();
-  const layout = useMemo(() => {
-    const roomy = layoutOf(topology, room.width);
-    return roomy.height > room.height ? layoutOf(topology, room.width, true) : roomy;
-  }, [topology, room]);
+  const layout = useMemo(() => layoutOf(topology, room.width, room.height), [topology, room]);
   const { zoom, zoomed, by, fit } = useZoom(room, layout);
   const routes = useMemo(
     () => new Map(edges.map((edge, at) => [connectionKey(edge), layout.routes[at]!])),
@@ -81,14 +72,22 @@ export function TopologyGraph({
     return WORST.find((status) => seen.includes(status));
   };
   const chosen = nodes.find(({ identity }) => identity === selected);
-  const steps = new Map<string, { at: number[]; took: number }>();
+  const steps = new Map<string, { at: number[]; failed: boolean }>();
   call.forEach(({ edge, span }, at) => {
-    const before = steps.get(connectionKey(edge)) ?? { at: [], took: 0 };
+    const before = steps.get(connectionKey(edge)) ?? { at: [], failed: false };
     steps.set(connectionKey(edge), {
       at: [...before.at, at + 1],
-      took: before.took + (durationMs(span) ?? 0),
+      failed: before.failed || span.status === 'failed' || span.status === 'refused',
     });
   });
+  // The map's marks are how things are now, and a call is how they were.
+  const failingSince = [
+    ...new Set(
+      call
+        .filter(({ edge, span }) => span.status === 'ok' && statuses.get(connectionKey(edge)) === 'down')
+        .map(({ edge }) => namesIn(topology)(edge.to)),
+    ),
+  ];
   const focused = chosen !== undefined || call.length > 0;
   const isNear = (edge: TopologyEdge) =>
     steps.has(connectionKey(edge)) ||
@@ -121,8 +120,13 @@ export function TopologyGraph({
 
       <div className="studio-canvas" ref={canvas}>
         <div
-          className={layout.compact ? 'studio-drawing studio-compact' : 'studio-drawing'}
-          style={{ width: layout.width, height: layout.height, zoom }}>
+          className={[
+            'studio-drawing',
+            layout.compact ? 'studio-compact' : '',
+            layout.narrow ? 'studio-narrow' : '',
+          ].join(' ')}
+          style={{ width: layout.width, height: layout.height, zoom }}
+        >
           <svg className="studio-lines" width={layout.width} height={layout.height} aria-hidden="true">
             <defs>
               {(['rest', 'near', 'degraded', 'down'] as const).map((status) => (
@@ -172,7 +176,7 @@ export function TopologyGraph({
           {edges.map((edge) => {
             const key = connectionKey(edge);
             const step = steps.get(key);
-            const text = step ? `${step.at.join(', ')} · ${took(step.took)}` : edge.transport;
+            const text = step ? step.at.join(', ') : layout.narrow ? undefined : edge.transport;
             if (!text) return null;
             // Nearer the end that has fewer lines, where it is clear which one it is on.
             const share = calls(edge.from, 'from') >= calls(edge.to, 'to') ? 0.66 : 0.34;
@@ -182,6 +186,7 @@ export function TopologyGraph({
                 key={key}
                 className={step ? 'studio-line-label studio-line-step' : 'studio-line-label'}
                 aria-hidden="true"
+                data-failed={step?.failed}
                 data-faded={focused && !isNear(edge)}
                 style={{ left: x, top: y }}
               >
@@ -240,7 +245,10 @@ export function TopologyGraph({
               <strong>
                 One call in {counted(call.length, 'step')}.
               </strong>{' '}
-              The numbers on the lines are the order the steps started in, with how long each took.
+              The numbers are the order the steps started in.
+              {failingSince.length > 0
+                ? ` This call got an answer from ${failingSince.join(' and ')}, which has gone down since.`
+                : ''}
             </p>
           ) : chosen ? (
             <Chosen node={chosen} topology={topology} onClose={() => onSelect(null)} />
@@ -250,18 +258,18 @@ export function TopologyGraph({
                 Select a participant to see what it offers and who it talks to.
               </p>
               <ul className="studio-key" aria-label="key">
-                {KEY.map(([status, meaning]) => (
+                {KEY.map((status) => (
                   <li key={status}>
-                    <StatusIcon status={status} /> {meaning}
+                    <StatusIcon status={status} /> {STATUS_WORDS[status]}
                   </li>
                 ))}
                 <li>
                   <svg viewBox="0 0 12 12" aria-hidden="true">
                     <circle className="studio-packet" cx="6" cy="6" r="5" />
                   </svg>{' '}
-                  a message on its way
+                  a message
                 </li>
-                <li>no mark: nobody calls it</li>
+                <li>no mark: never called</li>
               </ul>
             </>
           )}
@@ -310,11 +318,12 @@ function Replay({ path, steps }: { path: string; steps: number }) {
 /** The room there is to draw in, followed as the page is resized. */
 function useRoom() {
   const ref = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState({ width: 800, height: Infinity });
+  const [room, setRoom] = useState({ width: 800, height: 0 });
   useEffect(() => {
     if (!ref.current || typeof ResizeObserver === 'undefined') return undefined;
     const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return;
+      // Out of sight it has no size, and keeps the one it had.
+      if (!entry || entry.contentRect.width === 0) return;
       const [width, height] = [Math.floor(entry.contentRect.width), entry.contentRect.height];
       setRoom((before) => (before.width === width && before.height === height ? before : { width, height }));
     });
@@ -330,7 +339,7 @@ const ZOOM = { min: 0.4 };
 /** A map too big for its room opens drawn smaller, so that all of it is in view. */
 function useZoom(room: { width: number; height: number }, { width, height }: MapLayout) {
   const [chosen, setChosen] = useState<number | null>(null);
-  const whole = Math.max(ZOOM.min, Math.min(1, room.width / width, room.height / height));
+  const whole = Math.max(ZOOM.min, Math.min(1, room.width / width, (room.height || Infinity) / height));
   const zoom = chosen ?? whole;
   const by = (step: number) => setChosen(Math.min(1, Math.max(ZOOM.min, zoom + step)));
   return { zoom, zoomed: whole < 0.95, by, fit: () => setChosen(null) };

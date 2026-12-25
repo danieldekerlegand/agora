@@ -24,6 +24,7 @@ export function Analytics({ figures, connections = [], spans }: AnalyticsProps) 
     connections.filter(({ health }) => health.status === status).length;
   const [up, down, degraded] = [withStatus('up'), withStatus('down'), withStatus('degraded')];
   const unread = connections.length - up - down - degraded;
+  const watched = up + down + degraded;
   const rate = traffic.ratePerSecond;
   const times = (spans ?? []).flatMap((span) => durationMs(span) ?? []).slice(-40);
 
@@ -31,7 +32,7 @@ export function Analytics({ figures, connections = [], spans }: AnalyticsProps) 
     <section className="studio-tiles" aria-label="at a glance">
       <Tile
         name="Connections up"
-        value={connections.length > 0 ? `${up} of ${connections.length}` : '–'}
+        value={watched > 0 ? `${up} of ${connections.length}` : '–'}
       >
         {connections.length === 0 ? <span>none seen yet</span> : null}
         {down > 0 ? (
@@ -44,7 +45,7 @@ export function Analytics({ figures, connections = [], spans }: AnalyticsProps) 
             {degraded} degraded
           </a>
         ) : null}
-        {unread > 0 ? <span>{unread} not watched</span> : null}
+        {unread > 0 ? <span>{unread} not watched{watched > 0 ? '' : ' yet'}</span> : null}
         {connections.length > 0 && up === connections.length ? <span>all answering</span> : null}
       </Tile>
       <Tile name="Messages" value={traffic.count.toLocaleString()}>
@@ -63,7 +64,7 @@ export function Analytics({ figures, connections = [], spans }: AnalyticsProps) 
         value={latency ? took(latency.p50Ms) : '–'}
         aside={times.length > 1 ? <Sparkline values={times} /> : null}
       >
-        <span>{latency ? `19 in 20 within ${took(latency.p95Ms)}` : 'no timings yet'}</span>
+        <span>{latency ? `95% within ${took(latency.p95Ms)}` : 'no timings yet'}</span>
       </Tile>
       <Tile name="Spend" value={cost.pricedCount > 0 ? cost.units.toLocaleString() : '–'}>
         <span>

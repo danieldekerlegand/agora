@@ -12,7 +12,7 @@ import { createRegistry } from '@agora/registry';
 import type { ResolvedIdentity } from '@agora/resolver';
 import { SPEC_VERSIONS, type CapabilityManifest } from '@agora/schemas';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { App } from './App.tsx';
 import { Connections } from './Connections.tsx';
@@ -73,6 +73,10 @@ function rows(): string[] {
     .map((row) => row.textContent ?? '');
 }
 
+beforeEach(() => {
+  window.location.hash = '#studio-connections';
+});
+
 afterEach(() => {
   cleanup();
 });
@@ -90,7 +94,7 @@ describe('a connection that is working', () => {
     expect(link).toContain('mcp');
     // The far end is who was dialed, so `up` is said of it and never of the link.
     expect(link).toContain('far end up for 2m 0s');
-    expect(screen.getByText(/does not say whether the near end is running/)).toBeTruthy();
+    expect(screen.getByText(/does not say whether the calling side is running/)).toBeTruthy();
     expect(link).not.toContain('degraded');
     expect(screen.queryByText(/no answer/)).toBeNull();
   });
@@ -108,7 +112,7 @@ describe('a connection that is not', () => {
     expect(link).toContain('degraded');
     expect(link).toContain('upstream is busy');
     // Two readings said the same thing: one row with a count, not two rows.
-    expect(link).toContain('×2');
+    expect(link).toContain('2 checks in a row');
     expect(link).toContain('for 30s');
     expect(link).not.toContain('up ');
   });

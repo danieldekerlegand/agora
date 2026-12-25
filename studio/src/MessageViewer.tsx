@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { correlationOf, durationMs as exchangeDurationMs, type ExchangeRecord } from '../../console/src/kcs/exchange.ts';
-import { clockTime, namesIn, took } from './format.ts';
+import { clockTime, exactTime, namesIn, took } from './format.ts';
 import { StatusIcon } from './StatusIcon.tsx';
 import {
   isSameMessage,
@@ -104,6 +104,18 @@ function payloadText(payload: unknown): string {
   }
 }
 
+/** How it ended, for one that did not simply succeed. */
+function Outcome({ of: { status } }: { of: ExchangeRecord }) {
+  if (status === 'ok') return null;
+  return (
+    <>
+      <span className={`studio-outcome studio-outcome-${status}`}>
+        <StatusIcon status={status === 'unknown' ? 'unknown' : 'down'} /> {status}
+      </span>{' '}
+    </>
+  );
+}
+
 function MessageInspector({
   message,
   steps,
@@ -143,7 +155,10 @@ function MessageInspector({
                   <span>
                     {name(step.edge.from)} → {name(step.edge.to)}
                   </span>{' '}
-                  <span className="studio-number">{taken === undefined ? '' : took(taken)}</span>
+                  <span className="studio-number">
+                    <Outcome of={step.span} />
+                    {taken === undefined ? '' : took(taken)}
+                  </span>
                 </button>
               </li>
             );
@@ -159,7 +174,7 @@ function MessageInspector({
         <Fact name="Took">{duration === undefined ? 'not reported' : took(duration)}</Fact>
         <Fact name="Over">{edge.transport ?? 'not reported'}</Fact>
         <Fact name="Started">
-          <span className="identity">{span.started_at ?? 'not reported'}</span>
+          <time title={span.started_at}>{exactTime(span.started_at)}</time>
         </Fact>
         <Fact name="Trace">
           <span className="identity">{correlationOf(span) ?? 'not reported'}</span>
@@ -281,18 +296,13 @@ export function MessageViewer({ topology, spans, selected: given, onSelect }: Me
                   onClick={() => select(message)}
                 >
                   <span className="studio-message-ends">
-                    {name(edge.from)} → {name(edge.to)}
+                    <span>{name(edge.from)}</span> → <span>{name(edge.to)}</span>
                   </span>{' '}
                   <span className="studio-number">
                     {duration === undefined ? '' : took(duration)}
                   </span>{' '}
                   <span className="studio-message-what">
-                    {span.status === 'ok' ? null : (
-                      <span className={`studio-outcome studio-outcome-${span.status}`}>
-                        <StatusIcon status={span.status === 'unknown' ? 'unknown' : 'down'} />{' '}
-                        {span.status}
-                      </span>
-                    )}{' '}
+                    <Outcome of={span} />
                     <span className="identity">
                       {span.capability?.name ?? span.verb ?? 'message'}
                     </span>

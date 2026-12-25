@@ -41,7 +41,7 @@ describe('layoutOf', () => {
 
   it('uses the room it has, and asks for more than it has rather than squeeze', () => {
     expect(layoutOf(fabric('a>b'), 900).width).toBe(900);
-    expect(layoutOf(fabric('a>b b>c c>d'), 300).width).toBeGreaterThan(4 * 172);
+    expect(layoutOf(fabric('a>b b>c c>d'), 600).width).toBeGreaterThan(4 * 172);
   });
 
   it('gives lines that share the side of a card a place each, in the order they go', () => {
@@ -53,9 +53,17 @@ describe('layoutOf', () => {
     expect([...starts].sort((a, b) => a - b)).toEqual(byEnd.map((at) => starts[at]));
   });
 
-  it('fits more in when it is asked to', () => {
+  it('spreads out in a tall room, and keeps to names in a short one', () => {
     const wide = fabric('a>b a>c a>d a>e a>f a>g');
-    expect(layoutOf(wide, 900, true).height).toBeLessThan(layoutOf(wide, 900).height * 0.6);
+    const [tall, short] = [layoutOf(wide, 900, 600), layoutOf(wide, 900, 320)];
+    expect([tall.compact, tall.height]).toEqual([false, 600]);
+    expect([short.compact, short.height]).toEqual([true, 320]);
+  });
+
+  it('gets three deep on to a phone without scaling it down', () => {
+    const phone = layoutOf(fabric('a>b b>c a>c'), 356, 300);
+    expect(phone.narrow).toBe(true);
+    expect(phone.width).toBe(356);
   });
 
   it('draws nothing for an empty fabric', () => {

@@ -19,7 +19,7 @@ import type { EdgeAnalytics } from './analytics.ts';
 import { useState } from 'react';
 
 import type { ConnectionStatus } from './connection.ts';
-import { counted, elapsed, STATUS_WORDS, took } from './format.ts';
+import { elapsed, STATUS_WORDS, took } from './format.ts';
 import { uptimeOf, type ConnectionError, type ConnectionRecord } from './history.ts';
 import { Identity } from './Identity.tsx';
 import { StatusIcon } from './StatusIcon.tsx';
@@ -45,6 +45,8 @@ export function Connections({
   name = (identity) => identity,
 }: ConnectionsProps) {
   const busiest = Math.max(1, ...traffic.map((each) => each.traffic.count));
+  // Bars that are all the same length compare nothing.
+  const uneven = traffic.some((each) => each.traffic.count !== busiest);
   const [only, setOnly] = useState<ConnectionStatus | null>(null);
   const [typed, setTyped] = useState('');
   const count = (status: ConnectionStatus) =>
@@ -66,8 +68,8 @@ export function Connections({
         {connections.length > 0 ? (
           <p className="studio-note">
             {unwatched
-              ? 'Nothing is checking these yet. Pass Studio a monitor to see which of them answer.'
-              : 'Status is what the called side answered. It does not say whether the near end is running.'}
+              ? 'Nothing is checking these yet. Give Studio a monitor, as its README shows, to see which of them answer.'
+              : 'Status is what the called side answered. It does not say whether the calling side is running.'}
           </p>
         ) : null}
       </div>
@@ -116,7 +118,7 @@ export function Connections({
                 <ConnectionRow
                   connection={connection}
                   name={name}
-                  busiest={busiest}
+                  busiest={uneven ? busiest : undefined}
                   traffic={traffic.find(
                     ({ edge }) => edge.from === connection.from && edge.to === connection.to,
                   )}
@@ -154,7 +156,8 @@ function ConnectionRow({
 }: {
   connection: ConnectionRecord;
   name: (identity: string) => string;
-  busiest: number;
+  /** The most messages on any connection, where they differ. */
+  busiest: number | undefined;
   traffic: EdgeAnalytics | undefined;
 }) {
   const { health, errors } = connection;
@@ -190,6 +193,8 @@ function ConnectionRow({
               ) : null}
               {held !== undefined ? (
                 <span className={uptime !== undefined ? 'uptime' : 'held'}> for {elapsed(held)}</span>
+              ) : health.status === 'up' && errors.length > 0 ? (
+                <span> just came back</span>
               ) : null}
               {health.unwatched !== undefined && health.unwatched !== 'not-probed' && health.detail ? <span> {health.detail}</span> : null}
             </span>
@@ -200,7 +205,7 @@ function ConnectionRow({
             <>
               <span className="studio-number"> {traffic.traffic.count}</span>
               <span className="studio-hidden"> messages</span>
-              <Bar share={traffic.traffic.count / busiest} />
+              {busiest ? <Bar share={traffic.traffic.count / busiest} /> : null}
             </>
           ) : (
             <Blank says="no messages seen" />
@@ -268,14 +273,14 @@ export function Bar({ share }: { share: number }) {
 function ErrorRow({ error, now }: { error: ConnectionError; now: ConnectionStatus }) {
   return (
     <>
-      <span className="error-status">{error.status === now ? '' : 'Earlier, '}
-        {error.status}:</span>{' '}
+      {/* The row already says how it is now. */}
+      <span className={error.status === now ? 'studio-hidden' : undefined}>
+        {error.status === now ? '' : 'Earlier, '}
+        {error.status}:
+      </span>{' '}
       <span className="error-detail">{error.detail}</span>
       {error.count > 1 ? (
-        <span className="error-count" title={`${counted(error.count, 'reading')} said so`}>
-          {' '}
-          ×{error.count}
-        </span>
+        <span className="error-count"> ({error.count} checks in a row)</span>
       ) : null}
     </>
   );

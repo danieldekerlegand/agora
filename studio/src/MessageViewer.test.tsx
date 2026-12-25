@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { ExchangeRecord } from '../../console/src/kcs/exchange.ts';
@@ -162,7 +162,7 @@ describe('MessageViewer', () => {
     expect(inspector.textContent).toContain('caller → provider');
     expect(inspector.textContent).toContain('a2a');
     // KGP §3.2's fixed form, which §9(b) reuses rather than re-minting: UTC, `Z`, milliseconds.
-    expect(inspector.textContent).toContain('2026-08-21T19:00:00.000Z');
+    expect(within(inspector).getByTitle('2026-08-21T19:00:00.000Z').textContent).toMatch(/:00\.000$/);
     expect(inspector.textContent).toContain('42 ms');
     expect(inspector.textContent).toContain('"prompt": "hello"');
 

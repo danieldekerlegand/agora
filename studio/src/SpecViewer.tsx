@@ -101,7 +101,10 @@ export function SpecViewer({ topology, cards = {}, selected, onSelect }: SpecVie
       {chosen === undefined ? (
         <p className="studio-none">no participant to read</p>
       ) : (
-        <SpecPanel view={specViewOf(advertisementOf(chosen, cards[chosen.identity]))} />
+        <SpecPanel
+          key={chosen.identity}
+          view={specViewOf(advertisementOf(chosen, cards[chosen.identity]))}
+        />
       )}
     </section>
   );
@@ -148,10 +151,11 @@ function SpecPanel({ view }: { view: SpecView }) {
       <section>
         <h3>Documents it publishes</h3>
         <ul aria-label="advertised documents">
-          {view.artifacts.map((artifact) => (
+          {view.artifacts.map((artifact, at) => (
             <li key={`${artifact.source}:${artifact.at}`} className="studio-artifact">
               <ArtifactRow
                 artifact={artifact}
+                open={at === 0}
                 check={artifactChecks.get(`${artifact.source}:${artifact.at}`)}
               />
             </li>
@@ -201,7 +205,16 @@ function ContractRow({ contract, check }: { contract: SpecAdvertisement; check: 
  * The verdict rides above the document rather than replacing it: a reader who does not believe
  * the ruling has the bytes it was reached from, right there, to check it against.
  */
-function ArtifactRow({ artifact, check }: { artifact: SpecArtifact; check: ArtifactCheck | undefined }) {
+function ArtifactRow({
+  artifact,
+  check,
+  open,
+}: {
+  artifact: SpecArtifact;
+  check: ArtifactCheck | undefined;
+  /** Whether the document is shown before anyone asks. */
+  open: boolean;
+}) {
   const text = show(artifact.document);
   return (
     <>
@@ -211,11 +224,11 @@ function ArtifactRow({ artifact, check }: { artifact: SpecArtifact; check: Artif
       </span>
       <p className="studio-versions">
         {artifact.source === 'served'
-          ? 'Served by the participant itself.'
+          ? 'As the participant itself serves it.'
           : 'The copy indexed by discovery, or given in your config.'}
       </p>
       <Reasons check={check} />
-      <details>
+      <details open={open}>
         <summary>Show the document</summary>
         <div className="studio-code">
           <CopyButton text={text} what={`the ${KINDS[artifact.kind].toLowerCase()}`} />
@@ -223,8 +236,8 @@ function ArtifactRow({ artifact, check }: { artifact: SpecArtifact; check: Artif
             <Json text={text} />
           </pre>
         </div>
+        <Checked check={check} at={[artifact.at]} />
       </details>
-      <Details check={check} at={[artifact.at]} />
     </>
   );
 }
@@ -253,13 +266,21 @@ function Details({ check, at }: { check: Check | undefined; at: readonly string[
   return (
     <details className="studio-details">
       <summary>Details</summary>
+      <Checked check={check} at={at} />
+    </details>
+  );
+}
+
+function Checked({ check, at }: { check: Check | undefined; at: readonly string[] }) {
+  return (
+    <>
       <p className="checker">Checked by {check?.by}</p>
       {at.map((path) => (
         <p key={path} className="evidence">
           {path}
         </p>
       ))}
-    </details>
+    </>
   );
 }
 

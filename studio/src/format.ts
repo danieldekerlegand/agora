@@ -41,6 +41,13 @@ export function clockTime(at: string | undefined): string {
   return Number.isNaN(time.getTime()) ? 'no time given' : time.toLocaleTimeString([], { hour12: false });
 }
 
+/** The same, to the millisecond. */
+export function exactTime(at: string | undefined): string {
+  const time = new Date(at ?? '');
+  const ms = String(time.getMilliseconds()).padStart(3, '0');
+  return Number.isNaN(time.getTime()) ? clockTime(at) : `${clockTime(at)}.${ms}`;
+}
+
 /** `1 call`, `2 calls`. */
 export function counted(count: number, thing: string): string {
   return `${count.toLocaleString()} ${thing}${count === 1 ? '' : 's'}`;

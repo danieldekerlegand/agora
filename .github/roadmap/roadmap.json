@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T08:17:16+00:00",
+  "updated": "2026-12-25T08:28:40+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -964,6 +964,13 @@
           "blockers": 0,
           "majors": 5,
           "note": "Blind: 7.4 against 2.5 for the old page. Big maps are cropped, problems are scattered down the table, long names lose their ends, code names show in the documents, and the error banners are raw."
+        },
+        {
+          "at": "2026-12-25T08:19:03+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 4,
+          "note": "Blind: 7.7 against 6.5 for the round before. Still wanted: Connections and Documents as views of their own, and a phone layout that reads."
         }
       ]
     },
@@ -1455,10 +1462,10 @@
       "wave": 3,
       "id": "grant-expiry",
       "title": "The router honours a grant after it has expired",
-      "status": "in-progress",
+      "status": "review",
       "category": "fix",
       "source": "reading koine 2dd5c96 for koine-0-6-catchup",
-      "note": "Done when: the Erlang router reads a grant's expires_at (KCB 0.5.10 §5, GOV-1); an ended grant is refused for subscribe and fetch, and one whose expires_at is not in KGP §3.2's fixed form is refused as unreadable; a live stream ends when its grant does, on a quiet stream too, and delivers nothing after; the fetch and subscribe header accepts the full grant, not only a token; the grants verifier holds expires_at to the same form; a grant with no end behaves as before.",
+      "note": "Five rounds without a pass. What works: an ended grant is refused on subscribe and fetch, and a stream ends with its grant, over HTTP/1.1 and HTTP/2. What is left: an HTTP/2 client that stopped reading may get one last event per stream when it reads again (written in the README). To close it, the router would send each event's first line, and hold the rest until that line is out. The 60 second cut-off is its own item, subscribe-idle-cutoff.",
       "rounds": [
         {
           "at": "2026-12-25T07:01:34+00:00",
@@ -1487,6 +1494,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "On HTTP/2, an event could still leave after the end when two streams share a connection, and a long backlog delayed the close. Both fixed: the connection's own process now makes the last check."
+        },
+        {
+          "at": "2026-12-25T08:26:49+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "HTTP/2: one event per stream can still leave late when the client's window was already closed. And every quiet subscription is cut at 60 s, whatever its grant, which is older than this work."
         }
       ]
     },
@@ -1649,6 +1663,14 @@
       "status": "todo",
       "category": "fix",
       "source": "found by agora-main"
+    },
+    {
+      "wave": 3,
+      "id": "subscribe-idle-cutoff",
+      "title": "A subscription that only listens is cut after 60 seconds",
+      "status": "todo",
+      "category": "fix",
+      "source": "review of grant-expiry, round 5"
     }
   ],
   "loops": [
@@ -1659,9 +1681,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 2,
-      "updatedAt": "2026-12-25T08:17:16+00:00",
-      "summary": "Studio round 2: whole-call view, problems first, full map; blind review running"
+      "round": 3,
+      "updatedAt": "2026-12-25T08:28:40+00:00",
+      "summary": "Studio round 3: separate views and a phone layout; blind review running"
     }
   ]
 }
