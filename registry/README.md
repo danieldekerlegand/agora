@@ -64,8 +64,9 @@ carries. KCB 0.5.0 removed the standalone manifest file, so a peer serving only 
 `SPEC_VERSIONS.kcb`), `proxiesTraffic: false`, and the verb list
 `['register','remove','get','list','address','find','path','selectFinetune']`.
 
-Requests from web pages are refused with a 403, apart from reads: a browser would otherwise let any
-open page change what is registered.
+Any request from a web page except a `GET`, `HEAD` or `OPTIONS` is refused with a 403, because a
+browser would otherwise let any open page change what is registered. That includes lookups by
+`POST`, such as `/find`.
 
 ### Environment (the standalone service)
 

@@ -14,7 +14,7 @@ from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-#: What an unwanted page may still send. Nothing here starts or changes anything on one.
+#: What a page may still send. Nothing here starts or changes anything on one.
 READS = ("GET", "HEAD", "OPTIONS")
 
 

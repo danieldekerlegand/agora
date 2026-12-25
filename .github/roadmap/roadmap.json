@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T01:38:07+00:00",
+  "updated": "2026-12-25T01:41:54+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1240,6 +1240,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "No page got through in a real browser, and each test fails when its part of the fix is removed. Three descriptions were wrong or out of date; two are fixed and CLAUDE.md's is left to the operator."
+        },
+        {
+          "at": "2026-12-25T01:41:54+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The same hostile page wrote 9 entries to the old registry and none to this one. Wording only: the docs said reads were let through, but a lookup by POST is refused."
         }
       ]
     },
@@ -1260,9 +1267,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 2,
-      "updatedAt": "2026-12-25T01:38:07+00:00",
-      "summary": "Round 1 found only wording. Second review next."
+      "round": 3,
+      "updatedAt": "2026-12-25T01:41:54+00:00",
+      "summary": "Two reviews found only wording, now corrected. Third review next."
     }
   ]
 }

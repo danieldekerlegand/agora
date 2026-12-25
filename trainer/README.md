@@ -64,8 +64,8 @@ finds the trainer both by capability name `finetune` and by modality.
 
 ## Web pages
 
-A browser lets any open page send requests to a trainer it can reach, so everything but a read is
-refused with a 403 when it carries an `Origin` header. That includes the trainer's own `/docs` page.
+A browser lets any open page send requests to a trainer it can reach, so any
+request except a `GET`, `HEAD` or `OPTIONS` is refused with a 403 when it carries an `Origin` header. That includes the trainer's own `/docs` page.
 Other callers send no `Origin` and are not affected.
 
 ## Admission, engines & telemetry (US-2)

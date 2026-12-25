@@ -16,16 +16,17 @@ unnoticed.
 that leave this repo; this one is an internal convenience for the services in this tree and
 publishes no surface anyone could depend on.
 
-**What does NOT belong here.** Anything a caller could observe as protocol — a route table, a
-KCB verb, an error *vocabulary*, a manifest shape. Each service owns its own routes, its own
-domain errors (`GrantError`, `SyncError`, `ManifestError`) and what it refuses on their account.
-This package only knows how to put bytes on a socket, with one refusal of its own (below). `readJson` takes the error to reject with as
-an argument for that reason: the status a malformed body earns is the service's decision, not
-the transport's, and the grant issuer's 422 differs from the registry's 400 on purpose.
+**What does NOT belong here.** Anything a caller could observe as protocol — a route table,
+a KCB verb, an error *vocabulary*, a manifest shape. Each service owns its own routes, its
+own domain errors (`GrantError`, `SyncError`, `ManifestError`) and what it refuses on their
+account. This package only knows how to put bytes on a socket, with one refusal of its own
+(below). `readJson` takes the error to reject with as an argument for that reason: the
+status a malformed body earns is the service's decision, not the transport's, and the grant
+issuer's 422 differs from the registry's 400 on purpose.
 
-`refusePages` is that one refusal, here because it is the same for all four. A browser lets any open page send
-a request to a service on the same machine, and marks every one that is more than a read with an
-`Origin` header, so those are refused before a route sees them.
+`refusePages` is that one refusal, here because it is the same for all four. A browser lets
+any open page send a request to a service on the same machine, and marks every one that is
+more than a read with an `Origin` header, so those are refused before a route sees them.
 
 The examples under `examples/` deliberately do **not** use it. They depend on the published SDK
 only and must stay copy-and-runnable under Node's strip-only loader, so their own `send`/

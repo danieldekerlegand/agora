@@ -79,8 +79,8 @@ node src/main.ts
 A refused *claim* is a 200 with reasons on the receipt (admission is per record); a refused
 *submission* is a 400; a consumer that refused the pack is a 502 carrying its own words.
 
-Requests from web pages are refused with a 403, apart from reads: a browser would otherwise let any
-open page submit claims.
+Any request from a web page except a `GET`, `HEAD` or `OPTIONS` is refused with a 403, because a
+browser would otherwise let any open page submit claims.
 
 ## Gate
 
