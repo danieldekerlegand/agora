@@ -9,9 +9,9 @@
  *
  * **Addresses, never a relay.** By ADR-0001 (decisions 2–4) the control plane hands back
  * *addresses*; the caller dials the provider itself, directly, over MCP/A2A/OpenAI. So this
- * surface is pure and synchronous but for two members that talk to the **control plane** and
- * nothing else — {@link loadRelationRegistry}, which fetches koine's own registry data, and
- * {@link createDiscoveryClient}, which publishes your manifest to a KCB registry and asks it for
+ * surface is pure and synchronous but for three members that talk to the **control plane** and
+ * nothing else — {@link loadRelationVocabulary} and {@link loadRelationRegistry}, which fetch the
+ * relation registry's data, and {@link createDiscoveryClient}, which publishes your manifest to a KCB registry and asks it for
  * addresses. Neither carries a peer's payload: there is no `invoke`, no `call`, no `send`, and
  * there must never be one — an SDK that dialed on the caller's behalf would make the commons the
  * traffic hub the topology exists to avoid. {@link SDK_API} enumerates the surface and
@@ -57,8 +57,10 @@ export {
 export {
   indexRegistry,
   loadRelationRegistry,
+  loadRelationVocabulary,
   RegistryFetchError,
   type LoadedRegistry,
+  type LoadedVocabulary,
   type LoadOptions,
   type RegistryFetch,
 } from './relation-registry.ts';
@@ -146,8 +148,13 @@ export const SDK_API = {
     'toAgentCardExtension',
     'SPEC_VERSIONS',
   ],
-  /** Load koine's shared relation registry (KGP) and index it. Fetches that data, nothing else. */
-  knowledge: ['indexRegistry', 'loadRelationRegistry', 'RegistryFetchError'],
+  /** Load the shared relation registry (KGP) and index it. Fetches that data, nothing else. */
+  knowledge: [
+    'indexRegistry',
+    'loadRelationRegistry',
+    'loadRelationVocabulary',
+    'RegistryFetchError',
+  ],
 } as const;
 
 /** What this SDK is, on its own surface — the same shape `describeRegistry()` reports. */

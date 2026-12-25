@@ -3,7 +3,7 @@
  *
  * The registry's old `portabilityClasses` key bundled two orthogonal things into one enum,
  * which made `local-only` read as a fourth dialect tier. KGP 0.4.0 ruled otherwise and
- * `koine/registry/predicate-mapping.json` 0.3.0 split the key, so a relation now carries a
+ * version 0.3.0 of the bridge mappings split the key, so a relation now carries a
  * `dialect` and an `egress` independently:
  *
  * | Axis | Question | Spec | Enforcing? |

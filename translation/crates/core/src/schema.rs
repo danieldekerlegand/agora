@@ -13,8 +13,8 @@
 //! rather than a code change — and so is a schema *swap*: [`CanonicalSchema::from_json`]
 //! parses any well-formed vocabulary, and every codec in this crate takes the schema as
 //! an argument. The `canonical-schema.json` bundled beside this file is one such
-//! vocabulary, shipped as a working **sample** (koine's `registry/canonical-schema.json`
-//! v1.3.0, whose title names the two projects it was first written between) — it is the
+//! vocabulary, shipped as a working **sample** (v1.3.0 of a schema koine
+//! once published, whose title names the two projects it was first written between) — it is the
 //! engine's default, not the shape a conformant graph is obliged to have.
 
 use crate::error::Error;

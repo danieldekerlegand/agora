@@ -53,13 +53,13 @@ rather than silent dropping, and the same rule is applied to all the other axes.
 ## Use it
 
 ```ts
-import { loadRelationRegistry } from '@agora/sdk';
+import { loadRelationVocabulary } from '@agora/sdk';
 import { consumerFromManifest, createKnowledgeSync } from '@agora/knowledge';
 
-const registry = await loadRelationRegistry('https://koine.example/raw');
+const vocabulary = await loadRelationVocabulary('https://koine.example/raw');
 const sync = createKnowledgeSync({
   consumer: consumerFromManifest(theirManifest),      // an address, dialed directly
-  relations: (relation) => registry.relation(relation),
+  relations: (relation) => vocabulary.relation(relation),
   policy: { dialect: 'grounding-only' },              // what the consumer will hold
 });
 
@@ -75,6 +75,10 @@ AGORA_KNOWLEDGE_CONSUMER_IDENTITY=pinakes:agent:authority \
 AGORA_KNOWLEDGE_REGISTRY=https://koine.example/raw \
 node src/main.ts
 ```
+
+`AGORA_KNOWLEDGE_REGISTRY` is the address of anything that serves koine's `registry/` folder. The
+bridge reads the relation vocabulary there and needs no predicate mapping. That file is a
+deployment's own, and a producer applies it before it submits claims.
 
 A refused *claim* is a 200 with reasons on the receipt (admission is per record); a refused
 *submission* is a 400; a consumer that refused the pack is a 502 carrying its own words.

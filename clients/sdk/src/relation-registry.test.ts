@@ -8,24 +8,31 @@ import {
 import { KOINE_PREDICATE_MAPPING, KOINE_VOCABULARY } from '@agora/schemas/fixtures';
 import { describe, expect, it } from 'vitest';
 
-import { loadRelationRegistry, RegistryFetchError, type RegistryFetch } from './relation-registry.ts';
+import {
+  loadRelationRegistry,
+  loadRelationVocabulary,
+  RegistryFetchError,
+  type RegistryFetch,
+} from './relation-registry.ts';
 
 const BASE = 'https://koine.example';
+const MAPPINGS = 'https://deployment.example/bridge/predicate-mapping.json';
 
 /**
- * koine served over HTTP, from the real registry snapshot. `overrides` replaces one file's
- * body, which is how a test poses a registry the loader must refuse.
+ * koine's vocabulary and a deployment's mapping, each from its own host. koine answers 404 for
+ * anything it does not publish, as it does for a mapping. `overrides` replaces or adds a file by
+ * its address, which is how a test poses a registry the loader must refuse.
  */
 function serving(overrides: Record<string, string> = {}): [RegistryFetch, string[]] {
   const files = new Map<string, string>([
-    [RELATION_REGISTRY.mappings, JSON.stringify(KOINE_PREDICATE_MAPPING)],
-    ...KOINE_VOCABULARY.map((file) => [file.path, file.text] as [string, string]),
+    [MAPPINGS, JSON.stringify(KOINE_PREDICATE_MAPPING)],
+    ...KOINE_VOCABULARY.map((file) => [`${BASE}/${file.path}`, file.text] as [string, string]),
     ...Object.entries(overrides),
   ]);
   const urls: string[] = [];
   const fetch: RegistryFetch = (url) => {
     urls.push(url);
-    const body = files.get(url.slice(`${BASE}/`.length));
+    const body = files.get(url);
     return Promise.resolve(
       body === undefined
         ? { ok: false, status: 404, text: () => Promise.resolve('') }
@@ -42,18 +49,41 @@ function doctored(edit: (draft: Record<string, unknown>) => void): string {
   return JSON.stringify(draft);
 }
 
-describe('loadRelationRegistry', () => {
-  it('fetches the mappings and the vocabulary the document names — and nothing else', async () => {
-    const [fetch, urls] = serving();
-    const registry = await loadRelationRegistry(BASE, { fetch });
+const KOINE_URLS = [
+  `${BASE}/registry/relations.tsv`,
+  `${BASE}/registry/relations/cinematography.tsv`,
+  `${BASE}/registry/relations/eval.tsv`,
+  `${BASE}/registry/relations/media.tsv`,
+  `${BASE}/registry/relations/social.tsv`,
+];
 
-    expect(urls).toEqual([
-      `${BASE}/registry/predicate-mapping.json`,
-      `${BASE}/registry/relations.tsv`,
-      `${BASE}/registry/relations/cinematography.tsv`,
-      `${BASE}/registry/relations/media.tsv`,
-      `${BASE}/registry/relations/social.tsv`,
-    ]);
+describe('loadRelationVocabulary', () => {
+  it('loads every relation koine publishes, and asks for nothing else', async () => {
+    const [fetch, urls] = serving();
+    const vocabulary = await loadRelationVocabulary(`${BASE}/`, { fetch });
+    expect(urls).toEqual(KOINE_URLS);
+    expect(vocabulary.relation('eval:verdict_of')?.arity).toBe(2);
+    expect(vocabulary.signature('soc:parent_of')).toBe(
+      'soc:parent_of · 2 · parent|child · id|id · false',
+    );
+    expect(vocabulary.relation('soc:befriends')).toBeUndefined();
+  });
+
+  it('reports a failed fetch as a RegistryFetchError naming the url', async () => {
+    const [fetch] = serving();
+    await expect(loadRelationVocabulary(`${BASE}/wrong`, { fetch })).rejects.toMatchObject({
+      name: 'RegistryFetchError',
+      url: `${BASE}/wrong/registry/relations.tsv`,
+    });
+  });
+});
+
+describe('loadRelationRegistry', () => {
+  it('fetches the mapping from the deployment and the vocabulary from koine, and nothing else', async () => {
+    const [fetch, urls] = serving();
+    const registry = await loadRelationRegistry(BASE, MAPPINGS, { fetch });
+
+    expect(urls).toEqual([MAPPINGS, ...KOINE_URLS]);
     expect(registry.document.registryVersion).toBe(RELATION_REGISTRY.version);
     expect(registry.relation('cine:shows')?.arity).toBe(2);
     expect(registry.signature('soc:parent_of')).toBe(
@@ -66,7 +96,7 @@ describe('loadRelationRegistry', () => {
 
   it('indexes every project the served registry declares, and no other', async () => {
     const [fetch] = serving();
-    const registry = await loadRelationRegistry(BASE, { fetch });
+    const registry = await loadRelationRegistry(BASE, MAPPINGS, { fetch });
     const bridged = bridgedProjectsOf(registry.document);
     expect(bridged.length).toBeGreaterThan(0);
     for (const project of bridged) {
@@ -80,47 +110,65 @@ describe('loadRelationRegistry', () => {
 
   it('reports a failed fetch as a RegistryFetchError naming the url', async () => {
     const [fetch] = serving();
-    await expect(loadRelationRegistry(`${BASE}/wrong`, { fetch })).rejects.toThrow(
+    await expect(loadRelationRegistry(BASE, `${BASE}/registry/predicate-mapping.json`, { fetch })).rejects.toThrow(
       RegistryFetchError,
     );
   });
 
   it('refuses a registry whose version this build does not speak', async () => {
     const [fetch] = serving({
-      [RELATION_REGISTRY.mappings]: doctored((draft) => {
+      [MAPPINGS]: doctored((draft) => {
         draft.registryVersion = '0.2.0';
       }),
     });
-    await expect(loadRelationRegistry(BASE, { fetch })).rejects.toThrow(RegistryError);
+    await expect(loadRelationRegistry(BASE, MAPPINGS, { fetch })).rejects.toThrow(RegistryError);
   });
 
-  it('refuses a registry that moved its vocabulary out from under the pinned layout', async () => {
+  it('refuses a mapping that keeps its vocabulary somewhere koine does not', async () => {
     const [fetch] = serving({
-      [RELATION_REGISTRY.mappings]: doctored((draft) => {
+      [MAPPINGS]: doctored((draft) => {
         (draft.relationRegistry as { core: string }).core = 'vocabulary/relations.tsv';
       }),
     });
-    await expect(loadRelationRegistry(BASE, { fetch })).rejects.toThrow(/core vocabulary/);
+    await expect(loadRelationRegistry(BASE, MAPPINGS, { fetch })).rejects.toThrow(/core vocabulary/);
+
+    const [elsewhere] = serving({
+      [MAPPINGS]: doctored((draft) => {
+        (draft.relationRegistry as { domains: string[] }).domains.push('relations/../mine.tsv');
+      }),
+    });
+    await expect(loadRelationRegistry(BASE, MAPPINGS, { fetch: elsewhere })).rejects.toThrow(
+      /koine does not keep/,
+    );
+  });
+
+  it('loads a domain the mapping names before this build knows of it', async () => {
+    const [fetch] = serving({
+      [MAPPINGS]: doctored((draft) => {
+        (draft.relationRegistry as { domains: string[] }).domains.push('relations/new.tsv');
+      }),
+      [`${BASE}/registry/relations/new.tsv`]: (KOINE_VOCABULARY[2]?.text ?? '')
+        .replaceAll('eval:', 'new:')
+        .replaceAll('\teval\t', '\tnew\t'),
+    });
+    const registry = await loadRelationRegistry(BASE, MAPPINGS, { fetch });
+    expect(registry.relation('new:verdict_of')?.arity).toBe(2);
   });
 
   it('catches a mapping left naming a relation no served vocabulary declares', async () => {
-    // Dropping a domain file is the realistic version of a fork: the mappings still name
-    // `soc:parent_of`, and without social.tsv nothing defines what it means. Caught at load,
-    // rather than at claim time by whoever hashes the claim.
+    // The mapping still names `soc:parent_of`, and with no row for it nothing defines what it
+    // means. Caught at load, rather than at claim time by whoever hashes the claim.
     const [fetch] = serving({
-      [RELATION_REGISTRY.mappings]: doctored((draft) => {
-        const index = draft.relationRegistry as { domains: string[] };
-        index.domains = index.domains.filter((path) => !path.endsWith('social.tsv'));
-      }),
+      [`${BASE}/registry/relations/social.tsv`]: `${KOINE_VOCABULARY[4]?.text.split('\n')[0]}\n`,
     });
-    await expect(loadRelationRegistry(BASE, { fetch })).rejects.toThrow(/add it to the TSV/);
+    await expect(loadRelationRegistry(BASE, MAPPINGS, { fetch })).rejects.toThrow(/add it to the TSV/);
   });
 });
 
 describe('the egress lookup the loader hands to the §7.2 filter', () => {
   it('classifies a bridged project’s own predicates', async () => {
     const [fetch] = serving();
-    const registry = await loadRelationRegistry(BASE, { fetch });
+    const registry = await loadRelationRegistry(BASE, MAPPINGS, { fetch });
     const analyzer = registry.egressFor('analyzer');
 
     // A user's own files: `shows(asset, X)` is about their footage and never leaves.
@@ -138,7 +186,7 @@ describe('the egress lookup the loader hands to the §7.2 filter', () => {
 
   it('reports the dialect a consumer would need, on the other axis', async () => {
     const [fetch] = serving();
-    const registry = await loadRelationRegistry(BASE, { fetch });
+    const registry = await loadRelationRegistry(BASE, MAPPINGS, { fetch });
     expect(registry.dialectFor('analyzer')('shows')).toBe('horn-safe');
     expect(registry.dialectFor('insimul')('country')).toBe('grounding-only');
     expect(registry.dialectFor('insimul')('rule_applies')).toBe('full-prolog');
@@ -146,7 +194,7 @@ describe('the egress lookup the loader hands to the §7.2 filter', () => {
 
   it('closes the producer→consumer loop with the real registry', async () => {
     const [fetch] = serving();
-    const registry = await loadRelationRegistry(BASE, { fetch });
+    const registry = await loadRelationRegistry(BASE, MAPPINGS, { fetch });
     const analyzer = registry.egressFor('analyzer');
     const pack = {
       assertions: [

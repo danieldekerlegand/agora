@@ -61,7 +61,7 @@ workspace; `make build-sdk` emits its `dist/` and stages the publishable copy.
   moved a published `relation · arity · arg_roles · symmetric`, which would silently re-hash every
   claim id, KGP §3), plus `relationSignature`, `diffSignatures`, and the `RegistryError` class.
 - **`relation-registry.ts`** — `RELATION_REGISTRY` (version `0.4.2`, repo `koine`, and the paths
-  the data lives at). A *pointer*, never a copy.
+  the vocabulary lives at). A *pointer*, never a copy.
 - **`axes.ts`** — the three orthogonal axes of a relation and §7.2 egress enforcement:
   `DIALECT_TIERS` (KGP §5), `EGRESS_CLASSES` (§7.2), `TRUST_TIERS`. Egress has teeth in both
   directions — `filterPackForEgress` drops `local-only` at pack construction (producer's duty),
@@ -129,7 +129,7 @@ import {
 const errors = validate('grounding-pack', pack);   // string[] — empty means it conforms
 if (errors.length) throw new Error(errors.join('\n'));
 
-// Load + cross-check the shared relation registry (data fetched from koine).
+// Cross-check a deployment's mapping against koine's vocabulary.
 const relations = parseVocabulary(vocabFiles);
 assertRelationsResolve(parseRegistry(mappingJson), relations);
 

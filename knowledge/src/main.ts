@@ -14,7 +14,7 @@
  *   AGORA_KNOWLEDGE_TRUSTED_SOURCES     comma-separated prov.source allowlist (default: any)
  *   AGORA_KNOWLEDGE_HOST / _PORT        bind address (default 127.0.0.1:8790)
  *
- * The relation registry is **loaded over the wire from koine**, never vendored (ADR-0001): the
+ * The relation vocabulary is **loaded over the wire from koine**, never vendored (ADR-0001): the
  * process refuses to start without it, because a bridge that cannot check a relation against the
  * shared vocabulary has nothing to admit claims against.
  */
@@ -22,7 +22,7 @@ import { pathToFileURL } from 'node:url';
 
 import { parsePort } from '@agora/service-http';
 
-import { loadRelationRegistry } from '@agora/sdk';
+import { loadRelationVocabulary } from '@agora/sdk';
 import { DIALECT_TIERS, type DialectTier } from '@agora/schemas';
 
 import type { AdmissionPolicy } from './admission.ts';
@@ -79,14 +79,14 @@ export interface StartedKnowledgeSync {
   port: number;
 }
 
-/** Load the registry, build the bridge from the environment, and start listening. */
+/** Load the vocabulary, build the bridge from the environment, and start listening. */
 export async function startKnowledgeSync(env: KnowledgeEnv = {}): Promise<StartedKnowledgeSync> {
   const launch = knowledgeLaunchFromEnv(env);
-  const registry = await loadRelationRegistry(launch.registryUrl);
+  const vocabulary = await loadRelationVocabulary(launch.registryUrl);
   const service = createSyncServer({
     sync: createKnowledgeSync({
       consumer: httpConsumer(launch.consumer),
-      relations: (relation) => registry.relation(relation),
+      relations: (relation) => vocabulary.relation(relation),
       policy: launch.policy,
     }),
   });

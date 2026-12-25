@@ -117,7 +117,7 @@ function renderFixtureTs(vocabulary, tsvByConst) {
  * the registry is how the registry forks (ADR-0001 — koine specifies, agora implements; agora
  * holds the tooling, not a copy), so the snapshot is derived from koine and never pasted in.
  *
- * The registry itself lives in koine and is fetched over the wire (\`relation-registry.ts\`);
+ * The vocabulary lives in koine and is fetched over the wire (\`relation-registry.ts\`);
  * nothing in \`@agora/schemas\`'s library surface reads what is here, and this module is exported
  * as \`@agora/schemas/fixtures\` (never from \`./index.ts\`) so it cannot become the vendored second
  * copy the registry exists to prevent. It is here because the validator has to be tested against
@@ -130,7 +130,7 @@ function renderFixtureTs(vocabulary, tsvByConst) {
 import mapping from './koine-registry/predicate-mapping.json' with { type: 'json' };
 import type { VocabularyFile } from '../registry-schema.ts';
 
-/** \`koine/registry/predicate-mapping.json\` verbatim, typed as what it arrives as: unknown. */
+/** A sample bridge mapping: koine's last published one, typed as what it arrives as: unknown. */
 export const KOINE_PREDICATE_MAPPING: unknown = mapping;
 
 ${literals}

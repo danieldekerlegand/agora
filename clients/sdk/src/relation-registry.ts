@@ -1,11 +1,13 @@
 /**
  * The relation-registry loader — how a consumer gets the shared registry.
  *
- * koine holds the data and agora holds the tooling (ADR-0001), so a consumer *loads* the
- * registry rather than vendoring it: one fetch of `predicate-mapping.json`, then the
- * vocabulary files that document itself names. Both go through `@agora/schemas`'s validator,
- * so nothing reaches a caller unvalidated, and the pair is cross-checked — a mapping that
- * names a relation no TSV declares is rejected at load, not discovered at claim time.
+ * koine holds the vocabulary and agora holds the tooling (ADR-0001), so a consumer *loads* the
+ * vocabulary rather than vendoring it. That alone is what a claim is checked and hashed against
+ * ({@link loadRelationVocabulary}). How particular projects' own predicates map onto it is each
+ * deployment's data, not koine's, so {@link loadRelationRegistry} takes a second address for it.
+ * Both go through `@agora/schemas`'s validator, so nothing reaches a caller unvalidated, and the
+ * pair is cross-checked — a mapping that names a relation no TSV declares is rejected at load,
+ * not discovered at claim time.
  *
  * What the loader adds over the validator is the two indexes a consumer actually needs:
  *
@@ -25,6 +27,7 @@ import {
   parseRegistry,
   parseVocabulary,
   predicateNames,
+  RegistryError,
   RELATION_REGISTRY,
   relationSignature,
   type DialectTier,
@@ -64,12 +67,17 @@ export class RegistryFetchError extends Error {
   }
 }
 
-/** The registry as a consumer uses it: the validated data, plus the lookups over it. */
-export interface LoadedRegistry extends RegistrySnapshot {
+/** koine's vocabulary as a consumer uses it: the validated rows, plus the lookups over them. */
+export interface LoadedVocabulary {
+  readonly relations: readonly RelationRow[];
   /** A published relation, or `undefined` — never a guess: an unknown relation is a bug. */
   relation(name: string): RelationRow | undefined;
   /** `relation · arity · arg_roles · arg_types · symmetric`, the thing that must never change. */
   signature(name: string): string | undefined;
+}
+
+/** The vocabulary together with one deployment's mappings onto it. */
+export interface LoadedRegistry extends LoadedVocabulary, RegistrySnapshot {
   /** One bridged project's mapping entries, in published order. */
   entries(project: string): readonly MappingEntry[];
   /**
@@ -87,38 +95,71 @@ export interface LoadedRegistry extends RegistrySnapshot {
 }
 
 /**
- * Load the shared registry from a koine checkout served over HTTP — a raw-file host, a mirror
- * of the repo, anything that serves `registry/…` under one base URL.
+ * Load koine's relation vocabulary. `baseUrl` is anything that serves koine's `registry/…` — a
+ * raw-file host, or a mirror of the repo.
+ */
+export async function loadRelationVocabulary(
+  baseUrl: string,
+  options: LoadOptions = {},
+): Promise<LoadedVocabulary> {
+  const get = fetchFrom(options, baseUrl);
+  const { core, domains } = RELATION_REGISTRY.vocabulary;
+  return indexVocabulary(await vocabulary(get, baseUrl, [core, ...domains]));
+}
+
+/**
+ * Load koine's vocabulary from `baseUrl` and one deployment's predicate mapping from
+ * `mappingsUrl`, the full address of the file. koine does not publish one.
  *
- * The document names its own vocabulary files, so the loader follows the registry rather than
- * a hardcoded file list; it does check those paths against the layout this build pins
- * (`RELATION_REGISTRY.vocabulary`), because a registry that moved its files is one this build
- * cannot claim to speak.
+ * A mapping names the vocabulary files it relies on. Any this build does not already read are
+ * loaded too, from the same place and only if they sit where koine keeps them.
  */
 export async function loadRelationRegistry(
   baseUrl: string,
+  mappingsUrl: string,
   options: LoadOptions = {},
 ): Promise<LoadedRegistry> {
-  const get = options.fetch ?? (globalThis as { fetch?: RegistryFetch }).fetch;
-  if (get === undefined) {
-    throw new RegistryFetchError('no fetch implementation available', baseUrl);
-  }
-  const base = baseUrl.replace(/\/+$/, '');
-  const document = parseRegistry(JSON.parse(await text(get, `${base}/${RELATION_REGISTRY.mappings}`)));
-  const files = await Promise.all(
-    vocabularyPaths(document).map(async (path) => ({
-      path,
-      text: await text(get, `${base}/${path}`),
-    })),
-  );
-  const relations = parseVocabulary(files);
+  const get = fetchFrom(options, baseUrl);
+  const document = parseRegistry(JSON.parse(await text(get, mappingsUrl)));
+  const relations = await vocabulary(get, baseUrl, vocabularyPaths(document));
   assertRelationsResolve(document, relations);
   return indexRegistry({ document, relations });
 }
 
+function fetchFrom(options: LoadOptions, url: string): RegistryFetch {
+  const get = options.fetch ?? (globalThis as { fetch?: RegistryFetch }).fetch;
+  if (get === undefined) throw new RegistryFetchError('no fetch implementation available', url);
+  return get;
+}
+
+/** The files at `paths` under `baseUrl`, parsed as one vocabulary. */
+async function vocabulary(
+  get: RegistryFetch,
+  baseUrl: string,
+  paths: readonly string[],
+): Promise<readonly RelationRow[]> {
+  const base = baseUrl.replace(/\/+$/, '');
+  return parseVocabulary(
+    await Promise.all(
+      paths.map(async (path) => ({ path, text: await text(get, `${base}/${path}`) })),
+    ),
+  );
+}
+
+function indexVocabulary(relations: readonly RelationRow[]): LoadedVocabulary {
+  const rows = new Map(relations.map((row) => [row.relation, row]));
+  return {
+    relations,
+    relation: (name) => rows.get(name),
+    signature: (name) => {
+      const row = rows.get(name);
+      return row === undefined ? undefined : relationSignature(row);
+    },
+  };
+}
+
 /** Index an already-fetched registry. The seam a caller with its own transport plugs into. */
 export function indexRegistry(snapshot: RegistrySnapshot): LoadedRegistry {
-  const rows = new Map(snapshot.relations.map((row) => [row.relation, row]));
   const egress = new Map<string, Map<string, EgressClass>>();
   const dialect = new Map<string, Map<string, DialectTier>>();
   for (const [project, mappings] of Object.entries(snapshot.document.projects)) {
@@ -127,11 +168,7 @@ export function indexRegistry(snapshot: RegistrySnapshot): LoadedRegistry {
   }
   return {
     ...snapshot,
-    relation: (name) => rows.get(name),
-    signature: (name) => {
-      const row = rows.get(name);
-      return row === undefined ? undefined : relationSignature(row);
-    },
+    ...indexVocabulary(snapshot.relations),
     entries: (project) => snapshot.document.projects[project]?.relations ?? [],
     egressFor: (project) => {
       const index = egress.get(project);
@@ -144,37 +181,28 @@ export function indexRegistry(snapshot: RegistrySnapshot): LoadedRegistry {
   };
 }
 
-/** The vocabulary files the document names, resolved against the pinned registry layout. */
+/** This build's vocabulary files, plus any other the document names from the same directory. */
 function vocabularyPaths(document: RegistryDocument): readonly string[] {
-  const directory = RELATION_REGISTRY.mappings.slice(
-    0,
-    RELATION_REGISTRY.mappings.lastIndexOf('/'),
-  );
+  const { core, domains } = RELATION_REGISTRY.vocabulary;
+  const directory = core.slice(0, core.lastIndexOf('/'));
   const index = document.relationRegistry;
-  const core = `${directory}/${index.core}`;
-  if (core !== RELATION_REGISTRY.vocabulary.core) {
-    throw new RegistryFetchError(
-      `registry declares its core vocabulary at ${core}, but this build speaks ` +
-        `${RELATION_REGISTRY.vocabulary.core}`,
-      core,
+  if (`${directory}/${index.core}` !== core) {
+    throw new RegistryError(
+      `the mapping names its core vocabulary as ${index.core}, but this build reads ${core}`,
     );
   }
-  const domains = index.domains.map((path) => `${directory}/${path}`);
-  for (const path of domains) {
-    if (!path.startsWith(`${RELATION_REGISTRY.vocabulary.domains}/`)) {
-      throw new RegistryFetchError(
-        `registry declares a domain vocabulary outside ${RELATION_REGISTRY.vocabulary.domains}`,
-        path,
-      );
-    }
+  const named = index.domains.map((path) => `${directory}/${path}`);
+  const foreign = named.find((path) => !/^registry\/relations\/[^/]+\.tsv$/.test(path));
+  if (foreign !== undefined) {
+    throw new RegistryError(`the mapping names a vocabulary file koine does not keep: ${foreign}`);
   }
-  return [core, ...domains];
+  return [core, ...new Set([...domains, ...named])];
 }
 
 async function text(get: RegistryFetch, url: string): Promise<string> {
   const response = await get(url);
   if (!response.ok) {
-    throw new RegistryFetchError(`registry fetch failed with ${String(response.status)}`, url);
+    throw new RegistryFetchError(`${url} answered ${String(response.status)}`, url);
   }
   return response.text();
 }

@@ -121,12 +121,12 @@ and the clients that call them are each project's own work, not built here; see
 
 ## The relation registry
 
-The shared relation vocabulary (`../koine/registry/relations.tsv` + `relations/<domain>.tsv`) and
-its bridge-mapping layer (`../koine/registry/predicate-mapping.json`) are **data, and they live in
-koine**. agora holds the tooling — the schema, validator and loader — and never a vendored copy; a
-copy would be the second source of truth the registry exists to prevent. The `registryVersion`
-this build speaks, and the paths it speaks it at, are pinned in `RELATION_REGISTRY`
-(`schemas/src/relation-registry.ts`). The only copy in this repo is the test snapshot under
+The shared relation vocabulary (`../koine/registry/relations.tsv` + `relations/<domain>.tsv`) is
+**data, and it lives in koine**. Its bridge-mapping layer (`predicate-mapping.json`) names
+particular projects, so **each deployment keeps its own**; koine publishes none. agora holds the
+tooling — the schema, validator and loader — and never a vendored copy; a copy would be the second
+source of truth the registry exists to prevent. The mapping version this build reads, and koine's
+vocabulary paths, are pinned in `RELATION_REGISTRY` (`schemas/src/relation-registry.ts`). The only copy in this repo is the test snapshot under
 `schemas/src/fixtures/koine-registry/` — reachable as `@agora/schemas/fixtures`, never from the
 library surface — with a test asserting its `registryVersion` matches, so it cannot go stale.
 
@@ -147,8 +147,9 @@ and `assertPackEgress` lets a consumer reject a pack that still carries some.
 `assertRelationsResolve` cross-checks that a mapping crossing as a claim names a declared relation;
 `assertSignatureStability` rejects an edit that moved a published
 `relation · arity · arg_roles · symmetric`, because that silently re-hashes every claim id derived
-from it (KGP §3). `@agora/sdk`'s relation-registry loader fetches `predicate-mapping.json`, follows it to
-the vocabulary files, validates and indexes them — and never writes or mirrors.
+from it (KGP §3). `@agora/sdk`'s relation-registry loader fetches the vocabulary from
+koine, and a deployment's mapping from the address it is given, validates and indexes them — and
+never writes or mirrors.
 
 ## The resolver
 

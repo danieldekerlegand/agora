@@ -37,8 +37,8 @@ function wireRecord(record: Readonly<Record<string, unknown>>): EgressBearing {
 }
 
 /**
- * The analyzer egress markings as `koine/registry/predicate-mapping.json` 0.3.0 carries them
- * (mirrored, not read: koine is not reachable from a build of agora). Note `cine:shows` is
+ * The analyzer egress markings as version 0.3.0 of the bridge mappings carried them
+ * (mirrored, not read: a mapping is a deployment's own file). Note `cine:shows` is
  * itself an ordinary exportable relation in `relations/cinematography.tsv` — what is
  * `local-only` is Analyzer's *own* `shows(asset, X)` predicate about the user's files, which is
  * why egress is declared per bridge mapping rather than on the shared vocabulary.

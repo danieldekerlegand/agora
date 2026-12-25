@@ -21,10 +21,10 @@ agora — walks this through to a first call.
 ## Addresses, never a relay
 
 By ADR-0001 (decisions 2–4) the KCB control plane hands back **addresses**; the caller opens the
-connection itself, directly, over A2A/MCP/OpenAI. So this SDK is pure and synchronous but for two
-members that talk to the **control plane** and nothing else — `loadRelationRegistry` (koine's
-registry data) and `createDiscoveryClient` (your manifest out, addresses back). Neither carries a
-peer's payload: it does not dial a provider, and it has no `invoke` / `call` / `send`. It never will —
+connection itself, directly, over A2A/MCP/OpenAI. So this SDK is pure and synchronous but for three
+members that talk to the **control plane** and nothing else — `loadRelationVocabulary` and
+`loadRelationRegistry` (the relation registry's data) and `createDiscoveryClient` (your manifest out,
+addresses back). None carries a peer's payload: it does not dial a provider, and it has no `invoke` / `call` / `send`. It never will —
 `describeSdk().relaysPayloads` is `false` and `src/index.test.ts` fails the build if a relay-shaped
 name ever appears on the surface. An SDK that dialed on your behalf would make the commons the
 traffic hub the topology exists to avoid.
@@ -114,18 +114,24 @@ well-known document.
 
 ### `SDK_API.knowledge` — the shared relation vocabulary
 
-- `loadRelationRegistry(baseUrl, options?): Promise<LoadedRegistry>` — fetches koine's
-  `predicate-mapping.json`, follows it to the vocabulary TSVs it names, validates both, and
-  returns the indexed view. Uses `globalThis.fetch` unless you pass `options.fetch`.
+- `loadRelationVocabulary(baseUrl, options?): Promise<LoadedVocabulary>` — fetches koine's
+  vocabulary TSVs from anything that serves its `registry/`, and validates them. This is all you
+  need to check or hash a claim: `relation(name)` and `signature(name)`. Uses `globalThis.fetch`
+  unless you pass `options.fetch`.
+- `loadRelationRegistry(baseUrl, mappingsUrl, options?): Promise<LoadedRegistry>` — the same, plus
+  a deployment's own `predicate-mapping.json`, checked against that vocabulary. The mapping says how
+  particular projects' predicates cross into it, so koine does not publish one: `mappingsUrl` is
+  wherever your deployment keeps its file.
 - `indexRegistry(snapshot): LoadedRegistry` — the same indexes for a caller that fetched the
   snapshot with its own transport. No I/O.
-- `LoadedRegistry`: `relation(name)`, `signature(name)`, `entries(project)`, `egressFor(project)`
+- `LoadedRegistry` adds to the vocabulary: `entries(project)`, `egressFor(project)`
   (KGP §7.2 class, most-restrictive wins), `dialectFor(project)` (KGP §5 tier, highest wins).
 - `RegistryFetchError` (carries the failing `url`); a validation or version mismatch throws
-  `@agora/schemas`'s `RegistryError`. Types `RegistryFetch` / `LoadOptions`.
+  `@agora/schemas`'s `RegistryError`. Types `RegistryFetch` / `LoadOptions` /
+  `LoadedVocabulary`.
 
-It **fetches; it never writes and never mirrors** — koine holds the registry data, agora holds the
-tooling (ADR-0001). A cached copy is yours, and editing one is how the registry forks.
+It **fetches; it never writes and never mirrors** — koine holds the vocabulary, a deployment holds
+its mapping, and agora holds the tooling (ADR-0001). A cached copy is yours, and editing one is how the registry forks.
 
 ### Self-describing
 
