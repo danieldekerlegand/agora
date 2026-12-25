@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T08:51:05+00:00",
+  "updated": "2026-12-25T08:54:31+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -937,12 +937,12 @@
     {
       "id": "studio-wow",
       "title": "Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "owner request 2026-12-23",
       "target": 9,
       "wave": 6,
-      "note": "Done when: a drawn map shows every participant, connection, status and message as it moves; the page has navigation, light and dark themes, and says something useful when empty, broken or very full; and a judge shown screenshots without being told which is new scores every screen 9 or more, twice.",
+      "note": "Five rounds: 2.5 for the original page, 8.5 now from two blind judges, with nothing broken. Short of the 9 asked for. What they still want: the failed calls on a large map are too busy a picture, the connections table cannot be sorted, and the Documents page gives no example when there is nothing to show. Accept it as it is, or ask for another round.",
       "shots": [
         {
           "before": ".github/roadmap/shots/studio-wow/before-light-1440.jpg",
@@ -955,6 +955,18 @@
           "after": ".github/roadmap/shots/studio-wow/after-dark-1440.jpg",
           "caption": "The same for a reader whose system is dark: there was no dark theme",
           "at": "2026-12-25T08:05:16+00:00"
+        },
+        {
+          "before": ".github/roadmap/shots/studio-wow/before-light-1440.jpg",
+          "after": ".github/roadmap/shots/studio-wow/round-5-message.jpg",
+          "caption": "Following one call: the page before any of this work, and after round 5",
+          "at": "2026-12-25T08:52:41+00:00"
+        },
+        {
+          "before": ".github/roadmap/shots/studio-wow/before-long.jpg",
+          "after": ".github/roadmap/shots/studio-wow/round-5-failed.jpg",
+          "caption": "24 participants with something wrong: before, and after round 5 with the failed calls picked out",
+          "at": "2026-12-25T08:52:41+00:00"
         }
       ],
       "rounds": [
@@ -985,6 +997,13 @@
           "blockers": 0,
           "majors": 3,
           "note": "Two blind judges: 8.1 and 8.4, against 7.4 and 7.7 for the round before. Still wanted: a way from the failure count to the failed calls, and errors shown rather than folded away."
+        },
+        {
+          "at": "2026-12-25T08:52:41+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 3,
+          "note": "Two blind judges: 8.5 and 8.5, against 8.0 and 8.0 for the round before. Still wanted: a calmer map of failures, a sortable connections table, and a next step when there are no documents."
         }
       ]
     },
@@ -1682,22 +1701,31 @@
       "wave": 3,
       "id": "subscribe-idle-cutoff",
       "title": "A subscription that only listens is cut after 60 seconds",
+      "status": "in-progress",
+      "category": "fix",
+      "source": "review of grant-expiry, round 5",
+      "note": "Done when: a client that subscribes and only listens still gets events after any quiet stretch, over HTTP/1.1 and HTTP/2; one that has stopped reading altogether does not hold its stream open for ever over HTTP/2; and tests show both, and fail without the fix."
+    },
+    {
+      "wave": 3,
+      "id": "ladder-idle-cutoff",
+      "title": "A generation that takes over 60 seconds, such as three slow providers in turn, may lose its answer",
       "status": "todo",
       "category": "fix",
-      "source": "review of grant-expiry, round 5"
+      "source": "found while fixing subscribe-idle-cutoff; not yet reproduced"
     }
   ],
   "loops": [
     {
       "id": "agora-main",
       "status": "active",
-      "item": "studio-wow",
+      "item": "subscribe-idle-cutoff",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 5,
-      "updatedAt": "2026-12-25T08:51:05+00:00",
-      "summary": "Studio's last round: failed calls can be followed on the list and the map, errors are shown in full; two blind reviews running"
+      "round": 1,
+      "updatedAt": "2026-12-25T08:52:41+00:00",
+      "summary": "Studio is up for review at 8.5 of 10; now keeping quiet event subscriptions open"
     }
   ]
 }

@@ -9,6 +9,9 @@
 %%% Over HTTP/2 cowboy also buffers what the client's window has no room for yet. While it holds
 %%% anything, the next event is kept here, and is checked once the buffer is empty.
 %%%
+%%% It also writes the comment that keeps a quiet stream open ({@link keep_open/1}), under the same
+%%% rule: nothing is added to a buffer that the client is not emptying.
+%%%
 %%% What had begun to be written when the grant ended is finished: a stream cannot take half an
 %%% event back. Two cases are not covered. Over HTTP/2, an event given to cowboy while its buffer is
 %%% empty but the client's window has no room is kept there whole, and goes out when the window
@@ -18,7 +21,7 @@
 -module(apr_grant_stream).
 -behaviour(cowboy_stream).
 
--export([send/3]).
+-export([send/3, keep_open/1]).
 -export([init/3, data/4, info/3, terminate/3, early_error/5]).
 
 %% `held' is the event waiting for the buffer to empty.
@@ -29,6 +32,12 @@
 send(Frame, Grant, #{pid := Connection} = Req) ->
     ok = cowboy_req:cast({granted, self(), Grant, Frame}, Req),
     receive {data_ack, Connection} -> ok end.
+
+%% Write a comment, which clients ignore, so that a stream with nothing to say is not taken for a
+%% dead one. Dropped while the client is not reading: its connection is then left to time out.
+-spec keep_open(cowboy_req:req()) -> ok.
+keep_open(Req) ->
+    cowboy_req:cast(keep_open, Req).
 
 init(StreamID, Req, Opts) ->
     {Commands, Next} = cowboy_stream:init(StreamID, Req, Opts),
@@ -48,6 +57,10 @@ info(StreamID, {granted, From, Grant, Frame}, State) ->
         _Left ->
             pass(StreamID, {data, From, nofin, Frame}, State)
     end;
+info(_StreamID, keep_open, #state{full = true} = State) ->
+    {[], State};
+info(StreamID, keep_open, State) ->
+    pass(StreamID, {data, nofin, <<":\n\n">>}, State);
 info(StreamID, {alarm, stream_buffer_full, on} = Alarm, State) ->
     pass(StreamID, Alarm, State#state{full = true});
 info(StreamID, {alarm, stream_buffer_full, off} = Alarm, #state{held = Held} = State0) ->

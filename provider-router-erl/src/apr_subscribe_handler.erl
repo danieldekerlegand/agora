@@ -25,6 +25,10 @@
 %% its authorization. The body wins, as it does for the ceiling.
 -define(GRANT_HEADER, <<"x-agora-grant">>).
 
+%% How often a stream is written to when nothing happens on it. It has to be well under the 60
+%% seconds after which cowboy, and many proxies, close a connection that is silent.
+-define(KEEP_OPEN_MS, 15000).
+
 -spec init(cowboy_req:req(), map()) ->
           {ok, cowboy_req:req(), map()} | {cowboy_loop, cowboy_req:req(), map()}.
 init(Req0, State) ->
@@ -76,6 +80,7 @@ stream(Ref, Topic, Req0, State) ->
                    {<<"kcb_version">>, apr:kcb_version()}]},
     ok = cowboy_req:stream_events(#{event => <<"subscribed">>, data => apr_json:encode(Hello)},
                                   nofin, Req),
+    keep_open_later(),
     {cowboy_loop, Req, State#{subscription => Ref}}.
 
 -spec info(term(), cowboy_req:req(), map()) ->
@@ -97,6 +102,10 @@ info({kcb_closed, Ref, Why}, Req, #{grant := Grant} = State) ->
     ok = cowboy_req:stream_events(
            #{event => <<"closed">>, data => apr_json:encode(Closed)}, fin, Req),
     {stop, Req, State};
+info(keep_open, Req, State) ->
+    ok = apr_grant_stream:keep_open(Req),
+    keep_open_later(),
+    {ok, Req, State};
 info(_Message, Req, State) ->
     {ok, Req, State}.
 
@@ -109,6 +118,11 @@ terminate(_Reason, _Req, #{subscription := Ref}) ->
     end,
     ok;
 terminate(_Reason, _Req, _State) ->
+    ok.
+
+keep_open_later() ->
+    Every = application:get_env(agora_provider_router, keep_open_ms, ?KEEP_OPEN_MS),
+    _ = erlang:send_after(Every, self(), keep_open),
     ok.
 
 refuse(Status, Message, Req) ->

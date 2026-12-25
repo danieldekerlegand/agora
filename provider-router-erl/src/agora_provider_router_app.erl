@@ -22,6 +22,8 @@ start(_StartType, _StartArgs) ->
                   %% let through streams that still have something waiting.
                   max_stream_buffer_size => 1,
                   max_connection_buffer_size => 1 bsl 60,
+                  %% A subscriber only listens, so what is sent to it has to count as use.
+                  reset_idle_timeout_on_send => true,
                   stream_handlers => [apr_grant_stream, cowboy_stream_h],
                   middlewares => [apr_cors, cowboy_router, cowboy_handler]}),
     agora_provider_router_sup:start_link().

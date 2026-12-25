@@ -32,6 +32,8 @@
          streams_that_share_a_connection_do_not_delay_each_other_past_the_end/1,
          a_backlog_is_dropped_at_once_when_the_grant_ends/1,
          a_stream_whose_grant_ends_far_off_stays_open/1,
+         a_client_that_only_listens_is_not_cut_off/1,
+         an_http2_client_that_stops_reading_is_cut_off/1,
          redelivery_is_idempotent_and_arrival_order_is_irrelevant/1,
          a_dangling_asset_reference_is_tolerated_and_fetched_lazily/1,
          the_fetch_verb_requires_a_fetch_asset_grant/1,
@@ -58,6 +60,8 @@ all() ->
      streams_that_share_a_connection_do_not_delay_each_other_past_the_end,
      a_backlog_is_dropped_at_once_when_the_grant_ends,
      a_stream_whose_grant_ends_far_off_stays_open,
+     a_client_that_only_listens_is_not_cut_off,
+     an_http2_client_that_stops_reading_is_cut_off,
      redelivery_is_idempotent_and_arrival_order_is_irrelevant,
      a_dangling_asset_reference_is_tolerated_and_fetched_lazily,
      the_fetch_verb_requires_a_fetch_asset_grant,
@@ -367,6 +371,48 @@ a_stream_whose_grant_ends_far_off_stays_open(_Config) ->
     ok = apr_bus:unsubscribe(Ref),
     stop_collector(Consumer),
     ok.
+
+a_client_that_only_listens_is_not_cut_off(Config) ->
+    with_idle_timeout(
+      800,
+      fun() ->
+              Http1 = open_stream(Config, subscribe_body(?GRANT)),
+              _ = read_until(Http1, <<"event: subscribed">>, <<>>),
+              {Http2, _} = http2_subscribe(?GRANT, Config),
+              timer:sleep(2500),
+              Id = publish_delta(?WORLD, 1),
+              [begin
+                   Read = read_until(Socket, Id, <<>>),
+                   %% The wait was filled with comments, which are no event to a client.
+                   true = length(binary:matches(Read, <<":\n\n">>)) > 5,
+                   1 = length(binary:matches(Read, <<"event: ">>)),
+                   ok = gen_tcp:close(Socket)
+               end || Socket <- [Http1, Http2]],
+              ok
+      end).
+
+an_http2_client_that_stops_reading_is_cut_off(Config) ->
+    with_idle_timeout(
+      800,
+      fun() ->
+              {Socket, _} = http2_subscribe(?GRANT, Config),
+              %% More than its window has room for, and it never opens the window again.
+              publish_big(1, 100000),
+              ok = await(fun() -> apr_bus:subscribers(?WORLD) =:= [] end),
+              ok = gen_tcp:close(Socket)
+      end).
+
+%% New connections time out this soon, and are written to four times as often as that.
+with_idle_timeout(Ms, Test) ->
+    Listener = agora_provider_router_listener,
+    Options = ranch:get_protocol_options(Listener),
+    ok = ranch:set_protocol_options(Listener, Options#{idle_timeout => Ms}),
+    ok = application:set_env(agora_provider_router, keep_open_ms, Ms div 4),
+    try Test()
+    after
+        ok = ranch:set_protocol_options(Listener, Options),
+        ok = application:unset_env(agora_provider_router, keep_open_ms)
+    end.
 
 %% --- ordering-independence and dangling references (delta L) ----------------
 
