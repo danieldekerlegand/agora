@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T02:44:05+00:00",
+  "updated": "2026-12-25T06:07:44+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1337,10 +1337,10 @@
       "wave": 2,
       "id": "koine-0-6-catchup",
       "title": "make check is red against koine again: koine merged new versions of all six specs on 2026-12-25",
-      "status": "blocked",
+      "status": "in-progress",
       "category": "fix",
       "source": "hosted CI on 7a7930b",
-      "note": "All six pins are held with reasons (review 7, then 9). CI stays red on the copied schemas until the operator decides held-schema-copies, or KFT 0.9.0, KGP 0.8.1 and KINP 0.6.0 are built. One more review once CI is green.",
+      "note": "All six pins and their schema copies are held with reasons. One more review, of the schema hold, then hosted CI.",
       "rounds": [
         {
           "at": "2026-12-25T02:31:29+00:00",
@@ -1443,10 +1443,11 @@
       "wave": 3,
       "id": "held-schema-copies",
       "title": "May a held version also hold its copied schemas, so CI is green while the work is done?",
-      "status": "decision",
+      "status": "done",
       "category": "feature",
       "source": "reading koine 2dd5c96 for koine-0-6-catchup",
-      "note": "Operator decision. CLAUDE.md keeps the copies red until the code meets them. Today that means red until most of KFT 0.9.0, KGP 0.8.1 and KINP 0.6.0 is built, since the files refer to each other. The alternative: record the exact koine file read for each held copy, print it on every run, and fail as soon as koine changes it again."
+      "note": "The operator chose to hold the copies (2026-12-25). Each names the exact koine file read, is listed on every run, and fails when koine changes it again.",
+      "doneAt": "2026-12-25T06:07:44+00:00"
     },
     {
       "wave": 3,
@@ -1516,13 +1517,13 @@
     {
       "id": "agora-main",
       "status": "active",
-      "item": "studio-demo-build",
+      "item": "koine-0-6-catchup",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 1,
-      "updatedAt": "2026-12-25T02:44:05+00:00",
-      "summary": "make studio-demo serves Studio over a made-up fabric. Building it exposed a bug, now fixed: messages never moved and replayed forever. A review is running. CI is red only on the copied schemas (held-schema-copies)."
+      "round": 3,
+      "updatedAt": "2026-12-25T06:07:44+00:00",
+      "summary": "The operator chose to let a held version hold its copied schemas. Built, and make check is being run; the Studio demo review is still out."
     }
   ]
 }

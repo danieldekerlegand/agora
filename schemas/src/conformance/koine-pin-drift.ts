@@ -48,6 +48,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { DECLARED_LAGS, SPEC_VERSIONS, type DeclaredLag } from '../versions.ts';
+import { heldSchemasNotice } from './held-schemas.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // schemas/src/conformance
 
@@ -345,6 +346,8 @@ export function main(
         held.map((one) => one.message).join('\n  '),
     );
   }
+  const copies = heldSchemasNotice();
+  if (copies !== undefined) console.error(copies);
   if (drift.length > 0) {
     console.error(
       `koine pin drift gate: ENFORCED (${specsDir}) — ${drift.length} of ${SPEC_KEYS.length} ` +

@@ -5,8 +5,9 @@ deployed service validates jobs without a ``../koine`` beside it (ADR-0001). Tha
 snapshot, and a snapshot drifts: this test byte-compares each vendored file against koine's
 canonical ``schemas/`` — the same discipline the TS side keeps for the koine registry fixture
 (``schemas/src/koine-fixture-drift.test.ts``). A ``koine:*`` bump that advanced the schema is
-red here until the copy is refreshed (``npm run -w @agora/schemas regen:koine-schemas``
-writes this copy and the validators' snapshot together; never hand-edit).
+red here until the copy is refreshed (``npm run -w @agora/schemas regen:koine-schemas`` writes
+this copy and the validators' snapshot together; never hand-edit) or declared held in
+``schemas/src/conformance/held-schemas.json``, which names the exact koine file that was read.
 
 koine is a sibling of the agora working tree (``../koine``); resolved against both this tree's
 own root and — for a git worktree, whose ``../koine`` does not exist — the primary working tree
@@ -16,6 +17,8 @@ passes as green.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import subprocess
 from pathlib import Path
 
@@ -50,16 +53,32 @@ def _koine_schemas_dir() -> Path | None:
 
 KOINE_DIR = _koine_schemas_dir()
 
+#: The copies that wait with a held koine pin: the hash of ours, and of the koine file read.
+HELD: dict[str, dict[str, str]] = json.loads(
+    (VENDORED_DIR.parents[3] / "schemas/src/conformance/held-schemas.json").read_text()
+)["files"]
+
+
+def _sha256(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
 
 @pytest.mark.skipif(
     KOINE_DIR is None,
     reason="standalone checkout: the koine sibling (../koine/schemas) is absent",
 )
 @pytest.mark.parametrize("name", SCHEMA_FILES)
-def test_vendored_schema_is_byte_identical_to_koine(name: str) -> None:
+def test_vendored_schema_is_koines_or_held(name: str) -> None:
     assert KOINE_DIR is not None  # narrowed for the type checker; skipif guards the None case
     vendored = (VENDORED_DIR / name).read_bytes()
     canonical = (KOINE_DIR / name).read_bytes()
+    held = HELD.get(name)
+    if held is not None:
+        # The TypeScript gate also checks that the hold is still justified.
+        assert vendored != canonical, f"{name} matches koine: delete its entry in held-schemas.json"
+        assert _sha256(canonical) == held["read"], f"koine changed {name} since it was read"
+        assert _sha256(vendored) == held["copy"], f"the held copy of {name} was edited"
+        return
     assert vendored == canonical, (
         f"{name} has drifted from koine; refresh it (do not hand-edit):\n"
         "  npm run -w @agora/schemas regen:koine-schemas"

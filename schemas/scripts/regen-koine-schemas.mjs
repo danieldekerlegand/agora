@@ -11,6 +11,9 @@
 //   node schemas/scripts/regen-koine-schemas.mjs --check   verify-only: exit 1 if the committed
 //                                                          snapshot differs from koine, else 0
 //
+// A copy declared in `src/conformance/held-schemas.json` may differ from the exact koine file it
+// names. After a regeneration, delete its entry: `--check` fails until you do.
+//
 // The schemas are vendored TWICE (`src/koine-schema-drift.test.ts` says why): the
 // snapshot here, and `trainer/src/agora_trainer/schemas/`, the subset a deployed trainer ships. A
 // refresh therefore writes BOTH — every file the trainer already vendors is rewritten from the same
@@ -24,6 +27,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { HELD_SCHEMAS, schemaCopyProblem } from '../src/conformance/held-schemas.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // schemas/scripts
 const SCHEMAS_DIR = resolve(HERE, '..'); // schemas
@@ -103,9 +108,10 @@ function main() {
     const drifted = [];
     for (const file of SCHEMA_FILES) {
       const local = join(SNAPSHOT_DIR, file);
-      if (!existsSync(local) || !readFileSync(local).equals(koineByFile.get(file))) {
-        drifted.push(`src/koine-schemas/${file}`);
-      }
+      const problem = existsSync(local)
+        ? schemaCopyProblem(file, readFileSync(local), koineByFile.get(file))
+        : 'is missing';
+      if (problem) drifted.push(`src/koine-schemas/${file} ${problem}`);
     }
     // A file the snapshot has but koine no longer does is drift too (a retired schema).
     const extra = existsSync(SNAPSHOT_DIR)
@@ -113,17 +119,23 @@ function main() {
       : [];
     for (const file of extra) drifted.push(`src/koine-schemas/${file} (stale — not in koine)`);
     for (const file of trainerVendored()) {
-      if (!readFileSync(join(TRAINER_SCHEMAS_DIR, file)).equals(koineByFile.get(file))) {
-        drifted.push(`trainer/src/agora_trainer/schemas/${file}`);
-      }
+      const copy = readFileSync(join(TRAINER_SCHEMAS_DIR, file));
+      const problem = schemaCopyProblem(file, copy, koineByFile.get(file));
+      if (problem) drifted.push(`trainer/src/agora_trainer/schemas/${file} ${problem}`);
+    }
+    for (const file of Object.keys(HELD_SCHEMAS)) {
+      if (!SCHEMA_FILES.includes(file)) drifted.push(`${file} is held, but nothing vendors it`);
     }
     if (drifted.length > 0) {
       console.error(
-        `koine schema snapshot is stale — regenerate it (npm run -w @agora/schemas regen:koine-schemas):\n  ${drifted.join('\n  ')}`,
+        `koine schema copies are stale (to refresh them: npm run -w @agora/schemas regen:koine-schemas):\n  ${drifted.join('\n  ')}`,
       );
       process.exit(1);
     }
-    console.log('koine schema snapshot is up to date with koine/schemas/.');
+    const held = Object.keys(HELD_SCHEMAS).length;
+    console.log(
+      `koine schema snapshot: ${SCHEMA_FILES.length - held} files match koine/schemas/, ${held} held by declaration.`,
+    );
     return;
   }
 

@@ -12,7 +12,8 @@
  *     red on a bump, the same discipline as the `versions.ts` ↔ Python cross-pin.
  *  3. The fixtures still satisfy the LIVE `koine/schemas/` files, not just the committed snapshot —
  *     a koine schema edit the fixtures no longer meet fails HERE rather than drifting undetected
- *     behind the regenerator until someone re-runs it.
+ *     behind the regenerator until someone re-runs it. A schema held with its pin is left out:
+ *     its fixture follows the copy, and `held-schemas.ts` fails when koine changes the file again.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -22,6 +23,7 @@ import type { ValidateFunction } from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 import * as schemas from '../index.ts';
 import { SPEC_VERSIONS } from '../versions.ts';
+import { HELD_SCHEMAS } from './held-schemas.ts';
 import { ARTIFACT_SCHEMAS, BASE_URI, buildAjv, validate, type ArtifactName } from '../validator.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // schemas/src/conformance
@@ -134,11 +136,11 @@ describe('fixtures re-validate against the LIVE koine/schemas (not the snapshot)
     return (fn.errors ?? []).map((e) => `${e.instancePath || '<root>'}: ${e.message}`);
   }
 
-  // Data-driven over the same sorted keys as the snapshot conformance suite: a koine edit that the
-  // fixtures no longer satisfy fails on THIS artifact, naming it.
-  describe.each(Object.keys(ARTIFACT_SCHEMAS).sort())('%s', (name) => {
-    it('golden fixture validates green against live koine', () => {
-      expect(validateLive(name as ArtifactName, loadFixture(name))).toEqual([]);
-    });
+  // One test over the set, because every schema may be held at once and an empty suite is an error.
+  it('every golden fixture validates green against live koine, unless its schema is held', () => {
+    for (const name of Object.keys(ARTIFACT_SCHEMAS) as ArtifactName[]) {
+      if (HELD_SCHEMAS[ARTIFACT_SCHEMAS[name]] !== undefined) continue;
+      expect(validateLive(name, loadFixture(name)), name).toEqual([]);
+    }
   });
 });

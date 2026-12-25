@@ -1,0 +1,58 @@
+{
+  "koine": "2dd5c96",
+  "files": {
+    "canonical-graph-export.schema.json": {
+      "rows": [
+        "kinp",
+        "kgp"
+      ],
+      "copy": "fbe85d879d5d17a440c578010b33e83d569a8bbc69c8142213f3169401c321bd",
+      "read": "32b0e8e39c07f15574dd0d3cf2bc5ac4d9c9be87b8f3de1e789b343a0688d5a8"
+    },
+    "canonical-world-export.schema.json": {
+      "rows": [
+        "kinp",
+        "kgp"
+      ],
+      "copy": "8a71f78b656ff32df42c9e74719403fdb535c98227e0a086423ea6c93679909e",
+      "read": "6c801ea885fb5d3e57494167128a64044e85b86c37125fb62b1bc9d0b045cb2f"
+    },
+    "dataset-jsonl-header.schema.json": {
+      "rows": [
+        "kft"
+      ],
+      "copy": "1fa6eb682c86b469134506e8c478561d8720aef86b3c54b35412ccf446f10606",
+      "read": "a484574d6d7d5fd9210557932fdc581a1f6c0f9f896ef1eb797e12b2e6b5bb56"
+    },
+    "entity-grounding-snapshot.schema.json": {
+      "rows": [
+        "kinp",
+        "kgp"
+      ],
+      "copy": "6bfcf6118f26aeb433dc476dfc31b4bb7a3d7d1b3a44cc440317a3a8d11d498c",
+      "read": "e86c31f2063c1c262133b55a08990acf5261440e6f7ffdd62e04b59a41fbc39d"
+    },
+    "finetune-job.schema.json": {
+      "rows": [
+        "kft"
+      ],
+      "copy": "90a3d9782faf5de42a01797790eb4a2efd539b2d43850b2c35e0b49e3c473062",
+      "read": "afe9763da302617cdcdadde5539e366dfcc40eec1dbc09ee336007d162370be4"
+    },
+    "grounding-pack.schema.json": {
+      "rows": [
+        "kgp"
+      ],
+      "copy": "57a434e3281bc0e1dd33ff099105a49ad947385394680ad3920dcebf625366e2",
+      "read": "aa8c44a699c94b8c35d5d7259ff91300c20b37e93af9cc926c0a692f9c7d2a60"
+    },
+    "provenance.schema.json": {
+      "rows": [
+        "kinp",
+        "kgp"
+      ],
+      "copy": "8874f9f72cc1b5840f1309733aa8d3c1b6ce04556e82a78d86835bd899d8659d",
+      "read": "d714ae2ca3291dc2c7df4e5a683c6f8c72379205d3e5e8999237421294f850e6"
+    }
+  }
+}

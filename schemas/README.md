@@ -84,7 +84,8 @@ workspace; `make build-sdk` emits its `dist/` and stages the publishable copy.
 
 `scripts/regen-koine-*.mjs` derive the vendored snapshot under `src/koine-schemas/` and the test
 fixture under `src/fixtures/koine-registry/` from a sibling `koine` checkout; `--check` verifies
-the committed copy still matches. The fixture's predicate mapping is a sample: koine publishes none,
+the committed copy still matches. A copy can wait with a held pin: `src/conformance/held-schemas.json`
+names the exact koine file that was read, and the check fails when koine changes it again. The fixture's predicate mapping is a sample: koine publishes none,
 so it is not compared with anything.
 
 ## Structural validation only — where semantic admission lives
@@ -114,7 +115,8 @@ validator turns the whole gate red — the self-gating "first gate" property. Th
 `src/conformance/gate-coverage.test.ts`, so the loop cannot quietly stop covering an artifact.
 
 The schema itself is pinned, never forked: `src/koine-schemas/finetune-job.schema.json` is
-byte-identical to koine's copy (`regen:koine-schemas:check`) *and* to the trainer's vendored copy
+byte-identical to koine's copy (`regen:koine-schemas:check`), or held at one that
+`src/conformance/held-schemas.json` declares, *and* to the trainer's vendored copy
 (`src/koine-schema-drift.test.ts` ⇔ `trainer/tests/test_schema_drift.py`).
 
 ## Usage

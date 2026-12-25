@@ -163,11 +163,12 @@ export interface DeclaredLag {
  * planes, its methods and its `unavailable` §8.1 envelope row. KGP closed last, and is held again
  * since koine 0.7.0 (2026-10-31), on the licence-class fold; its entry says what is missing.
  *
- * **A declaration greens THIS gate and nothing else, which is the design.** The pins are one of
- * four vendor-with-drift-gates over koine, and the other three read koine's bytes rather than its
- * headers, so they are unmoved by anything written here. That asymmetry is visible in the two
- * mirrors those six folds touched, and the KFT close is the worked example of how one clears:
- * the schema mirror (`scripts/regen-koine-schemas.mjs --check`) was red because
+ * **A declaration here greens THIS gate and nothing else.** The pins are one of four
+ * vendor-with-drift-gates over koine, and the other three read koine's bytes rather than its
+ * headers. A schema copy that waits with a held row has its own declaration, by content hash, in
+ * `conformance/held-schemas.json` (since 2026-12-25; before that it stayed red). It ends when the
+ * row does. The vocabulary mirror has no such hold. The KFT close is the worked example of how a
+ * mirror clears: the schema mirror (`scripts/regen-koine-schemas.mjs --check`) was red because
  * `finetune-job.schema.json` grew the `audio-text-to-text` token, and it went green **in the
  * change that made `MODALITIES` carry it** — never before. The vocabulary mirror
  * (`koine-fixture-drift.test.ts`) cleared the same way one day later: koine's

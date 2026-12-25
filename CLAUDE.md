@@ -166,9 +166,12 @@ suppressed either way: every held row is printed on every run, red or green.
 The same vendor-with-drift-gate shape covers koine's JSON Schemas
 (`scripts/regen-koine-schemas.mjs --check`) and its vocabulary TSVs
 (`schemas/src/koine-fixture-drift.test.ts`) — anything mirrored from koine gets a gate that fails
-when the mirror rots. **A `DECLARED_LAGS` entry greens the PIN gate and nothing else**, and that is
-the design: the mirrors read koine's bytes rather than its `**Spec version:**` headers, so a held
-row whose fold also widened a mirror leaves that mirror red. Regenerating one on its own is the
+when the mirror rots. **A `DECLARED_LAGS` entry greens the PIN gate and nothing else**: the mirrors
+read koine's bytes rather than its `**Spec version:**` headers. A schema copy whose fold belongs to a
+held row waits with it by its own entry in `schemas/src/conformance/held-schemas.json`, which names
+the rows it waits for, the hash of the copy and the hash of the koine file **you read**. It is
+printed on every run and fails when koine changes the file again, when the copy is edited, and when
+its rows are no longer held. The TSVs have no such hold. Regenerating a copy on its own is the
 failure the hold exists to prevent — a vendored schema admitting a token the implementation does
 not carry — so each mirror is regenerated **by** the change that closes its row, never before it.
 
