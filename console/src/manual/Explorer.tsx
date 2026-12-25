@@ -107,44 +107,50 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
   };
 
   return (
-    <section aria-label="capability explorer" className="explorer">
-      <h2>Capability explorer</h2>
-      <p className="summary">
-        What the registry advertises, composed by hand and sent over the same direct
-        connection a scenario uses. No scenario file, and nothing relayed through here.
-      </p>
+    <section aria-label="capability explorer" className="studio-panel composer">
+      <div className="studio-panel-head">
+        <h2>Compose a request</h2>
+      </div>
 
       {problems.map((entry) => (
-        <p role="alert" key={entry}>
+        <p role="alert" className="trouble" key={entry}>
           {entry}
         </p>
       ))}
 
       {providers.length === 0 ? (
-        <p role="status">no provider has been discovered yet</p>
+        <p role="status" className="studio-none">
+          Looking for providers…
+        </p>
       ) : (
-        <>
-          <div className="composer">
-            <label>
-              provider{' '}
-              <select
-                value={provider?.identity ?? ''}
-                onChange={(event) => {
-                  setIdentity(event.target.value);
-                  setChosen(0);
-                }}
-              >
-                {providers.map((entry) => (
-                  <option key={entry.identity} value={entry.identity}>
-                    {entry.identity}
-                    {entry.standin === undefined ? '' : ' (stand-in)'}
-                  </option>
-                ))}
-              </select>
-            </label>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            send();
+          }}
+        >
+          <label className="field">
+            <span>Provider</span>
+            <select
+              value={provider?.identity ?? ''}
+              onChange={(event) => {
+                setIdentity(event.target.value);
+                setChosen(0);
+              }}
+            >
+              {providers.map((entry) => (
+                <option key={entry.identity} value={entry.identity}>
+                  {entry.identity}
+                  {entry.standin === undefined ? '' : ' (stand-in)'}
+                </option>
+              ))}
+            </select>
+          </label>
+          {provider !== undefined && <ProviderDetail provider={provider} />}
 
-            <label>
-              verb{' '}
+          <div className="pair">
+            <label className="field">
+              <span>Verb</span>
               <select
                 value={offered}
                 onChange={(event) => {
@@ -160,8 +166,8 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
             </label>
 
             {offered === 'invoke' && (
-              <label>
-                capability{' '}
+              <label className="field">
+                <span>Capability</span>
                 <select
                   value={position}
                   onChange={(event) => {
@@ -179,35 +185,35 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
             )}
           </div>
 
-          {provider !== undefined && <ProviderDetail provider={provider} />}
-
           {offered === 'invoke' && capability !== undefined && (
             <>
               <CapabilityDetail capability={capability} />
-              <div className="ports">
-                {fields.map((field, index) => (
-                  <label key={`${field.label}-${index}`} className="port">
-                    <span>
-                      input {index + 1} · {field.label} · {field.entry}
-                    </span>
-                    <textarea
-                      aria-label={`input ${index + 1} · ${field.label}`}
-                      placeholder={field.placeholder}
-                      rows={field.entry === 'ref' ? 1 : 3}
-                      value={texts[index] ?? ''}
-                      onChange={(event) => {
-                        setTexts((current) =>
-                          current.map((text, at) => (at === index ? event.target.value : text)),
-                        );
-                      }}
-                    />
-                  </label>
-                ))}
-              </div>
-              <label className="port">
-                <span>ceiling · budget units (blank sends none)</span>
+              {fields.map((field, index) => (
+                <label key={`${field.label}-${index}`} className="field">
+                  <span>
+                    Input {index + 1} <small>{field.label}, {field.entry === 'ref' ? 'by id' : 'as JSON'}</small>
+                  </span>
+                  <textarea
+                    aria-label={`input ${index + 1} · ${field.label}`}
+                    placeholder={field.placeholder}
+                    rows={field.entry === 'ref' ? 1 : 4}
+                    spellCheck={false}
+                    value={texts[index] ?? ''}
+                    onChange={(event) => {
+                      setTexts((current) =>
+                        current.map((text, at) => (at === index ? event.target.value : text)),
+                      );
+                    }}
+                  />
+                </label>
+              ))}
+              <label className="field">
+                <span>
+                  Spend at most <small>budget units, or blank for no ceiling</small>
+                </span>
                 <input
                   aria-label="ceiling · budget units"
+                  inputMode="decimal"
                   value={budget}
                   onChange={(event) => {
                     setBudget(event.target.value);
@@ -218,8 +224,10 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
           )}
 
           {offered === 'fetch' && (
-            <label className="port">
-              <span>asset · a KINP asset id (KMI §7 — bytes are fetched by id)</span>
+            <label className="field">
+              <span>
+                Asset <small>the id of the one to fetch</small>
+              </span>
               <input
                 aria-label="asset id"
                 value={asset}
@@ -231,8 +239,10 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
           )}
 
           {offered === 'resolve' && (
-            <label className="port">
-              <span>entity · a KINP id to resolve (KINP §8)</span>
+            <label className="field">
+              <span>
+                Entity <small>the id to resolve</small>
+              </span>
               <input
                 aria-label="entity id"
                 value={entityId}
@@ -243,12 +253,16 @@ export function Explorer({ providers, busy, problems = [], onSend }: ExplorerPro
             </label>
           )}
 
-          {problem !== undefined && <p role="alert">{problem}</p>}
+          {problem !== undefined && (
+            <p role="alert" className="trouble">
+              {problem}
+            </p>
+          )}
 
-          <button type="button" disabled={busy} onClick={send}>
-            send
+          <button type="submit" className="send" disabled={busy}>
+            Send
           </button>
-        </>
+        </form>
       )}
     </section>
   );
@@ -266,21 +280,21 @@ function selectorFor(entry: CataloguedCapability): JsonObject {
 /** What the provider published about itself — including what it will demand of a caller. */
 function ProviderDetail({ provider }: { provider: CataloguedProvider }) {
   return (
-    <dl className="detail" aria-label="provider detail">
-      <dt>endpoints</dt>
+    <dl className="facts" aria-label="provider detail">
+      <dt>Reached at</dt>
       <dd>
         {Object.entries(provider.endpoints)
           .map(([name, url]) => `${name}: ${url}`)
-          .join(' · ') || 'none published'}
+          .join(', ') || 'none published'}
       </dd>
-      <dt>grants required</dt>
+      <dt>Needs a grant for</dt>
       <dd data-testid="grants-required">
         {provider.grantsRequired.length === 0 ? 'none stated' : provider.grantsRequired.join(', ')}
       </dd>
       {provider.standin !== undefined && (
         <>
-          <dt>stand-in</dt>
-          <dd>{provider.standin} — this peer has not adopted the bus; answers are a fixture</dd>
+          <dt>Stand-in</dt>
+          <dd>This peer cannot be dialed. A recording answers for it.</dd>
         </>
       )}
     </dl>
@@ -290,15 +304,15 @@ function ProviderDetail({ provider }: { provider: CataloguedProvider }) {
 /** The capability as its manifest declares it: where it is dialed, its ports, its price. */
 function CapabilityDetail({ capability }: { capability: CataloguedCapability }) {
   return (
-    <dl className="detail" aria-label="capability detail">
-      <dt>dials</dt>
+    <dl className="facts" aria-label="capability detail">
+      <dt>Dials</dt>
       <dd data-testid="capability-endpoint">{capability.endpoint ?? 'no address published'}</dd>
-      <dt>planes</dt>
+      <dt>Planes</dt>
       <dd>{capability.planes.join(', ') || 'none declared'}</dd>
-      <dt>projected cost</dt>
+      <dt>Expected cost</dt>
       <dd data-testid="capability-cost">
         {capability.unpriced
-          ? 'unpriced — not the same as free'
+          ? 'unpriced, which is not the same as free'
           : `${capability.estUnits ?? 0} budget units${
               capability.tier === undefined ? '' : ` at tier ${capability.tier}`
             }${capability.basis === undefined ? '' : ` (${capability.basis})`}`}

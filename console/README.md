@@ -40,7 +40,9 @@ neither does anything else, because the console only ever dials on its own behal
 | `src/monitor/monitor.ts` | the passive watch: subscribe to what providers publish, never dial |
 | `src/monitor/feed.ts` | the observation log projected into filterable fabric events |
 | `src/monitor/Monitor.tsx` | the live feed UI |
-| `src/App.tsx` | the UI: all three panels, the report, the observation timeline |
+| `src/manual/Answer.tsx` | what a hand-composed request got back, word for word |
+| `src/report/` | the library list, the report, its map of the run, and the observation timeline |
+| `src/App.tsx` | the UI: the three pages, and what each of them runs |
 
 All six §3 verbs execute: `invoke` and `resolve` on the control/identity planes, and
 `fetch` / `subscribe` / `emit` on the data planes — a CAS GET by asset id, a delta stream
@@ -101,12 +103,18 @@ the command in that test's failure message rather than editing it.
 
 ## The UI
 
-One screen, three panels over one engine. The **scenario library** (`src/scenarios/library.ts`)
-has a run button per scenario; the **capability explorer** composes a single request by hand;
-the **fabric monitor** drives nothing at all and watches. Underneath the first two sits the same
-**report** — verdict, content address, routing, participants, each assertion with the log entries
-that support it, each step — and the same **observation timeline**, every entry stamped with its
-time, participant, plane and the KINP ids it touched.
+Three pages over one engine, in light and dark. The **scenario library** runs the scenario you
+pick, or all of them, and keeps each result; the **capability explorer** composes a single request
+by hand; the **fabric monitor** drives nothing at all and watches.
+
+A scenario's report opens on whether it held. Under that is a map of the run: a line for each
+participant, a column for each step, and a square for each check. Pick a check and the steps whose
+traffic it rests on stay lit; pick a step and you see what was recorded, what it answered, and
+which checks rest on it. **Everything recorded** is the whole observation timeline, each entry
+stamped with its time, participant, plane and the KINP ids it touched.
+
+The look, the theme switch and the way ids and JSON are written come from `@agora/studio/ui`, so
+the two pages are restyled in one place.
 
 The library carries the scenario *documents*, not descriptions of them, so a scenario that
 stopped parsing is a red gate rather than a menu item that fails when somebody clicks it. The

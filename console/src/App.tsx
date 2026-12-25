@@ -19,12 +19,14 @@
  * `run`, `discover` and `observe` are props so a test can replay a captured session instead of
  * opening a socket — the seam is the transport, never the logic under test.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { describeRegistry } from '@agora/registry/core';
 import { describeResolver } from '@agora/resolver/core';
 import { SPEC_VERSIONS, type ScenarioDocument } from '@agora/schemas';
+import { counted, ThemeSwitch } from '@agora/studio/ui';
 
+import '@agora/studio/ui.css';
 import './App.css';
 import {
   discoverCommons,
@@ -34,13 +36,16 @@ import {
   type Discovery,
 } from './commons.ts';
 import { bundledFixtures, bundledStandins, monitorStandins } from './fixtures/standins.ts';
-import { routings, type AssertionOutcome, type ConformanceReport } from './kcs/outcome.ts';
 import { Explorer } from './manual/Explorer.tsx';
 import { catalogue, type CataloguedProvider } from './manual/catalogue.ts';
-import { manualScenario, MANUAL_STEP_ID, type ManualRequest } from './manual/request.ts';
+import { Answer } from './manual/Answer.tsx';
+import { manualScenario, type ManualRequest } from './manual/request.ts';
 import { Monitor } from './monitor/Monitor.tsx';
 import type { FabricEvent } from './monitor/feed.ts';
 import type { FabricMonitor, MonitorSource } from './monitor/monitor.ts';
+import { Library, type RunState } from './report/Library.tsx';
+import { Head, Report } from './report/Report.tsx';
+import { Mark } from './report/Mark.tsx';
 import { SCENARIO_LIBRARY, type LibraryEntry } from './scenarios/library.ts';
 
 /**
@@ -51,9 +56,9 @@ export type Mode = 'library' | 'manual' | 'monitor';
 
 /** What each panel's button says. */
 const PANELS: Record<Mode, string> = {
-  library: 'scenario library',
-  manual: 'capability explorer',
-  monitor: 'fabric monitor',
+  library: 'Scenario library',
+  manual: 'Capability explorer',
+  monitor: 'Fabric monitor',
 };
 
 export interface AppProps {
@@ -84,12 +89,10 @@ function snapshot(monitor: FabricMonitor): Watch {
   return { sources: monitor.sources(), events: monitor.events(), problems: monitor.unwatched() };
 }
 
-type State =
-  /** Manual mode on mount: nothing has been sent, and the console has dialed nobody. */
-  | { phase: 'idle' }
-  | { phase: 'running' }
-  | { phase: 'done'; run: ConformanceRun; manual?: ManualRequest | undefined }
-  | { phase: 'error'; error: string };
+/** The one request the explorer has out, or its answer. */
+type Sent = RunState & { request: ManualRequest; scenario: ScenarioDocument };
+
+const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /**
  * The live wiring. The stand-in fixtures a library scenario names (KCS delta N) are the
@@ -114,13 +117,16 @@ export function App({
   mode: initialMode = 'library',
 }: AppProps) {
   const [mode, setMode] = useState<Mode>(initialMode);
-  const [selected, setSelected] = useState(scenario ?? library[0]?.scenario);
-  // Bumped by "run again": the same scenario twice is two runs, and a conformance report is
-  // about one of them. Without it React would see identical deps and skip the second.
-  const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<State>(
-    initialMode === 'library' ? { phase: 'running' } : { phase: 'idle' },
-  );
+  const offered =
+    scenario === undefined || library.some((entry) => entry.scenario.id === scenario.id)
+      ? library
+      : [{ scenario, summary: scenario.title }, ...library];
+  const [selected, setSelected] = useState(scenario?.id ?? library[0]?.scenario.id);
+  const entry = offered.find((each) => each.scenario.id === selected);
+  // Kept for each scenario, so that moving through the library does not run it all again, and
+  // so that running all of it leaves something to read.
+  const [runs, setRuns] = useState<Readonly<Record<string, RunState>>>({});
+  const [sent, setSent] = useState<Sent>();
   const [providers, setProviders] = useState<readonly CataloguedProvider[]>([]);
   const [problems, setProblems] = useState<readonly string[]>([]);
   // The monitor instance is kept, not its snapshot: it owns the observation log, so sweeping
@@ -130,29 +136,46 @@ export function App({
   const [watch, setWatch] = useState<Watch>(EMPTY_WATCH);
   const [sweeping, setSweeping] = useState(false);
 
+  const answer = useRef<HTMLElement>(null);
   useEffect(() => {
-    // Only the library auto-runs. Opening the explorer must not dial anybody: manual mode
-    // exists so that what goes out is what an operator composed and nothing else.
-    if (mode !== 'library') return;
-    let live = true;
-    if (selected === undefined) {
-      setState({ phase: 'error', error: 'the scenario library is empty' });
-      return;
-    }
-    setState({ phase: 'running' });
-    run(selected)
-      .then((result) => {
-        if (live) setState({ phase: 'done', run: result });
-      })
-      .catch((error: unknown) => {
-        if (live) {
-          setState({ phase: 'error', error: error instanceof Error ? error.message : String(error) });
-        }
-      });
-    return () => {
-      live = false;
-    };
-  }, [selected, attempt, run, mode]);
+    // The button is under the form, which can be a screen away from where the answer starts.
+    if (sent?.phase === 'done') answer.current?.scrollIntoView?.({ block: 'start' });
+  }, [sent]);
+
+  const underWay = useRef(new Set<string>());
+
+  const start = useCallback(
+    async (document: ScenarioDocument): Promise<void> => {
+      if (underWay.current.has(document.id)) return;
+      underWay.current.add(document.id);
+      const keep = (state: RunState): void =>
+        setRuns((current) => ({ ...current, [document.id]: state }));
+      keep({ phase: 'running' });
+      try {
+        keep({ phase: 'done', run: await run(document) });
+      } catch (error) {
+        keep({ phase: 'error', error: said(error) });
+      } finally {
+        underWay.current.delete(document.id);
+      }
+    },
+    [run],
+  );
+
+  useEffect(() => {
+    // Only the library auto-runs, and only what is being looked at. Opening the explorer must
+    // not dial anybody: manual mode exists so that what goes out is what an operator composed.
+    if (mode !== 'library' || entry === undefined || runs[entry.scenario.id] !== undefined) return;
+    void start(entry.scenario);
+  }, [entry, runs, mode, start]);
+
+  const [inTurn, setInTurn] = useState(false);
+  const startAll = async (): Promise<void> => {
+    setInTurn(true);
+    // One after another: a scenario's timings should be about it, not about its neighbours.
+    for (const each of offered) await start(each.scenario);
+    setInTurn(false);
+  };
 
   useEffect(() => {
     // The catalogue is discovery, not traffic: the explorer needs the index before an
@@ -198,352 +221,180 @@ export function App({
 
   const send = useCallback(
     (request: ManualRequest): void => {
-      setState({ phase: 'running' });
-      run(manualScenario(request))
-        .then((result) => {
-          setState({ phase: 'done', run: result, manual: request });
-        })
-        .catch((error: unknown) => {
-          setState({ phase: 'error', error: error instanceof Error ? error.message : String(error) });
-        });
+      const composed = manualScenario(request);
+      const keep = (state: RunState): void => setSent({ ...state, request, scenario: composed });
+      keep({ phase: 'running' });
+      run(composed)
+        .then((result) => keep({ phase: 'done', run: result }))
+        .catch((error: unknown) => keep({ phase: 'error', error: said(error) }));
     },
     [run],
   );
 
   return (
-    <main className="console">
-      <header>
-        <h1>agora — conformance console</h1>
-        <p>
-          An observer on real connections, not a hub. Scenarios discover providers through the
-          registry and open direct links to them; nothing is relayed through here.
-        </p>
-        <dl className="versions">
-          <dt>KCS</dt>
-          <dd>{SPEC_VERSIONS.kcs}</dd>
-          <dt>KCB</dt>
-          <dd>{SPEC_VERSIONS.kcb}</dd>
-          <dt>KINP</dt>
-          <dd>{SPEC_VERSIONS.kinp}</dd>
-          <dt>registry</dt>
-          <dd>{describeRegistry().identity}</dd>
-          <dt>resolver</dt>
-          <dd>{describeResolver().identity}</dd>
-        </dl>
+    <div className="studio console">
+      <header className="studio-header">
+        <svg className="studio-mark console-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 11.5V6l-8-3.5L4 6v5.5c0 5 3.4 8.3 8 10 2.3-.8 4.3-2.1 5.7-3.900M8.5 11.5l3 3 9-9" />
+        </svg>
+        <h1>Conformance console</h1>
+        <nav aria-label="console mode">
+          {(Object.keys(PANELS) as Mode[]).map((panel) => (
+            <button
+              key={panel}
+              type="button"
+              aria-pressed={mode === panel}
+              onClick={() => setMode(panel)}
+            >
+              {PANELS[panel]}
+            </button>
+          ))}
+        </nav>
+        <ThemeSwitch />
       </header>
 
-      <nav aria-label="console mode" className="modes">
-        {(Object.keys(PANELS) as Mode[]).map((panel) => (
-          <button
-            key={panel}
-            type="button"
-            aria-pressed={mode === panel}
-            onClick={() => {
-              setMode(panel);
-            }}
-          >
-            {PANELS[panel]}
-          </button>
-        ))}
-      </nav>
-
       {mode === 'library' && (
-        <Library
-          library={library}
-          selected={selected?.id}
-          busy={state.phase === 'running'}
-          onRun={(entry) => {
-            if (entry.scenario.id === selected?.id) setAttempt((count) => count + 1);
-            else setSelected(entry.scenario);
-          }}
-        />
+        <div className="with-library">
+          <Library
+            library={offered}
+            selected={selected}
+            runs={runs}
+            busy={inTurn}
+            onSelect={(id) => {
+              setSelected(id);
+              window.scrollTo?.({ top: 0 });
+            }}
+            onRunAll={() => void startAll()}
+          />
+          <main className="page">
+            {entry === undefined ? (
+              <p role="alert">the scenario library is empty</p>
+            ) : (
+              <Result
+                key={entry.scenario.id}
+                entry={entry}
+                state={runs[entry.scenario.id]}
+                onAgain={() => void start(entry.scenario)}
+              />
+            )}
+          </main>
+        </div>
       )}
       {mode === 'manual' && (
-        <Explorer
-          providers={providers}
-          problems={problems}
-          busy={state.phase === 'running'}
-          onSend={send}
-        />
+        <main className="page explorer">
+          <Explorer
+            providers={providers}
+            problems={problems}
+            busy={sent?.phase === 'running'}
+            onSend={send}
+          />
+          <section aria-label="answer" className="answer" ref={answer}>
+            {sent === undefined && (
+              <div className="studio-panel blank">
+                <h2>Nothing has been sent yet</h2>
+                <p>
+                  Pick a capability, fill in what it takes and send it. The answer shows here word
+                  for word, with what it cost and what the console recorded.
+                </p>
+              </div>
+            )}
+            {sent?.phase === 'running' && (
+              <p role="status" className="studio-panel blank">
+                <Mark of="running" /> Waiting for an answer…
+              </p>
+            )}
+            {sent?.phase === 'error' && (
+              <p role="alert" className="trouble">
+                The request could not be sent: {sent.error}
+              </p>
+            )}
+            {sent?.phase === 'done' && <Answer run={sent.run} request={sent.request} />}
+          </section>
+        </main>
       )}
       {mode === 'monitor' && (
-        <Monitor
-          sources={watch.sources}
-          events={watch.events}
-          problems={watch.problems}
-          busy={sweeping}
-          onRefresh={sweep}
-        />
+        // It produces no report by construction: nothing was asked of the fabric, so there is
+        // nothing to conform to, only what was observed.
+        <main className="page">
+          <Monitor
+            sources={watch.sources}
+            events={watch.events}
+            problems={watch.problems}
+            busy={sweeping}
+            onRefresh={sweep}
+          />
+        </main>
       )}
 
-      {/* The report belongs to the two panels that drive something. The monitor produces no
-          report by construction: nothing was asked of the fabric, so there is nothing to
-          conform to — only what was observed. */}
-      {mode !== 'monitor' && (
-        <>
-          {state.phase === 'idle' && <p>nothing has been sent yet.</p>}
-          {state.phase === 'running' && (
-            <p role="status">
-              running {mode === 'manual' ? 'the composed request' : selected?.id}…
-            </p>
-          )}
-          {state.phase === 'error' && (
-            <p role="alert">the scenario could not be run: {state.error}</p>
-          )}
-          {state.phase === 'done' && <Report run={state.run} manual={state.manual} />}
-        </>
-      )}
-    </main>
-  );
-}
-
-function Library({
-  library,
-  selected,
-  busy,
-  onRun,
-}: {
-  library: readonly LibraryEntry[];
-  selected: string | undefined;
-  busy: boolean;
-  onRun: (entry: LibraryEntry) => void;
-}) {
-  return (
-    <nav aria-label="scenario library">
-      <h2>Scenario library</h2>
-      <ul className="library">
-        {library.map((entry) => (
-          <li
-            key={entry.scenario.id}
-            className={entry.scenario.id === selected ? 'entry selected' : 'entry'}
-          >
-            <button
-              type="button"
-              disabled={busy}
-              aria-current={entry.scenario.id === selected}
-              onClick={() => {
-                onRun(entry);
-              }}
-            >
-              {entry.scenario.id === selected ? 'run again' : 'run'}
-            </button>{' '}
-            <code>{entry.scenario.id}</code> — {entry.scenario.title}
-            <p className="summary">
-              {entry.summary}
-              {entry.source === undefined ? '' : ` (${entry.source})`}
-            </p>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
-function Report({ run, manual }: { run: ConformanceRun; manual?: ManualRequest | undefined }) {
-  const { report, discovery, archive } = run;
-  const routed = routings(report);
-  return (
-    <section aria-label="conformance report">
-      <h2>
-        {report.title}{' '}
-        <span className={report.green ? 'verdict green' : 'verdict red'} data-testid="verdict">
-          {report.green ? 'green' : 'red'}
-        </span>
-      </h2>
-      <p className="scenario-id" data-testid="report-scenario">
-        {report.scenario} · KCS {report.kcsVersion} · {report.observations.length} observations
-        {report.stubbed ? ' · some participants were stood in for' : ''}
-      </p>
-      {/* The archived report's content address (KCS §4.4): re-running this scenario against
-          the same fabric mints the same id, so a changed id is itself a finding. */}
-      <p className="report-id">
-        archived as <code data-testid="report-id">{archive.report_id}</code>
-      </p>
-
-      {discovery.problems.map((problem) => (
-        <p role="alert" key={problem}>
-          {problem}
-        </p>
-      ))}
-
-      {manual !== undefined && <Exchange report={report} manual={manual} />}
-
-      <h3>Routing</h3>
-      {routed.length === 0 ? (
-        <p>no capability was routed</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">step</th>
-              <th scope="col">tier</th>
-              <th scope="col">model</th>
-              <th scope="col">ceiling</th>
-              <th scope="col">spent</th>
-            </tr>
-          </thead>
-          <tbody>
-            {routed.map((routing) => (
-              <tr key={routing.step}>
-                <td>{routing.step}</td>
-                <td data-testid={`tier-${routing.step}`}>{routing.tier}</td>
-                <td>{routing.model ?? '—'}</td>
-                <td>{routing.budgetUnits === null ? 'none' : `${routing.budgetUnits}`}</td>
-                <td data-testid={`cost-${routing.step}`}>
-                  {routing.actualUnits} {routing.currency}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      <h3>Participants</h3>
-      <ul>
-        {report.participants.map((participant) => (
-          <li key={participant.identity}>
-            <code>{participant.identity}</code> — {participant.endpoint ?? 'no address'} (
-            {participant.note})
-          </li>
-        ))}
-      </ul>
-
-      <h3>Assertions</h3>
-      <ul aria-label="assertions">
-        {report.assertions.map((assertion) => (
-          <Assertion key={assertion.id} assertion={assertion} />
-        ))}
-      </ul>
-
-      <h3>Steps</h3>
-      <ol>
-        {report.steps.map((step) => (
-          <li key={step.id} className={step.status}>
-            <code>{step.id}</code> ({step.kind}) — {step.status}
-            {step.error === undefined ? '' : `: ${step.error}`}
-            {step.title === undefined ? '' : ` — ${step.title}`}
-            {/* The provider's own refusal, kept apart from the error text: under
-                `expect: reject` a refusal is how a step *passes* (KCS delta O). */}
-            {step.refused === undefined ? null : (
-              <span className="refused">
-                {' '}
-                — the provider refused with {step.refused.status}: {step.refused.reason}
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-
-      <h3>Observation timeline</h3>
-      <table aria-label="observation timeline">
-        <thead>
-          <tr>
-            <th scope="col">#</th>
-            <th scope="col">at</th>
-            <th scope="col">step</th>
-            <th scope="col">participant</th>
-            <th scope="col">plane</th>
-            <th scope="col">direction</th>
-            <th scope="col">ids touched</th>
-            <th scope="col">detail</th>
-          </tr>
-        </thead>
-        <tbody>
-          {report.observations.map((observation) => (
-            <tr key={observation.seq} data-testid={`observation-${observation.seq}`}>
-              <td>{observation.seq}</td>
-              <td>{observation.at}</td>
-              <td>{observation.step}</td>
-              <td>{observation.participant}</td>
-              <td>{observation.plane ?? '—'}</td>
-              <td>{observation.direction}</td>
-              <td>
-                {observation.entities.map((id) => (
-                  <code key={id}>{id} </code>
-                ))}
-              </td>
-              <td>
-                <code>{JSON.stringify(observation.detail)}</code>
-              </td>
-            </tr>
+      <footer className="studio-footer">
+        <p>It watches and asks over its own connections. Nothing passes through it.</p>
+        <ul aria-label="built against">
+          {(['kcs', 'kcb', 'kinp'] as const).map((spec) => (
+            <li key={spec}>
+              <span className="spec">{spec}</span> {SPEC_VERSIONS[spec]}
+            </li>
           ))}
-        </tbody>
-      </table>
+          <li>
+            registry <code>{describeRegistry().identity}</code>
+          </li>
+          <li>
+            resolver <code>{describeResolver().identity}</code>
+          </li>
+        </ul>
+      </footer>
+    </div>
+  );
+}
+
+/** The selected scenario: its report, or how it is getting on. */
+function Result({
+  entry,
+  state,
+  onAgain,
+}: {
+  entry: LibraryEntry;
+  state: RunState | undefined;
+  onAgain: () => void;
+}) {
+  const { scenario, summary, source } = entry;
+  if (state?.phase === 'done') {
+    return (
+      <Report
+        key={state.run.archive.report_id}
+        run={state.run}
+        scenario={scenario}
+        summary={summary}
+        source={source}
+        onAgain={onAgain}
+      />
+    );
+  }
+  return (
+    <section className="report" aria-label="scenario">
+      <Head
+        title={scenario.title}
+        verdict={null}
+        summary={summary}
+        action={
+          state?.phase === 'error' && (
+            <button type="button" className="studio-button" onClick={onAgain}>
+              Run again
+            </button>
+          )
+        }
+      >
+        <span>{scenario.id}</span>
+      </Head>
+      {state?.phase === 'error' ? (
+        <p role="alert" className="trouble">
+          The scenario could not be run: {state.error}
+        </p>
+      ) : (
+        <p role="status" className="studio-panel blank">
+          <Mark of="running" /> Running {counted(scenario.steps.length, 'step')} with{' '}
+          {counted(scenario.participants.length, 'participant')}…
+        </p>
+      )}
     </section>
-  );
-}
-
-/**
- * The one exchange a manual request produced, in full.
- *
- * A scenario report summarises — that is what makes it auditable at a glance. An operator
- * who composed a request by hand is asking a different question ("what exactly did it say?"),
- * so the composed request and the provider's verbatim answer are rendered here, above the
- * same observation timeline every run gets. `raw` is the provider's own body (`kcs/wire.ts`);
- * for `fetch` and `resolve` there is no invocation body and the bound result stands in.
- */
-function Exchange({ report, manual }: { report: ConformanceReport; manual: ManualRequest }) {
-  const step = report.steps.find((entry) => entry.id === MANUAL_STEP_ID);
-  const answer = step?.result?.raw ?? step?.output ?? null;
-  return (
-    <section aria-label="manual exchange" className="exchange">
-      <h3>Manual exchange</h3>
-      <p data-testid="manual-grant">
-        grant:{' '}
-        {step?.refused === undefined
-          ? 'granted — the provider served the call'
-          : `refused with ${step.refused.status}: ${step.refused.reason}`}
-      </p>
-      <h4>Raw request</h4>
-      <pre data-testid="manual-request">{JSON.stringify(manual, null, 2)}</pre>
-      <h4>Raw response</h4>
-      <pre data-testid="manual-response">{JSON.stringify(answer, null, 2)}</pre>
-    </section>
-  );
-}
-
-/**
- * One verdict. A console extension is marked, with the clause it covers one click away: another
- * conformance console has no reason to know the name, so a reader comparing reports needs to. The
- * clause opens below the sentence, so the mark stays where it was clicked.
- */
-function Assertion({ assertion }: { assertion: AssertionOutcome }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <li className={assertion.ok ? 'pass' : 'fail'}>
-      <strong>{assertion.ok ? 'pass' : assertion.pending ? 'pending' : 'fail'}</strong>{' '}
-      <code>{assertion.predicate}</code>
-      {assertion.extension === undefined ? null : (
-        <button
-          type="button"
-          className="extension"
-          aria-expanded={open}
-          aria-label={`console extension: ${assertion.predicate}`}
-          onClick={() => {
-            setOpen(!open);
-          }}
-        >
-          console extension
-        </button>
-      )}{' '}
-      — {assertion.detail}
-      <Support assertion={assertion} />
-      {open ? <p className="clause">Not KCS §5. {assertion.extension}</p> : null}
-    </li>
-  );
-}
-
-/**
- * The log slice a verdict rests on (KCS §4.4). Rendered as the entries' sequence numbers
- * rather than a second copy of them: they are all in the timeline below, and an assertion
- * pointing at *which* traffic convinced it is what makes a report auditable.
- */
-function Support({ assertion }: { assertion: AssertionOutcome }) {
-  if (assertion.support.length === 0) return null;
-  return (
-    <span className="support" data-testid={`support-${assertion.id}`}>
-      {' '}
-      — supported by {assertion.support.map((entry) => `#${entry.seq}`).join(', ')}
-    </span>
   );
 }

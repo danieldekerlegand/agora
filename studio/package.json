@@ -6,7 +6,9 @@
   "type": "module",
   "description": "Agora Studio — the topology/observability UI shell. An observer on real connections; its cast comes only from the user's own configuration.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./ui": "./src/ui.ts",
+    "./ui.css": "./src/ui.css"
   },
   "dependencies": {
     "@agora/registry": "*",

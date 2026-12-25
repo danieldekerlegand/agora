@@ -103,7 +103,8 @@ keeps them examples, which is that with no config Studio is still empty.
 | `src/specs.ts` | the spec reading: which koine contracts a participant advertises, read off its own AgentCard / KCB manifest and cited to the path in it that says so |
 | `src/checks.ts` | the spec ruling: every advertised document handed to `@agora/schemas` (`parseManifest` / `parseManifestBody`, versions per `schemas/src/versions.ts`), verdict plus the checker's own reason back |
 | `src/SpecViewer.tsx` | the spec viewer: pick a participant, see the contracts it advertises, the documents it advertised them in verbatim, and what validating each concluded |
-| `src/App.css` | every style, over one set of colours for light and one for dark |
+| `src/ui.css`, `src/ui.ts` | the colours for light and dark, the panels, and the pieces the console wears too |
+| `src/App.css` | every style that is only Studio's |
 | `src/ThemeSwitch.tsx` | picks light, dark or the system's choice, and remembers it |
 | `src/StatusIcon.tsx` | a shape for each status, so none is told by colour alone |
 | `src/format.ts` | how names, times, statuses and durations read |
