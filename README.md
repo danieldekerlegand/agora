@@ -10,9 +10,9 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**25 of 65 items done** — 30 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 25 done. *Updated 2026-12-25 02:14.*
+**25 of 66 items done** — 31 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 25 done. *Updated 2026-12-25 02:15.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="25 of 65 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="25 of 66 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `studio-demo-build` | 1 | claude-code · cloud session | 2026-12-25 02:14 | The knowledge service works against current koine again. The UI track is open; Studio's demo page is first. |
+| Backlog waves 2–4, then the UI track | ▶ active | `koine-0-6-catchup` | 1 | claude-code · cloud session | 2026-12-25 02:15 | koine released new versions of all six specs, which turned agora's checks red, main included. Catching up comes before the design work. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -30,7 +30,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 |---|---|---|---|
 | 0 | Shipped | The last tasklists merged, kept as the record | <img src=".github/roadmap/wave-0.svg" width="220" alt="5 of 5"> 5 / 5 |
 | 1 | Decisions owed | Operator calls that gate later waves | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
-| 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="11 of 13"> 11 / 13 |
+| 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="11 of 14"> 11 / 14 |
 | 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="9 of 22"> 9 / 22 |
 | 4 | Replace hand-rolled parts | rosetta's adopt list: Hono, zod, OTP json, axum, csv | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 7"> 0 / 7 |
@@ -65,6 +65,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 2 | `trainer-unlabelled-input` | Trainer: an unlabelled base, pack or media input is skipped by the licence union, and all-unlabelled reads as public-domain<br>*Done when: an input with no licence counts as the most restrictive class at admission, a deployment's allowlist refuses it by name, and the model's lineage says a licence was missing instead of omitting it.* · rounds 7 → 6 → 8 → 9 → 9 | done | fix | found by agora-main (resolve.py union_license, licensing.py union_class) |
 | 2 | `litellm-extra-in-ci` | Run the Python router's 20 [litellm] tests somewhere: no gate installs the extra, so they always skip<br>*The operator sent it back for another review on 2026-12-25. The tests run in the gate and none skips. The last three fixes, for a key leak and ways past the ceiling, need a fresh review.* · rounds 6 → 6 → 4 → 6 → 6 | todo | fix | found by agora-main |
 | 2 | `ci-skip-check-test` | Test check-no-skips.mjs against one line per skip form; add a scheduled CI run so koine moving turns main red by itself<br>*Done when: each skip form the script claims to catch has a test that fails without it, and main is checked daily without a push.* · rounds 8 → 9 → 9 | done | fix | ci-gates-for-real round 5 |
+| 2 | `koine-0-6-catchup` | make check is red against koine again: koine merged new versions of all six specs on 2026-12-25<br>*Done when: make check and hosted CI pass against koine 2dd5c96; every pin has either moved with its implementation or is held with the version read, the reason and what ends it; the copied schemas and fixtures match koine wherever their pin moved; and the wave 3 pin items name the new versions. koine now states KINP 0.6.0, KGP 0.8.1, KCB 0.5.10, KMI 0.4.0, KFT 0.9.0, KCS 0.5.0.* | in-progress | fix | hosted CI on 7a7930b |
 | 3 | `kgp-0-7-licence-classes` | KGP 0.7: multi-class licence classifier and kgp:holdsLicenseClass (TS + Python) | todo | unblock | koine INT-8 |
 | 3 | `kinp-0-5-activity-kind` | KINP 0.5: add the activity kind; stop minting run/ spellings | todo | unblock | schemas/src/versions.ts DECLARED_LAGS |
 | 3 | `kmi-0-3-8` | KMI 0.3.6–0.3.8: activity spelling, §7.1(f) carrier, most-restrictive pair | todo | unblock | ROADMAP koine-pins row |
@@ -101,7 +102,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 5 | `wire-codec-breadth` | Widen the wire codec past 16 pairs (or adopt req_llm) | todo | feature | ROADMAP Ongoing |
 | 5 | `reprove-dispatch-guards` | Re-assert resolve_all / unpriced guards on each new rung | todo | fix | ROADMAP wishlist |
 | 5 | `trainer-records-fetch` | Trainer: a real fetch path for a job's preference records, so the stock service can run the dpo jobs it advertises | todo | feature | found by agora-main (runner.py reference_ladder defaults to no_records) |
-| 6 | `studio-demo-build` | Studio gets a build script, a populated demo page and README screenshots<br>*Done when: one command builds a Studio demo page, already populated from a sample config and with no typing or pasting, that shows peers, connections, health and messages; the shipped Studio still starts empty with no config; the gate opens the demo in a real browser; and the README shows light and dark screenshots of it.* | in-progress | feature | studio/package.json |
+| 6 | `studio-demo-build` | Studio gets a build script, a populated demo page and README screenshots<br>*Done when: one command builds a Studio demo page, already populated from a sample config and with no typing or pasting, that shows peers, connections, health and messages, marked as sample data; the shipped Studio still starts empty with no config; the gate opens the demo in a real browser; and the README shows a screenshot of it. Dark mode belongs to studio-wow.* | todo | feature | studio/package.json |
 | 6 | `studio-wow` | Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed | todo | feature | owner request 2026-12-23 |
 | 6 | `console-wow` | Console UI gauntlet: scenarios, explorer and monitor, until the judge is wowed | todo | feature | owner request 2026-12-23 |
 | 7 | `python-router-retirement` | Retire the Python router once Phase E preconditions 1–3 hold | parked | replace | ROADMAP Phase E |

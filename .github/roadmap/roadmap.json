@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T02:14:01+00:00",
+  "updated": "2026-12-25T02:15:51+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -886,10 +886,10 @@
     {
       "id": "studio-demo-build",
       "title": "Studio gets a build script, a populated demo page and README screenshots",
-      "status": "in-progress",
+      "status": "todo",
       "category": "feature",
       "source": "studio/package.json",
-      "note": "Done when: one command builds a Studio demo page, already populated from a sample config and with no typing or pasting, that shows peers, connections, health and messages; the shipped Studio still starts empty with no config; the gate opens the demo in a real browser; and the README shows light and dark screenshots of it.",
+      "note": "Done when: one command builds a Studio demo page, already populated from a sample config and with no typing or pasting, that shows peers, connections, health and messages, marked as sample data; the shipped Studio still starts empty with no config; the gate opens the demo in a real browser; and the README shows a screenshot of it. Dark mode belongs to studio-wow.",
       "target": 9,
       "wave": 6
     },
@@ -1328,19 +1328,28 @@
       "status": "todo",
       "category": "fix",
       "source": "critic round 2 on registry-mapping-address"
+    },
+    {
+      "wave": 2,
+      "id": "koine-0-6-catchup",
+      "title": "make check is red against koine again: koine merged new versions of all six specs on 2026-12-25",
+      "status": "in-progress",
+      "category": "fix",
+      "source": "hosted CI on 7a7930b",
+      "note": "Done when: make check and hosted CI pass against koine 2dd5c96; every pin has either moved with its implementation or is held with the version read, the reason and what ends it; the copied schemas and fixtures match koine wherever their pin moved; and the wave 3 pin items name the new versions. koine now states KINP 0.6.0, KGP 0.8.1, KCB 0.5.10, KMI 0.4.0, KFT 0.9.0, KCS 0.5.0."
     }
   ],
   "loops": [
     {
       "id": "agora-main",
       "status": "active",
-      "item": "studio-demo-build",
+      "item": "koine-0-6-catchup",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
       "round": 1,
-      "updatedAt": "2026-12-25T02:14:01+00:00",
-      "summary": "The knowledge service works against current koine again. The UI track is open; Studio's demo page is first."
+      "updatedAt": "2026-12-25T02:15:51+00:00",
+      "summary": "koine released new versions of all six specs, which turned agora's checks red, main included. Catching up comes before the design work."
     }
   ]
 }
