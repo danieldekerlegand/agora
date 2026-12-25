@@ -873,3 +873,12 @@ function attributeConstituents(facts: Facts): void {
  * grammar from one place rather than each splitting a CURIE their own way.
  */
 export { worldOf };
+
+/**
+ * What a claim id identifies: its `sha256-` part. The namespace in front says who asserted it, so
+ * two namespaces over one hash are one claim (KINP §6, KGP §3.1). An id with no hash is returned
+ * whole, because nothing says its namespace can be ignored.
+ */
+export function claimIdentity(id: string): string {
+  return /:claim:(sha256-[0-9a-f]+)$/.exec(id)?.[1] ?? id;
+}

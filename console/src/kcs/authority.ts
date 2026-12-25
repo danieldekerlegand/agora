@@ -90,6 +90,7 @@ import type { Json } from '@agora/schemas';
 
 import type { AssertionContext, Evaluator } from './assertions.ts';
 import {
+  claimIdentity,
   LINEAGE_RELATIONS,
   type ObservedAsset,
   type ObservedPrefixAudit,
@@ -716,11 +717,12 @@ export const AUTHORITY_EVALUATORS: Record<string, Evaluator> = {
       };
     }
     const support = entries([a, b]);
-    if (a.value.id === b.value.id) {
+    const [ours, theirs] = [String(a.value.id), String(b.value.id)].map(claimIdentity);
+    if (ours === theirs) {
       return {
         ok: false,
         detail:
-          `${String(a.value.id)} was minted in both domains — §6 scopes content-addressed ` +
+          `${String(ours)} was minted in both domains — §6 scopes content-addressed ` +
           `convergence INSIDE an authority domain, so one id across two is a shared ` +
           `re-expression target rather than the property this asserts`,
         support,

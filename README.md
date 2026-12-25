@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**25 of 83 items done** — 47 todo · 1 in-progress · 7 decision owed · 1 blocked · 2 parked · 25 done. *Updated 2026-12-25 02:32.*
+**25 of 83 items done** — 47 todo · 7 decision owed · 2 blocked · 2 parked · 25 done. *Updated 2026-12-25 02:39.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="25 of 83 items done">
 
@@ -65,7 +65,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 2 | `trainer-unlabelled-input` | Trainer: an unlabelled base, pack or media input is skipped by the licence union, and all-unlabelled reads as public-domain<br>*Done when: an input with no licence counts as the most restrictive class at admission, a deployment's allowlist refuses it by name, and the model's lineage says a licence was missing instead of omitting it.* · rounds 7 → 6 → 8 → 9 → 9 | done | fix | found by agora-main (resolve.py union_license, licensing.py union_class) |
 | 2 | `litellm-extra-in-ci` | Run the Python router's 20 [litellm] tests somewhere: no gate installs the extra, so they always skip<br>*The operator sent it back for another review on 2026-12-25. The tests run in the gate and none skips. The last three fixes, for a key leak and ways past the ceiling, need a fresh review.* · rounds 6 → 6 → 4 → 6 → 6 | todo | fix | found by agora-main |
 | 2 | `ci-skip-check-test` | Test check-no-skips.mjs against one line per skip form; add a scheduled CI run so koine moving turns main red by itself<br>*Done when: each skip form the script claims to catch has a test that fails without it, and main is checked daily without a push.* · rounds 8 → 9 → 9 | done | fix | ci-gates-for-real round 5 |
-| 2 | `koine-0-6-catchup` | make check is red against koine again: koine merged new versions of all six specs on 2026-12-25<br>*Done when: make check and hosted CI pass against koine 2dd5c96; every pin has either moved with its implementation or is held with the version read, the reason and what ends it; the copied schemas and fixtures match koine wherever their pin moved; and the wave 3 pin items name the new versions. koine now states KINP 0.6.0, KGP 0.8.1, KCB 0.5.10, KMI 0.4.0, KFT 0.9.0, KCS 0.5.0.* · rounds 7 | in-progress | fix | hosted CI on 7a7930b |
+| 2 | `koine-0-6-catchup` | make check is red against koine again: koine merged new versions of all six specs on 2026-12-25<br>*All six pins are held with reasons (review 7, then 9). CI stays red on the copied schemas until the operator decides held-schema-copies, or KFT 0.9.0, KGP 0.8.1 and KINP 0.6.0 are built. One more review once CI is green.* · rounds 7 → 9 | blocked | fix | hosted CI on 7a7930b |
 | 3 | `kgp-0-7-licence-classes` | KGP 0.7: multi-class licence classifier and kgp:holdsLicenseClass (TS + Python)<br>*The licence part of KGP 0.8.1: a licence can be in several classes, from koine's policy file, in TypeScript and Python. See DECLARED_LAGS.kgp.* | todo | unblock | koine INT-8 |
 | 3 | `kinp-0-5-activity-kind` | KINP 0.5: add the activity kind; stop minting run/ spellings<br>*Now against KINP 0.6.0: the activity kind, one §3.5 id grammar for reading and writing, the IRI form, and embedding_model checked. See DECLARED_LAGS.kinp.* | todo | unblock | schemas/src/versions.ts DECLARED_LAGS |
 | 3 | `kmi-0-3-8` | KMI 0.3.6–0.3.8: activity spelling, §7.1(f) carrier, most-restrictive pair<br>*Now against KMI 0.4.0. See DECLARED_LAGS.kmi.* | todo | unblock | ROADMAP koine-pins row |
@@ -98,7 +98,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `kcs-0-5-runner` | The conformance runner follows KCS 0.5.0: document check, scheduling, evidence binding, report<br>*The first part of closing the KCS lag. On one branch: these rules change what a 0.4.0 document means.* | todo | unblock | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `kcs-0-5-validate` | The validate step, its three predicates, structure_matches, and the KCS 0.5.0 pin<br>*Second part, after kcs-0-5-runner and the KGP row. Moves the pin, the scenarios and the live-run evidence together.* | todo | unblock | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `held-schema-copies` | May a held version also hold its copied schemas, so CI is green while the work is done?<br>*Operator decision. CLAUDE.md keeps the copies red until the code meets them. Today that means red until most of KFT 0.9.0, KGP 0.8.1 and KINP 0.6.0 is built, since the files refer to each other. The alternative: record the exact koine file read for each held copy, print it on every run, and fail as soon as koine changes it again.* | decision | feature | reading koine 2dd5c96 for koine-0-6-catchup |
-| 3 | `trainer-record-count` | The trainer prices a dataset at zero when its header does not say how many rows it has<br>*KFT 0.9.0 §7 requires refusing it as invalid. The job then passes any budget ceiling. resolve.py record_facts.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
+| 3 | `trainer-record-count` | The trainer prices a dataset at zero when its header does not say how many rows it has<br>*KFT 0.9.0 §7 requires refusing it as invalid. A job whose only data is such record files then passes any budget ceiling. resolve.py record_facts.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `trainer-silent-policy` | The trainer treats a missing sharing policy or licence as permission<br>*KFT 0.9.0 §4.2 and §4.3: silence is local-only, and a missing licence is refused. RecordFacts.egress defaults to exportable. Refusing a base model with no stated licence affects every caller, so the message must say what to add.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `trainer-artifact-ids` | Full-weight training runs are labelled adapters, and exports nobody made get ids<br>*KFT 0.9.0 §3, §5.3. Also stops minting agora:model and agora:org ids.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `trainer-run-record` | A training run leaves a durable record even when it fails<br>*KFT 0.9.0 §5.2: opened before work starts, each checkpoint stored before its event, closed at the end whatever happened.* | todo | unblock | reading koine 2dd5c96 for koine-0-6-catchup |
@@ -319,7 +319,8 @@ place, and fails where a laptop missing one would skip. A few edges are still in
   basis before KCS 0.5.0. That one and the three 0.5.0 adds report pending, which never counts as a
   pass. A call between two other peers is visible only when one of them emits a record of it on a
   stream the console watches.
-- **Trainer.** It implements everything KFT asks of a `finetune` provider and has **one
+- **Trainer.** It implements what KFT 0.8.0 asks of a `finetune` provider (0.9.0's additions are held,
+  see koine pins below) and has **one
   working engine, for the small end**: `text-generation` × `dpo`, out of process, inside an envelope
   the manifest publishes. The stock service still refuses those jobs
   (`preference-pairs-unavailable`) until a deployment supplies the fetch path for the job's

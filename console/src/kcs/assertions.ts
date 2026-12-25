@@ -26,6 +26,7 @@ import { isJsonObject, type Json, type ScenarioDocument } from '@agora/schemas';
 import {
   LINEAGE_RELATIONS,
   LINK_RELATIONS,
+  claimIdentity,
   worldOf,
   type ObservedAsset,
   type ObservedClaim,
@@ -659,20 +660,12 @@ function matchClaims(reference: Json | undefined, context: AssertionContext): Si
   });
 }
 
-/**
- * The hashes a claim reference resolves to. A claim is identified by the `sha256-` part of its id;
- * the namespace in front says who asserted it, so two of them over one hash are one claim (KINP
- * §3.2, KGP §3.1).
- */
+/** What a claim reference resolves to, as {@link claimIdentity} reads it. */
 function claimIds(reference: Json | undefined, context: AssertionContext): Set<string> {
   const ids = new Set<string>();
-  const add = (id: string): void => {
-    const at = id.lastIndexOf(':claim:');
-    ids.add(at === -1 ? id : id.slice(at + ':claim:'.length));
-  };
-  if (typeof reference === 'string' && reference.includes(':claim:')) add(reference);
+  if (typeof reference === 'string' && reference.includes(':claim:')) ids.add(claimIdentity(reference));
   for (const sighting of matchClaims(reference, context)) {
-    if (sighting.value.id !== undefined) add(sighting.value.id);
+    if (sighting.value.id !== undefined) ids.add(claimIdentity(sighting.value.id));
   }
   return ids;
 }

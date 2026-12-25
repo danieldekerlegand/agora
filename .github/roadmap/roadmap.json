@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T02:32:07+00:00",
+  "updated": "2026-12-25T02:39:05+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1337,10 +1337,10 @@
       "wave": 2,
       "id": "koine-0-6-catchup",
       "title": "make check is red against koine again: koine merged new versions of all six specs on 2026-12-25",
-      "status": "in-progress",
+      "status": "blocked",
       "category": "fix",
       "source": "hosted CI on 7a7930b",
-      "note": "Done when: make check and hosted CI pass against koine 2dd5c96; every pin has either moved with its implementation or is held with the version read, the reason and what ends it; the copied schemas and fixtures match koine wherever their pin moved; and the wave 3 pin items name the new versions. koine now states KINP 0.6.0, KGP 0.8.1, KCB 0.5.10, KMI 0.4.0, KFT 0.9.0, KCS 0.5.0.",
+      "note": "All six pins are held with reasons (review 7, then 9). CI stays red on the copied schemas until the operator decides held-schema-copies, or KFT 0.9.0, KGP 0.8.1 and KINP 0.6.0 are built. One more review once CI is green.",
       "rounds": [
         {
           "at": "2026-12-25T02:31:29+00:00",
@@ -1348,6 +1348,13 @@
           "blockers": 0,
           "majors": 4,
           "note": "Two false statements in the declarations (one a real console defect, now fixed), no item for the KGP pin, and front pages still saying four pins are held."
+        },
+        {
+          "at": "2026-12-25T02:39:05+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every statement checked against koine and the code; seven small points, all fixed."
         }
       ]
     },
@@ -1448,7 +1455,7 @@
       "status": "todo",
       "category": "fix",
       "source": "reading koine 2dd5c96 for koine-0-6-catchup",
-      "note": "KFT 0.9.0 §7 requires refusing it as invalid. The job then passes any budget ceiling. resolve.py record_facts."
+      "note": "KFT 0.9.0 §7 requires refusing it as invalid. A job whose only data is such record files then passes any budget ceiling. resolve.py record_facts."
     },
     {
       "wave": 3,

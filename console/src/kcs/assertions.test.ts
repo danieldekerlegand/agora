@@ -244,6 +244,14 @@ describe('claims_converge', () => {
     ).toMatchObject({ ok: true, detail: 'both reduced to sha256-9f3c1a' });
   });
 
+  it('does not ignore the namespace of an id that carries no hash', () => {
+    for (const rest of ['latest', '', 'sha256-']) {
+      const ids = [`producer:claim:${rest}`, `curator:claim:${rest}`];
+      const ctx = observing({ assertions: ids.map((id) => claim({ id })) });
+      expect(evaluateAssertion('claims_converge', ids, ctx).ok).toBe(false);
+    }
+  });
+
   it('fails two claims that only look alike', () => {
     const ctx = observing({
       assertions: [claim(), claim({ id: 'processor:claim:sha256-different', subject: 'processor:ent:c-4410' })],
