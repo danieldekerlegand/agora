@@ -16,14 +16,10 @@ import {
 const EVERY_MS = 600;
 /** How many exchanges stay in view of the analytics. */
 const KEEP = 60;
-/** How many it opens with: as many as the message list leaves room for. */
-const OPENING = 2;
 
 export function Demo() {
-  const [exchanges, setExchanges] = useState<readonly Exchange[]>(() =>
-    Array.from({ length: OPENING }, (_, n) => exchangeAt(n, Date.now() - (OPENING - n) * EVERY_MS)),
-  );
-  const [count, setCount] = useState(OPENING);
+  const [exchanges, setExchanges] = useState<readonly Exchange[]>(() => [exchangeAt(0, Date.now())]);
+  const [count, setCount] = useState(1);
 
   useEffect(() => {
     const timer = setTimeout(() => {

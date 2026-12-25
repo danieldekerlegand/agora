@@ -219,6 +219,13 @@ describe('claim_in_world', () => {
 });
 
 describe('claims_converge', () => {
+  it('fails when either claim was never observed, however alike the ids are', () => {
+    const ids = ['producer:claim:sha256-9f3c1a', 'curator:claim:sha256-9f3c1a'];
+    for (const assertions of [[], [claim()]]) {
+      expect(evaluateAssertion('claims_converge', ids, observing({ assertions })).ok).toBe(false);
+    }
+  });
+
   it('is an identity check on the content-addressed id (KGP §3.1)', () => {
     const ctx = observing({ assertions: [claim(), claim({ prov: { agent: 'curator:agent:resolver' } })] });
     // Same fact from two producers with different provenance: one claim id, both provs.

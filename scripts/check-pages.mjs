@@ -51,7 +51,7 @@ const PAGES = [
       await page.getByRole('region', { name: 'message flow' }).getByRole('button').first().click();
       await page.getByRole('complementary', { name: 'message payload inspector' }).waitFor();
       await page.getByText('up', { exact: true }).first().waitFor();
-      // It opens with 2; more means they keep coming.
+      // It opens with 1; more means they keep coming.
       await page.getByText(/^([6-9]|\d\d) messages/).first().waitFor();
     },
   },

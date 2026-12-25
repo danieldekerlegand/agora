@@ -65,6 +65,12 @@ describe('analyticsOf', () => {
     expect(data.edges[1]).toMatchObject({ traffic: { count: 1 }, latency: { count: 1, meanMs: 80, p50Ms: 80, p95Ms: 80 } });
   });
 
+  it('lists capabilities by name, whatever order they were called in', () => {
+    const at = '2026-01-01T00:00:00.000Z';
+    const data = analyticsOf([{ ...span(5, at), capability: { name: 'unknown' } }, span(5, at)], topology);
+    expect(data.capabilities.map(({ capability }) => capability)).toEqual(['invoke', 'unknown']);
+  });
+
   it('keeps an explicitly unpriced capability out of spend totals', () => {
     const data = analyticsOf([{ ...span(5, '2026-01-01T00:00:00.000Z'), capability: { name: 'unknown' }, spend: { budget_units: 0, unit: 'app:credit' } }], topology);
     expect(data.cost).toEqual({ count: 1, pricedCount: 0, unpricedCount: 1, units: 0, estimatedCount: 0 });

@@ -6,6 +6,11 @@
   font: 0.85rem/1.4 system-ui, sans-serif;
 }
 
+/* Its full height from the start, so the first messages do not push the page down. */
+.studio-analytics {
+  min-height: 29rem;
+}
+
 body {
   margin: 0;
 }

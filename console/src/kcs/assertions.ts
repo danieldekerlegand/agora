@@ -278,7 +278,7 @@ const EVALUATORS: Record<string, Evaluator> = {
   /**
    * KGP §3.1: two references are the *same* claim once their entities reconcile — the
    * dedup that content-addressing exists for. Convergence is therefore an identity check
-   * on the claim id, never a similarity judgement about the text.
+   * on the claim id's hash, never a similarity judgement about the text.
    */
   claims_converge(args, context) {
     const [left, right] = args;
@@ -660,10 +660,9 @@ function matchClaims(reference: Json | undefined, context: AssertionContext): Si
   });
 }
 
-/** What a claim reference resolves to, as {@link claimIdentity} reads it. */
+/** The observed claims a reference names, as {@link claimIdentity} reads them. */
 function claimIds(reference: Json | undefined, context: AssertionContext): Set<string> {
   const ids = new Set<string>();
-  if (typeof reference === 'string' && reference.includes(':claim:')) ids.add(claimIdentity(reference));
   for (const sighting of matchClaims(reference, context)) {
     if (sighting.value.id !== undefined) ids.add(claimIdentity(sighting.value.id));
   }

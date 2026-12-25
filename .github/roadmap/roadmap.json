@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T06:25:28+00:00",
+  "updated": "2026-12-25T06:33:39+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -733,7 +733,7 @@
       "status": "done",
       "category": "fix",
       "source": "koine promotability",
-      "note": "The console's KCS §5 vocabulary is koine's, compared with koine's text by a test. structure_matches reports pending, never a pass, until koine says what it compares (delta R). media_map_complete is a declared console extension.",
+      "note": "The console's KCS §5 vocabulary is koine's, compared with koine's text by a test. structure_matches reports pending, never a pass, until agora implements what KCS 0.5.0 §5.2 says it compares. media_map_complete is a declared console extension.",
       "rounds": [
         {
           "at": "2026-12-24T21:23:33+00:00",
@@ -909,6 +909,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "First pass. Four small points fixed: a jump on load, a list that reordered, a missing test, and a replay after a gap in the records."
+        },
+        {
+          "at": "2026-12-25T06:31:42+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The page still jumped as it opened, the screenshot was out of date, and a sort had no test. All fixed."
         }
       ]
     },
@@ -1353,10 +1360,10 @@
       "wave": 2,
       "id": "koine-0-6-catchup",
       "title": "make check is red against koine again: koine merged new versions of all six specs on 2026-12-25",
-      "status": "in-progress",
+      "status": "review",
       "category": "fix",
       "source": "hosted CI on 7a7930b",
-      "note": "All six pins and their schema copies are held with reasons. One more review, of the schema hold, then hosted CI.",
+      "note": "Five rounds scored 7, 9, 8, 9, 8. make check passes against koine 2dd5c96, all six pins are held with reasons, and the seven schema copies are held with them. Every finding is fixed, but the last fix (claims_converge no longer passes when nobody made the claim) has not had a review of its own. No known gaps remain.",
       "rounds": [
         {
           "at": "2026-12-25T02:31:29+00:00",
@@ -1385,6 +1392,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "First pass of the schema hold; hosted CI is green against koine 2dd5c96. Four small points fixed."
+        },
+        {
+          "at": "2026-12-25T06:31:42+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The schema hold is right. claims_converge passed when nobody had made the claim; fixed, with a test."
         }
       ]
     },
@@ -1555,13 +1569,13 @@
     {
       "id": "agora-main",
       "status": "active",
-      "item": "koine-0-6-catchup",
+      "item": "studio-demo-build",
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 5,
-      "updatedAt": "2026-12-25T06:25:28+00:00",
-      "summary": "The schema hold passed once at 9 with hosted CI green, and main is up to date. One more review of it, and the Studio demo's second, remain."
+      "round": 4,
+      "updatedAt": "2026-12-25T06:33:39+00:00",
+      "summary": "The koine catch-up reached five rounds and is up for the operator's review with no known gaps. The Studio demo no longer jumps as it opens and is being reviewed again. Next: grant-expiry, then studio-wow."
     }
   ]
 }
