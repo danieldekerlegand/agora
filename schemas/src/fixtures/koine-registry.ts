@@ -26,7 +26,7 @@ export const KOINE_PREDICATE_MAPPING: unknown = mapping;
 const CORE_RELATIONS = `relation	arity	arg_roles	arg_types	symmetric	tier	domain	inverse	description
 same_as	2	a|b	id|id	true	grounding-only	core		Identical referents; licenses fact transfer across the two ids (KINP §4.3)
 based_on	2	derived|source	id|id	false	grounding-only	core		Lineage only; does NOT license fact transfer (the fiction→real firewall, KINP §4.3)
-exact_match	2	a|b	id|id	true	grounding-only	core		Identity anchor to an external authority id (e.g. →wikidata:Q517)
+exact_match	2	a|b	id|id	true	grounding-only	core		Identity anchor to an external authority id (e.g. →wikidata:ent:q517)
 part_of	2	part|whole	id|id	false	horn-safe	core	has_part	Mereological containment
 instance_of	2	instance|class	id|id	false	horn-safe	core	has_instance	Type membership
 co_occurs	2	a|b	id|id	true	grounding-only	core		Untyped co-occurrence of two entities

@@ -109,7 +109,7 @@ describe('the KCS §5 vocabulary', () => {
   });
 
   it('leaves structure_matches pending, whatever it is asked to compare', () => {
-    // §5 fixes no comparison basis (koine's delta R), so not even one asset against itself passes.
+    // KCS 0.4.0 gives it no basis, so not even one asset against itself passes.
     const asset = { id: 'processor:asset:blake3-render', attaches_to: [ITEM], source_world: null };
     const verdict = evaluateAssertion(
       'structure_matches',
@@ -117,7 +117,16 @@ describe('the KCS §5 vocabulary', () => {
       observing({ assets: [asset] }),
     );
     expect(verdict).toMatchObject({ ok: false, pending: true });
-    expect(verdict.detail).toMatch(/delta R/);
+    expect(verdict.detail).toMatch(/no basis/);
+  });
+
+  it('leaves the KCS 0.5.0 artefact predicates pending, on an empty log or any other', () => {
+    for (const name of ['conforms_to', 'violates', 'normalizes_to']) {
+      expect(evaluateAssertion(name, ['pack', 'KGP§3'], context())).toMatchObject({
+        ok: false,
+        pending: true,
+      });
+    }
   });
 
   it('fails an unknown predicate and leaves a declared-but-unimplemented one PENDING', async () => {

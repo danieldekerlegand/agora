@@ -237,9 +237,9 @@ Every §3 step kind executes (`fetch` = CAS GET by asset id, `subscribe` reads a
 adopted the bus, indexing any carried `manifest` into a **scenario-local** index thrown away with
 the run (writing it into the registry would hand out an address nobody serves). A live registration
 always wins over a fixture, so adoption deletes fixtures rather than rewriting a scenario. Every
-predicate declared in `console/src/kcs/assertions.ts` has an evaluator except `structure_matches`:
-koine's §5 says it is not byte equality but does not say what it compares (KCS delta R), so asserting it
-reports pending, which never counts as a pass. Assertions are evaluated over
+predicate declared in `console/src/kcs/assertions.ts` has an evaluator except
+the four that need KCS 0.5.0 (`structure_matches`, `conforms_to`, `violates`, `normalizes_to`). The
+console pins 0.4.0, so asserting one reports pending, which never counts as a pass. Assertions are evaluated over
 **plane-typed observations, never generated text** (§7 Q2): a claim counts when a peer stated it as
 a KGP assertion, not when a model described it.
 

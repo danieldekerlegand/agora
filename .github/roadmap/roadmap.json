@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T02:22:40+00:00",
+  "updated": "2026-12-25T02:25:45+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -593,7 +593,8 @@
       "title": "KGP 0.7: multi-class licence classifier and kgp:holdsLicenseClass (TS + Python)",
       "status": "todo",
       "category": "unblock",
-      "source": "koine INT-8"
+      "source": "koine INT-8",
+      "note": "The licence part of KGP 0.8.1: a licence can be in several classes, from koine's policy file, in TypeScript and Python. See DECLARED_LAGS.kgp."
     },
     {
       "wave": 3,
@@ -601,7 +602,8 @@
       "title": "KINP 0.5: add the activity kind; stop minting run/ spellings",
       "status": "todo",
       "category": "unblock",
-      "source": "schemas/src/versions.ts DECLARED_LAGS"
+      "source": "schemas/src/versions.ts DECLARED_LAGS",
+      "note": "Now against KINP 0.6.0: the activity kind, one §3.5 id grammar for reading and writing, the IRI form, and embedding_model checked. See DECLARED_LAGS.kinp."
     },
     {
       "wave": 3,
@@ -609,7 +611,8 @@
       "title": "KMI 0.3.6–0.3.8: activity spelling, §7.1(f) carrier, most-restrictive pair",
       "status": "todo",
       "category": "unblock",
-      "source": "ROADMAP koine-pins row"
+      "source": "ROADMAP koine-pins row",
+      "note": "Now against KMI 0.4.0. See DECLARED_LAGS.kmi."
     },
     {
       "wave": 3,
@@ -1083,7 +1086,8 @@
       "title": "Move the KCB pin and the version agora emits to 0.5.x, and delete the declared lag",
       "status": "todo",
       "category": "unblock",
-      "source": "schemas/src/versions.ts DECLARED_LAGS; after the other kcb items"
+      "source": "schemas/src/versions.ts DECLARED_LAGS; after the other kcb items",
+      "note": "Now against KCB 0.5.10. See DECLARED_LAGS.kcb."
     },
     {
       "wave": 3,
@@ -1391,6 +1395,96 @@
       "category": "fix",
       "source": "reading koine 2dd5c96 for koine-0-6-catchup",
       "note": "KMI 0.4.0 §4.1 and §4.2, and §3: a perceptual match must name its matcher."
+    },
+    {
+      "wave": 3,
+      "id": "kcs-tier-misuse",
+      "title": "Six scenario assertions check tier_resolved against a router rung or an egress class, not a trust tier",
+      "status": "todo",
+      "category": "fix",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "Wrong since KCS 0.4.0 §9(e). finetune, finetune-multimodal, resume-checkpoint, audio-modalities (two) and provider-router-roundtrip."
+    },
+    {
+      "wave": 3,
+      "id": "kcs-0-5-runner",
+      "title": "The conformance runner follows KCS 0.5.0: document check, scheduling, evidence binding, report",
+      "status": "todo",
+      "category": "unblock",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "The first part of closing the KCS lag. On one branch: these rules change what a 0.4.0 document means."
+    },
+    {
+      "wave": 3,
+      "id": "kcs-0-5-validate",
+      "title": "The validate step, its three predicates, structure_matches, and the KCS 0.5.0 pin",
+      "status": "todo",
+      "category": "unblock",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "Second part, after kcs-0-5-runner and the KGP row. Moves the pin, the scenarios and the live-run evidence together."
+    },
+    {
+      "wave": 3,
+      "id": "held-schema-copies",
+      "title": "May a held version also hold its copied schemas, so CI is green while the work is done?",
+      "status": "decision",
+      "category": "feature",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "Operator decision. CLAUDE.md keeps the copies red until the code meets them. Today that means red until most of KFT 0.9.0, KGP 0.8.1 and KINP 0.6.0 is built, since the files refer to each other. The alternative: record the exact koine file read for each held copy, print it on every run, and fail as soon as koine changes it again."
+    },
+    {
+      "wave": 3,
+      "id": "trainer-record-count",
+      "title": "The trainer prices a dataset at zero when its header does not say how many rows it has",
+      "status": "todo",
+      "category": "fix",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "KFT 0.9.0 §7 requires refusing it as invalid. The job then passes any budget ceiling. resolve.py record_facts."
+    },
+    {
+      "wave": 3,
+      "id": "trainer-silent-policy",
+      "title": "The trainer treats a missing sharing policy or licence as permission",
+      "status": "todo",
+      "category": "fix",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "KFT 0.9.0 §4.2 and §4.3: silence is local-only, and a missing licence is refused. RecordFacts.egress defaults to exportable. Refusing a base model with no stated licence affects every caller, so the message must say what to add."
+    },
+    {
+      "wave": 3,
+      "id": "trainer-artifact-ids",
+      "title": "Full-weight training runs are labelled adapters, and exports nobody made get ids",
+      "status": "todo",
+      "category": "fix",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "KFT 0.9.0 §3, §5.3. Also stops minting agora:model and agora:org ids."
+    },
+    {
+      "wave": 3,
+      "id": "trainer-run-record",
+      "title": "A training run leaves a durable record even when it fails",
+      "status": "todo",
+      "category": "unblock",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "KFT 0.9.0 §5.2: opened before work starts, each checkpoint stored before its event, closed at the end whatever happened."
+    },
+    {
+      "wave": 3,
+      "id": "kft-0-9-pin",
+      "title": "The rest of KFT 0.9.0, its schemas and fixtures, and the pin",
+      "status": "todo",
+      "category": "unblock",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "Row checks, comparison on arrival, graded refusals and the three console scenarios. Moves the finetune-job, header and provenance copies in both languages, with KINP and KGP."
+    },
+    {
+      "wave": 3,
+      "id": "pack-verify-0-8",
+      "title": "The resolver accepts a grounding pack whose contents no longer match its id",
+      "status": "todo",
+      "category": "fix",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "KGP 0.8.1 §2.1. koine's altered pack is ingested. Needs the canonical TSV and pack id."
     }
   ],
   "loops": [
@@ -1402,8 +1496,8 @@
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
       "round": 1,
-      "updatedAt": "2026-12-25T02:22:40+00:00",
-      "summary": "Reading koine's new release. The bus and media specs are read and held; reading them found six defects in what agora ships, now on the board."
+      "updatedAt": "2026-12-25T02:25:45+00:00",
+      "summary": "All six of koine's new specs are read and held with reasons. CI stays red on the copied schemas until the operator decides held-schema-copies or the work lands."
     }
   ]
 }

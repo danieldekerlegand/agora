@@ -11,7 +11,7 @@
  * the vocabulary is a closed list, an unimplemented name is pending rather than absent,
  * and the report shows it: a name KCS adds must land as a visible gap, not a silence.
  *
- * `structure_matches` is that gap today ({@link UNEVALUABLE}). The list is koine's §5, name for
+ * {@link UNEVALUABLE} lists those gaps. The list is koine's §5, name for
  * name: `vocabulary.test.ts` reads koine's text and fails when the two differ.
  *
  * Evaluators read the **observation log** (§4.3), not the runner's internals and never a
@@ -69,6 +69,7 @@ export const ASSERTION_PLANES: Record<string, readonly string[]> = {
     'dangling_ref_tolerated',
     'refused',
   ],
+  artefacts: ['conforms_to', 'violates', 'normalizes_to'],
   liveness: ['completes', 'always_completes'],
   determinism: ['structure_matches'],
 };
@@ -79,14 +80,17 @@ export const ASSERTION_NAMES: readonly string[] = Object.values(ASSERTION_PLANES
 /**
  * §5 names this build declares and cannot evaluate, each with the reason a report gives.
  *
- * §5 says `structure_matches` is not byte equality and does not say what it does compare, so two
- * conformant consoles could answer one document differently (koine's blocking delta **R**, in
- * `scenarios/kcs-format-stress.md`). Choosing a basis here would be agora specifying koine's
- * predicate. When koine closes R, write the evaluator and delete the entry.
+ * All four are KCS 0.5.0's, and this build pins 0.4.0 (`DECLARED_LAGS.kcs`). The three artefact
+ * predicates are new there. `structure_matches` was named earlier and given nothing to compare until
+ * 0.5.0 §5.2, which adds a third operand no 0.4.0 document may carry. Write an evaluator and its
+ * entry here goes.
  */
 export const UNEVALUABLE: Record<string, string> = {
+  conforms_to: 'it reads the result of a KCS 0.5.0 `validate` step, which this build does not run',
+  violates: 'it reads the result of a KCS 0.5.0 `validate` step, which this build does not run',
+  normalizes_to: 'it is a KCS 0.5.0 predicate over a declared claim, which this build does not read',
   structure_matches:
-    'koine has not said which invariants it compares, only that it is not byte equality (KCS delta R)',
+    'no basis: KCS 0.4.0 does not say what it compares, and this build does not implement 0.5.0 §5.2',
 };
 
 const EVALUATORS: Record<string, Evaluator> = {

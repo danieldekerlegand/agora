@@ -68,8 +68,8 @@
  *   `registry/media-types.tsv` describes this media type as an adapter or an adapter+base
  *   merge, and a `full` finetune's weights are neither.
  * * **KCS delta R.** koine names it here and does not re-file it: a generated `audio/wav` is
- *   exactly the case KCS 0.3.0 forbids asserting by byte equality, and `structure_matches`'s
- *   comparison basis is fixed nowhere. The preview clips ride `samples[]` and are asserted
+ *   exactly the case KCS 0.3.0 forbids asserting by byte equality, and `structure_matches` has no
+ *   comparison basis before 0.5.0 §5.2. The preview clips ride `samples[]` and are asserted
  *   on nothing but their liveness.
  *
  * **No console extension is minted, and that is a decision.** `versioning.ts`,
@@ -608,7 +608,7 @@ export const AUDIO_MODALITIES: ScenarioDocument = {
       kind: 'assert',
       title:
         'Step 8 / FT-L — the telemetry stream runs to a terminal event with audio previews ' +
-        'riding `samples[]`. What the previews SOUND like is KCS delta R’s open question and ' +
+        'riding `samples[]`. What the previews SOUND like is what KCS 0.4.0 leaves open and ' +
         'is asserted by nothing here',
       predicate: 'completes',
       args: ['the-telemetry-stream'],

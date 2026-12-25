@@ -172,10 +172,10 @@ below), `structure_matches` is declared, and `console/src/kcs/vocabulary.test.ts
 with koine's text, name for name and group for group. koine may still adopt `media_map_complete`;
 the gate goes red if it does, and the chapter goes.
 
-One thing is still koine's. §5 says `structure_matches` is not byte equality and does not say what it
-compares (KCS's blocking delta **R**). An evaluator here would have to invent that, so the predicate
-reports **pending**, which never passes, and no encoded scenario asserts it. koine's own documents
-still describe DR-10 as open.
+One thing is now agora's. koine closed its delta **R** in KCS 0.5.0 (2026-12-25): §5.2 says which
+invariants `structure_matches` compares. agora pins 0.4.0, so the predicate still reports **pending**,
+which never passes, and no encoded scenario asserts it. The declared lag in
+`schemas/src/versions.ts` carries that debt.
 
 ### 1.4 How a ceiling travels, and how spend comes back
 
