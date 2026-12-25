@@ -10,9 +10,9 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**25 of 66 items done** — 31 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 25 done. *Updated 2026-12-25 02:15.*
+**25 of 72 items done** — 37 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 25 done. *Updated 2026-12-25 02:22.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="25 of 66 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="25 of 72 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `koine-0-6-catchup` | 1 | claude-code · cloud session | 2026-12-25 02:15 | koine released new versions of all six specs, which turned agora's checks red, main included. Catching up comes before the design work. |
+| Backlog waves 2–4, then the UI track | ▶ active | `koine-0-6-catchup` | 1 | claude-code · cloud session | 2026-12-25 02:22 | Reading koine's new release. The bus and media specs are read and held; reading them found six defects in what agora ships, now on the board. |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -31,7 +31,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 0 | Shipped | The last tasklists merged, kept as the record | <img src=".github/roadmap/wave-0.svg" width="220" alt="5 of 5"> 5 / 5 |
 | 1 | Decisions owed | Operator calls that gate later waves | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
 | 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="11 of 14"> 11 / 14 |
-| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="9 of 22"> 9 / 22 |
+| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="9 of 28"> 9 / 28 |
 | 4 | Replace hand-rolled parts | rosetta's adopt list: Hono, zod, OTP json, axum, csv | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 3"> 0 / 3 |
@@ -88,6 +88,12 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `example-origin-refusal` | The example participants answer a post from any web page. Today they only run toy string functions, but they are templates to copy, and one is an MCP server, which must validate Origin | todo | fix | critic round 1 on service-origin-refusal |
 | 3 | `registry-mapping-address` | The knowledge service cannot start against current koine, and neither can anything else that loads the relation registry through the SDK: the loader fetches predicate-mapping.json from koine, which moved it out as deployment data. The tests pass because they use a saved copy<br>*The knowledge service starts and delivers against current koine. The SDK reads the vocabulary from koine and the mapping from the address a deployment gives it.* · rounds 8 → 8 → 9 → 9 | done | fix | critic round 4 on service-origin-refusal |
 | 3 | `version-drift-root` | version-drift.test.ts looks for koine beside schemas/ rather than beside the repo, and finds it only through git | todo | fix | critic round 2 on registry-mapping-address |
+| 3 | `grant-world-ids` | The grants service refuses a grant that names a whole world id, which is the only form koine now accepts<br>*KCB 0.5.10 §5. A scope with a colon is refused with 422, and a bare world name, which now authorizes nothing, is minted. Also decide what world/* and * mean, and accept only the one instant form.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
+| 3 | `grant-expiry` | The router honours a grant after it has expired<br>*KCB 0.5.10 §5 (GOV-1). apr_grant.erl never reads expires_at, so an ended grant still opens a fetch or a stream, and a live stream is not ended when its grant is.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
+| 3 | `registry-find-unknown` | A registry search ignores terms it does not know and answers with every provider<br>*KCB 0.5.10 §3.2: answer {unsupported: [names]} instead. A card with a cost but no est_units is also refused whole.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
+| 3 | `port-matching-0-5-10` | World patterns, port comparison and path costs give wrong answers under KCB 0.5.10<br>*§2.1 and §3.2, in registry/src and its Rust twin: a trailing * in a world pattern, lower dialect tiers, omitted members, and units from different providers added together.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
+| 3 | `fetch-outcome-names` | Fetch answers do not name their outcome, and a posture cannot name the unknown class<br>*KCB 0.5.10 §4.5a and §4.3a: the KCB-Fetch-Outcome header, and the string unknown in admits.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
+| 3 | `otio-version-refusal` | The Rust timeline reader accepts OTIO versions and clip forms it should refuse<br>*KMI 0.4.0 §4.1 and §4.2, and §3: a perceptual match must name its matcher.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
 | 4 | `hono-http` | Replace the three hand-rolled node:http servers with Hono | todo | replace | rosetta DECISIONS |
 | 4 | `zod-validators` | Collapse hand validators that duplicate ajv into zod | todo | replace | rosetta DECISIONS |
 | 4 | `otp-json` | Replace apr_json.erl with OTP 27 json | todo | replace | rosetta DECISIONS |

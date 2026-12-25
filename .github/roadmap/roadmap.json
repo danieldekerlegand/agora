@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up four koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T02:15:51+00:00",
+  "updated": "2026-12-25T02:22:40+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1337,6 +1337,60 @@
       "category": "fix",
       "source": "hosted CI on 7a7930b",
       "note": "Done when: make check and hosted CI pass against koine 2dd5c96; every pin has either moved with its implementation or is held with the version read, the reason and what ends it; the copied schemas and fixtures match koine wherever their pin moved; and the wave 3 pin items name the new versions. koine now states KINP 0.6.0, KGP 0.8.1, KCB 0.5.10, KMI 0.4.0, KFT 0.9.0, KCS 0.5.0."
+    },
+    {
+      "wave": 3,
+      "id": "grant-world-ids",
+      "title": "The grants service refuses a grant that names a whole world id, which is the only form koine now accepts",
+      "status": "todo",
+      "category": "fix",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "KCB 0.5.10 §5. A scope with a colon is refused with 422, and a bare world name, which now authorizes nothing, is minted. Also decide what world/* and * mean, and accept only the one instant form."
+    },
+    {
+      "wave": 3,
+      "id": "grant-expiry",
+      "title": "The router honours a grant after it has expired",
+      "status": "todo",
+      "category": "fix",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "KCB 0.5.10 §5 (GOV-1). apr_grant.erl never reads expires_at, so an ended grant still opens a fetch or a stream, and a live stream is not ended when its grant is."
+    },
+    {
+      "wave": 3,
+      "id": "registry-find-unknown",
+      "title": "A registry search ignores terms it does not know and answers with every provider",
+      "status": "todo",
+      "category": "fix",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "KCB 0.5.10 §3.2: answer {unsupported: [names]} instead. A card with a cost but no est_units is also refused whole."
+    },
+    {
+      "wave": 3,
+      "id": "port-matching-0-5-10",
+      "title": "World patterns, port comparison and path costs give wrong answers under KCB 0.5.10",
+      "status": "todo",
+      "category": "fix",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "§2.1 and §3.2, in registry/src and its Rust twin: a trailing * in a world pattern, lower dialect tiers, omitted members, and units from different providers added together."
+    },
+    {
+      "wave": 3,
+      "id": "fetch-outcome-names",
+      "title": "Fetch answers do not name their outcome, and a posture cannot name the unknown class",
+      "status": "todo",
+      "category": "fix",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "KCB 0.5.10 §4.5a and §4.3a: the KCB-Fetch-Outcome header, and the string unknown in admits."
+    },
+    {
+      "wave": 3,
+      "id": "otio-version-refusal",
+      "title": "The Rust timeline reader accepts OTIO versions and clip forms it should refuse",
+      "status": "todo",
+      "category": "fix",
+      "source": "reading koine 2dd5c96 for koine-0-6-catchup",
+      "note": "KMI 0.4.0 §4.1 and §4.2, and §3: a perceptual match must name its matcher."
     }
   ],
   "loops": [
@@ -1348,8 +1402,8 @@
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
       "round": 1,
-      "updatedAt": "2026-12-25T02:15:51+00:00",
-      "summary": "koine released new versions of all six specs, which turned agora's checks red, main included. Catching up comes before the design work."
+      "updatedAt": "2026-12-25T02:22:40+00:00",
+      "summary": "Reading koine's new release. The bus and media specs are read and held; reading them found six defects in what agora ships, now on the board."
     }
   ]
 }
