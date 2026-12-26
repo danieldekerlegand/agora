@@ -10,9 +10,9 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**29 of 88 items done** — 47 todo · 1 in-progress · 2 review · 6 decision owed · 1 blocked · 2 parked · 29 done. *Updated 2026-12-25 10:42.*
+**31 of 88 items done** — 47 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 31 done. *Updated 2026-12-26 23:05.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="29 of 88 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="31 of 88 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -24,17 +24,17 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
-**Recently done:** `subscribe-idle-cutoff` (2026-12-25) · `studio-demo-build` (2026-12-25) · `koine-0-6-catchup` (2026-12-25) · `held-schema-copies` (2026-12-25) · `registry-mapping-address` (2026-12-25)
+**Recently done:** `studio-wow` (2026-12-26) · `grant-expiry` (2026-12-26) · `subscribe-idle-cutoff` (2026-12-25) · `studio-demo-build` (2026-12-25) · `koine-0-6-catchup` (2026-12-25)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
 | 0 | Shipped | The last tasklists merged, kept as the record | <img src=".github/roadmap/wave-0.svg" width="220" alt="5 of 5"> 5 / 5 |
 | 1 | Decisions owed | Operator calls that gate later waves | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
 | 2 | Truth and green | Main red against koine HEAD; stale rows; Studio bugs filed as issues | <img src=".github/roadmap/wave-2.svg" width="220" alt="12 of 14"> 12 / 14 |
-| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="11 of 42"> 11 / 42 |
+| 3 | koine catch-up | Close the pins agora declares as lags | <img src=".github/roadmap/wave-3.svg" width="220" alt="12 of 42"> 12 / 42 |
 | 4 | Replace hand-rolled parts | rosetta's adopt list: Hono, zod, OTP json, axum, csv | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 5 | Trainer and router depth | The engine-gap page and the codec breadth | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 7"> 0 / 7 |
-| 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="1 of 5"> 1 / 5 |
+| 6 | UI gauntlet | Studio and the console, iterated until a blind judge is wowed | <img src=".github/roadmap/wave-6.svg" width="220" alt="2 of 5"> 2 / 5 |
 | 7 | Later | Triggers and long-horizon rows | <img src=".github/roadmap/wave-7.svg" width="220" alt="0 of 2"> 0 / 2 |
 
 ### Before / after
@@ -109,7 +109,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 3 | `registry-mapping-address` | The knowledge service cannot start against current koine, and neither can anything else that loads the relation registry through the SDK: the loader fetches predicate-mapping.json from koine, which moved it out as deployment data. The tests pass because they use a saved copy<br>*The knowledge service starts and delivers against current koine. The SDK reads the vocabulary from koine and the mapping from the address a deployment gives it.* · rounds 8 → 8 → 9 → 9 | done | fix | critic round 4 on service-origin-refusal |
 | 3 | `version-drift-root` | version-drift.test.ts looks for koine beside schemas/ rather than beside the repo, and finds it only through git | todo | fix | critic round 2 on registry-mapping-address |
 | 3 | `grant-world-ids` | The grants service refuses a grant that names a whole world id, which is the only form koine now accepts<br>*KCB 0.5.10 §5. A scope with a colon is refused with 422, and a bare world name, which now authorizes nothing, is minted. Also decide what world/* and * mean, and accept only the one instant form.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
-| 3 | `grant-expiry` | The router honours a grant after it has expired<br>*Five rounds without a pass. What works: an ended grant is refused on subscribe and fetch, and a stream ends with its grant, over HTTP/1.1 and HTTP/2. What is left: an HTTP/2 client that stopped reading may get one last event per stream when it reads again (written in the README). To close it, the router would send each event's first line, and hold the rest until that line is out. The 60 second cut-off is its own item, subscribe-idle-cutoff.* · rounds 7 → 7 → 6 → 7 → 6 | review | fix | reading koine 2dd5c96 for koine-0-6-catchup |
+| 3 | `grant-expiry` | The router honours a grant after it has expired<br>*Accepted by the operator on 2026-12-26 with one known gap: an HTTP/2 client that stopped reading may get one last event per stream when it reads again (written in the README). An ended grant is refused on subscribe and fetch, and a stream ends with its grant, over HTTP/1.1 and HTTP/2.* · rounds 7 → 7 → 6 → 7 → 6 | done | fix | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `registry-find-unknown` | A registry search ignores terms it does not know and answers with every provider<br>*KCB 0.5.10 §3.2: answer {unsupported: [names]} instead. A card with a cost but no est_units is also refused whole.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `port-matching-0-5-10` | World patterns, port comparison and path costs give wrong answers under KCB 0.5.10<br>*§2.1 and §3.2, in registry/src and its Rust twin: a trailing * in a world pattern, lower dialect tiers, omitted members, and units from different providers added together.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
 | 3 | `fetch-outcome-names` | Fetch answers do not name their outcome, and a posture cannot name the unknown class<br>*KCB 0.5.10 §4.5a and §4.3a: the KCB-Fetch-Outcome header, and the string unknown in admits.* | todo | fix | reading koine 2dd5c96 for koine-0-6-catchup |
@@ -143,7 +143,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 5 | `reprove-dispatch-guards` | Re-assert resolve_all / unpriced guards on each new rung | todo | fix | ROADMAP wishlist |
 | 5 | `trainer-records-fetch` | Trainer: a real fetch path for a job's preference records, so the stock service can run the dpo jobs it advertises | todo | feature | found by agora-main (runner.py reference_ladder defaults to no_records) |
 | 6 | `studio-demo-build` | Studio gets a build script, a populated demo page and README screenshots<br>*Accepted by the operator on 2026-12-25 after five rounds (8, 9, 8, 8, 9). make studio-demo serves Studio over a sample fabric; the shipped Studio still starts empty, and the gate opens both in a browser.* · rounds 8 → 9 → 8 → 8 → 9 (target 9) | done | feature | studio/package.json |
-| 6 | `studio-wow` | Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed<br>*Five rounds: 2.5 for the original page, 8.5 now from two blind judges, with nothing broken. Short of the 9 asked for. What they still want: the failed calls on a large map are too busy a picture, the connections table cannot be sorted, and the Documents page gives no example when there is nothing to show. Accept it as it is, or ask for another round.* · rounds 7 → 7 → 8 → 8 → 8 (target 9) | review | feature | owner request 2026-12-23 |
+| 6 | `studio-wow` | Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed<br>*Accepted by the operator on 2026-12-26 at 8.5 of 10 after five rounds (the original page scored 2.5). Still wanted by the judges: a calmer picture of failed calls on a large map, a sortable connections table, and an example on the empty Documents page.* · rounds 7 → 7 → 8 → 8 → 8 (target 9) | done | feature | owner request 2026-12-23 |
 | 6 | `console-wow` | Console UI gauntlet: scenarios, explorer and monitor, until the judge is wowed<br>*Done when: the console opens on something that says what was checked and whether it held; a scenario's steps can be read and followed; the page has light and dark themes and works at 1100 px and on a phone; and a judge shown screenshots without being told which is new scores every screen 9 or more, twice.* · rounds 7 → 8 (target 9) | in-progress | feature | owner request 2026-12-23 |
 | 6 | `message-shared-trace` | Studio counts two calls under one parent trace as one message | todo | fix | review of studio-demo-build |
 | 6 | `health-repeat-count` | Studio adds failures from separate outages into one count | todo | fix | found by agora-main |

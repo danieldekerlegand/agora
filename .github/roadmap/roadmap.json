@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-25T10:42:50+00:00",
+  "updated": "2026-12-26T23:05:41+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -937,12 +937,12 @@
     {
       "id": "studio-wow",
       "title": "Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "owner request 2026-12-23",
       "target": 9,
       "wave": 6,
-      "note": "Five rounds: 2.5 for the original page, 8.5 now from two blind judges, with nothing broken. Short of the 9 asked for. What they still want: the failed calls on a large map are too busy a picture, the connections table cannot be sorted, and the Documents page gives no example when there is nothing to show. Accept it as it is, or ask for another round.",
+      "note": "Accepted by the operator on 2026-12-26 at 8.5 of 10 after five rounds (the original page scored 2.5). Still wanted by the judges: a calmer picture of failed calls on a large map, a sortable connections table, and an example on the empty Documents page.",
       "shots": [
         {
           "before": ".github/roadmap/shots/studio-wow/before-light-1440.jpg",
@@ -1005,7 +1005,8 @@
           "majors": 3,
           "note": "Two blind judges: 8.5 and 8.5, against 8.0 and 8.0 for the round before. Still wanted: a calmer map of failures, a sortable connections table, and a next step when there are no documents."
         }
-      ]
+      ],
+      "doneAt": "2026-12-26T23:05:41+00:00"
     },
     {
       "id": "console-wow",
@@ -1526,10 +1527,10 @@
       "wave": 3,
       "id": "grant-expiry",
       "title": "The router honours a grant after it has expired",
-      "status": "review",
+      "status": "done",
       "category": "fix",
       "source": "reading koine 2dd5c96 for koine-0-6-catchup",
-      "note": "Five rounds without a pass. What works: an ended grant is refused on subscribe and fetch, and a stream ends with its grant, over HTTP/1.1 and HTTP/2. What is left: an HTTP/2 client that stopped reading may get one last event per stream when it reads again (written in the README). To close it, the router would send each event's first line, and hold the rest until that line is out. The 60 second cut-off is its own item, subscribe-idle-cutoff.",
+      "note": "Accepted by the operator on 2026-12-26 with one known gap: an HTTP/2 client that stopped reading may get one last event per stream when it reads again (written in the README). An ended grant is refused on subscribe and fetch, and a stream ends with its grant, over HTTP/1.1 and HTTP/2.",
       "rounds": [
         {
           "at": "2026-12-25T07:01:34+00:00",
@@ -1566,7 +1567,8 @@
           "majors": 2,
           "note": "HTTP/2: one event per stream can still leave late when the client's window was already closed. And every quiet subscription is cut at 60 s, whatever its grant, which is older than this work."
         }
-      ]
+      ],
+      "doneAt": "2026-12-26T23:05:41+00:00"
     },
     {
       "wave": 3,
