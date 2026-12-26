@@ -7,7 +7,7 @@ import { App } from './App.tsx';
 import { runConformance, type ConformanceRun, type Discovery } from './commons.ts';
 import { CAPTURED_FROM, replaySession } from './fixtures/session.ts';
 import { bundledFixtures, monitorStandins } from './fixtures/standins.ts';
-import { FabricMonitor } from './monitor/monitor.ts';
+import { FabricMonitor, type MonitorSource } from './monitor/monitor.ts';
 import { Monitor } from './monitor/Monitor.tsx';
 import { SCENARIO_LIBRARY } from './scenarios/library.ts';
 import { PROVIDER_ROUTER_ROUNDTRIP } from './scenarios/provider-router-roundtrip.ts';
@@ -423,11 +423,33 @@ describe('the live fabric monitor (passive mode)', () => {
     );
   });
 
+  const RECORDED: MonitorSource = {
+    identity: 'example:agent:one',
+    worlds: [],
+    emitsTelemetry: true,
+    standin: 'fixtures/one.json',
+  };
+
+  it('says there is nothing to watch, and how there would be, before anything else', () => {
+    render(
+      <Monitor
+        sources={[]}
+        events={[]}
+        busy={false}
+        lookedAt="2026-07-22T11:00:00.000Z"
+        onRefresh={() => undefined}
+      />,
+    );
+    expect(screen.getByText('No peer publishes a stream to watch')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Go live' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'at a glance' })).toBeNull();
+  });
+
   it('looks by itself once it is live, and stops when paused', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
     try {
       const onRefresh = vi.fn();
-      render(<Monitor sources={[]} events={[]} busy={false} onRefresh={onRefresh} />);
+      render(<Monitor sources={[RECORDED]} events={[]} busy={false} onRefresh={onRefresh} />);
       // Nothing it watches is live, so it does not ask on a timer until it is told to.
       act(() => void vi.advanceTimersByTime(20_000));
       expect(onRefresh).not.toHaveBeenCalled();

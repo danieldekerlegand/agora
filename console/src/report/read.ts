@@ -64,8 +64,42 @@ export function outcomeOf(step: StepOutcome): string {
 
 /** An id as a phrase: `mint-claim-offline` is what its author called it, minus the hyphens. */
 export function phrase(id: string): string {
-  const words = id.replace(/^kcs:/, '').replaceAll('-', ' ');
+  let words = id.replace(/^kcs:/, '').replaceAll('-', ' ');
+  for (const [lost, said] of LOST) words = words.replace(lost, said);
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** What an id cannot spell: capitals, apostrophes, and a relation's name where it is one. */
+const LOST: readonly (readonly [RegExp, (found: string) => string])[] = [
+  [/\b(kcb|kgp|kmi|kinp|otio|vlm|gpu|cas|sfx|id)\b/g, (found) => found.toUpperCase()],
+  [/\bids\b/g, () => 'IDs'],
+  [/\blora\b/g, () => 'LoRA'],
+  [/\b(domain|job) ([ab])s\b/g, (found) => `${found.slice(0, -2)}${found.slice(-2, -1).toUpperCase()}’s`],
+  [/\b(domain|job) [ab]\b/g, (found) => found.slice(0, -1) + found.slice(-1).toUpperCase()],
+  [/\b(model|master|asset|subscriber)s (?=own|keeps|license|cached|world)/g, (found) => `${found.trim().slice(0, -1)}’s `],
+  [/\bauthorities entries\b/g, () => 'authorities’ entries'],
+  [/\bre (judged|routable)\b/g, (found) => found.replace(' ', '-')],
+  [/(?<=\b(emitted|firewall as|refused) )(same as|based on)\b/g, (found) => found.replace(' ', '_')],
+];
+
+/**
+ * Why a check is made, and where that is written. An author who opens with a reference
+ * (`Step 3 held — …`) has said two things, and the reader wants the second one first.
+ */
+export function reasonOf(title: string): { why: string; from?: string } {
+  const [, from, why] = /^([^—]{1,48}?) — (.+)$/s.exec(title) ?? [];
+  if (from === undefined || why === undefined || !/\d|^Delta /.test(from)) return { why: title };
+  return { why: why.charAt(0).toUpperCase() + why.slice(1), from };
+}
+
+/** A sentence of evidence as a person reads it. The log keeps the unit as it was stated. */
+export function plain(detail: string): string {
+  return detail.replaceAll('budget_units', 'budget units');
+}
+
+/** An amount in the unit it was stated in. */
+export function amount(units: number, currency: string): string {
+  return `${units} ${units === 1 ? unit(currency).replace(/s$/, '') : unit(currency)}`;
 }
 
 /** The unit an amount was stated in, which is never converted. */

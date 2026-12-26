@@ -215,19 +215,6 @@ export function Explorer({ providers, busy, problems = [], onSend, draft }: Expl
                   {isBroken(field, texts[index]) && <small className="broken">Not valid JSON yet</small>}
                 </label>
               ))}
-              <label className="field">
-                <span>
-                  Spend at most <small>budget units, or blank for no ceiling</small>
-                </span>
-                <input
-                  aria-label="ceiling · budget units"
-                  inputMode="decimal"
-                  value={budget}
-                  onChange={(event) => {
-                    setBudget(event.target.value);
-                  }}
-                />
-              </label>
             </>
           )}
 
@@ -268,6 +255,22 @@ export function Explorer({ providers, busy, problems = [], onSend, draft }: Expl
           )}
 
           <div className="send-bar">
+            {offered === 'invoke' && capability !== undefined && (
+              <label>
+                <span>
+                  Spend at most <small>budget units</small>
+                </span>
+                <input
+                  aria-label="ceiling · budget units"
+                  inputMode="decimal"
+                  placeholder="no limit"
+                  value={budget}
+                  onChange={(event) => {
+                    setBudget(event.target.value);
+                  }}
+                />
+              </label>
+            )}
             <button type="submit" className="send" disabled={busy}>
               Send
             </button>

@@ -19,7 +19,7 @@ import {
 import { useNarrow } from '../useNarrow.ts';
 import { Detail, Log, Way } from './Log.tsx';
 import { Mark } from './Mark.tsx';
-import { actsOf, outcomeOf, phrase, standingOf, unit, type Act } from './read.ts';
+import { actsOf, amount, outcomeOf, phrase, plain, reasonOf, standingOf, type Act } from './read.ts';
 import { RunMap } from './RunMap.tsx';
 
 /** A list this short is quicker to read than to search. */
@@ -97,7 +97,12 @@ export function Report({ run, scenario, summary, source, onAgain }: ReportProps)
     <section aria-label="conformance report" className="report">
       <Head
         title={report.title}
-        verdict={<Verdict green={report.green} />}
+        verdict={
+          <Verdict
+            green={report.green}
+            recorded={report.participants.every((each) => each.stubbed)}
+          />
+        }
         summary={summary}
         action={
           <button type="button" className="studio-button" onClick={onAgain}>
@@ -158,7 +163,7 @@ export function Report({ run, scenario, summary, source, onAgain }: ReportProps)
                   <button type="button" aria-current={each.id === picked} onClick={() => pick(each.id)}>
                     <Mark of={each.ok ? 'pass' : 'fail'} />
                     <span className="row-name">{phrase(each.id)}</span>
-                    <span className="row-more">{each.detail}</span>
+                    <span className="row-more">{plain(each.detail)}</span>
                   </button>
                   {narrow && each.id === picked && checkDetail}
                 </li>
@@ -222,6 +227,7 @@ export function Underway({ scenario }: { scenario: ScenarioDocument }) {
           stubbed: false,
           discovered: false,
         }))}
+        toJudge={checks}
         picked={undefined}
         onPick={() => undefined}
       />
@@ -229,11 +235,13 @@ export function Underway({ scenario }: { scenario: ScenarioDocument }) {
   );
 }
 
-export function Verdict({ green }: { green: boolean }) {
+export function Verdict({ green, recorded }: { green: boolean; recorded: boolean }) {
   return (
     <span className={green ? 'verdict is-pass' : 'verdict is-fail'}>
       <Mark of={green ? 'pass' : 'fail'} />
       <span data-testid="verdict">{green ? 'Passed' : 'Failed'}</span>
+      {/* No live peer had a part in it, which a reader of a pass must not have to look for. */}
+      {recorded && <span className="verdict-on">on recordings</span>}
     </span>
   );
 }
@@ -309,7 +317,7 @@ function WentWrong({
 export function Amount({ units, currency }: { units: number; currency: string }) {
   return (
     <>
-      {units} <small>{unit(currency)}</small>
+      {units} <small>{amount(units, currency).slice(`${units} `.length)}</small>
     </>
   );
 }
@@ -337,7 +345,7 @@ function Tiles({ report, acts }: { report: ConformanceReport; acts: readonly Act
   const currencies = [...new Set(routed.map((each) => each.currency))];
   return (
     <div className="studio-tiles" aria-label="at a glance" role="region">
-      <Tile name="Checks that held" value={<>{held} <small>of {report.assertions.length}</small></>}>
+      <Tile name="Checks held" value={<>{held} <small>of {report.assertions.length}</small></>}>
         {report.assertions.length - held === 0
           ? 'none failed'
           : `${report.assertions.length - held} did not`}
@@ -393,6 +401,7 @@ function CheckDetail({
   acts: readonly Act[];
   onStep: (id: string) => void;
 }) {
+  const reason = why === undefined ? undefined : reasonOf(why);
   const rests = acts.filter((act) => check.support.some((entry) => entry.step === act.step.id));
   return (
     <article className="detail" aria-label="check">
@@ -401,13 +410,16 @@ function CheckDetail({
         {check.ok ? 'Held' : check.pending ? 'Cannot be judged yet, so it does not count as held' : 'Did not hold'}
       </p>
       <h3>{phrase(check.id)}</h3>
-      <p className="found">{check.detail}</p>
-      {why !== undefined && (
+      {reason !== undefined && (
         <>
-          <h4>Why it is checked</h4>
-          <Prose>{why}</Prose>
+          <Prose>{reason.why}</Prose>
+          {reason.from !== undefined && <p className="clause">{reason.from}</p>}
         </>
       )}
+      <div className="seen">
+        <h4>What was found</h4>
+        <p>{plain(check.detail)}</p>
+      </div>
       <h4>Rests on</h4>
       <div data-testid={`support-${check.id}`}>
         {rests.length === 0 ? (
@@ -504,7 +516,7 @@ function StepDetail({
           </dd>
           <dt>Spent</dt>
           <dd>
-            <span data-testid={`cost-${step.id}`}>{routed.actualUnits} {unit(routed.currency)}</span>
+            <span data-testid={`cost-${step.id}`}>{amount(routed.actualUnits, routed.currency)}</span>
             {routed.budgetUnits === null ? ', no ceiling set' : ` of ${routed.budgetUnits} allowed`}
           </dd>
         </dl>

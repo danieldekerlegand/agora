@@ -10,7 +10,7 @@
 
 The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.
 
-**31 of 88 items done** — 47 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 31 done. *Updated 2026-12-26 23:05.*
+**31 of 88 items done** — 47 todo · 1 in-progress · 6 decision owed · 1 blocked · 2 parked · 31 done. *Updated 2026-12-26 23:12.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="31 of 88 items done">
 
@@ -20,7 +20,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog waves 2–4, then the UI track | ▶ active | `console-wow` | 3 | claude-code · cloud session | 2026-12-25 10:42 | Console redesign scored 8 from two blind judges; fixing the four flaws they agree on |
+| Backlog waves 2–4, then the UI track | ▶ active | `console-wow` | 4 | claude-code · cloud session | 2026-12-26 23:12 | Console redesign at 8 to 8.5; two visible flaws and some polish left |
 
 **Waiting on the operator:** `licence-reconcile` Pick Apache-2.0 or MIT and align the five MIT sub-manifests (one is on PyPI) · `req-llm-breadth-call` Adopt req_llm or keep hand-written codecs: record the breadth decision · `gpu-trainer-funding` Fund a GPU deployment for the large-scale trainer tier, or defer it for good · `koine-proposals-handoff` Send the uncontracted surfaces (run-evidence doc first) and KFT K-1…K-6 to koine · `studio-console-merge` Keep Studio and the console separate, or merge them into one shell · `adopt-replace-list` Approve rosetta's replace list (Hono, zod, axum, OTP json, csv, one path search)
 
@@ -144,7 +144,7 @@ The runtime commons that implements koine's contracts. The build programme is fi
 | 5 | `trainer-records-fetch` | Trainer: a real fetch path for a job's preference records, so the stock service can run the dpo jobs it advertises | todo | feature | found by agora-main (runner.py reference_ladder defaults to no_records) |
 | 6 | `studio-demo-build` | Studio gets a build script, a populated demo page and README screenshots<br>*Accepted by the operator on 2026-12-25 after five rounds (8, 9, 8, 8, 9). make studio-demo serves Studio over a sample fabric; the shipped Studio still starts empty, and the gate opens both in a browser.* · rounds 8 → 9 → 8 → 8 → 9 (target 9) | done | feature | studio/package.json |
 | 6 | `studio-wow` | Studio UI gauntlet: navigation, layout, theme, live topology, until the judge is wowed<br>*Accepted by the operator on 2026-12-26 at 8.5 of 10 after five rounds (the original page scored 2.5). Still wanted by the judges: a calmer picture of failed calls on a large map, a sortable connections table, and an example on the empty Documents page.* · rounds 7 → 7 → 8 → 8 → 8 (target 9) | done | feature | owner request 2026-12-23 |
-| 6 | `console-wow` | Console UI gauntlet: scenarios, explorer and monitor, until the judge is wowed<br>*Done when: the console opens on something that says what was checked and whether it held; a scenario's steps can be read and followed; the page has light and dark themes and works at 1100 px and on a phone; and a judge shown screenshots without being told which is new scores every screen 9 or more, twice.* · rounds 7 → 8 (target 9) | in-progress | feature | owner request 2026-12-23 |
+| 6 | `console-wow` | Console UI gauntlet: scenarios, explorer and monitor, until the judge is wowed<br>*Done when: the console opens on something that says what was checked and whether it held; a scenario's steps can be read and followed; the page has light and dark themes and works at 1100 px and on a phone; and a judge shown screenshots without being told which is new scores every screen 9 or more, twice.* · rounds 7 → 8 → 8 (target 9) | in-progress | feature | owner request 2026-12-23 |
 | 6 | `message-shared-trace` | Studio counts two calls under one parent trace as one message | todo | fix | review of studio-demo-build |
 | 6 | `health-repeat-count` | Studio adds failures from separate outages into one count | todo | fix | found by agora-main |
 | 7 | `python-router-retirement` | Retire the Python router once Phase E preconditions 1–3 hold | parked | replace | ROADMAP Phase E |

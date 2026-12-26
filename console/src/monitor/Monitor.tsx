@@ -16,11 +16,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { clockTime, counted, exactTime, Identity, Json } from '@agora/studio/ui';
 
 import { describeMonitor, type MonitorSource } from './monitor.ts';
-import { unit } from '../report/read.ts';
+import { amount } from '../report/read.ts';
 import { Tile } from '../report/Report.tsx';
 import { useNarrow } from '../useNarrow.ts';
-import { Activity, KINDS } from './Activity.tsx';
-import { feedFacets, filterFeed, onceEach, type FabricEvent, type FeedPlane, type SeenEvent } from './feed.ts';
+import { Activity, SORTS } from './Activity.tsx';
+import {
+  feedFacets,
+  filterFeed,
+  onceEach,
+  sortOf,
+  type FabricEvent,
+  type FeedPlane,
+  type SeenEvent,
+} from './feed.ts';
 
 export interface MonitorProps {
   sources: readonly MonitorSource[];
@@ -97,8 +105,10 @@ export function Monitor({
     [events, world, plane, participant, since],
   );
   const monitor = describeMonitor();
+  const watching = sources.length > 0;
 
   const calls = events.filter((event) => event.kind === 'exchange');
+  const failed = events.filter((event) => sortOf(event) === 'failed').length;
   const telling = sources.filter((source) => source.emitsTelemetry).length;
   const [last] = events;
   const open = shown.find((event) => event.id === picked);
@@ -109,14 +119,18 @@ export function Monitor({
       <header className="run-head">
         <div className="run-title">
           <h2>What is crossing the fabric</h2>
-          <span className={live ? 'live is-live' : 'live'} role="status">
-            {live ? 'Live' : 'Paused'}
-          </span>
+          {watching && (
+            <span className={live ? 'live is-live' : 'live'} role="status">
+              {live ? 'Live' : 'Paused'}
+            </span>
+          )}
           <span className="live-controls">
             {lookedAt !== undefined && <span>looked at {clockTime(lookedAt)}</span>}
-            <button type="button" className="studio-button" onClick={() => setAsked(!live)}>
-              {live ? 'Pause' : 'Go live'}
-            </button>
+            {watching && (
+              <button type="button" className="studio-button" onClick={() => setAsked(!live)}>
+                {live ? 'Pause' : 'Go live'}
+              </button>
+            )}
             <button type="button" className="studio-button" disabled={busy} onClick={onRefresh}>
               Look again
             </button>
@@ -136,202 +150,221 @@ export function Monitor({
         </div>
       )}
 
-      <div className="studio-tiles" aria-label="at a glance" role="region">
-        <Tile name="Events seen" value={events.length}>
-          {last === undefined ? 'none yet' : `last at ${clockTime(last.at)}`}
-        </Tile>
-        <Tile name="Claims and media" value={events.length - calls.length}>
-          {counted(events.filter((event) => event.kind === 'claim').length, 'claim')},{' '}
-          {events.filter((event) => event.kind === 'asset').length} media
-        </Tile>
-        <Tile name="Calls between peers" value={calls.length}>
-          only those a peer chose to record
-        </Tile>
-        <Tile name="Streams watched" value={sources.length}>
-          {sources.length === 0
-            ? 'no peer publishes one'
-            : `${telling} of ${sources.length} ${telling === 1 ? 'records its' : 'record their'} calls`}
-        </Tile>
-      </div>
-
-      {events.length > 0 && <Activity events={events} until={now} />}
-
-      <div className="monitor-columns">
-        <section className="studio-panel" aria-label="events">
-          <div className="studio-panel-head filters">
-            <h2>
-              Events{' '}
-              <span data-testid="feed-count">
-                {shown.length} of {events.length}
-              </span>
-            </h2>
-            {narrow && (
-              <button
-                type="button"
-                className="studio-button"
-                aria-expanded={filtering}
-                onClick={() => setFiltering(!filtering)}
-              >
-                Filter
-              </button>
-            )}
-            {(!narrow || filtering) && (
-              <>
-                <label>
-                  <span>Plane</span>
-                  <select
-                    aria-label="plane"
-                    value={plane}
-                    onChange={(event) => {
-                      setPlane(event.target.value as FeedPlane | '');
-                    }}
-                  >
-                    <option value={ANY}>any</option>
-                    {facets.planes.map((entry) => (
-                      <option key={entry} value={entry}>
-                        {entry}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  <span>From</span>
-                  <select
-                    aria-label="participant"
-                    value={participant}
-                    onChange={(event) => {
-                      setParticipant(event.target.value);
-                    }}
-                  >
-                    <option value={ANY}>anyone</option>
-                    {facets.participants.map((entry) => (
-                      <option key={entry} value={entry}>
-                        {entry}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  <span>World</span>
-                  <select
-                    aria-label="world"
-                    value={world}
-                    onChange={(event) => {
-                      setWorld(event.target.value);
-                    }}
-                  >
-                    <option value={ANY}>any</option>
-                    {facets.worlds.map((entry) => (
-                      <option key={entry} value={entry}>
-                        {entry}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  <span>Since</span>
-                  <select aria-label="since" value={span} onChange={(event) => setSpan(event.target.value)}>
-                    <option value={ANY}>it started</option>
-                    {[...Object.keys(SPANS), FROM].map((entry) => (
-                      <option key={entry} value={entry}>
-                        {entry}
-                      </option>
-                    ))}
-                  </select>
-                  {span === FROM && (
-                    <input
-                      aria-label="since when"
-                      placeholder="2026-07-22T11:00Z"
-                      value={from}
-                      onChange={(event) => setFrom(event.target.value)}
-                    />
-                  )}
-                </label>
-              </>
-            )}
-          </div>
-
-          {shown.length === 0 ? (
-            <div className="blank">
-              <h3>{narrowed ? 'Nothing matches' : 'Nothing seen yet'}</h3>
-              <p>
-                {narrowed
-                  ? 'Loosen a filter to see the rest.'
-                  : 'Events show here once a peer on the watch list publishes one.'}
-              </p>
-            </div>
-          ) : (
+      {!watching && events.length === 0 && (
+        <section className="studio-panel blank" aria-label="nothing to watch">
+          <h3>{lookedAt === undefined ? 'Looking for streams…' : 'No peer publishes a stream to watch'}</h3>
+          {lookedAt !== undefined && (
             <>
-              <table aria-label="fabric events" className="feed">
-                <thead>
-                  <tr>
-                    <th scope="col">Time</th>
-                    <th scope="col">Kind</th>
-                    <th scope="col">What</th>
-                    <th scope="col">Published by</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.slice(0, page).map((event) => (
-                    <Row
-                      key={event.id}
-                      event={event}
-                      picked={event.id === picked}
-                      onPick={() => setPicked(event.id === picked ? undefined : event.id)}
-                      inline={narrow}
-                    />
-                  ))}
-                </tbody>
-              </table>
-              {shown.length > page && (
-                <button type="button" className="more" onClick={() => setPages(pages + 1)}>
-                  Show older, {shown.length - page} left
-                </button>
-              )}
+              <p>
+                To watch a peer, have it put a <code>subscribe</code> address in the manifest it
+                registers. Then look again.
+              </p>
+              <details className="limits">
+                <summary>What cannot be seen from here</summary>
+                <p data-testid="monitor-limitation">{monitor.limitation}</p>
+              </details>
             </>
           )}
         </section>
+      )}
 
-        <aside>
-          {open !== undefined && !narrow && (
-            <section className="studio-panel" aria-label="event">
-              <div className="studio-panel-head">
-                <h2>{KINDS[open.kind].name}</h2>
-                <button type="button" className="studio-button" onClick={() => setPicked(undefined)}>
-                  Close
-                </button>
+      {(watching || events.length > 0) && (
+        <>
+          <div className="studio-tiles" aria-label="at a glance" role="region">
+            <Tile name="Events seen" value={events.length}>
+              {last === undefined ? 'none yet' : `last at ${clockTime(last.at)}`}
+            </Tile>
+            <Tile name="Claims and media" value={events.length - calls.length}>
+              {counted(events.filter((event) => event.kind === 'claim').length, 'claim')},{' '}
+              {events.filter((event) => event.kind === 'asset').length} media
+            </Tile>
+            <Tile name="Calls between peers" value={calls.length}>
+              {failed > 0 ? <b className="refusal">{failed} failed</b> : 'only those a peer recorded'}
+            </Tile>
+            <Tile name="Streams watched" value={sources.length}>
+              {`${telling} of ${sources.length} ${telling === 1 ? 'records its' : 'record their'} calls`}
+            </Tile>
+          </div>
+
+          {events.length > 0 && <Activity events={events} until={now} />}
+
+          <div className="monitor-columns">
+            <section className="studio-panel" aria-label="events">
+              <div className="studio-panel-head filters">
+                <h2>
+                  Events{' '}
+                  <span data-testid="feed-count">
+                    {shown.length} of {events.length}
+                  </span>
+                </h2>
+                {narrow && (
+                  <button
+                    type="button"
+                    className="studio-button"
+                    aria-expanded={filtering}
+                    onClick={() => setFiltering(!filtering)}
+                  >
+                    Filter
+                  </button>
+                )}
+                {(!narrow || filtering) && (
+                  <>
+                    <label>
+                      <span>Plane</span>
+                      <select
+                        aria-label="plane"
+                        value={plane}
+                        onChange={(event) => {
+                          setPlane(event.target.value as FeedPlane | '');
+                        }}
+                      >
+                        <option value={ANY}>any</option>
+                        {facets.planes.map((entry) => (
+                          <option key={entry} value={entry}>
+                            {entry}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>From</span>
+                      <select
+                        aria-label="participant"
+                        value={participant}
+                        onChange={(event) => {
+                          setParticipant(event.target.value);
+                        }}
+                      >
+                        <option value={ANY}>anyone</option>
+                        {facets.participants.map((entry) => (
+                          <option key={entry} value={entry}>
+                            {entry}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>World</span>
+                      <select
+                        aria-label="world"
+                        value={world}
+                        onChange={(event) => {
+                          setWorld(event.target.value);
+                        }}
+                      >
+                        <option value={ANY}>any</option>
+                        {facets.worlds.map((entry) => (
+                          <option key={entry} value={entry}>
+                            {entry}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Since</span>
+                      <select aria-label="since" value={span} onChange={(event) => setSpan(event.target.value)}>
+                        <option value={ANY}>it started</option>
+                        {[...Object.keys(SPANS), FROM].map((entry) => (
+                          <option key={entry} value={entry}>
+                            {entry}
+                          </option>
+                        ))}
+                      </select>
+                      {span === FROM && (
+                        <input
+                          aria-label="since when"
+                          placeholder="2026-07-22T11:00Z"
+                          value={from}
+                          onChange={(event) => setFrom(event.target.value)}
+                        />
+                      )}
+                    </label>
+                  </>
+                )}
               </div>
-              <EventDetail event={open} />
+
+              {shown.length === 0 ? (
+                <div className="blank">
+                  <h3>{narrowed ? 'Nothing matches' : 'Nothing seen yet'}</h3>
+                  <p>
+                    {narrowed
+                      ? 'Loosen a filter to see the rest.'
+                      : 'Events show here once a peer on the watch list publishes one.'}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <table aria-label="fabric events" className="feed">
+                    <thead>
+                      <tr>
+                        <th scope="col">Time</th>
+                        <th scope="col">Kind</th>
+                        <th scope="col">What</th>
+                        <th scope="col">Published by</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shown.slice(0, page).map((event) => (
+                        <Row
+                          key={event.id}
+                          event={event}
+                          picked={event.id === picked}
+                          onPick={() => setPicked(event.id === picked ? undefined : event.id)}
+                          inline={narrow}
+                        />
+                      ))}
+                    </tbody>
+                  </table>
+                  {shown.length > page && (
+                    <button type="button" className="more" onClick={() => setPages(pages + 1)}>
+                      Show older, {shown.length - page} left
+                    </button>
+                  )}
+                </>
+              )}
             </section>
-          )}
-          <section className="studio-panel" aria-label="watch list">
-            <div className="studio-panel-head">
-              <h2>Watching</h2>
-            </div>
-            <ul aria-label="monitored sources" className="sources">
-              {sources.length === 0 && <li>No peer publishes a stream to watch.</li>}
-              {sources.map((source) => (
-                <li key={source.identity} data-testid={`source-${source.identity}`}>
-                  <Identity>{source.identity}</Identity>
-                  <p>
-                    {source.standin === undefined
-                      ? (source.endpoint ?? 'no address')
-                      : 'a recording, not a live connection'}
-                  </p>
-                  <p>{source.worlds.length === 0 ? 'its whole stream' : source.worlds.join(', ')}</p>
-                  <p>
-                    {source.emitsTelemetry ? 'records its calls' : 'does not record its calls'}
-                  </p>
-                </li>
-              ))}
-            </ul>
-            <details className="limits">
-              <summary>What cannot be seen from here</summary>
-              <p data-testid="monitor-limitation">{monitor.limitation}</p>
-            </details>
-          </section>
-        </aside>
-      </div>
+
+            <aside>
+              {open !== undefined && !narrow && (
+                <section className="studio-panel" aria-label="event">
+                  <div className="studio-panel-head">
+                    <h2>{SORTS[sortOf(open)].name}</h2>
+                    <button type="button" className="studio-button" onClick={() => setPicked(undefined)}>
+                      Close
+                    </button>
+                  </div>
+                  <EventDetail event={open} />
+                </section>
+              )}
+              <section className="studio-panel" aria-label="watch list">
+                <div className="studio-panel-head">
+                  <h2>Watching</h2>
+                </div>
+                <ul aria-label="monitored sources" className="sources">
+                  {sources.map((source) => (
+                    <li key={source.identity} data-testid={`source-${source.identity}`}>
+                      <Identity>{source.identity}</Identity>
+                      <p>
+                        {source.standin === undefined
+                          ? (source.endpoint ?? 'no address')
+                          : 'a recording, not a live connection'}
+                      </p>
+                      <p>{source.worlds.length === 0 ? 'its whole stream' : source.worlds.join(', ')}</p>
+                      <p>
+                        {source.emitsTelemetry ? 'records its calls' : 'does not record its calls'}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <details className="limits">
+                  <summary>What cannot be seen from here</summary>
+                  <p data-testid="monitor-limitation">{monitor.limitation}</p>
+                </details>
+              </section>
+            </aside>
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -349,7 +382,7 @@ function Row({
   /** Whether what is picked opens in the row, there being nowhere beside it. */
   inline: boolean;
 }) {
-  const ended = event.kind === 'exchange' && event.status !== undefined && event.status !== 'ok';
+  const sort = sortOf(event);
   return (
     <tr data-testid={`event-${event.id}`} className={picked ? 'is-picked' : undefined} onClick={onPick}>
       <td className="studio-number">
@@ -358,11 +391,11 @@ function Row({
         </time>
       </td>
       <td>
-        <span className={`kind is-${event.kind}`}>
+        <span className={`kind is-${sort}`}>
           <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d={KINDS[event.kind].icon} />
+            <path d={SORTS[sort].icon} />
           </svg>
-          {KINDS[event.kind].name}
+          {SORTS[sort].name}
         </span>
       </td>
       <td>
@@ -385,7 +418,7 @@ function Row({
               {event.caller ?? 'someone'} → {event.provider ?? 'someone'}
             </p>
             <dl className="said">
-              <div className={ended ? 'refusal' : undefined}>
+              <div className={sort === 'failed' ? 'refusal' : undefined}>
                 <dt>ended</dt>
                 <dd>{event.status ?? 'unstated'}</dd>
               </div>
@@ -394,7 +427,7 @@ function Row({
                 <dd>
                   {event.cost === undefined
                     ? 'unstated'
-                    : `${event.cost} ${event.costUnit === undefined ? 'units (no unit stated)' : unit(event.costUnit)}`}
+                    : amount(event.cost, event.costUnit ?? 'units (no unit stated)')}
                 </dd>
               </div>
               <div>
@@ -408,6 +441,7 @@ function Row({
         {picked && inline && <EventDetail event={event} />}
       </td>
       <td>
+        <span className="by">published by </span>
         <Identity>{event.participant}</Identity>
         {event.standin && <p className="studio-note">from a recording</p>}
       </td>

@@ -17,9 +17,14 @@ export interface RunMapProps {
   /** The step or check that is open, by id. */
   picked: string | undefined;
   onPick: (id: string) => void;
+  /** How many checks will be judged, while the run is still going. */
+  toJudge?: number | undefined;
 }
 
 const NAMED = 5;
+
+/** As many as can each have their number over them. Past that, every fifth does. */
+const EVERY = 26;
 
 /** One stop for the whole row under Tab, and the arrows move along it. */
 function alongTheRow(event: KeyboardEvent<HTMLElement>): void {
@@ -33,7 +38,7 @@ function alongTheRow(event: KeyboardEvent<HTMLElement>): void {
   next.click();
 }
 
-export function RunMap({ acts, checks, participants, picked, onPick }: RunMapProps) {
+export function RunMap({ acts, checks, participants, picked, onPick, toJudge }: RunMapProps) {
   const check = checks.find((each) => each.id === picked);
   const support = new Set(check?.support.map((entry) => entry.step));
   const lit = acts.filter(({ step }) => support.has(step.id)).length;
@@ -51,7 +56,7 @@ export function RunMap({ acts, checks, participants, picked, onPick }: RunMapPro
   return (
     <section className="studio-panel run-map" aria-label="run map">
       <div className="studio-panel-head">
-        <h2>Who was asked, in order</h2>
+        <h2>{toJudge === undefined ? 'Who was asked, in order' : 'Who will be asked, in order'}</h2>
         <ul className="legend">
           {acts.some(({ step }) => standingOf(step) === 'pass') && (
             <li><i className="dot is-pass" /> answered</li>
@@ -63,14 +68,14 @@ export function RunMap({ acts, checks, participants, picked, onPick }: RunMapPro
             <li><i className="dot is-fail" /> failed</li>
           )}
           {acts.some(({ step }) => standingOf(step) === 'skipped') && (
-            <li><i className="dot is-skipped" /> not asked</li>
+            <li><i className="dot is-skipped" /> {toJudge === undefined ? 'not asked' : 'to come'}</li>
           )}
           {under !== undefined && (
-            <li><i className="dot aside" /> not what the picked check rests on</li>
+            <li><i className="dot aside" /> not used by this check</li>
           )}
         </ul>
       </div>
-      <div className={named ? 'lanes named' : 'lanes'}>
+      <div className={named ? 'lanes named' : 'lanes numbered'}>
         <ul className="lane-names" aria-label="participants on the map">
           {lanes.map(({ identity }) => (
             <li key={identity}>
@@ -100,6 +105,9 @@ export function RunMap({ acts, checks, participants, picked, onPick }: RunMapPro
                   {number}. {phrase(step.id)}
                 </b>
               )}
+              {!named && (
+                <small>{acts.length <= EVERY || number === 1 || number % 5 === 0 ? number : ''}</small>
+              )}
               {lanes.map(({ identity }) => (
                 <span key={identity}>
                   {identity === who && <i className={`dot is-${standingOf(step)}`} />}
@@ -108,26 +116,36 @@ export function RunMap({ acts, checks, participants, picked, onPick }: RunMapPro
             </button>
           ))}
         </div>
-        {checks.length > 0 && (
-          <>
-            <p className="lane-checks">{counted(checks.length, 'check')}</p>
-            <div className="squares" role="group" aria-label="checks" onKeyDown={alongTheRow}>
-              {checks.map((each, index) => (
-                <button
-                  key={each.id}
-                  type="button"
-                  tabIndex={stop(each.id, index, checks)}
-                  aria-pressed={each.id === picked}
-                  aria-label={`${phrase(each.id)}, ${each.ok ? 'held' : 'did not hold'}`}
-                  title={phrase(each.id)}
-                  className={each.ok ? 'square is-pass' : 'square is-fail'}
-                  onClick={() => onPick(each.id)}
-                />
-              ))}
-            </div>
-          </>
-        )}
       </div>
+      {toJudge !== undefined && (
+        <div className="strip">
+          <p>{counted(toJudge, 'check')} to judge</p>
+          <div className="squares" aria-hidden="true">
+            {Array.from({ length: toJudge }, (_, index) => (
+              <i key={index} className="square is-waiting" />
+            ))}
+          </div>
+        </div>
+      )}
+      {checks.length > 0 && (
+        <div className="strip">
+          <p>{counted(checks.length, 'check')}</p>
+          <div className="squares" role="group" aria-label="checks" onKeyDown={alongTheRow}>
+            {checks.map((each, index) => (
+              <button
+                key={each.id}
+                type="button"
+                tabIndex={stop(each.id, index, checks)}
+                aria-pressed={each.id === picked}
+                aria-label={`${phrase(each.id)}, ${each.ok ? 'held' : 'did not hold'}`}
+                title={phrase(each.id)}
+                className={each.ok ? 'square is-pass' : 'square is-fail'}
+                onClick={() => onPick(each.id)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -323,7 +323,7 @@
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   font-weight: 500;
   line-height: 1.35;
   text-wrap: pretty;
@@ -357,10 +357,17 @@
   font-weight: 650;
   letter-spacing: -0.015em;
   line-height: 1.3;
-  text-wrap: balance;
 }
 
-.run-title .studio-button {
+.verdict-on {
+  font-weight: 400;
+}
+
+.run-title .verdict {
+  flex: none;
+}
+
+.run-title > .studio-button {
   flex: none;
   margin-left: auto;
 }
@@ -504,7 +511,7 @@
   padding: 0.75rem 1rem 1rem;
 }
 
-.console :is(.lane-names, .lane-checks) {
+.console .lane-names {
   padding-right: 1rem;
 }
 
@@ -592,6 +599,25 @@
   max-width: 15rem;
 }
 
+/* A number over each column, so that a step named in a check can be found here. */
+.console .numbered .lane-names {
+  padding-top: 1.1rem;
+}
+
+.console .numbered .columns {
+  background-position: 0 calc(1.1rem + 11.5px);
+}
+
+.column small {
+  display: block;
+  background: var(--surface);
+  height: 1.1rem;
+  color: var(--text-quiet);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1rem;
+}
+
 .column b {
   position: absolute;
   inset: -1.5rem 0 auto;
@@ -606,15 +632,16 @@
 }
 
 /* Its own strip: the checks come after the steps and do not line up with them. */
-.console .lane-checks,
-.squares {
-  padding-top: 0.7rem;
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 1rem;
   border-top: 1px solid var(--line);
 }
 
-.lane-checks {
-  align-self: stretch;
-  line-height: 1.1rem;
+.strip p {
+  flex: none;
   color: var(--text-quiet);
   font-size: 0.8125rem;
 }
@@ -636,6 +663,10 @@
 
 .console .square {
   color: var(--good);
+}
+
+.console .square.is-waiting {
+  color: var(--line-strong);
 }
 
 .console .square.is-fail {
@@ -1055,10 +1086,31 @@
   border-color: var(--bad);
 }
 
+.send-bar label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.send-bar small {
+  display: block;
+  color: var(--text-quiet);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.console .send-bar input {
+  width: 6.5rem;
+}
+
 .send-bar {
   position: sticky;
   bottom: 0;
   display: grid;
+  gap: 0.6rem;
   margin: 0 -1rem -1rem;
   padding: 0.75rem 1rem;
   border-top: 1px solid var(--line);
@@ -1200,25 +1252,38 @@
 .kind svg {
   width: 0.95rem;
   fill: none;
-  stroke: currentcolor;
+  stroke: var(--of-kind);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5;
 }
 
+.kind.is-exchange {
+  --of-kind: var(--kind-1);
+}
+
 .kind.is-claim {
-  --of-kind: var(--accent);
-  color: var(--accent);
+  --of-kind: var(--kind-2);
 }
 
 .kind.is-asset {
-  --of-kind: var(--warn);
-  color: var(--warn);
+  --of-kind: var(--kind-3);
 }
 
-.kind.is-exchange {
-  --of-kind: var(--good);
-  color: var(--good);
+.kind.is-failed {
+  --of-kind: var(--kind-bad);
+}
+
+td .kind {
+  white-space: nowrap;
+}
+
+td .is-failed {
+  color: var(--bad);
+}
+
+.by {
+  display: none;
 }
 
 .what {
@@ -1253,6 +1318,10 @@
 
 .event-detail {
   padding: 0.25rem 1rem 1rem;
+}
+
+.console .event-detail pre {
+  white-space: pre-wrap;
 }
 
 .event-detail h3 {
@@ -1499,6 +1568,7 @@
 
   /* The row above it already says these. */
   .detail-kind,
+  .seen,
   .detail > h3 {
     position: absolute;
     overflow: hidden;
@@ -1506,6 +1576,10 @@
     height: 1px;
     margin: 0;
     clip-path: inset(50%);
+  }
+
+  [aria-current='true'] .row-more {
+    -webkit-line-clamp: none;
   }
 
   .split::after {
@@ -1572,9 +1646,8 @@
     padding-top: 0;
   }
 
-  .squares {
-    padding-top: 0;
-    border-top: 0;
+  .strip {
+    align-items: baseline;
   }
 
   .tabs {
@@ -1600,6 +1673,10 @@
     margin-right: auto;
   }
 
+  .console .numbered .columns {
+    background-position: 0 calc(1.1rem + 31.5px);
+  }
+
   .console .studio-header nav button {
     padding-inline: 0.5rem;
     font-size: 0.8125rem;
@@ -1619,12 +1696,36 @@
   }
 
   .console .feed td {
-    padding: 0.15rem 1rem;
+    grid-column: 1 / -1;
+    padding: 0;
     border: 0;
   }
 
+  .console .feed td:first-child {
+    grid-column: 2;
+    grid-row: 1;
+    color: var(--text-quiet);
+  }
+
+  .console .feed td:nth-child(2) {
+    grid-column: 1;
+  }
+
+  .feed .identity {
+    display: inline;
+  }
+
+  .by {
+    display: inline;
+    color: var(--text-quiet);
+    font-size: 0.8125rem;
+  }
+
   .console .feed tr {
-    padding: 0.6rem 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.15rem 1rem;
+    padding: 0.6rem 1rem;
     border-top: 1px solid var(--line);
   }
 }
@@ -1635,25 +1736,110 @@
   }
 }
 
-/* Short windows keep the checks in view: a headline's note sits beside it. */
+/* Short windows keep the checks in view, so what is above them takes a line each. */
 @media (max-height: 50rem) and (min-width: 60.01rem) {
-  .console .studio-tile {
-    padding-block: 0.5rem;
+  .page {
+    padding-top: 1rem;
   }
 
-  .console .studio-tile h3 {
-    font-size: 0.75rem;
-  }
-
-  .console .studio-value {
+  .run-title h2 {
     font-size: 1.1rem;
   }
 
-  .console .studio-tile-more {
-    overflow: hidden;
+  .report,
+  .monitor {
+    gap: 0.75rem;
+  }
+
+  .console .studio-tiles {
+    gap: 0.75rem;
+  }
+
+  .console .studio-tile {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.35rem 0.75rem;
+  }
+
+  .console .studio-value {
+    font-size: 1rem;
+  }
+
+  .studio-value small {
+    font-size: 0.8125rem;
+  }
+
+  .console .studio-tile-more:not(:has(.refusal)) {
+    display: none;
+  }
+
+  /* Beside the form there is no room for a name and its value on one line. */
+  .explorer .studio-tile {
     display: block;
-    font-size: 0.75rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  }
+
+  .report .row-more {
+    -webkit-line-clamp: 1;
+  }
+
+  .report .address code {
+    max-width: 6.5rem;
+  }
+
+  .run-map .studio-panel-head {
+    min-height: 0;
+    padding-block: 0.45rem;
+  }
+
+  .lanes {
+    padding-block: 0.35rem 0.4rem;
+  }
+
+  .lane-names li,
+  .column span {
+    height: 20px;
+  }
+
+  .columns {
+    background-position: 0 9.5px;
+    background-size: 100% 20px;
+  }
+
+  .console .numbered .columns {
+    background-position: 0 calc(1.1rem + 9.5px);
+  }
+
+  .strip {
+    padding-block: 0.3rem;
+  }
+
+  .tabs > button:not(.studio-button) {
+    padding-block: 0.5rem 0.4rem;
+  }
+}
+
+/* What an event is, told apart from good and bad. Checked for colour blindness in both themes. */
+:root {
+  --kind-1: #6b4fd8;
+  --kind-2: #00918b;
+  --kind-3: #b87a00;
+  --kind-bad: #c0291f;
+}
+
+:root[data-theme='dark'] {
+  --kind-1: #9085e9;
+  --kind-2: #199e9a;
+  --kind-3: #c98500;
+  --kind-bad: #e5484d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --kind-1: #9085e9;
+    --kind-2: #199e9a;
+    --kind-3: #c98500;
+    --kind-bad: #e5484d;
   }
 }

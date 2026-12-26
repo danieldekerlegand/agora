@@ -3,7 +3,7 @@
   "project": "agora",
   "title": "agora — roadmap and loop tracker",
   "lede": "The runtime commons that implements koine's contracts. The build programme is finished (45 tasklists); what is left is getting main green against koine again, catching up all six koine pins, a set of rosetta-recommended drop-in replacements, trainer depth, and a UI gauntlet on Studio and the console.",
-  "updated": "2026-12-26T23:05:41+00:00",
+  "updated": "2026-12-26T23:12:28+00:00",
   "nextUp": "merge the koine catch-up branch so `make check` is green again, then the roadmap truth rows.",
   "waves": [
     {
@@ -1031,6 +1031,13 @@
           "blockers": 0,
           "majors": 4,
           "note": "Two blind judges put the new console at 8 to 8.5 a screen against 1 to 3.5 for the old. Left: a failed call is hard to see in the monitor, check titles read like code, only one check shows at 1100×720, and the spending limit hides behind Send there."
+        },
+        {
+          "at": "2026-12-26T23:12:28+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two new blind judges: 8 to 8.5 a screen, against 1 to 3.5 for the old console. The four flaws from round 2 are fixed. Left: a stray line in the step numbers of a long map, a badly spaced card when there is nothing to monitor, answered steps drawn grey, evidence said twice, and the answer cut off with no sign of more."
         }
       ],
       "shots": [
@@ -1787,9 +1794,9 @@
       "harness": "claude-code",
       "machine": "cloud session",
       "title": "Backlog waves 2–4, then the UI track",
-      "round": 3,
-      "updatedAt": "2026-12-25T10:42:50+00:00",
-      "summary": "Console redesign scored 8 from two blind judges; fixing the four flaws they agree on"
+      "round": 4,
+      "updatedAt": "2026-12-26T23:12:28+00:00",
+      "summary": "Console redesign at 8 to 8.5; two visible flaws and some polish left"
     }
   ]
 }

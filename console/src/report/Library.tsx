@@ -137,7 +137,9 @@ export function Library({
                         <code>{scenario.id}</code>
                         <span className="studio-hidden">, {STANDS[stands]}</span>
                         {state?.phase === 'done' && (
-                          <span>{counted(state.run.report.assertions.length, 'check')}</span>
+                          <span>
+                            {counted(state.run.report.assertions.length, 'check')}
+                          </span>
                         )}
                       </span>
                     </button>

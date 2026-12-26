@@ -71,7 +71,7 @@ export function Answer({ run, request }: { run: ConformanceRun; request: ManualR
       <div className="studio-tiles">
         <Tile
           name="Access"
-          value={step?.refused === undefined ? 'Not refused' : `Refused ${step.refused.status}`}
+          value={step?.refused === undefined ? (outcome === 'Answered' ? 'Allowed' : 'Not stated') : `Refused ${step.refused.status}`}
         >
           <span data-testid="manual-grant">
             {step?.refused === undefined

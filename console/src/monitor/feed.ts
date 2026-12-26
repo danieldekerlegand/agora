@@ -162,19 +162,33 @@ export function onceEach(events: readonly FabricEvent[]): SeenEvent[] {
   return [...seen.values()].reverse();
 }
 
+/** What an event is to somebody looking for trouble: its kind, with failed calls set apart. */
+export type EventSort = FabricEvent['kind'] | 'failed';
+
+/** A call that says nothing of how it ended has not said that it failed. */
+export function sortOf(event: FabricEvent): EventSort {
+  const failed = event.kind === 'exchange' && event.status !== undefined && event.status !== 'ok';
+  return failed ? 'failed' : event.kind;
+}
+
 /** How many events of each kind were first seen in each equal slice between two times. */
 export function activity(
   events: readonly FabricEvent[],
   from: number,
   to: number,
   slices: number,
-): Record<FabricEvent['kind'], number>[] {
-  const counts = Array.from({ length: slices }, () => ({ claim: 0, asset: 0, exchange: 0 }));
+): Record<EventSort, number>[] {
+  const counts = Array.from({ length: slices }, () => ({
+    failed: 0,
+    exchange: 0,
+    claim: 0,
+    asset: 0,
+  }));
   for (const event of events) {
     const at = Date.parse(event.at);
     if (!(at >= from && at <= to)) continue;
     const slice = counts[Math.min(slices - 1, Math.floor(((at - from) / (to - from)) * slices))];
-    if (slice !== undefined) slice[event.kind] += 1;
+    if (slice !== undefined) slice[sortOf(event)] += 1;
   }
   return counts;
 }

@@ -1,18 +1,19 @@
 /** How much crossed, and what sort of thing, over the time the monitor has been watching. */
 import { clockTime, counted } from '@agora/studio/ui';
 
-import { activity, type FabricEvent } from './feed.ts';
+import { activity, sortOf, type EventSort, type FabricEvent } from './feed.ts';
 
 /** The most a bar is asked to tell apart, and the least time worth drawing. */
 const SLICES = 48;
 const LEAST_MS = 60_000;
 
-export const KINDS: Record<FabricEvent['kind'], { name: string; many: string; icon: string }> = {
+export const SORTS: Record<EventSort, { name: string; many: string; icon: string }> = {
+  failed: { name: 'Failed call', many: 'Failed calls', icon: 'm4 4 8 8M12 4l-8 8' },
   exchange: { name: 'Call', many: 'Calls', icon: 'M2 5.5h11l-3-3M14 10.5H3l3 3' },
   claim: { name: 'Claim', many: 'Claims', icon: 'M3 4h10M3 8h10M3 12h6' },
   asset: { name: 'Media', many: 'Media', icon: 'M3 3h10v10H3zM7 6l3 2-3 2z' },
 };
-const ORDER = Object.keys(KINDS) as FabricEvent['kind'][];
+const ORDER = Object.keys(SORTS) as EventSort[];
 
 export function Activity({ events, until }: { events: readonly FabricEvent[]; until: number }) {
   const times = events.map((event) => Date.parse(event.at));
@@ -24,16 +25,16 @@ export function Activity({ events, until }: { events: readonly FabricEvent[]; un
     <figure className="studio-panel activity">
       <figcaption>
         <b>When they were first seen</b>
-        {ORDER.map((kind) => (
+        {ORDER.filter((kind) => events.some((event) => sortOf(event) === kind)).map((kind) => (
           <span key={kind} className={`kind is-${kind}`}>
-            <i /> {KINDS[kind].many} {events.filter((event) => event.kind === kind).length}
+            <i /> {SORTS[kind].many} {events.filter((event) => sortOf(event) === kind).length}
           </span>
         ))}
       </figcaption>
       <div className="bars" aria-hidden="true">
         {slices.map((slice, index) => {
           const said = ORDER.filter((kind) => slice[kind] > 0).map(
-            (kind) => `${slice[kind]} ${KINDS[kind].many.toLowerCase()}`,
+            (kind) => `${slice[kind]} ${SORTS[kind].many.toLowerCase()}`,
           );
           return (
             <div
